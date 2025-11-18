@@ -8,6 +8,7 @@ const bodyParser = require('body-parser');
 const mongoose = require('mongoose');
 const multer = require('multer');
 const path = require('path');
+const bcrypt = require('bcrypt');
 
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
@@ -230,6 +231,69 @@ app.get('/api/restricted', (req, res) => {
     if (v.expiresAt && v.expiresAt < now) delete restrictions[h];
   }
   res.json(Object.entries(restrictions).map(([h, v]) => ({ handle: h, ...v })));
+});
+
+// API to delete account
+app.post('/api/delete-account', async (req, res) => {
+  try {
+    const { password } = req.body;
+    
+    if (!password) {
+      return res.json({ success: false, message: 'Password is required' });
+    }
+    
+    // Get user handle from session/token (assuming you store it)
+    // For now, using a simple approach - you may need to adjust based on your auth
+    const handle = req.body.handle || req.headers['x-user-handle'];
+    
+    if (!handle) {
+      return res.json({ success: false, message: 'User not authenticated' });
+    }
+    
+    // Find and verify user
+    const user = await User.findOne({ handle });
+    
+    if (!user) {
+      return res.json({ success: false, message: 'User not found' });
+    }
+    
+    // Verify password (plain text for now - passwords are not hashed in this app)
+    if (password !== user.password) {
+      return res.json({ success: false, message: 'Incorrect password' });
+    }
+    
+    // Delete all user's messages
+    await Message.deleteMany({ sender: handle });
+    
+    // Remove user from all groups (members is an array of objects with handle field)
+    await Group.updateMany(
+      { 'members.handle': handle },
+      { $pull: { members: { handle: handle } } }
+    );
+    
+    // Delete user's chats
+    await Chat.deleteMany({
+      $or: [{ user1: handle }, { user2: handle }]
+    });
+    
+    // Delete the user account
+    await User.deleteOne({ handle });
+    
+    // Remove from online users
+    delete onlineUsers[handle];
+    
+    // Remove from restrictions
+    delete restrictions[handle];
+    
+    // Emit user deletion event
+    io.emit('userDeleted', { handle });
+    
+    res.json({ success: true, message: 'Account deleted successfully' });
+    
+  } catch (error) {
+    console.error('Error deleting account:', error);
+    res.json({ success: false, message: 'An error occurred while deleting account' });
+  }
 });
 
 // // Multer setup for profile photo upload

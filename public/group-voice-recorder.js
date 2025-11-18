@@ -39,8 +39,40 @@ async function startGroupRecording() {
         groupRecordingStartTime = Date.now();
         
         // Show recording UI
-        document.getElementById('groupRecordingIndicator').style.display = 'block';
+        const groupRecordingIndicator = document.getElementById('groupRecordingIndicator');
+        groupRecordingIndicator.style.display = 'block';
         document.getElementById('groupChatForm').style.display = 'none';
+        
+        // Attach event listeners to buttons NOW (since they're now visible)
+        const buttons = groupRecordingIndicator.querySelectorAll('button');
+        if (buttons.length >= 2) {
+            // Remove any existing listeners first
+            const cancelBtn = buttons[0];
+            const sendBtn = buttons[1];
+            
+            // Clone and replace to remove old listeners
+            const newCancelBtn = cancelBtn.cloneNode(true);
+            const newSendBtn = sendBtn.cloneNode(true);
+            cancelBtn.parentNode.replaceChild(newCancelBtn, cancelBtn);
+            sendBtn.parentNode.replaceChild(newSendBtn, sendBtn);
+            
+            // Add fresh listeners
+            newCancelBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                console.log('Cancel button clicked (group)');
+                window.cancelGroupRecording();
+            });
+            
+            newSendBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                console.log('Send button clicked (group)');
+                window.stopGroupRecording();
+            });
+            
+            console.log('Event listeners attached to group recording buttons');
+        }
         
         // Start timer
         updateGroupTimer();
@@ -147,8 +179,11 @@ async function sendGroupVoiceMessage(audioPath, duration) {
     const groupId = urlParams.get('groupId');
     const handle = localStorage.chatHandle;
     
+    console.log('Sending group voice message:', { groupId, handle, audioPath, duration });
+    
     if (!groupId || !handle) {
-        alert('Invalid group session');
+        alert('Invalid group session. Please refresh the page.');
+        console.error('Missing groupId or handle:', { groupId, handle });
         return;
     }
     
@@ -164,18 +199,44 @@ async function sendGroupVoiceMessage(audioPath, duration) {
             })
         });
         
+        console.log('Send response status:', response.status);
+        
         const data = await response.json();
+        console.log('Send response data:', data);
         
         if (!data.success) {
             throw new Error(data.message || 'Failed to send message');
         }
         
-        console.log('Group voice message sent successfully');
+        console.log('Group voice message sent successfully!');
+        showGroupToast('Voice message sent!', 'success');
         
     } catch (error) {
         console.error('Error sending group voice message:', error);
-        alert('Failed to send voice message: ' + error.message);
+        showGroupToast('Failed to send voice message', 'error');
     }
+}
+
+// Show toast notification
+function showGroupToast(message, type = 'success') {
+    const toast = document.createElement('div');
+    toast.className = `toast-notification ${type}`;
+    toast.innerHTML = `
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            ${type === 'success' ? 
+                '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>' :
+                '<circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line>'
+            }
+        </svg>
+        <span>${message}</span>
+    `;
+    document.body.appendChild(toast);
+    
+    // Remove after 3 seconds
+    setTimeout(() => {
+        toast.style.animation = 'slideOut 0.3s ease-out';
+        setTimeout(() => toast.remove(), 300);
+    }, 3000);
 }
 
 // Initialize on page load

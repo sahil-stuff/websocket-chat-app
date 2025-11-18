@@ -203,20 +203,29 @@ if (!window.chatInitialized) {
                                 </div>
                             ` : ''}
                             ${msg.audio ? `
-                                <div class="audio-message">
-                                    <button onclick="toggleAudioPlayback('audio-${msg._id}')" style="background:${isSender ? 'rgba(255,255,255,0.3)' : 'rgba(102,126,234,0.2)'};">
-                                        <svg id="play-icon-${msg._id}" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                                            <path d="M8 5v14l11-7z"/>
-                                        </svg>
-                                        <svg id="pause-icon-${msg._id}" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="display:none;">
-                                            <path d="M6 4h4v16H6zM14 4h4v16h-4z"/>
-                                        </svg>
-                                    </button>
-                                    <div class="audio-waveform">
-                                        <div class="audio-progress" id="progress-${msg._id}" style="width:0%;"></div>
+                                <div class="audio-message-container">
+                                    <div class="audio-message">
+                                        <button onclick="toggleAudioPlayback('audio-${msg._id}')" style="background:${isSender ? 'rgba(255,255,255,0.3)' : 'rgba(102,126,234,0.2)'};">
+                                            <svg id="play-icon-${msg._id}" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                                                <path d="M8 5v14l11-7z"/>
+                                            </svg>
+                                            <svg id="pause-icon-${msg._id}" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="display:none;">
+                                                <path d="M6 4h4v16H6zM14 4h4v16h-4z"/>
+                                            </svg>
+                                        </button>
+                                        <div class="audio-waveform">
+                                            <div class="audio-progress" id="progress-${msg._id}" style="width:0%;"></div>
+                                        </div>
+                                        <span class="audio-duration">${formatDuration(msg.audioDuration || 0)}</span>
+                                        <audio id="audio-${msg._id}" src="/${msg.audio}" preload="metadata" style="display:none;"></audio>
                                     </div>
-                                    <span class="audio-duration">${formatDuration(msg.audioDuration || 0)}</span>
-                                    <audio id="audio-${msg._id}" src="/${msg.audio}" preload="metadata" style="display:none;"></audio>
+                                    ${reactionsHtml}
+                                    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:4px;">
+                                        <div class="custom-message-time" style="position:static;">
+                                            ${timestamp}${deliveryTick}
+                                        </div>
+                                        <span class="custom-message-menu" style="position:static;" onclick="event.stopPropagation(); hideQuickReactions('${msg._id}'); window.showMessageMenu('${msg._id}', ${isSender})">⋮</span>
+                                    </div>
                                 </div>
                             ` : `
                                 <div class="custom-message-text">${
@@ -225,12 +234,12 @@ if (!window.chatInitialized) {
                                         ? msg.text.replace(/^📩 Forwarded from @[\w_]+\s*\n*\s*/i, '').trim()
                                         : msg.text
                                 }</div>
+                                ${reactionsHtml}
+                                <div class="custom-message-time">
+                                    ${timestamp}${deliveryTick}
+                                </div>
+                                <span class="custom-message-menu" onclick="event.stopPropagation(); hideQuickReactions('${msg._id}'); window.showMessageMenu('${msg._id}', ${isSender})">⋮</span>
                             `}
-                            ${reactionsHtml}
-                            <div class="custom-message-time">
-                                ${timestamp}${deliveryTick}
-                            </div>
-                            <span class="custom-message-menu" onclick="event.stopPropagation(); hideQuickReactions('${msg._id}'); window.showMessageMenu('${msg._id}', ${isSender})">⋮</span>
                             <div class="quick-reactions" id="quick-reactions-${msg._id}" style="display:none;position:absolute;bottom:-35px;left:50%;transform:translateX(-50%);background:white;padding:6px 10px;border-radius:20px;box-shadow:0 4px 12px rgba(0,0,0,0.15);z-index:50;">
                                 <span onclick="event.stopPropagation(); sendReaction('${msg._id}','❤️')" style="cursor:pointer;font-size:1.3rem;margin:0 4px;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.3)'" onmouseout="this.style.transform='scale(1)'">❤️</span>
                                 <span onclick="event.stopPropagation(); sendReaction('${msg._id}','😂')" style="cursor:pointer;font-size:1.3rem;margin:0 4px;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.3)'" onmouseout="this.style.transform='scale(1)'">😂</span>
