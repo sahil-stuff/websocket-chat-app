@@ -114,7 +114,23 @@ function renderChatWindow(messages) {
             `<div id='msg-${m._id}' style='display:inline-block;max-width:75%;min-width:120px;padding:8px 12px;border-radius:16px;background:${isSender ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : '#ffffff'};color:${isSender ? '#fff' : '#333'};box-shadow:0 1px 2px rgba(0,0,0,0.1);position:relative;'>` +
             `<div style='font-weight:600;font-size:0.8em;margin-bottom:2px;color:${isSender ? 'rgba(255,255,255,0.9)' : '#667eea'};cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' onclick='showProfileModal("${m.sender}")'>${m.sender}</div>` +
             replyHtml +
-            `<div class='msg-text-${m._id}' style='font-size:0.95em;word-wrap:break-word;line-height:1.4;margin:4px 0;'>${m.text}</div>` +
+            (m.audio ? `
+                <div class="audio-message">
+                    <button onclick="toggleAudioPlayback('audio-${m._id}')" style="background:${isSender ? 'rgba(255,255,255,0.3)' : 'rgba(102,126,234,0.2)'};">
+                        <svg id="play-icon-${m._id}" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M8 5v14l11-7z"/>
+                        </svg>
+                        <svg id="pause-icon-${m._id}" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="display:none;">
+                            <path d="M6 4h4v16H6zM14 4h4v16h-4z"/>
+                        </svg>
+                    </button>
+                    <div class="audio-waveform">
+                        <div class="audio-progress" id="progress-${m._id}" style="width:0%;"></div>
+                    </div>
+                    <span class="audio-duration">${formatDuration(m.audioDuration || 0)}</span>
+                    <audio id="audio-${m._id}" src="/${m.audio}" preload="metadata" style="display:none;"></audio>
+                </div>
+            ` : `<div class='msg-text-${m._id}' style='font-size:0.95em;word-wrap:break-word;line-height:1.4;margin:4px 0;'>${m.text}</div>`) +
             `<div style='display:flex;align-items:center;justify-content:space-between;margin-top:4px;'>` +
             `<span style='font-size:0.7em;color:${isSender ? 'rgba(255,255,255,0.8)' : '#999'};'>${new Date(m.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>` +
             `<span onclick='showMessageMenu("${m._id}", ${isSender})' style='font-size:1.2em;color:${isSender ? 'rgba(255,255,255,0.7)' : '#999'};cursor:pointer;margin-left:8px;line-height:1;'>⋮</span>` +
@@ -332,3 +348,54 @@ function deleteMessage(msgId) {
         .catch(err => console.error('Error deleting message:', err));
     }
 }
+
+// Audio playback functions
+function formatDuration(seconds) {
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+window.toggleAudioPlayback = function(audioId) {
+    const audio = document.getElementById(audioId);
+    const playIcon = document.getElementById('play-icon-' + audioId.replace('audio-', ''));
+    const pauseIcon = document.getElementById('pause-icon-' + audioId.replace('audio-', ''));
+    const progress = document.getElementById('progress-' + audioId.replace('audio-', ''));
+    
+    if (!audio) return;
+    
+    if (audio.paused) {
+        // Pause all other audio first
+        document.querySelectorAll('audio').forEach(a => {
+            if (a.id !== audioId) {
+                a.pause();
+                const otherPlayIcon = document.getElementById('play-icon-' + a.id.replace('audio-', ''));
+                const otherPauseIcon = document.getElementById('pause-icon-' + a.id.replace('audio-', ''));
+                if (otherPlayIcon) otherPlayIcon.style.display = 'block';
+                if (otherPauseIcon) otherPauseIcon.style.display = 'none';
+            }
+        });
+        
+        audio.play();
+        if (playIcon) playIcon.style.display = 'none';
+        if (pauseIcon) pauseIcon.style.display = 'block';
+    } else {
+        audio.pause();
+        if (playIcon) playIcon.style.display = 'block';
+        if (pauseIcon) pauseIcon.style.display = 'none';
+    }
+    
+    // Update progress bar
+    audio.ontimeupdate = function() {
+        const percent = (audio.currentTime / audio.duration) * 100;
+        if (progress) progress.style.width = percent + '%';
+    };
+    
+    // Reset on end
+    audio.onended = function() {
+        if (playIcon) playIcon.style.display = 'block';
+        if (pauseIcon) pauseIcon.style.display = 'none';
+        if (progress) progress.style.width = '0%';
+    };
+};
+

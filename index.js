@@ -19,6 +19,27 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage: storage });
 
+// Audio file storage configuration
+const audioStorage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    cb(null, 'public/uploads');
+  },
+  filename: function (req, file, cb) {
+    cb(null, 'audio-' + Date.now() + '.webm');
+  }
+});
+const uploadAudio = multer({ 
+  storage: audioStorage,
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
+  fileFilter: function (req, file, cb) {
+    if (file.mimetype.startsWith('audio/')) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only audio files are allowed!'));
+    }
+  }
+});
+
 
 // Enable CORS for all routes (for development/testing)
 app.use(cors({
@@ -243,6 +264,8 @@ const messageSchema = new mongoose.Schema({
   sender: String, // handle
   text: String,
   photo: String,
+  audio: String, // path to audio file
+  audioDuration: Number, // duration in seconds
   reactions: [{ emoji: String, by: String }],
   replyTo: {
     msgId: String,
@@ -264,12 +287,14 @@ messageSchema.index({ sender: 1 });
 app.post('/api/messages/:chatId', async (req, res) => {
   try {
     console.log('[DEBUG] POST /api/messages/:chatId', req.params.chatId, req.body);
-    const { sender, text, photo, replyTo, isForwarded, originalSender } = req.body;
+    const { sender, text, photo, audio, audioDuration, replyTo, isForwarded, originalSender } = req.body;
     const msg = await Message.create({
       chatId: req.params.chatId,
       sender,
       text,
       photo,
+      audio,
+      audioDuration,
       replyTo,
       isForwarded: isForwarded || false,
       originalSender: originalSender || null,
@@ -294,6 +319,27 @@ app.post('/api/messages/:chatId', async (req, res) => {
   } catch (err) {
     console.error('Error in /api/messages/:chatId:', err);
     res.status(500).json({ success: false, message: 'Error sending message.', error: err.message });
+  }
+});
+
+// API to upload audio file for voice messages
+app.post('/api/upload-audio', uploadAudio.single('audio'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ success: false, message: 'No audio file uploaded' });
+    }
+    
+    const audioPath = 'uploads/' + req.file.filename;
+    const duration = parseFloat(req.body.duration) || 0;
+    
+    res.json({ 
+      success: true, 
+      audioPath: audioPath,
+      duration: duration
+    });
+  } catch (err) {
+    console.error('Error uploading audio:', err);
+    res.status(500).json({ success: false, message: 'Error uploading audio', error: err.message });
   }
 });
 
@@ -514,11 +560,11 @@ app.post('/api/groups/:groupId/role', async (req, res) => {
 
 // Send message to group
 app.post('/api/groups/:groupId/message', async (req, res) => {
-  const { sender, text, photo, replyTo } = req.body;
+  const { sender, text, photo, audio, audioDuration, replyTo } = req.body;
   const group = await Group.findById(req.params.groupId);
   if (!group) return res.status(404).json({ success: false, message: 'Group not found.' });
   if (!group.members.some(m => m.handle === sender)) return res.status(403).json({ success: false, message: 'Not a group member.' });
-  const msg = await Message.create({ groupId: group._id, sender, text, photo, replyTo });
+  const msg = await Message.create({ groupId: group._id, sender, text, photo, audio, audioDuration, replyTo });
   
   // Emit real-time event to all group members
   if (global.io) {

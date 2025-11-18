@@ -25,7 +25,24 @@
                 </button>
             </div>
             <div id="groupChatOutput" class="custom-chat-output"></div>
+            <div id="groupRecordingIndicator" style="display:none;padding:12px;background:#f8f9fa;border-top:2px solid #667eea;margin-bottom:-1px;">
+                <div style="display:flex;align-items:center;gap:12px;">
+                    <div class="recording-pulse" style="width:12px;height:12px;background:#e53935;border-radius:50%;"></div>
+                    <span id="groupRecordingTimer" style="font-weight:600;color:#e53935;">0:00</span>
+                    <div style="flex:1;"></div>
+                    <button onclick="cancelGroupRecording()" style="background:#6c757d;color:white;border:none;padding:6px 16px;border-radius:8px;cursor:pointer;">Cancel</button>
+                    <button onclick="stopGroupRecording()" style="background:#667eea;color:white;border:none;padding:6px 16px;border-radius:8px;cursor:pointer;">Send</button>
+                </div>
+            </div>
             <form id="groupChatForm" class="custom-chat-input-bar" autocomplete="off">
+                <button type="button" id="groupVoiceBtn" class="custom-btn custom-btn-icon" style="background:#667eea;color:white;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                        <line x1="12" y1="19" x2="12" y2="23"/>
+                        <line x1="8" y1="23" x2="16" y2="23"/>
+                    </svg>
+                </button>
                 <input type="text" id="groupChatInput" placeholder="Type a message..." class="custom-input" />
                 <button type="submit" class="custom-btn custom-btn-primary custom-btn-icon">
                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
@@ -39,6 +56,7 @@
     <script src="/socket.io/socket.io.js"></script>
     <script src="/config.js"></script>
     <script src="/components/ChatWindow.js"></script>
+    <script src="/group-voice-recorder.js"></script>
     <script src="/group-chat.js"></script>
 </body>
 </html>
