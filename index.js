@@ -165,10 +165,84 @@ app.get('/api/messages/:chatId', async (req, res) => {
 // API to get all chat threads for a user
 app.get('/api/chats/:handle', async (req, res) => {
   try {
-    const chats = await Chat.find({ participants: req.params.handle });
+    const chats = await Chat.find({ participants: req.params.handle }).lean();
     res.json({ success: true, chats });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Error fetching chats.' });
+  }
+});
+
+// Bulk endpoint for chat list - PERFORMANCE BOOST (reduces 20+ requests to 1)
+app.get('/api/chats-with-details/:handle', async (req, res) => {
+  try {
+    const handle = req.params.handle;
+    
+    // Fetch chats and groups in parallel
+    const [chats, groups] = await Promise.all([
+      Chat.find({ 
+        participants: handle
+      }).lean().limit(100),
+      Group.find({ 'members.handle': handle }).lean().limit(100)
+    ]);
+    
+    // Get last messages for all chats in bulk using optimized aggregation
+    const chatIds = chats.map(c => c._id);
+    const groupIds = groups.map(g => g._id);
+    
+    // Use $limit and $sort for better performance
+    const [chatMessages, groupMessages] = await Promise.all([
+      chatIds.length > 0 ? Message.aggregate([
+        { $match: { chatId: { $in: chatIds } } },
+        { $sort: { chatId: 1, timestamp: -1 } },
+        { $group: {
+          _id: '$chatId',
+          lastMessage: { $first: '$$ROOT' }
+        }}
+      ]).allowDiskUse(true) : Promise.resolve([]),
+      groupIds.length > 0 ? Message.aggregate([
+        { $match: { groupId: { $in: groupIds } } },
+        { $sort: { groupId: 1, timestamp: -1 } },
+        { $group: {
+          _id: '$groupId',
+          lastMessage: { $first: '$$ROOT' }
+        }}
+      ]).allowDiskUse(true) : Promise.resolve([])
+    ]);
+    
+    // Get unique user handles from chats
+    const userHandles = new Set();
+    chats.forEach(chat => {
+      chat.participants.forEach(p => {
+        if (p !== handle) userHandles.add(p);
+      });
+    });
+    
+    // Fetch all user profiles in one query
+    const users = await User.find({ 
+      handle: { $in: Array.from(userHandles) } 
+    }).select('handle name photo').lean();
+    
+    // Create maps for easy lookup on client side
+    const userMap = {};
+    users.forEach(u => { userMap[u.handle] = u; });
+    
+    const chatMessageMap = {};
+    chatMessages.forEach(m => { chatMessageMap[m._id.toString()] = m.lastMessage; });
+    
+    const groupMessageMap = {};
+    groupMessages.forEach(m => { groupMessageMap[m._id.toString()] = m.lastMessage; });
+    
+    res.json({ 
+      success: true, 
+      chats, 
+      groups, 
+      users: userMap,
+      chatMessages: chatMessageMap,
+      groupMessages: groupMessageMap
+    });
+  } catch (err) {
+    console.error('Bulk chats error:', err);
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 
@@ -322,6 +396,7 @@ const chatSchema = new mongoose.Schema({
   participants: [String], // array of user handles
   createdAt: { type: Date, default: Date.now }
 });
+chatSchema.index({ participants: 1 }); // Index for faster participant lookup
 const Chat = mongoose.model('Chat', chatSchema);
 
 const groupSchema = new mongoose.Schema({
@@ -331,7 +406,25 @@ const groupSchema = new mongoose.Schema({
   createdBy: String, // handle of creator
   createdAt: { type: Date, default: Date.now }
 });
+groupSchema.index({ 'members.handle': 1 }); // Index for faster member lookup
 const Group = mongoose.model('Group', groupSchema);
+
+// Voice Channel Schema
+const voiceChannelSchema = new mongoose.Schema({
+  name: { type: String, required: true },
+  description: String,
+  creator: { type: String, required: true }, // handle of creator
+  participants: [{ 
+    handle: String, 
+    joinedAt: { type: Date, default: Date.now },
+    isMuted: { type: Boolean, default: false }
+  }],
+  maxParticipants: { type: Number, default: 10 },
+  isPublic: { type: Boolean, default: true },
+  isActive: { type: Boolean, default: true },
+  createdAt: { type: Date, default: Date.now }
+});
+const VoiceChannel = mongoose.model('VoiceChannel', voiceChannelSchema);
 
 const messageSchema = new mongoose.Schema({
   chatId: mongoose.Schema.Types.ObjectId,
@@ -389,6 +482,24 @@ app.post('/api/messages/:chatId', async (req, res) => {
         isForwarded: isForwarded || false,
         messageId: msg._id
       });
+      
+      // Notify participants to update their chat list
+      const chat = await Chat.findById(req.params.chatId);
+      if (chat && chat.participants) {
+        chat.participants.forEach(handle => {
+          global.io.emit('chatListUpdate', { 
+            handle: handle,
+            chatId: req.params.chatId,
+            lastMessage: {
+              text: text,
+              sender: sender,
+              photo: photo,
+              audio: audio,
+              timestamp: msg.timestamp
+            }
+          });
+        });
+      }
     }
     res.json({ success: true, message: msg });
   } catch (err) {
@@ -647,6 +758,21 @@ app.post('/api/groups/:groupId/message', async (req, res) => {
       groupId: req.params.groupId,
       message: msg
     });
+    
+    // Notify all group members to update their chat list
+    group.members.forEach(member => {
+      global.io.emit('chatListUpdate', { 
+        handle: member.handle,
+        groupId: req.params.groupId,
+        lastMessage: {
+          text: text,
+          sender: sender,
+          photo: photo,
+          audio: audio,
+          timestamp: msg.timestamp
+        }
+      });
+    });
   }
   
   res.json({ success: true, message: msg });
@@ -673,6 +799,172 @@ app.get('/api/groups/:groupId/messages', async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Error fetching messages.' });
+  }
+});
+
+// ==================== VOICE CHANNELS API ====================
+
+// Create a voice channel
+app.post('/api/voice-channels', async (req, res) => {
+  try {
+    const { name, description, maxParticipants, isPublic, creator } = req.body;
+    
+    if (!name || !creator) {
+      return res.status(400).json({ success: false, message: 'Name and creator are required.' });
+    }
+    
+    const channel = await VoiceChannel.create({
+      name,
+      description,
+      creator,
+      maxParticipants: maxParticipants || 10,
+      isPublic: isPublic !== false,
+      participants: [{ handle: creator, joinedAt: new Date(), isMuted: false }]
+    });
+    
+    res.json({ success: true, channel });
+  } catch (err) {
+    console.error('Create voice channel error:', err);
+    res.status(500).json({ success: false, message: 'Error creating voice channel.' });
+  }
+});
+
+// Get all active voice channels
+app.get('/api/voice-channels', async (req, res) => {
+  try {
+    const channels = await VoiceChannel.find({ isActive: true })
+      .select('name description creator participants maxParticipants isPublic createdAt')
+      .sort({ createdAt: -1 })
+      .lean();
+    
+    res.json({ success: true, channels });
+  } catch (err) {
+    console.error('Get voice channels error:', err);
+    res.status(500).json({ success: false, message: 'Error fetching voice channels.' });
+  }
+});
+
+// Get a specific voice channel
+app.get('/api/voice-channels/:channelId', async (req, res) => {
+  try {
+    const channel = await VoiceChannel.findById(req.params.channelId).lean();
+    
+    if (!channel) {
+      return res.status(404).json({ success: false, message: 'Voice channel not found.' });
+    }
+    
+    res.json({ success: true, channel });
+  } catch (err) {
+    console.error('Get voice channel error:', err);
+    res.status(500).json({ success: false, message: 'Error fetching voice channel.' });
+  }
+});
+
+// Join a voice channel
+app.post('/api/voice-channels/:channelId/join', async (req, res) => {
+  try {
+    const { handle } = req.body;
+    const channel = await VoiceChannel.findById(req.params.channelId);
+    
+    if (!channel) {
+      return res.status(404).json({ success: false, message: 'Voice channel not found.' });
+    }
+    
+    if (!channel.isActive) {
+      return res.status(400).json({ success: false, message: 'Voice channel is not active.' });
+    }
+    
+    // Check if already in channel
+    const alreadyIn = channel.participants.some(p => p.handle === handle);
+    if (alreadyIn) {
+      return res.json({ success: true, message: 'Already in channel.', channel });
+    }
+    
+    // Check max participants
+    if (channel.participants.length >= channel.maxParticipants) {
+      return res.status(400).json({ success: false, message: 'Voice channel is full.' });
+    }
+    
+    channel.participants.push({ handle, joinedAt: new Date(), isMuted: false });
+    await channel.save();
+    
+    // Notify other participants via Socket.IO
+    if (global.io) {
+      global.io.to(req.params.channelId).emit('voiceChannelUserJoined', {
+        channelId: req.params.channelId,
+        handle
+      });
+    }
+    
+    res.json({ success: true, channel });
+  } catch (err) {
+    console.error('Join voice channel error:', err);
+    res.status(500).json({ success: false, message: 'Error joining voice channel.' });
+  }
+});
+
+// Leave a voice channel
+app.post('/api/voice-channels/:channelId/leave', async (req, res) => {
+  try {
+    const { handle } = req.body;
+    const channel = await VoiceChannel.findById(req.params.channelId);
+    
+    if (!channel) {
+      return res.status(404).json({ success: false, message: 'Voice channel not found.' });
+    }
+    
+    channel.participants = channel.participants.filter(p => p.handle !== handle);
+    
+    // If creator leaves and no one else, mark as inactive
+    if (channel.creator === handle && channel.participants.length === 0) {
+      channel.isActive = false;
+    }
+    
+    await channel.save();
+    
+    // Notify other participants via Socket.IO
+    if (global.io) {
+      global.io.to(req.params.channelId).emit('voiceChannelUserLeft', {
+        channelId: req.params.channelId,
+        handle
+      });
+    }
+    
+    res.json({ success: true, channel });
+  } catch (err) {
+    console.error('Leave voice channel error:', err);
+    res.status(500).json({ success: false, message: 'Error leaving voice channel.' });
+  }
+});
+
+// Delete/close a voice channel (creator only)
+app.delete('/api/voice-channels/:channelId', async (req, res) => {
+  try {
+    const { handle } = req.body;
+    const channel = await VoiceChannel.findById(req.params.channelId);
+    
+    if (!channel) {
+      return res.status(404).json({ success: false, message: 'Voice channel not found.' });
+    }
+    
+    if (channel.creator !== handle) {
+      return res.status(403).json({ success: false, message: 'Only the creator can delete the channel.' });
+    }
+    
+    channel.isActive = false;
+    await channel.save();
+    
+    // Notify all participants via Socket.IO
+    if (global.io) {
+      global.io.to(req.params.channelId).emit('voiceChannelClosed', {
+        channelId: req.params.channelId
+      });
+    }
+    
+    res.json({ success: true, message: 'Voice channel closed.' });
+  } catch (err) {
+    console.error('Delete voice channel error:', err);
+    res.status(500).json({ success: false, message: 'Error deleting voice channel.' });
   }
 });
 
@@ -1036,6 +1328,78 @@ io.on('connection', (socket) => {
   });
   socket.on('joinChat', (chatId) => {
     socket.join(chatId);
+  });
+  
+  // ==================== VOICE CHANNEL WEBRTC SIGNALING ====================
+  
+  // Join voice channel room
+  socket.on('joinVoiceChannel', (data) => {
+    const { channelId, handle } = data;
+    socket.join(channelId);
+    
+    // Notify others in the channel
+    socket.to(channelId).emit('voiceUserJoined', { handle, socketId: socket.id });
+    
+    console.log(`${handle} joined voice channel ${channelId}`);
+  });
+  
+  // Leave voice channel room
+  socket.on('leaveVoiceChannel', (data) => {
+    const { channelId, handle } = data;
+    socket.leave(channelId);
+    
+    // Notify others in the channel
+    socket.to(channelId).emit('voiceUserLeft', { handle, socketId: socket.id });
+    
+    console.log(`${handle} left voice channel ${channelId}`);
+  });
+  
+  // WebRTC Signaling: Send offer
+  socket.on('voiceOffer', (data) => {
+    const { channelId, targetSocketId, offer, from } = data;
+    
+    // Forward the offer to the target peer
+    io.to(targetSocketId).emit('voiceOffer', {
+      from,
+      fromSocketId: socket.id,
+      offer
+    });
+    
+    console.log(`Voice offer from ${from} to ${targetSocketId}`);
+  });
+  
+  // WebRTC Signaling: Send answer
+  socket.on('voiceAnswer', (data) => {
+    const { targetSocketId, answer, from } = data;
+    
+    // Forward the answer to the target peer
+    io.to(targetSocketId).emit('voiceAnswer', {
+      from,
+      fromSocketId: socket.id,
+      answer
+    });
+    
+    console.log(`Voice answer from ${from} to ${targetSocketId}`);
+  });
+  
+  // WebRTC Signaling: Exchange ICE candidates
+  socket.on('voiceIceCandidate', (data) => {
+    const { targetSocketId, candidate, from } = data;
+    
+    // Forward the ICE candidate to the target peer
+    io.to(targetSocketId).emit('voiceIceCandidate', {
+      from,
+      fromSocketId: socket.id,
+      candidate
+    });
+  });
+  
+  // Toggle mute status
+  socket.on('voiceMuteToggle', (data) => {
+    const { channelId, handle, isMuted } = data;
+    
+    // Notify others in the channel
+    socket.to(channelId).emit('voiceUserMuted', { handle, isMuted });
   });
 });
 

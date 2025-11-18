@@ -135,6 +135,11 @@ if (!window.chatInitialized) {
             }
             // Remove any loading indicator
             output.innerHTML = '';
+            
+            // Mark this chat as seen (for unread indicator)
+            if (activeChatId) {
+                localStorage.setItem(`lastSeen_${activeChatId}`, new Date().toISOString());
+            }
             let hidden = JSON.parse(localStorage.getItem('hiddenMessages') || '{}');
             let userName = localStorage.getItem('userName');
             let userHandle = localStorage.getItem('chatHandle');
@@ -534,7 +539,7 @@ function initializeEventListeners() {
     }
     
     // Update status immediately and periodically
-    setInterval(updateRecipientStatus, 5000);
+    setInterval(updateRecipientStatus, 15000); // Reduced frequency from 5s to 15s for better performance
     updateRecipientStatus();
     
     socket.on('updateOnline', () => {

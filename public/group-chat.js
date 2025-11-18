@@ -94,6 +94,11 @@ function fetchMessages() {
         .then(res => res.json())
         .then(data => {
             renderChatWindow(data.messages || []);
+            
+            // Mark this group as seen (for unread indicator)
+            if (groupId) {
+                localStorage.setItem(`lastSeen_group_${groupId}`, new Date().toISOString());
+            }
         });
 }
 

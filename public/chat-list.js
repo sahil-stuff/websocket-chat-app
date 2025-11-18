@@ -10,63 +10,72 @@ const groupChatsSection = document.getElementById('groupChatsSection');
 
 
 async function loadChats() {
-    // Load private chats
-    const res = await fetch(`/api/chats/${chatHandle}`);
+    // Use bulk endpoint - MUCH FASTER! (reduces 20+ requests to 1)
+    const res = await fetch(`/api/chats-with-details/${chatHandle}`);
     const data = await res.json();
+    
     chatListDiv.innerHTML = '';
+    
     if (data.success && data.chats.length > 0) {
         // Cache chat list for openChat lookup
         localStorage.setItem('chatListCache', JSON.stringify(data.chats));
+        
         for (const chat of data.chats) {
             const others = chat.participants.filter(h => h !== chatHandle);
-            // Fetch last message for this chat
+            const otherHandle = others[0];
+            
+            // Get last message from pre-fetched data
+            const lastMessage = data.chatMessages[chat._id];
             let lastMsg = '';
             let lastTime = '';
-            let lastSender = '';
-            let lastPhoto = '';
-            try {
-                const msgRes = await fetch(`/api/messages/${chat._id}`);
-                const msgData = await msgRes.json();
-                if (msgData.success && msgData.messages.length > 0) {
-                    const last = msgData.messages[msgData.messages.length - 1];
-                    // Clean up forwarded message text
-                    let msgText = last.text || '';
-                    if (last.isForwarded && msgText.includes('📩 Forwarded from @')) {
-                        msgText = msgText.replace(/^📩 Forwarded from @[\w_]+\s*\n*\s*/i, '').trim();
-                    }
-                    lastMsg = last.isForwarded ? `📩 ${msgText}` : msgText;
-                    lastTime = last.createdAt ? new Date(last.createdAt).toLocaleString([], { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' }) : '';
-                    lastSender = last.sender;
-                    lastPhoto = last.photo ? `/uploads/${last.photo}` : `https://ui-avatars.com/api/?name=${encodeURIComponent(last.sender)}`;
+            let isUnread = false;
+            
+            if (lastMessage) {
+                let msgText = lastMessage.text || '';
+                if (lastMessage.audio) msgText = '🎤 Voice message';
+                if (lastMessage.photo) msgText = '📷 Photo';
+                if (lastMessage.isForwarded && msgText.includes('📩 Forwarded from @')) {
+                    msgText = msgText.replace(/^📩 Forwarded from @[\w_]+\s*\n*\s*/i, '').trim();
                 }
-            } catch {}
-            // Get profile photo of other user
-            let otherPhoto = '';
-            try {
-                const userRes = await fetch(`/api/profile/${others[0]}`);
-                const userData = await userRes.json();
-                if (userData.success && userData.user && userData.user.photo) {
-                    // Check if photo path already includes avatars/ or uploads/
-                    const photoPath = userData.user.photo;
-                    if (photoPath.startsWith('avatars/') || photoPath.startsWith('uploads/')) {
-                        otherPhoto = `/${photoPath}`;
-                    } else {
-                        otherPhoto = `/uploads/${photoPath}`;
-                    }
-                } else {
-                    otherPhoto = `https://ui-avatars.com/api/?name=${encodeURIComponent(others[0])}`;
+                lastMsg = lastMessage.isForwarded ? `📩 ${msgText}` : msgText;
+                lastTime = lastMessage.createdAt ? new Date(lastMessage.createdAt).toLocaleString([], { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' }) : '';
+                
+                // Check if message is unread (from someone else and not seen yet)
+                const lastSeenKey = `lastSeen_${chat._id}`;
+                const lastSeenTime = localStorage.getItem(lastSeenKey);
+                if (lastMessage.sender !== chatHandle && (!lastSeenTime || new Date(lastMessage.createdAt) > new Date(lastSeenTime))) {
+                    isUnread = true;
                 }
-            } catch {
-                otherPhoto = `https://ui-avatars.com/api/?name=${encodeURIComponent(others[0])}`;
             }
+            
+            // Get profile photo from pre-fetched user data
+            const otherUser = data.users[otherHandle];
+            let otherPhoto = `https://ui-avatars.com/api/?name=${encodeURIComponent(otherHandle)}`;
+            
+            if (otherUser && otherUser.photo) {
+                const photoPath = otherUser.photo;
+                if (photoPath.startsWith('avatars/') || photoPath.startsWith('uploads/')) {
+                    otherPhoto = `/${photoPath}`;
+                } else {
+                    otherPhoto = `/uploads/${photoPath}`;
+                }
+            }
+            
+            // Unread indicator styling
+            const unreadBadge = isUnread ? `<div style="position:absolute;right:18px;bottom:14px;width:10px;height:10px;border-radius:50%;background:#25d366;box-shadow:0 0 8px rgba(37,211,102,0.6);"></div>` : '';
+            const chatBg = isUnread ? '#f0f9ff' : '#fff';
+            const msgWeight = isUnread ? '600' : '400';
+            const msgColor = isUnread ? '#222' : '#888';
+            
             chatListDiv.innerHTML += `
-                <div style="display:flex;align-items:center;gap:16px;margin-bottom:18px;padding:14px 0 14px 0;border-radius:18px;background:#fff;box-shadow:0 2px 12px rgba(33,147,176,0.10);cursor:pointer;position:relative;transition:box-shadow 0.2s;" onclick="openChat('${chat._id}')" onmouseover="this.style.boxShadow='0 4px 24px rgba(33,147,176,0.18)'" onmouseout="this.style.boxShadow='0 2px 12px rgba(33,147,176,0.10)'">
+                <div style="display:flex;align-items:center;gap:16px;margin-bottom:18px;padding:14px 0 14px 0;border-radius:18px;background:${chatBg};box-shadow:0 2px 12px rgba(33,147,176,0.10);cursor:pointer;position:relative;transition:box-shadow 0.2s;" onclick="openChat('${chat._id}')" onmouseover="this.style.boxShadow='0 4px 24px rgba(33,147,176,0.18)'" onmouseout="this.style.boxShadow='0 2px 12px rgba(33,147,176,0.10)'">
                     <img src="${otherPhoto}" alt="profile" style="width:56px;height:56px;border-radius:50%;object-fit:cover;margin-left:10px;box-shadow:0 2px 8px #2193b033;">
                     <div style="display:flex;flex-direction:column;justify-content:center;min-width:0;flex:1;text-align:left;">
                         <div style="font-weight:700;color:#222;font-size:1.15rem;line-height:1.1;">${others[0]}</div>
-                        <div style="color:#888;font-size:0.99rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;margin-top:2px;font-weight:400;">${lastMsg ? lastMsg : '<span style=\'color:#ccc;\'>No messages yet</span>'}</div>
+                        <div style="color:${msgColor};font-size:0.99rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;margin-top:2px;font-weight:${msgWeight};">${lastMsg ? lastMsg : '<span style=\'color:#ccc;\'>No messages yet</span>'}</div>
                     </div>
                     <div style="position:absolute;right:18px;top:50%;transform:translateY(-50%);color:#888;font-size:0.97rem;font-weight:500;">${lastTime}</div>
+                    ${unreadBadge}
                 </div>
             `;
         }
@@ -74,39 +83,54 @@ async function loadChats() {
         chatListDiv.innerHTML = '<p>No chats available. Start a new chat!</p>';
     }
 
-    // Load group chats
-    const groupRes = await fetch(`/api/groups/${chatHandle}`);
-    const groupData = await groupRes.json();
+    // Load group chats from bulk data
     groupChatsSection.innerHTML = '';
-    if (groupData.success && groupData.groups && groupData.groups.length > 0) {
+    if (data.success && data.groups && data.groups.length > 0) {
         groupChatsSection.innerHTML += `<div style="height:1px;background:#e3eafc;margin:18px 0 18px 0;"></div>`;
         groupChatsSection.innerHTML += `<div style="text-align:left;color:#128c7e;font-weight:700;font-size:1.08rem;margin-bottom:10px;">Group Chats</div>`;
-        for (const group of groupData.groups) {
+        
+        for (const group of data.groups) {
+            // Get last message from pre-fetched data
+            const lastMessage = data.groupMessages[group._id];
             let lastMsg = '';
             let lastTime = '';
-            try {
-                const msgRes = await fetch(`/api/groups/${group._id}/messages`);
-                const msgData = await msgRes.json();
-                if (msgData.success && msgData.messages.length > 0) {
-                    const last = msgData.messages[msgData.messages.length - 1];
-                    // Clean up forwarded message text
-                    let msgText = last.text || '';
-                    if (last.isForwarded && msgText.includes('📩 Forwarded from @')) {
-                        msgText = msgText.replace(/^📩 Forwarded from @[\w_]+\s*\n*\s*/i, '').trim();
-                    }
-                    lastMsg = last.isForwarded ? `📩 ${msgText}` : msgText;
-                    lastTime = last.createdAt ? new Date(last.createdAt).toLocaleString([], { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' }) : '';
+            let isUnread = false;
+            
+            if (lastMessage) {
+                let msgText = lastMessage.text || '';
+                if (lastMessage.audio) msgText = '🎤 Voice message';
+                if (lastMessage.photo) msgText = '📷 Photo';
+                if (lastMessage.isForwarded && msgText.includes('📩 Forwarded from @')) {
+                    msgText = msgText.replace(/^📩 Forwarded from @[\w_]+\s*\n*\s*/i, '').trim();
                 }
-            } catch {}
+                lastMsg = lastMessage.isForwarded ? `📩 ${msgText}` : msgText;
+                lastTime = lastMessage.createdAt ? new Date(lastMessage.createdAt).toLocaleString([], { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' }) : '';
+                
+                // Check if message is unread (from someone else and not seen yet)
+                const lastSeenKey = `lastSeen_group_${group._id}`;
+                const lastSeenTime = localStorage.getItem(lastSeenKey);
+                if (lastMessage.sender !== chatHandle && (!lastSeenTime || new Date(lastMessage.createdAt) > new Date(lastSeenTime))) {
+                    isUnread = true;
+                }
+            }
+            
             let groupIcon = group.icon ? (group.icon.startsWith('avatars/') ? group.icon : 'uploads/' + group.icon) : 'avatars/group.png';
+            
+            // Unread indicator styling
+            const unreadBadge = isUnread ? `<div style="position:absolute;right:18px;bottom:14px;width:10px;height:10px;border-radius:50%;background:#25d366;box-shadow:0 0 8px rgba(37,211,102,0.6);"></div>` : '';
+            const chatBg = isUnread ? '#f0f9ff' : '#fff';
+            const msgWeight = isUnread ? '600' : '400';
+            const msgColor = isUnread ? '#222' : '#888';
+            
             groupChatsSection.innerHTML += `
-                <div style="display:flex;align-items:center;gap:16px;margin-bottom:18px;padding:14px 0 14px 0;border-radius:18px;background:#fff;box-shadow:0 2px 12px rgba(33,147,176,0.10);cursor:pointer;position:relative;transition:box-shadow 0.2s;" onclick="openGroupChat('${group._id}')" onmouseover="this.style.boxShadow='0 4px 24px rgba(33,147,176,0.18)'" onmouseout="this.style.boxShadow='0 2px 12px rgba(33,147,176,0.10)'">
+                <div style="display:flex;align-items:center;gap:16px;margin-bottom:18px;padding:14px 0 14px 0;border-radius:18px;background:${chatBg};box-shadow:0 2px 12px rgba(33,147,176,0.10);cursor:pointer;position:relative;transition:box-shadow 0.2s;" onclick="openGroupChat('${group._id}')" onmouseover="this.style.boxShadow='0 4px 24px rgba(33,147,176,0.18)'" onmouseout="this.style.boxShadow='0 2px 12px rgba(33,147,176,0.10)'">
                     <img src="${groupIcon}" alt="group" style="width:56px;height:56px;border-radius:50%;object-fit:cover;margin-left:10px;box-shadow:0 2px 8px #2193b033;">
                     <div style="display:flex;flex-direction:column;justify-content:center;min-width:0;flex:1;text-align:left;">
                         <div style="font-weight:700;color:#222;font-size:1.15rem;line-height:1.1;">${group.name}</div>
-                        <div style="color:#888;font-size:0.99rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;margin-top:2px;font-weight:400;">${lastMsg ? lastMsg : '<span style=\'color:#ccc;\'>No messages yet</span>'}</div>
+                        <div style="color:${msgColor};font-size:0.99rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;margin-top:2px;font-weight:${msgWeight};">${lastMsg ? lastMsg : '<span style=\'color:#ccc;\'>No messages yet</span>'}</div>
                     </div>
                     <div style="position:absolute;right:18px;top:50%;transform:translateY(-50%);color:#888;font-size:0.97rem;font-weight:500;">${lastTime}</div>
+                    ${unreadBadge}
                 </div>
             `;
         }
@@ -137,3 +161,33 @@ window.openGroupChat = function(groupId) {
 };
 
 loadChats();
+
+// Real-time updates using Socket.IO
+if (typeof io !== 'undefined') {
+    const socket = io();
+    
+    // Listen for chat list updates from backend
+    socket.on('chatListUpdate', (data) => {
+        // Only update if this message is for the current user
+        if (data.handle === chatHandle) {
+            console.log('Chat list update received:', data);
+            // Reload the chat list to show the new message
+            loadChats();
+        }
+    });
+    
+    // Listen for new messages (fallback)
+    socket.on('chat', (msg) => {
+        console.log('Chat message received:', msg);
+        loadChats();
+    });
+    
+    // Listen for new group messages (fallback)
+    socket.on('groupMessage', (msg) => {
+        console.log('Group message received:', msg);
+        loadChats();
+    });
+    
+    // Mark user as online
+    socket.emit('online', chatHandle);
+}
