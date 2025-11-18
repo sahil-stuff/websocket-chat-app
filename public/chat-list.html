@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chats - Chat App</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="custom-bg">
+        <div class="custom-card" style="max-width: 700px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+                <h2 class="custom-title" style="margin: 0; text-align: left;">💬 Your Chats</h2>
+                <button onclick="window.location.href='home.html'" class="custom-btn custom-btn-icon" style="background: var(--primary-gradient); color: white;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+                    </svg>
+                </button>
+            </div>
+            
+            <div id="chatList" class="custom-list"></div>
+            <div id="groupChatsSection" class="custom-list" style="margin-top: 20px;"></div>
+            
+            <div class="custom-empty-state" id="emptyState" style="display: none;">
+                <div class="custom-empty-state-icon">💭</div>
+                <div class="custom-empty-state-title">No Chats Yet</div>
+                <div class="custom-empty-state-text">Start a conversation with someone online!</div>
+                <button onclick="window.location.href='online-users.html'" class="custom-btn custom-btn-primary" style="margin-top: 20px; max-width: 250px; margin-left: auto; margin-right: auto;">
+                    Find Users
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/url-widget.js"></script>
+    <script src="/online-status.js"></script>
+    <script src="/chat-list.js"></script>
+</body>
+</html>

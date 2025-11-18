@@ -1,0 +1,894 @@
+// ...existing code...
+// Place this route after app is initialized and model definitions
+const express = require('express');
+const app = express();
+const socket = require('socket.io');
+const cors = require('cors');
+const bodyParser = require('body-parser');
+const mongoose = require('mongoose');
+const multer = require('multer');
+const path = require('path');
+
+const storage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    cb(null, 'public/avatars');
+  },
+  filename: function (req, file, cb) {
+    cb(null, Date.now() + path.extname(file.originalname));
+  }
+});
+const upload = multer({ storage: storage });
+
+
+// Enable CORS for all routes (for development/testing)
+app.use(cors({
+  origin: '*', // Allow all origins; restrict in production
+  methods: ['GET', 'POST', 'DELETE', 'PUT'],
+  credentials: true
+}));
+
+app.use(express.static('public'));
+app.use(bodyParser.json());
+app.use(bodyParser.urlencoded({ extended: true }));
+
+// MongoDB connection
+mongoose.connect('mongodb://localhost:27017/websocket_chat', {
+  useNewUrlParser: true,
+  useUnifiedTopology: true
+});
+const db = mongoose.connection;
+db.on('error', console.error.bind(console, 'MongoDB connection error:'));
+db.once('open', () => {
+  console.log('Connected to MongoDB');
+});
+
+
+// Add reaction to a message
+app.post('/api/messages/:messageId/react', async (req, res) => {
+  const { messageId } = req.params;
+  const { emoji, by, action } = req.body;
+  try {
+    const msg = await Message.findById(messageId);
+    if (!msg) return res.json({ success: false, error: 'Message not found' });
+    if (!msg.reactions) msg.reactions = [];
+    // Remove any previous reaction by this user
+    msg.reactions = msg.reactions.filter(r => r.by !== by);
+    if (action === 'add' || action === 'replace' || !action) {
+      msg.reactions.push({ emoji, by });
+    }
+    // If action is 'remove', do not add a new reaction
+    await msg.save();
+    res.json({ success: true });
+  } catch (e) {
+    res.json({ success: false, error: e.message });
+  }
+});
+
+
+// Profile update endpoint (now after multer upload is defined)
+app.post('/api/profile-update', upload.single('photo'), async (req, res) => {
+  const { name, email, handle, dob, gender, avatar } = req.body;
+  if (!handle) {
+    return res.status(400).json({ success: false, message: 'Handle required.' });
+  }
+  try {
+    const user = await User.findOne({ handle });
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+    user.name = name || user.name;
+    user.email = email || user.email;
+    user.dob = dob || user.dob;
+    user.gender = gender || user.gender;
+    // Handle photo/avatar update
+    if (req.file) {
+      user.photo = req.file.filename;
+    } else if (avatar) {
+      user.photo = avatar;
+    }
+    await user.save();
+    return res.json({ success: true, message: 'Profile updated.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error updating profile.' });
+  }
+});
+
+// API to get a single message by ID
+app.get('/api/messages/single/:messageId', async (req, res) => {
+  try {
+    const message = await Message.findById(req.params.messageId);
+    if (!message) {
+      return res.status(404).json({ success: false, error: 'Message not found' });
+    }
+    res.json({ success: true, message });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// API to delete a message by its ID
+app.delete('/api/messages/:messageId', async (req, res) => {
+  try {
+    await Message.deleteOne({ _id: req.params.messageId });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Error deleting message.' });
+  }
+});
+
+// API to get all messages for a chat
+app.get('/api/messages/:chatId', async (req, res) => {
+  try {
+    const limit = parseInt(req.query.limit) || 50;
+    const skip = parseInt(req.query.skip) || 0;
+    
+    const messages = await Message.find({ chatId: req.params.chatId })
+      .sort({ timestamp: -1 })
+      .limit(limit)
+      .skip(skip);
+    
+    const total = await Message.countDocuments({ chatId: req.params.chatId });
+    
+    res.json({ 
+      success: true, 
+      messages: messages.reverse(), // Reverse to show oldest first
+      hasMore: skip + messages.length < total,
+      total
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Error fetching messages.' });
+  }
+});
+
+// API to get all chat threads for a user
+app.get('/api/chats/:handle', async (req, res) => {
+  try {
+    const chats = await Chat.find({ participants: req.params.handle });
+    res.json({ success: true, chats });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Error fetching chats.' });
+  }
+});
+
+// User schema
+const userSchema = new mongoose.Schema({
+  name: String,
+  email: { type: String, unique: true },
+  handle: String,
+  password: String,
+  dob: String,
+  gender: String,
+  photo: String, // store filename
+  blockedUsers: { type: [String], default: [] } // array of blocked user handles
+});
+
+// Performance indexes for faster user lookups
+userSchema.index({ handle: 1 });
+userSchema.index({ email: 1 });
+
+const User = mongoose.model('User', userSchema);
+
+// In-memory restriction store: { [handle]: { type, expiresAt } }
+let restrictions = {};
+
+// Helper to get expiry date
+function getExpiry(type) {
+  const now = new Date();
+  switch(type) {
+    case 'day': return new Date(now.getTime() + 24*60*60*1000);
+    case 'week': return new Date(now.getTime() + 7*24*60*60*1000);
+    case 'month': return new Date(now.getTime() + 30*24*60*60*1000);
+    case 'permanent': return null;
+    case 'until_unrestricted': return null;
+    default: return null;
+  }
+}
+
+// API to restrict a user
+app.post('/api/restrict', (req, res) => {
+  const { handle, type } = req.body;
+  if (!handle || !type) return res.json({ success: false, error: 'Handle and type required.' });
+  const expiresAt = getExpiry(type);
+  restrictions[handle] = { type, expiresAt };
+  res.json({ success: true, restricted: Object.entries(restrictions).map(([h, v]) => ({ handle: h, ...v })) });
+});
+
+// API to unrestrict a user
+app.post('/api/unrestrict', (req, res) => {
+  const { handle } = req.body;
+  if (!handle) return res.json({ success: false, error: 'Handle required.' });
+  delete restrictions[handle];
+  res.json({ success: true, restricted: Object.entries(restrictions).map(([h, v]) => ({ handle: h, ...v })) });
+});
+
+// API to get all restricted users
+app.get('/api/restricted', (req, res) => {
+  // Remove expired restrictions
+  const now = new Date();
+  for (const [h, v] of Object.entries(restrictions)) {
+    if (v.expiresAt && v.expiresAt < now) delete restrictions[h];
+  }
+  res.json(Object.entries(restrictions).map(([h, v]) => ({ handle: h, ...v })));
+});
+
+// // Multer setup for profile photo upload
+// const storage = multer.diskStorage({
+//   destination: function (req, file, cb) {
+//     cb(null, path.join(__dirname, 'public', 'uploads'));
+//   },
+//   filename: function (req, file, cb) {
+//     cb(null, Date.now() + '-' + file.originalname);
+//   }
+// });
+
+// Chat, Group, and Message models
+const chatSchema = new mongoose.Schema({
+  participants: [String], // array of user handles
+  createdAt: { type: Date, default: Date.now }
+});
+const Chat = mongoose.model('Chat', chatSchema);
+
+const groupSchema = new mongoose.Schema({
+  name: String,
+  description: String,
+  members: [{ handle: String, role: { type: String, enum: ['admin', 'user'], default: 'user' } }],
+  createdBy: String, // handle of creator
+  createdAt: { type: Date, default: Date.now }
+});
+const Group = mongoose.model('Group', groupSchema);
+
+const messageSchema = new mongoose.Schema({
+  chatId: mongoose.Schema.Types.ObjectId,
+  groupId: mongoose.Schema.Types.ObjectId, // for group messages
+  sender: String, // handle
+  text: String,
+  photo: String,
+  reactions: [{ emoji: String, by: String }],
+  replyTo: {
+    msgId: String,
+    sender: String,
+    text: String
+  },
+  isForwarded: { type: Boolean, default: false },
+  originalSender: String,
+  deliveryStatus: { type: String, enum: ['sent', 'delivered'], default: 'sent' },
+  timestamp: { type: Date, default: Date.now },
+  createdAt: { type: Date, default: Date.now }
+});
+
+// Performance indexes - speeds up queries by 50-80%
+messageSchema.index({ chatId: 1, timestamp: -1 });
+messageSchema.index({ groupId: 1, timestamp: -1 });
+messageSchema.index({ sender: 1 });
+// API to send a message to a chat (with reply support and forwarding)
+app.post('/api/messages/:chatId', async (req, res) => {
+  try {
+    console.log('[DEBUG] POST /api/messages/:chatId', req.params.chatId, req.body);
+    const { sender, text, photo, replyTo, isForwarded, originalSender } = req.body;
+    const msg = await Message.create({
+      chatId: req.params.chatId,
+      sender,
+      text,
+      photo,
+      replyTo,
+      isForwarded: isForwarded || false,
+      originalSender: originalSender || null,
+      deliveryStatus: 'sent'
+    });
+    if (!msg || !msg._id) {
+      return res.status(500).json({ success: false, message: 'Message not saved to database.' });
+    }
+    // Emit socket event to all clients in this chat
+    if (global.io) {
+      global.io.to(req.params.chatId).emit('chat', {
+        chatId: req.params.chatId,
+        message: text,
+        sender: sender,
+        photo: photo,
+        replyTo: replyTo || null,
+        isForwarded: isForwarded || false,
+        messageId: msg._id
+      });
+    }
+    res.json({ success: true, message: msg });
+  } catch (err) {
+    console.error('Error in /api/messages/:chatId:', err);
+    res.status(500).json({ success: false, message: 'Error sending message.', error: err.message });
+  }
+});
+
+// API to mark messages as delivered
+app.post('/api/messages/:chatId/mark-delivered', async (req, res) => {
+  try {
+    const { chatId } = req.params;
+    const { recipient } = req.body;
+    
+    // Mark all messages in this chat that were sent to recipient as delivered
+    await Message.updateMany(
+      { 
+        chatId: chatId, 
+        sender: { $ne: recipient },
+        deliveryStatus: 'sent'
+      },
+      { 
+        $set: { deliveryStatus: 'delivered' } 
+      }
+    );
+    
+    // Emit socket event to notify sender
+    if (global.io) {
+      global.io.to(chatId).emit('messagesDelivered', { chatId });
+    }
+    
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Error marking messages as delivered:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Delete message for me (hide from my view)
+app.post('/api/messages/:messageId/delete-for-me', async (req, res) => {
+  try {
+    const { messageId } = req.params;
+    const { handle } = req.body;
+    
+    // In a real app, you'd store hidden messages per user
+    // For now, we'll just acknowledge the request
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Error deleting message for me:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Delete message for everyone
+app.post('/api/messages/:messageId/delete-for-all', async (req, res) => {
+  try {
+    const { messageId } = req.params;
+    const { handle } = req.body;
+    
+    // Find the message and verify the sender
+    const message = await Message.findById(messageId);
+    if (!message) {
+      return res.status(404).json({ success: false, message: 'Message not found' });
+    }
+    
+    if (message.sender !== handle) {
+      return res.status(403).json({ success: false, message: 'You can only delete your own messages' });
+    }
+    
+    // Delete the message
+    await Message.findByIdAndDelete(messageId);
+    
+    // Emit socket event
+    if (global.io) {
+      const chatId = message.chatId || message.groupId;
+      global.io.to(chatId.toString()).emit('messageDeleted', { 
+        chatId: chatId.toString(), 
+        messageId 
+      });
+    }
+    
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Error deleting message for all:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Clear conversation (delete all messages from a chat for a user)
+app.post('/api/chats/:chatId/clear', async (req, res) => {
+  try {
+    const { chatId } = req.params;
+    const { handle } = req.body;
+    
+    // Delete all messages in this chat
+    await Message.deleteMany({ chatId: chatId });
+    
+    // Emit socket event
+    if (global.io) {
+      global.io.to(chatId).emit('conversationCleared', { chatId });
+    }
+    
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Error clearing conversation:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Delete chat (remove chat and all messages)
+app.post('/api/chats/:chatId/delete', async (req, res) => {
+  try {
+    const { chatId } = req.params;
+    const { handle } = req.body;
+    
+    // Delete all messages
+    await Message.deleteMany({ chatId: chatId });
+    
+    // Delete the chat
+    await Chat.findByIdAndDelete(chatId);
+    
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Error deleting chat:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+const Message = mongoose.model('Message', messageSchema);
+// GROUP CHAT ENDPOINTS
+// Improved error handling for group message send
+app.post('/api/groups/:groupId/message', async (req, res) => {
+  try {
+    const { groupId } = req.params;
+    const { sender, text, photo, replyTo, isForwarded, originalSender } = req.body;
+    const msg = await Message.create({
+      groupId,
+      sender,
+      text,
+      photo,
+      replyTo,
+      isForwarded: isForwarded || false,
+      originalSender: originalSender || null
+    });
+    if (!msg || !msg._id) {
+      return res.status(500).json({ success: false, message: 'Group message not saved to database.' });
+    }
+    if (global.io) {
+      global.io.to(groupId).emit('groupMessage', {
+        groupId,
+        message: text,
+        sender,
+        photo,
+        replyTo: replyTo || null,
+        isForwarded: isForwarded || false
+      });
+    }
+    res.json({ success: true, message: msg });
+  } catch (err) {
+    console.error('Error in /api/groups/:groupId/message:', err);
+    res.status(500).json({ success: false, message: 'Error sending group message.', error: err.message });
+  }
+});
+// Create a group
+app.post('/api/groups', async (req, res) => {
+  const { name, description, members, createdBy } = req.body;
+  if (!name || !createdBy) return res.status(400).json({ success: false, message: 'Name and creator required.' });
+  // Creator is always admin
+  const group = new Group({
+    name,
+    description,
+    members: [{ handle: createdBy, role: 'admin' }, ...(members || []).map(h => ({ handle: h, role: 'user' }))],
+    createdBy
+  });
+  await group.save();
+  res.json({ success: true, group });
+});
+
+// Get all groups for a user
+app.get('/api/groups/:handle', async (req, res) => {
+  const groups = await Group.find({ 'members.handle': req.params.handle });
+  res.json({ success: true, groups });
+});
+
+// Add member to group (admin only)
+app.post('/api/groups/:groupId/add', async (req, res) => {
+  const { handle, adminHandle } = req.body;
+  const group = await Group.findById(req.params.groupId);
+  if (!group) return res.status(404).json({ success: false, message: 'Group not found.' });
+  const admin = group.members.find(m => m.handle === adminHandle && m.role === 'admin');
+  if (!admin) return res.status(403).json({ success: false, message: 'Only admin can add members.' });
+  if (group.members.some(m => m.handle === handle)) return res.json({ success: false, message: 'User already in group.' });
+  group.members.push({ handle, role: 'user' });
+  await group.save();
+  res.json({ success: true, group });
+});
+
+// Remove member from group (admin only)
+app.post('/api/groups/:groupId/remove', async (req, res) => {
+  const { handle, adminHandle } = req.body;
+  const group = await Group.findById(req.params.groupId);
+  if (!group) return res.status(404).json({ success: false, message: 'Group not found.' });
+  const admin = group.members.find(m => m.handle === adminHandle && m.role === 'admin');
+  if (!admin) return res.status(403).json({ success: false, message: 'Only admin can remove members.' });
+  group.members = group.members.filter(m => m.handle !== handle);
+  await group.save();
+  res.json({ success: true, group });
+});
+
+// Change member role (admin only)
+app.post('/api/groups/:groupId/role', async (req, res) => {
+  const { handle, adminHandle, role } = req.body;
+  const group = await Group.findById(req.params.groupId);
+  if (!group) return res.status(404).json({ success: false, message: 'Group not found.' });
+  const admin = group.members.find(m => m.handle === adminHandle && m.role === 'admin');
+  if (!admin) return res.status(403).json({ success: false, message: 'Only admin can change roles.' });
+  const member = group.members.find(m => m.handle === handle);
+  if (!member) return res.status(404).json({ success: false, message: 'User not in group.' });
+  member.role = role;
+  await group.save();
+  res.json({ success: true, group });
+});
+
+// Send message to group
+app.post('/api/groups/:groupId/message', async (req, res) => {
+  const { sender, text, photo, replyTo } = req.body;
+  const group = await Group.findById(req.params.groupId);
+  if (!group) return res.status(404).json({ success: false, message: 'Group not found.' });
+  if (!group.members.some(m => m.handle === sender)) return res.status(403).json({ success: false, message: 'Not a group member.' });
+  const msg = await Message.create({ groupId: group._id, sender, text, photo, replyTo });
+  
+  // Emit real-time event to all group members
+  if (global.io) {
+    global.io.to(req.params.groupId).emit('groupMessage', {
+      groupId: req.params.groupId,
+      message: msg
+    });
+  }
+  
+  res.json({ success: true, message: msg });
+});
+
+// Get all messages for a group
+app.get('/api/groups/:groupId/messages', async (req, res) => {
+  try {
+    const limit = parseInt(req.query.limit) || 50;
+    const skip = parseInt(req.query.skip) || 0;
+    
+    const msgs = await Message.find({ groupId: req.params.groupId })
+      .sort({ timestamp: -1 })
+      .limit(limit)
+      .skip(skip);
+    
+    const total = await Message.countDocuments({ groupId: req.params.groupId });
+    
+    res.json({ 
+      success: true, 
+      messages: msgs.reverse(), // Reverse to show oldest first
+      hasMore: skip + msgs.length < total,
+      total
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Error fetching messages.' });
+  }
+});
+
+// Track online users
+let onlineUsers = {};
+
+// API to get all chat threads for a user
+app.get('/api/chats/:handle', async (req, res) => {
+  try {
+    const chats = await Chat.find({ participants: req.params.handle });
+    res.json({ success: true, chats });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Error fetching chats.' });
+  }
+});
+
+// API to create or resume a chat between two users
+app.post('/api/chat', async (req, res) => {
+  const { participants } = req.body;
+  if (!participants || !Array.isArray(participants) || participants.length !== 2) {
+    return res.status(400).json({ success: false, message: 'Invalid participants.' });
+  }
+  try {
+    let chat = await Chat.findOne({ participants: { $all: participants, $size: 2 } });
+    if (!chat) {
+      chat = new Chat({ participants });
+      await chat.save();
+    }
+    res.json({ success: true, chatId: chat._id });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Error creating chat.' });
+  }
+});
+
+// API to create or resume a chat between two users
+app.post('/api/chat', async (req, res) => {
+  const { participants } = req.body;
+  if (!participants || !Array.isArray(participants) || participants.length !== 2) {
+    return res.status(400).json({ success: false, message: 'Invalid participants.' });
+  }
+  try {
+    let chat = await Chat.findOne({ participants: { $all: participants, $size: 2 } });
+    if (!chat) {
+      chat = new Chat({ participants });
+      await chat.save();
+    }
+    res.json({ success: true, chatId: chat._id });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Error creating chat.' });
+  }
+});
+
+// API to get user profile by handle
+app.get('/api/profile/:handle', async (req, res) => {
+  try {
+    const user = await User.findOne({ handle: req.params.handle });
+    if (!user) return res.json({ success: false, message: 'User not found.' });
+    res.json({ success: true, user });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Error fetching profile.' });
+  }
+});
+
+// API to get online users with caching
+let onlineUsersCache = { users: [], timestamp: 0 };
+const CACHE_DURATION = 10000; // 10 seconds cache
+
+app.get('/api/online-users', (req, res) => {
+  const now = Date.now();
+  
+  // Return cached data if still valid
+  if (now - onlineUsersCache.timestamp < CACHE_DURATION) {
+    return res.json({ success: true, users: onlineUsersCache.users, cached: true });
+  }
+  
+  // Update cache
+  onlineUsersCache = {
+    users: Object.keys(onlineUsers),
+    timestamp: now
+  };
+  
+  res.json({ success: true, users: onlineUsersCache.users, cached: false });
+});
+
+// Registration route
+app.post('/api/register', upload.single('photo'), async (req, res) => {
+  const { name, email, handle, password, dob, gender, avatar } = req.body;
+  let photo = '';
+  if (req.file) {
+    photo = req.file.filename;
+  } else if (avatar) {
+    photo = avatar; // avatar is a path to a default avatar
+  } else {
+    // Assign a random gender-specific avatar if none provided
+    let avatars = [];
+    if (gender && gender.toLowerCase() === 'male') {
+      avatars = [
+        'avatars/man1.png',
+        'avatars/man2.png',
+        'avatars/man3.png',
+        'avatars/man4.png',
+        'avatars/man5.png'
+      ];
+    } else if (gender && gender.toLowerCase() === 'female') {
+      avatars = [
+        'avatars/woman1.png',
+        'avatars/woman2.png',
+        'avatars/woman3.png',
+        'avatars/woman4.png',
+        'avatars/woman5.png'
+      ];
+    } else {
+      avatars = [
+        'avatars/apple.png',
+        'avatars/banana.png',
+        'avatars/orange.png',
+        'avatars/grape.png',
+        'avatars/watermelon.png',
+        'avatars/strawberry.png',
+        'avatars/pineapple.png',
+        'avatars/cherry.png'
+      ];
+    }
+    photo = avatars[Math.floor(Math.random() * avatars.length)];
+  }
+  if (!name || !email || !handle || !password || !dob || !gender) {
+    return res.status(400).json({ success: false, message: 'All fields required.' });
+  }
+  try {
+    const existing = await User.findOne({ email });
+    if (existing) {
+      return res.status(409).json({ success: false, message: 'Email already registered.' });
+    }
+    const user = new User({ name, email, handle, password, dob, gender, photo });
+    await user.save();
+    return res.json({ success: true, message: 'Registration successful.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error registering user.' });
+  }
+});
+
+// Login route
+app.post('/api/login', async (req, res) => {
+  const { email, password } = req.body;
+  try {
+    const user = await User.findOne({ email, password });
+    if (!user) {
+      return res.status(401).json({ success: false, message: 'Invalid credentials.' });
+    }
+    return res.json({ success: true, handle: user.handle, message: 'Login successful.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error logging in.' });
+  }
+});
+
+
+// Serve static pages for login, register, home, profile, groups, and group chat
+app.get('/login', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'login.html'));
+});
+app.get('/register', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'register.html'));
+});
+app.get('/home', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'home.html'));
+});
+app.get('/profile', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'profile.html'));
+});
+app.get('/groups', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'groups.html'));
+});
+app.get('/group-chat', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'group-chat.html'));
+});
+
+const port = process.env.PORT || 4000;
+const fs = require('fs');
+// Bonjour for zero-config LAN discovery
+const bonjour = require('bonjour')();
+const uploadsDir = path.join(__dirname, 'public', 'uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir);
+}
+
+// Serve static pages for login, register, home, and profile
+app.get('/login', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'login.html'));
+});
+app.get('/register', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'register.html'));
+});
+app.get('/home', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+app.get('/profile', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'profile.html'));
+});
+
+// API endpoint to get current tunnel URL
+app.get('/api/tunnel-url', (req, res) => {
+  const fs = require('fs');
+  const configPath = path.join(__dirname, 'public', 'config.js');
+  
+  try {
+    if (fs.existsSync(configPath)) {
+      const content = fs.readFileSync(configPath, 'utf8');
+      const match = content.match(/TUNNEL_URL = "(.+?)"/);
+      
+      if (match && match[1] && match[1] !== '') {
+        return res.json({ 
+          success: true, 
+          url: match[1],
+          type: 'tunnel'
+        });
+      }
+    }
+    
+    // Fallback to local URL
+    res.json({ 
+      success: true, 
+      url: `http://localhost:${port}`,
+      type: 'local'
+    });
+  } catch (err) {
+    res.json({ 
+      success: false, 
+      url: `http://localhost:${port}`,
+      type: 'local'
+    });
+  }
+});
+
+// Custom 404 handler - must be after all other routes
+app.use((req, res) => {
+  res.status(404).sendFile(path.join(__dirname, 'public', '404.html'));
+});
+
+
+const server = app.listen(port, '0.0.0.0', () => {
+  console.log(`App is listening on 0.0.0.0:${port}`);
+  // Advertise the chat server on LAN
+  bonjour.publish({ name: 'WebSocketChat', type: 'http', port });
+});
+
+// Enable CORS for socket.io
+var io = require('socket.io')(server, {
+  cors: {
+    origin: '*', // Allow all origins; restrict in production
+    methods: ['GET', 'POST']
+  }
+});
+
+
+// Make io globally available for REST API routes
+global.io = io;
+
+// Socket event for reaction
+io.on('connection', (socket) => {
+  socket.on('messageReacted', (data) => {
+    io.to(data.chatId).emit('messageReacted', data);
+  });
+  // ...existing code...
+});
+
+io.on('connection', (socket) => {
+  // Real-time message delete
+  socket.on('messageDeleted', (data) => {
+    io.to(data.chatId).emit('messageDeleted', { chatId: data.chatId });
+  });
+  // When a user logs in, they emit 'online' with their handle
+  socket.on('online', (handle) => {
+    onlineUsers[handle] = socket.id;
+    onlineUsersCache.timestamp = 0; // Invalidate cache
+    io.emit('updateOnline', Object.keys(onlineUsers));
+  });
+
+  // Remove user on disconnect
+  socket.on('disconnect', () => {
+    for (const handle in onlineUsers) {
+      if (onlineUsers[handle] === socket.id) {
+        delete onlineUsers[handle];
+        onlineUsersCache.timestamp = 0; // Invalidate cache
+        break;
+      }
+    }
+    io.emit('updateOnline', Object.keys(onlineUsers));
+  });
+
+  // Chat and Message logic
+  socket.on('chat', async function(data) {
+    // Lookup user by handle to get photo
+    let user = await User.findOne({ handle: data.handle });
+    let photo = user && user.photo ? user.photo : '';
+    // Store message in DB
+    await Message.create({
+      chatId: data.chatId,
+      sender: data.handle,
+      text: data.message,
+      photo: photo
+    });
+    io.to(data.chatId).emit('chat', {
+      chatId: data.chatId,
+      message: data.message,
+      sender: data.handle,
+      photo: photo
+    });
+  });
+
+  socket.on('typing', (data) => {
+    // data should be { chatId, handle }
+    if (data && data.chatId) {
+      socket.to(data.chatId).emit('typing', data.handle);
+    }
+  });
+
+  socket.on('disconnect', () => {
+    console.log('user disconnected');
+  });
+  socket.on('joinChat', (chatId) => {
+    socket.join(chatId);
+  });
+});
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

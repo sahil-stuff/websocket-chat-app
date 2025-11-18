@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Chat App</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="custom-bg">
+        <div class="custom-card">
+            <div style="text-align: center; margin-bottom: 30px;">
+                <div style="font-size: 3.5rem; margin-bottom: 12px;">💬</div>
+                <h2 class="custom-title">Welcome Back!</h2>
+                <p style="color: var(--text-secondary); font-size: 1rem;">Login to continue chatting</p>
+            </div>
+            
+            <form id="loginForm" class="custom-form">
+                <div>
+                    <input type="email" id="loginEmail" placeholder="Email Address" required class="custom-input" />
+                </div>
+                <div>
+                    <input type="password" id="loginPassword" placeholder="Password" required class="custom-input" />
+                </div>
+                <button type="submit" class="custom-btn custom-btn-primary">
+                    <span>Sign In</span>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M5 12h14M12 5l7 7-7 7"/>
+                    </svg>
+                </button>
+            </form>
+            
+            <div class="custom-link-group">
+                <span>Don't have an account?</span><br>
+                <a href="register.html" class="custom-link">Create one now</a>
+            </div>
+            
+            <div id="loginMsg" class="custom-msg"></div>
+        </div>
+    </div>
+    <script src="/login.js"></script>
+</body>
+</html>

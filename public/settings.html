@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Settings - Chat App</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="custom-bg">
+        <div class="custom-card" style="max-width: 700px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+                <h2 class="custom-title" style="margin: 0;">⚙️ Settings</h2>
+                <button onclick="window.location.href='home.html'" class="custom-btn custom-btn-icon" style="background: var(--primary-gradient); color: white;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+                    </svg>
+                </button>
+            </div>
+            
+            <div id="restrictSection" class="custom-section">
+                <h3 class="custom-section-title">🚫 Restrict Users</h3>
+                <p style="color: var(--text-secondary); margin-bottom: 16px; font-size: 0.95rem;">Block users from sending you messages</p>
+                
+                <form id="restrictForm" class="custom-form">
+                    <input type="text" id="restrictHandle" name="restrictHandle" placeholder="Username to restrict" required class="custom-input" />
+                    <select id="restrictType" name="restrictType" required class="custom-input">
+                        <option value="permanent">Permanently</option>
+                        <option value="day">For a day</option>
+                        <option value="week">For a week</option>
+                        <option value="month">For a month</option>
+                        <option value="until_unrestricted">Until unrestricted</option>
+                    </select>
+                    <button type="submit" class="custom-btn custom-btn-primary">
+                        <span>Restrict User</span>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"/>
+                            <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
+                        </svg>
+                    </button>
+                </form>
+                
+                <div style="margin-top: 24px;">
+                    <h4 style="font-size: 1rem; font-weight: 700; color: var(--text-primary); margin-bottom: 12px;">Restricted Users</h4>
+                    <div id="restrictedUsers" class="custom-list"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="/settings.js"></script>
+</body>
+</html>

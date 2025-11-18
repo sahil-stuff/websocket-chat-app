@@ -1,0 +1,953 @@
+// --- Global State (declared first) ---
+let replyTo = null;
+let activeChatId = localStorage.getItem('activeChatId');
+let chatHandle = localStorage.getItem('chatHandle');
+let chatRecipientHandle = localStorage.getItem('chatRecipientHandle');
+let chatRecipient = chatRecipientHandle || '';
+let chatRecipientAvatar = '';
+
+// --- Chat App Main Logic ---
+
+// Dynamic URL configuration - automatically set by start-app.js
+// If config.js exists, it will be loaded via HTML script tag
+// Otherwise, falls back to local development URL
+const socketServer = (typeof TUNNEL_URL !== 'undefined' && TUNNEL_URL) 
+    ? TUNNEL_URL 
+    : `${window.location.protocol}//${window.location.hostname}:4000`;
+
+// Wait for socket.io to load
+let socket;
+if (!window.chatSocket) {
+    if (typeof io !== 'undefined') {
+        socket = io(socketServer, { 
+            transports: ["websocket"],
+            reconnection: true,
+            reconnectionAttempts: 5,
+            reconnectionDelay: 1000
+        });
+        window.chatSocket = socket;
+    } else {
+        console.error('Socket.io failed to load');
+    }
+} else {
+    socket = window.chatSocket;
+}
+
+// DOM elements - will be initialized after DOM loads
+let message, btn, output, feedback, form, replyPreview;
+
+    // Function to load recipient profile and update header
+    async function loadRecipientProfile() {
+        if (!chatRecipientHandle) return;
+        
+        try {
+            const res = await fetch(`/api/profile/${chatRecipientHandle}`);
+            const data = await res.json();
+            
+            if (data.success && data.user) {
+                const user = data.user;
+                const photoPath = user.photo ? (user.photo.startsWith('avatars/') ? user.photo : 'uploads/' + user.photo) : 'avatars/default.png';
+                
+                // Update header with avatar and info
+                const headerInfo = document.querySelector('.custom-chat-header-info');
+                if (headerInfo) {
+                    headerInfo.innerHTML = `
+                        <div style="display: flex; align-items: center; gap: 12px;">
+                            <img src="${photoPath}" alt="avatar" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 2px solid white;">
+                            <div>
+                                <div class="custom-chat-header-name">@${user.handle}</div>
+                                <div class="custom-chat-header-status" id="chatRecipientStatus"></div>
+                            </div>
+                        </div>
+                    `;
+                }
+                
+                chatRecipient = user.handle;
+            }
+        } catch (err) {
+            console.error('Failed to load recipient profile:', err);
+        }
+    }
+
+// Prevent multiple initializations
+if (!window.chatInitialized) {
+    window.chatInitialized = true;
+    
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize DOM elements
+        message = document.getElementById('message');
+        btn = document.getElementById('send');
+        output = document.getElementById('output');
+        feedback = document.getElementById('feedback');
+        form = document.getElementById('chatForm');
+        
+        // Create reply preview element
+        replyPreview = document.createElement('div');
+        replyPreview.id = 'replyPreview';
+        replyPreview.style.display = 'none';
+        replyPreview.style.background = '#eaf6fb';
+        replyPreview.style.padding = '6px 12px';
+        replyPreview.style.margin = '0 8px 6px 8px';
+        replyPreview.style.borderLeft = '3px solid #2193b0';
+        replyPreview.style.borderRadius = '6px';
+        replyPreview.style.fontSize = '0.97rem';
+        replyPreview.style.color = '#1976d2';
+        if (form && form.parentNode) form.parentNode.insertBefore(replyPreview, form);
+        
+        // Require login
+        if (!chatHandle) {
+            window.location.href = 'login.html';
+            return;
+        }
+        // Set chatRecipient from chatRecipientHandle
+        if (chatRecipientHandle) {
+            chatRecipient = chatRecipientHandle;
+            loadRecipientProfile();
+        }
+        
+        // Join the chat room for real-time updates
+        if (activeChatId && socket) {
+            socket.emit('joinChat', activeChatId);
+        }
+        
+        window.loadMessages();
+        
+        // Initialize all event listeners here
+        initializeEventListeners();
+    });
+}
+
+    // --- Message Loading ---
+    // --- Enhanced Message Rendering ---
+    window.loadMessages = async function() {
+        const activeChatId = localStorage.getItem('activeChatId');
+        const chatHandle = localStorage.getItem('chatHandle');
+        if (!activeChatId || !chatHandle) {
+            output.innerHTML = `<div class='text-red-600 py-8 text-center text-lg'>No chat selected or user not logged in.</div>`;
+            return;
+        }
+        try {
+            const res = await fetch(`/api/messages/${activeChatId}`);
+            const data = await res.json();
+            if (!data.success || !Array.isArray(data.messages)) {
+                output.innerHTML = `<div style='color:#e53935;padding:24px;text-align:center;'>Failed to load messages. Check your connection.</div>`;
+                return;
+            }
+            // Remove any loading indicator
+            output.innerHTML = '';
+            let hidden = JSON.parse(localStorage.getItem('hiddenMessages') || '{}');
+            let userName = localStorage.getItem('userName');
+            let userHandle = localStorage.getItem('chatHandle');
+            if (!userName && userHandle) {
+                try {
+                    const res = await fetch('/api/profile/' + userHandle);
+                    const data = await res.json();
+                    if (data.success && data.user && data.user.name) {
+                        userName = data.user.name;
+                        localStorage.setItem('userName', userName);
+                    }
+                } catch {}
+            }
+            let renderedCount = 0;
+            let renderedHtml = '';
+            for (const msg of data.messages) {
+                if (hidden[activeChatId] && hidden[activeChatId].includes(msg._id)) continue;
+                
+                const isSender = msg.sender === chatHandle;
+                const msgDate = new Date(msg.timestamp || msg.createdAt);
+                const isValidDate = !isNaN(msgDate.getTime());
+                const timestamp = isValidDate ? msgDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+                
+                // Delivery status ticks (only for sent messages)
+                let deliveryTick = '';
+                if (isSender) {
+                    if (msg.deliveryStatus === 'delivered') {
+                        deliveryTick = '<span style="color: #4fc3f7; font-size: 0.85rem; margin-left: 4px;">✓✓</span>';
+                    } else {
+                        deliveryTick = '<span style="color: rgba(255,255,255,0.6); font-size: 0.85rem; margin-left: 4px;">✓</span>';
+                    }
+                }
+                
+                // Reactions display
+                let reactionsHtml = '';
+                if (msg.reactions && msg.reactions.length > 0) {
+                    const reactionCounts = {};
+                    msg.reactions.forEach(r => {
+                        reactionCounts[r.emoji] = (reactionCounts[r.emoji] || 0) + 1;
+                    });
+                    reactionsHtml = '<div style="display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap;">';
+                    for (const [emoji, count] of Object.entries(reactionCounts)) {
+                        reactionsHtml += `<span style="background: rgba(0,0,0,0.1); padding: 2px 6px; border-radius: 12px; font-size: 0.85rem;">${emoji} ${count > 1 ? count : ''}</span>`;
+                    }
+                    reactionsHtml += '</div>';
+                }
+                
+                // Create message with modern bubble design
+                renderedHtml += `
+                    <div class="custom-message ${isSender ? 'custom-message-sent' : 'custom-message-received'}">
+                        ${!isSender ? `<div class="custom-message-sender">@${msg.sender}</div>` : ''}
+                        <div class="custom-message-bubble" id="msg-${msg._id}" onmouseenter="showQuickReactions('${msg._id}')" onmouseleave="hideQuickReactions('${msg._id}')">
+                            ${msg.replyTo && msg.replyTo.sender && msg.replyTo.text ? `
+                                <div class="custom-reply-preview" style="margin-bottom: 8px;">
+                                    <strong>Reply to @${msg.replyTo.sender}:</strong>
+                                    <div style="opacity: 0.8;">${msg.replyTo.text}</div>
+                                </div>
+                            ` : ''}
+                            ${msg.isForwarded ? `
+                                <div style="background: ${isSender ? 'rgba(0,0,0,0.1)' : 'rgba(102,126,234,0.1)'}; padding: 8px 10px; border-radius: 8px; margin-bottom: 8px; border-left: 3px solid ${isSender ? 'rgba(255,255,255,0.5)' : '#667eea'};">
+                                    <div style="font-size: 0.75rem; color: ${isSender ? 'rgba(255,255,255,0.9)' : '#667eea'}; font-weight: 600; margin-bottom: 4px; display: flex; align-items: center; gap: 4px;">
+                                        <span style="font-size: 1rem;">📩</span>
+                                        <span>Forwarded message</span>
+                                    </div>
+                                    ${msg.originalSender ? `<div style="font-size: 0.8rem; color: ${isSender ? 'rgba(255,255,255,0.8)' : '#5568d3'}; font-style: italic; opacity: 0.85;">From: @${msg.originalSender}</div>` : ''}
+                                </div>
+                            ` : ''}
+                            <div class="custom-message-text">${
+                                // Clean up old forwarded message format
+                                msg.isForwarded && msg.text.includes('📩 Forwarded from @') 
+                                    ? msg.text.replace(/^📩 Forwarded from @[\w_]+\s*\n*\s*/i, '').trim()
+                                    : msg.text
+                            }</div>
+                            ${reactionsHtml}
+                            <div class="custom-message-time">
+                                ${timestamp}${deliveryTick}
+                            </div>
+                            <span class="custom-message-menu" onclick="event.stopPropagation(); hideQuickReactions('${msg._id}'); window.showMessageMenu('${msg._id}', ${isSender})">⋮</span>
+                            <div class="quick-reactions" id="quick-reactions-${msg._id}" style="display:none;position:absolute;bottom:-35px;left:50%;transform:translateX(-50%);background:white;padding:6px 10px;border-radius:20px;box-shadow:0 4px 12px rgba(0,0,0,0.15);z-index:50;">
+                                <span onclick="event.stopPropagation(); sendReaction('${msg._id}','❤️')" style="cursor:pointer;font-size:1.3rem;margin:0 4px;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.3)'" onmouseout="this.style.transform='scale(1)'">❤️</span>
+                                <span onclick="event.stopPropagation(); sendReaction('${msg._id}','😂')" style="cursor:pointer;font-size:1.3rem;margin:0 4px;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.3)'" onmouseout="this.style.transform='scale(1)'">😂</span>
+                                <span onclick="event.stopPropagation(); sendReaction('${msg._id}','👍')" style="cursor:pointer;font-size:1.3rem;margin:0 4px;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.3)'" onmouseout="this.style.transform='scale(1)'">👍</span>
+                                <span onclick="event.stopPropagation(); sendReaction('${msg._id}','🙏')" style="cursor:pointer;font-size:1.3rem;margin:0 4px;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.3)'" onmouseout="this.style.transform='scale(1)'">🙏</span>
+                                <span onclick="event.stopPropagation(); sendReaction('${msg._id}','🔥')" style="cursor:pointer;font-size:1.3rem;margin:0 4px;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.3)'" onmouseout="this.style.transform='scale(1)'">🔥</span>
+                                <span onclick="event.stopPropagation(); window.reactToMessage('${msg._id}')" style="cursor:pointer;font-size:1.1rem;margin:0 4px;color:#666;">➕</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                renderedCount++;
+            }
+            output.innerHTML = renderedHtml;
+            
+            // Mark-delivered functionality removed to prevent excessive API calls
+            
+            // Scroll to bottom of chat
+            setTimeout(() => {
+                const chatWindow = document.getElementById('window');
+                if (chatWindow) {
+                    chatWindow.scrollTop = chatWindow.scrollHeight;
+                }
+            }, 100);
+        } catch (err) {
+            output.innerHTML = `<div style='color:#e53935;padding:24px;text-align:center;'>Failed to load messages. Check your connection.</div>`;
+            console.error('loadMessages error:', err);
+        }
+    };
+
+// Initialize all event listeners
+function initializeEventListeners() {
+    // --- Message Sending ---
+    if (btn && form && !form.dataset.listenerAttached) {
+        form.dataset.listenerAttached = 'true';
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const text = message.value.trim();
+            if (!text) return;
+            const replyContext = window.replyTo || null;
+            try {
+                await fetch(`/api/messages/${activeChatId}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sender: chatHandle, text, replyTo: replyContext })
+                });
+                await window.loadMessages();
+                message.value = '';
+                window.replyTo = null;
+                replyPreview.style.display = 'none';
+                socket.emit('typing', { chatId: activeChatId, handle: chatHandle, typing: false });
+            } catch (err) {
+                console.error('Send message error:', err);
+                showToast('Failed to send message. Check your connection.');
+            }
+        });
+    }
+
+    // --- Reply Logic ---
+    window.replyToMessage = function(msgId, sender, text) {
+        window.replyTo = { msgId, sender, text };
+    replyPreview.style.display = 'block';
+    replyPreview.innerHTML = `<div class='flex items-center justify-between bg-blue-100 px-4 py-2 border-l-4 border-blue-400 rounded mb-2 text-blue-700 text-sm w-full'><span><b>Replying to ${sender}:</b> <span class='text-gray-600'>${text}</span></span> <span class='cursor-pointer text-red-600 font-bold ml-4' onclick='cancelReply()'>&times;</span></div>`;
+        if (form) form.querySelector('input,textarea').focus();
+    };
+    window.cancelReply = function() {
+        window.replyTo = null;
+        replyPreview.style.display = 'none';
+    };
+
+    // --- Quick Reactions on Hover ---
+    window.showQuickReactions = function(msgId) {
+        const quickReactions = document.getElementById('quick-reactions-' + msgId);
+        if (quickReactions) {
+            quickReactions.style.display = 'flex';
+        }
+    };
+    
+    window.hideQuickReactions = function(msgId) {
+        setTimeout(() => {
+            const quickReactions = document.getElementById('quick-reactions-' + msgId);
+            if (quickReactions && !quickReactions.matches(':hover')) {
+                quickReactions.style.display = 'none';
+            }
+        }, 200);
+    };
+
+    // --- Reaction Logic ---
+    window.reactToMessage = function(messageId) {
+        let picker = document.getElementById('emoji-picker');
+        if (picker) picker.remove();
+        picker = document.createElement('div');
+        picker.id = 'emoji-picker';
+        picker.style.position = 'fixed';
+        picker.style.left = '50%';
+        picker.style.top = '50%';
+        picker.style.transform = 'translate(-50%,-50%)';
+        picker.style.background = 'white';
+        picker.style.borderRadius = '18px';
+        picker.style.boxShadow = '0 8px 32px rgba(0,0,0,0.2)';
+        picker.style.padding = '24px 32px';
+        picker.style.zIndex = '99999';
+        
+        const emojis = ['😀', '😂', '😍', '❤️', '👍', '👏', '🙏', '😢', '😮', '😡', '🔥', '🎉', '✨', '💯', '👀', '🤔'];
+        
+        picker.innerHTML =
+            '<h4 style="margin:0 0 16px 0;background:linear-gradient(135deg, #667eea 0%, #764ba2 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-size:1.2rem;text-align:center;">React to Message</h4>' +
+            '<div style="font-size:2rem;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;justify-items:center;">' +
+                emojis.map(emoji => 
+                    `<span style="cursor:pointer;padding:8px;border-radius:8px;transition:all 0.2s;" 
+                        onmouseover="this.style.background='linear-gradient(135deg, #667eea 0%, #764ba2 100%)';this.style.transform='scale(1.2)'" 
+                        onmouseout="this.style.background='transparent';this.style.transform='scale(1)'" 
+                        onclick="sendReaction('${messageId}','${emoji}');document.getElementById('emoji-picker').remove()">${emoji}</span>`
+                ).join('') +
+            '</div>' +
+            '<div style="margin-top:20px;text-align:center;">' +
+                '<button onclick="document.getElementById(\'emoji-picker\').remove()" style="padding:8px 24px;border:none;background:linear-gradient(135deg, #667eea 0%, #764ba2 100%);color:#fff;border-radius:8px;cursor:pointer;font-weight:600;font-size:0.95rem;">Close</button>' +
+            '</div>';
+        document.body.appendChild(picker);
+        
+        // Close on outside click
+        setTimeout(() => {
+            document.addEventListener('click', function closePicker(e) {
+                if (!picker.contains(e.target)) {
+                    picker.remove();
+                    document.removeEventListener('click', closePicker);
+                }
+            });
+        }, 100);
+    };
+    window.sendReaction = async function(messageId, emoji) {
+        try {
+            // Hide quick reactions
+            const quickReactions = document.getElementById('quick-reactions-' + messageId);
+            if (quickReactions) quickReactions.style.display = 'none';
+            
+            const res = await fetch(`/api/messages/${messageId}/react`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ emoji, by: chatHandle })
+            });
+            const data = await res.json();
+            if (data.success) {
+                window.loadMessages();
+                socket.emit('messageReacted', { chatId: activeChatId });
+            } else {
+                showToast('Failed to send reaction.');
+            }
+        } catch (err) {
+            showToast('Failed to send reaction.');
+            console.error('sendReaction error:', err);
+        }
+    };
+
+    // --- Forward Logic (Enhanced) ---
+    window.forwardMessageEnhanced = async function(msgId) {
+        let msgRes = await fetch(`/api/messages/single/${msgId}`);
+        let msgData = await msgRes.json();
+        if (!msgData.success || !msgData.message) {
+            showToast('Failed to fetch message to forward.');
+            return;
+        }
+        const originalMsg = msgData.message;
+        const messageText = originalMsg.text;
+        const originalSender = originalMsg.sender;
+        
+        let chatsRes = await fetch(`/api/chats/${chatHandle}`);
+        let chatsData = await chatsRes.json();
+        let groupsRes = await fetch(`/api/groups/${chatHandle}`);
+        let groupsData = await groupsRes.json();
+        let modal = document.getElementById('forward-modal');
+        if (modal) modal.remove();
+        modal = document.createElement('div');
+        modal.id = 'forward-modal';
+        modal.style.position = 'fixed';
+        modal.style.left = '0';
+        modal.style.top = '0';
+        modal.style.width = '100vw';
+        modal.style.height = '100vh';
+        modal.style.background = 'rgba(0,0,0,0.5)';
+        modal.style.zIndex = '99999';
+        modal.style.display = 'flex';
+        modal.style.alignItems = 'center';
+        modal.style.justifyContent = 'center';
+        modal.innerHTML = `
+            <div style="background:#fff;padding:28px 36px;border-radius:18px;box-shadow:0 8px 32px rgba(0,0,0,0.2);max-width:420px;width:90%;position:relative;">
+                <h4 style='margin:0 0 18px 0;background:linear-gradient(135deg, #667eea 0%, #764ba2 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-size:1.3rem;'>Forward Message</h4>
+                <div style='margin-bottom:16px;padding:12px;background:#f5f5f5;border-radius:8px;color:#555;font-size:0.95rem;max-height:100px;overflow-y:auto;'>"${messageText}"</div>
+                <div style='font-size:0.85rem;color:#999;margin-bottom:12px;'>From: @${originalSender}</div>
+                <div style='font-weight:600;margin-bottom:12px;color:#333;font-size:1rem;'>Select recipient:</div>
+                <div style='max-height:280px;overflow-y:auto;margin-bottom:20px;'>
+                    <ul style='list-style:none;padding:0;margin:0;'>
+                        ${(chatsData.success && chatsData.chats.length) ? chatsData.chats.map(c => {
+                            const other = (c.participants||[]).find(h => h !== chatHandle);
+                            return `<li style='margin-bottom:8px;'><button class='forward-target-btn' data-type='chat' data-id='${c._id}' data-recipient='${other}' style='width:100%;text-align:left;padding:12px 16px;border-radius:10px;border:2px solid transparent;background:linear-gradient(white, white) padding-box, linear-gradient(135deg, #667eea 0%, #764ba2 100%) border-box;color:#333;font-weight:600;cursor:pointer;transition:all 0.3s;display:flex;align-items:center;gap:10px;'><span style="font-size:1.2rem;">💬</span><span>@${other}</span></button></li>`;
+                        }).join('') : '<li style="padding:12px;text-align:center;color:#999;">No chats available</li>'}
+                        ${(groupsData.success && groupsData.groups.length) ? groupsData.groups.map(g => {
+                            return `<li style='margin-bottom:8px;'><button class='forward-target-btn' data-type='group' data-id='${g._id}' style='width:100%;text-align:left;padding:12px 16px;border-radius:10px;border:2px solid transparent;background:linear-gradient(white, white) padding-box, linear-gradient(135deg, #667eea 0%, #764ba2 100%) border-box;color:#333;font-weight:600;cursor:pointer;transition:all 0.3s;display:flex;align-items:center;gap:10px;'><span style="font-size:1.2rem;">👥</span><span>${g.name}</span></button></li>`;
+                        }).join('') : ''}
+                    </ul>
+                </div>
+                <div style='display:flex;gap:12px;justify-content:flex-end;'>
+                    <button id='cancel-forward-btn' style='padding:10px 24px;background:#f5f5f5;color:#333;border:none;border-radius:8px;font-weight:600;cursor:pointer;font-size:0.95rem;'>Cancel</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+        document.getElementById('cancel-forward-btn').onclick = () => modal.remove();
+        modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+        
+        modal.querySelectorAll('.forward-target-btn').forEach(btn => {
+            btn.onmouseover = function() {
+                this.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+                this.style.color = 'white';
+                this.style.transform = 'scale(1.02)';
+            };
+            btn.onmouseout = function() {
+                this.style.background = 'linear-gradient(white, white) padding-box, linear-gradient(135deg, #667eea 0%, #764ba2 100%) border-box';
+                this.style.color = '#333';
+                this.style.transform = 'scale(1)';
+            };
+            btn.onclick = async function() {
+                const type = this.getAttribute('data-type');
+                const id = this.getAttribute('data-id');
+                const recipient = this.getAttribute('data-recipient');
+                // Just send the original message text, the UI will show the forwarded badge
+                
+                let res;
+                if (type === 'chat') {
+                    res = await fetch(`/api/messages/${id}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ 
+                            sender: chatHandle, 
+                            text: messageText,
+                            isForwarded: true,
+                            originalSender: originalSender
+                        })
+                    });
+                    
+                    // Notify original sender
+                    if (originalSender !== chatHandle) {
+                        socket.emit('forwardNotification', {
+                            from: chatHandle,
+                            to: originalSender,
+                            forwardedTo: recipient || 'a group'
+                        });
+                    }
+                } else if (type === 'group') {
+                    res = await fetch(`/api/groups/${id}/message`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ 
+                            sender: chatHandle, 
+                            text: messageText,
+                            isForwarded: true,
+                            originalSender: originalSender
+                        })
+                    });
+                }
+                if (res && res.ok) {
+                    showToast('Message forwarded successfully!');
+                    modal.remove();
+                } else {
+                    showToast('Failed to forward message.');
+                }
+            };
+        });
+    };
+    
+    // Keep old function for backward compatibility
+    window.forwardMessage = window.forwardMessageEnhanced;
+
+    // --- Online Status ---
+    function updateRecipientStatus() {
+        if (!chatRecipient) return;
+        fetch('/api/online-users')
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    const isOnline = data.users.includes(chatRecipient);
+                    const statusEl = document.getElementById('chatRecipientStatus');
+                    if (statusEl) {
+                        statusEl.textContent = isOnline ? 'Online' : 'Offline';
+                        statusEl.style.color = isOnline ? '#43ea7c' : 'rgba(255,255,255,0.7)';
+                        statusEl.style.fontSize = '0.85rem';
+                        statusEl.style.fontWeight = '500';
+                    }
+                }
+            });
+    }
+    
+    // Update status immediately and periodically
+    setInterval(updateRecipientStatus, 5000);
+    updateRecipientStatus();
+    
+    socket.on('updateOnline', () => {
+        updateRecipientStatus();
+    });
+
+    // --- Socket Events ---
+    // Remove existing listeners to prevent duplicates
+    socket.off('messageDeleted');
+    socket.off('messageReacted');
+    socket.off('chat');
+    socket.off('messagesDelivered');
+    socket.off('typing');
+    socket.off('updateOnline');
+    
+    socket.on('messageDeleted', (data) => {
+        if (data.chatId === activeChatId) {
+            window.loadMessages();
+        }
+    });
+    socket.on('messageReacted', (data) => {
+        if (data.chatId === activeChatId) {
+            window.loadMessages();
+        }
+    });
+    socket.on('chat', (data) => {
+        if (data.chatId === activeChatId) {
+            window.loadMessages();
+            playNotificationSound();
+        }
+    });
+    socket.on('messagesDelivered', (data) => {
+        if (data.chatId === activeChatId) {
+            window.loadMessages();
+        }
+    });
+    let typingTimeout;
+    socket.on('typing', (handle) => {
+        if (handle === chatRecipient && handle !== chatHandle) {
+            feedback.innerHTML = `<p><em>@${handle} is typing...</em></p>`;
+            
+            // Clear existing timeout
+            if (typingTimeout) clearTimeout(typingTimeout);
+            
+            // Auto-clear after 3 seconds
+            typingTimeout = setTimeout(() => {
+                feedback.innerHTML = '';
+            }, 3000);
+        }
+    });
+
+    // --- Typing Feedback ---
+    if (message && !message.dataset.typingListenerAttached) {
+        message.dataset.typingListenerAttached = 'true';
+        let typingActive = false;
+        let typingTimer;
+        message.addEventListener('focus', () => { typingActive = true; });
+        message.addEventListener('blur', () => {
+            typingActive = false;
+            feedback.innerHTML = '';
+        });
+        message.addEventListener('input', () => {
+            // Throttle typing events - only emit every 500ms
+            if (typingTimer) clearTimeout(typingTimer);
+            
+            socket.emit('typing', { chatId: activeChatId, handle: chatHandle });
+            
+            typingTimer = setTimeout(() => {
+                // Stop typing indicator after 1 second of no input
+                socket.emit('stopTyping', { chatId: activeChatId, handle: chatHandle });
+            }, 1000);
+        });
+    }
+}
+
+    // --- Notification Sound ---
+    function playNotificationSound() {
+        let audio = document.getElementById('notif-audio');
+        if (!audio) {
+            audio = document.createElement('audio');
+            audio.id = 'notif-audio';
+            audio.src = 'https://actions.google.com/sounds/v1/alarms/beep_short.ogg';
+            audio.preload = 'auto';
+            document.body.appendChild(audio);
+        }
+        audio.currentTime = 0;
+        audio.play();
+    }
+
+    // --- Toast Notification ---
+    function showToast(msg) {
+        let toast = document.getElementById('custom-toast');
+        if (toast) toast.remove();
+        toast = document.createElement('div');
+        toast.id = 'custom-toast';
+        toast.style.position = 'fixed';
+        toast.style.left = '50%';
+        toast.style.bottom = '32px';
+        toast.style.transform = 'translateX(-50%)';
+        toast.style.background = 'linear-gradient(90deg,#2193b0 0%,#6dd5ed 100%)';
+        toast.style.color = '#fff';
+        toast.style.padding = '14px 32px';
+        toast.style.borderRadius = '16px';
+        toast.style.fontWeight = '700';
+        toast.style.fontSize = '1.08rem';
+        toast.style.boxShadow = '0 4px 24px rgba(33,147,176,0.18)';
+        toast.style.zIndex = '9999';
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.3s';
+        toast.innerText = msg;
+        document.body.appendChild(toast);
+        setTimeout(() => { toast.style.opacity = '1'; }, 50);
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            setTimeout(() => { if (toast) toast.remove(); }, 400);
+        }, 2600);
+    }
+    // --- End Chat App Main Logic ---
+
+// Show chat options menu (header menu) - Now opens user-chat-details page for private chats
+window.showChatOptions = function() {
+    // Navigate to user-chat-details page for private chats
+    window.location.href = `user-chat-details.html?recipient=${chatRecipientHandle}`;
+};
+
+function confirmClearConversation() {
+    const modal = createConfirmModal(
+        'Clear Conversation',
+        'Clear all messages from this chat? This will remove all messages for you only.',
+        () => window.clearConversation()
+    );
+    document.body.appendChild(modal);
+}
+
+function confirmDeleteChat() {
+    const modal = createConfirmModal(
+        'Delete Chat',
+        'Delete this entire chat? This action cannot be undone and will remove the chat from your list.',
+        () => window.deleteChat(),
+        true
+    );
+    document.body.appendChild(modal);
+}
+
+// Show message context menu
+window.showMessageMenu = function(msgId, isSender) {
+    // Close any existing menu
+    const existingMenu = document.getElementById('message-context-menu');
+    if (existingMenu) existingMenu.remove();
+    
+    // Create menu
+    const menu = document.createElement('div');
+    menu.id = 'message-context-menu';
+    menu.style.position = 'fixed';
+    menu.style.background = 'white';
+    menu.style.borderRadius = '12px';
+    menu.style.boxShadow = '0 4px 24px rgba(0,0,0,0.15)';
+    menu.style.padding = '8px 0';
+    menu.style.zIndex = '10000';
+    menu.style.minWidth = '220px';
+    menu.style.maxWidth = '260px';
+    
+    const menuItems = [
+        { label: 'Reply', icon: '↩️', action: () => replyToMessageById(msgId) },
+        { label: 'React', icon: '😀', action: () => { window.reactToMessage(msgId); menu.remove(); } },
+        { label: 'Forward', icon: '➡️', action: () => { window.forwardMessageEnhanced(msgId); menu.remove(); } },
+        { label: 'Copy', icon: '📋', action: () => { copyMessageText(msgId); menu.remove(); } },
+        { label: 'divider' },
+        { label: 'Delete for me', icon: '🗑️', action: () => { confirmDeleteForMe(msgId); menu.remove(); } },
+    ];
+    
+    if (isSender) {
+        menuItems.push({ label: 'Delete for everyone', icon: '❌', action: () => { confirmDeleteForAll(msgId); menu.remove(); }, danger: true });
+    }
+    
+    menuItems.push({ label: 'divider' });
+    menuItems.push({ label: 'Clear conversation', icon: '🧹', action: () => { confirmClearConversation(); menu.remove(); } });
+    menuItems.push({ label: 'Delete chat', icon: '🗑️', action: () => { confirmDeleteChat(); menu.remove(); }, danger: true });
+    
+    menuItems.forEach(item => {
+        if (item.label === 'divider') {
+            const divider = document.createElement('div');
+            divider.style.height = '1px';
+            divider.style.background = '#e0e0e0';
+            divider.style.margin = '4px 0';
+            menu.appendChild(divider);
+            return;
+        }
+        
+        const menuItem = document.createElement('div');
+        menuItem.style.padding = '12px 20px';
+        menuItem.style.cursor = 'pointer';
+        menuItem.style.display = 'flex';
+        menuItem.style.alignItems = 'center';
+        menuItem.style.gap = '12px';
+        menuItem.style.transition = 'background 0.2s';
+        menuItem.style.fontSize = '0.95rem';
+        if (item.danger) {
+            menuItem.style.color = '#e53935';
+        }
+        menuItem.innerHTML = `<span>${item.icon}</span><span>${item.label}</span>`;
+        menuItem.onmouseover = () => menuItem.style.background = item.danger ? '#ffebee' : '#f5f5f5';
+        menuItem.onmouseout = () => menuItem.style.background = 'transparent';
+        menuItem.onclick = () => {
+            item.action();
+            menu.remove();
+        };
+        menu.appendChild(menuItem);
+    });
+    
+    // Append to body for fixed positioning
+    document.body.appendChild(menu);
+    
+    // Position menu intelligently relative to viewport
+    const msgElement = document.getElementById('msg-' + msgId);
+    if (msgElement) {
+        const msgRect = msgElement.getBoundingClientRect();
+        
+        // Calculate position relative to viewport
+        setTimeout(() => {
+            const menuHeight = menu.offsetHeight;
+            const menuWidth = menu.offsetWidth;
+            
+            let top = msgRect.top;
+            let left = msgRect.right + 10;
+            
+            // Check if menu goes beyond bottom of viewport
+            if (top + menuHeight > window.innerHeight) {
+                top = window.innerHeight - menuHeight - 10;
+            }
+            
+            // Check if menu goes beyond right edge of viewport
+            if (left + menuWidth > window.innerWidth) {
+                left = msgRect.left - menuWidth - 10;
+            }
+            
+            // Ensure menu stays within bounds
+            top = Math.max(10, top);
+            left = Math.max(10, left);
+            
+            menu.style.top = top + 'px';
+            menu.style.left = left + 'px';
+        }, 10);
+    }
+    
+    // Close menu when clicking outside
+    setTimeout(() => {
+        document.addEventListener('click', function closeMenu(e) {
+            if (!menu.contains(e.target)) {
+                menu.remove();
+                document.removeEventListener('click', closeMenu);
+            }
+        });
+    }, 100);
+};
+
+// Helper functions for menu actions
+async function replyToMessageById(msgId) {
+    try {
+        const res = await fetch(`/api/messages/single/${msgId}`);
+        const data = await res.json();
+        if (data.success && data.message) {
+            window.replyToMessage(msgId, data.message.sender, data.message.text);
+        }
+    } catch (err) {
+        console.error('Failed to fetch message for reply:', err);
+    }
+}
+
+async function copyMessageText(msgId) {
+    try {
+        const res = await fetch(`/api/messages/single/${msgId}`);
+        const data = await res.json();
+        if (data.success && data.message) {
+            navigator.clipboard.writeText(data.message.text);
+            showToast('Message copied to clipboard');
+        }
+    } catch (err) {
+        console.error('Failed to copy message:', err);
+        showToast('Failed to copy message');
+    }
+}
+
+function confirmDeleteForMe(msgId) {
+    const modal = createConfirmModal(
+        'Delete Message',
+        'Delete this message for you? This cannot be undone.',
+        () => window.deleteMessageForMe(msgId)
+    );
+    document.body.appendChild(modal);
+}
+
+function confirmDeleteForAll(msgId) {
+    const modal = createConfirmModal(
+        'Delete for Everyone',
+        'Delete this message for everyone in the chat? This cannot be undone.',
+        () => window.deleteMessage(msgId),
+        true
+    );
+    document.body.appendChild(modal);
+}
+
+// Create a modern confirmation modal
+function createConfirmModal(title, message, onConfirm, isDanger = false) {
+    const overlay = document.createElement('div');
+    overlay.style.position = 'fixed';
+    overlay.style.top = '0';
+    overlay.style.left = '0';
+    overlay.style.width = '100vw';
+    overlay.style.height = '100vh';
+    overlay.style.background = 'rgba(0, 0, 0, 0.5)';
+    overlay.style.zIndex = '99999';
+    overlay.style.display = 'flex';
+    overlay.style.alignItems = 'center';
+    overlay.style.justifyContent = 'center';
+    
+    const modal = document.createElement('div');
+    modal.style.background = 'white';
+    modal.style.borderRadius = '16px';
+    modal.style.padding = '24px';
+    modal.style.maxWidth = '400px';
+    modal.style.width = '90%';
+    modal.style.boxShadow = '0 8px 32px rgba(0,0,0,0.2)';
+    
+    modal.innerHTML = `
+        <h3 style="margin: 0 0 12px 0; color: ${isDanger ? '#e53935' : '#333'}; font-size: 1.25rem;">${title}</h3>
+        <p style="margin: 0 0 24px 0; color: #666; line-height: 1.5;">${message}</p>
+        <div style="display: flex; gap: 12px; justify-content: flex-end;">
+            <button id="cancel-btn" style="padding: 10px 24px; border: none; background: #f5f5f5; color: #333; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.95rem;">Cancel</button>
+            <button id="confirm-btn" style="padding: 10px 24px; border: none; background: ${isDanger ? '#e53935' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'}; color: white; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.95rem;">${isDanger ? 'Delete' : 'Confirm'}</button>
+        </div>
+    `;
+    
+    overlay.appendChild(modal);
+    
+    overlay.querySelector('#cancel-btn').onclick = () => overlay.remove();
+    overlay.querySelector('#confirm-btn').onclick = () => {
+        onConfirm();
+        overlay.remove();
+    };
+    
+    // Close on overlay click
+    overlay.onclick = (e) => {
+        if (e.target === overlay) overlay.remove();
+    };
+    
+    return overlay;
+}
+
+window.toggleMenu = function(msgId) {
+    const menu = document.getElementById('menu-' + msgId);
+    if (!menu) return;
+    menu.style.display = (menu.style.display === 'block') ? 'none' : 'block';
+    // Optionally, close other open menus
+    document.querySelectorAll('.dropdown-menu-modern').forEach(m => {
+        if (m !== menu) m.style.display = 'none';
+    });
+    // Dynamic positioning
+    setTimeout(() => {
+        const rect = menu.getBoundingClientRect();
+        const winRect = output.getBoundingClientRect();
+        if (rect.right > winRect.right) {
+            menu.style.left = 'unset';
+            menu.style.right = '0';
+        }
+        if (rect.bottom > winRect.bottom) {
+            menu.style.top = 'unset';
+            menu.style.bottom = '0';
+        }
+    }, 50);
+};
+window.deleteMessageForMe = async function(msgId) {
+    try {
+        const res = await fetch(`/api/messages/${msgId}/delete-for-me`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ handle: chatHandle })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast('Message deleted for you.');
+            window.loadMessages();
+        } else {
+            showToast('Failed to delete message.');
+        }
+    } catch (err) {
+        showToast('Error deleting message.');
+    }
+};
+window.deleteMessage = async function(msgId) {
+    try {
+        const res = await fetch(`/api/messages/${msgId}/delete-for-all`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ handle: chatHandle })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast('Message deleted for all.');
+            window.loadMessages();
+        } else {
+            showToast('Failed to delete message for all.');
+        }
+    } catch (err) {
+        showToast('Error deleting message for all.');
+    }
+};
+window.clearConversation = async function() {
+    try {
+        const res = await fetch(`/api/chats/${activeChatId}/clear`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ handle: chatHandle })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast('Conversation cleared.');
+            window.loadMessages();
+        } else {
+            showToast('Failed to clear conversation.');
+        }
+    } catch (err) {
+        showToast('Error clearing conversation.');
+    }
+};
+window.deleteChat = async function() {
+    try {
+        const res = await fetch(`/api/chats/${activeChatId}/delete`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ handle: chatHandle })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast('Chat deleted.');
+            window.location.href = '/public/chat-list.html';
+        } else {
+            showToast('Failed to delete chat.');
+        }
+    } catch (err) {
+        showToast('Error deleting chat.');
+    }
+};

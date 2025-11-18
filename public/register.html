@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register - Chat App</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="custom-bg">
+        <div class="custom-card">
+            <div style="text-align: center; margin-bottom: 30px;">
+                <div style="font-size: 3.5rem; margin-bottom: 12px;">🚀</div>
+                <h2 class="custom-title">Join the Community</h2>
+                <p style="color: var(--text-secondary); font-size: 1rem;">Create your account to get started</p>
+            </div>
+            
+            <form id="registerForm" enctype="multipart/form-data" class="custom-form">
+                <div>
+                    <input type="text" id="regName" name="name" placeholder="Full Name" required class="custom-input" />
+                </div>
+                <div>
+                    <input type="email" id="regEmail" name="email" placeholder="Email Address" required class="custom-input" />
+                </div>
+                <div>
+                    <input type="text" id="regHandle" name="handle" placeholder="Username" required class="custom-input" />
+                </div>
+                <div>
+                    <input type="password" id="regPassword" name="password" placeholder="Password" required class="custom-input" />
+                </div>
+                <div>
+                    <input type="date" id="regDOB" name="dob" required class="custom-input" style="color: var(--text-secondary);" />
+                </div>
+                <div>
+                    <select id="regGender" name="gender" required class="custom-input">
+                        <option value="">Select Gender</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 8px; font-weight: 600;">
+                        Upload Profile Photo
+                    </label>
+                    <input type="file" id="regPhoto" name="photo" accept="image/*" class="custom-input" style="padding: 10px;" />
+                </div>
+                <div style="text-align: center; margin: 20px 0;">
+                    <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 12px; font-weight: 600;">
+                        Or choose an avatar:
+                    </div>
+                    <div id="avatarOptions" style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; padding: 10px;"></div>
+                </div>
+                <button type="submit" class="custom-btn custom-btn-primary">
+                    <span>Create Account</span>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M5 12h14M12 5l7 7-7 7"/>
+                    </svg>
+                </button>
+            </form>
+            
+            <div class="custom-link-group">
+                <span>Already have an account?</span><br>
+                <a href="login.html" class="custom-link">Sign in instead</a>
+            </div>
+            
+            <div id="regMsg" class="custom-msg"></div>
+        </div>
+    </div>
+    <script src="/register.js"></script>
+</body>
+</html>

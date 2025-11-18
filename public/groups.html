@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Groups - Chat App</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="custom-bg">
+        <div class="custom-card" style="max-width: 800px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+                <h2 class="custom-title" style="margin: 0;">👨‍👩‍👧‍👦 Groups</h2>
+                <button onclick="window.location.href='home.html'" class="custom-btn custom-btn-icon" style="background: var(--primary-gradient); color: white;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+                    </svg>
+                </button>
+            </div>
+            
+            <div id="createGroupSection" class="custom-section">
+                <h3 class="custom-section-title">✨ Create New Group</h3>
+                <form id="createGroupForm" class="custom-form">
+                    <input type="text" id="groupName" name="groupName" placeholder="Group name" required class="custom-input" />
+                    <input type="text" id="groupDesc" name="groupDesc" placeholder="Description (optional)" class="custom-input" />
+                    <input type="text" id="groupMembers" name="groupMembers" placeholder="Add members (comma-separated usernames)" class="custom-input" />
+                    <button type="submit" class="custom-btn custom-btn-primary">
+                        Create Group
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 5v14M5 12h14"/>
+                        </svg>
+                    </button>
+                </form>
+            </div>
+            
+            <div id="myGroupsSection" class="custom-section">
+                <h3 class="custom-section-title">📱 My Groups</h3>
+                <div id="myGroups"></div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="/groups.js"></script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Online Users - Chat App</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="custom-bg">
+        <div class="custom-card" style="max-width: 600px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+                <h2 class="custom-title" style="margin: 0;">👥 Online Users</h2>
+                <button onclick="window.location.href='home.html'" class="custom-btn custom-btn-icon" style="background: var(--primary-gradient); color: white;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
+                    </svg>
+                </button>
+            </div>
+            
+            <div id="onlineUsersList" class="custom-list"></div>
+            
+            <div class="custom-empty-state" id="emptyState" style="display: none;">
+                <div class="custom-empty-state-icon">😴</div>
+                <div class="custom-empty-state-title">No Users Online</div>
+                <div class="custom-empty-state-text">Check back later to see who's available!</div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/online-users.js"></script>
+</body>
+</html>
