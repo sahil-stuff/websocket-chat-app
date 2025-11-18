@@ -181,7 +181,8 @@ const userSchema = new mongoose.Schema({
   dob: String,
   gender: String,
   photo: String, // store filename
-  blockedUsers: { type: [String], default: [] } // array of blocked user handles
+  blockedUsers: { type: [String], default: [] }, // array of blocked user handles
+  isPasswordHashed: { type: Boolean, default: false } // flag to track hashed passwords
 });
 
 // Performance indexes for faster user lookups
@@ -257,8 +258,18 @@ app.post('/api/delete-account', async (req, res) => {
       return res.json({ success: false, message: 'User not found' });
     }
     
-    // Verify password (plain text for now - passwords are not hashed in this app)
-    if (password !== user.password) {
+    // Verify password - support both hashed and plain text
+    let passwordMatch = false;
+    
+    if (user.isPasswordHashed) {
+      // Password is hashed - use bcrypt
+      passwordMatch = await bcrypt.compare(password, user.password);
+    } else {
+      // Password is plain text (existing user)
+      passwordMatch = (password === user.password);
+    }
+    
+    if (!passwordMatch) {
       return res.json({ success: false, message: 'Incorrect password' });
     }
     
@@ -795,7 +806,21 @@ app.post('/api/register', upload.single('photo'), async (req, res) => {
     if (existing) {
       return res.status(409).json({ success: false, message: 'Email already registered.' });
     }
-    const user = new User({ name, email, handle, password, dob, gender, photo });
+    
+    // Hash the password for new users
+    const saltRounds = 10;
+    const hashedPassword = await bcrypt.hash(password, saltRounds);
+    
+    const user = new User({ 
+      name, 
+      email, 
+      handle, 
+      password: hashedPassword, 
+      dob, 
+      gender, 
+      photo,
+      isPasswordHashed: true // Mark that this password is hashed
+    });
     await user.save();
     return res.json({ success: true, message: 'Registration successful.' });
   } catch (err) {
@@ -803,14 +828,42 @@ app.post('/api/register', upload.single('photo'), async (req, res) => {
   }
 });
 
-// Login route
+// Login route - supports both hashed and plain text passwords
 app.post('/api/login', async (req, res) => {
   const { email, password } = req.body;
   try {
-    const user = await User.findOne({ email, password });
+    // Find user by email only
+    const user = await User.findOne({ email });
+    
     if (!user) {
       return res.status(401).json({ success: false, message: 'Invalid credentials.' });
     }
+    
+    let passwordMatch = false;
+    
+    // Check if password is hashed or plain text
+    if (user.isPasswordHashed) {
+      // New user with hashed password - use bcrypt
+      passwordMatch = await bcrypt.compare(password, user.password);
+    } else {
+      // Existing user with plain text password
+      passwordMatch = (password === user.password);
+      
+      // Optional: Hash the password for existing users on their next login
+      if (passwordMatch) {
+        const saltRounds = 10;
+        const hashedPassword = await bcrypt.hash(password, saltRounds);
+        user.password = hashedPassword;
+        user.isPasswordHashed = true;
+        await user.save();
+        console.log(`✅ Migrated password for user: ${user.handle}`);
+      }
+    }
+    
+    if (!passwordMatch) {
+      return res.status(401).json({ success: false, message: 'Invalid credentials.' });
+    }
+    
     return res.json({ success: true, handle: user.handle, message: 'Login successful.' });
   } catch (err) {
     return res.status(500).json({ success: false, message: 'Error logging in.' });
