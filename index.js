@@ -1,5 +1,6 @@
 // ...existing code...
 // Place this route after app is initialized and model definitions
+require('dotenv').config();
 const express = require('express');
 const app = express();
 const socket = require('socket.io');
@@ -9,6 +10,8 @@ const mongoose = require('mongoose');
 const multer = require('multer');
 const path = require('path');
 const bcrypt = require('bcrypt');
+const dns = require('dns').promises;
+const nodemailer = require('nodemailer');
 
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
@@ -41,6 +44,43 @@ const uploadAudio = multer({
   }
 });
 
+// File attachments storage configuration
+const fileStorage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    cb(null, 'public/uploads');
+  },
+  filename: function (req, file, cb) {
+    const uniqueName = 'file-' + Date.now() + '-' + Math.random().toString(36).substring(7) + path.extname(file.originalname);
+    cb(null, uniqueName);
+  }
+});
+
+const uploadFiles = multer({
+  storage: fileStorage,
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB per file
+  fileFilter: function (req, file, cb) {
+    // Allow images, videos, audio, documents
+    const allowedTypes = /jpeg|jpg|png|gif|webp|mp4|avi|mov|mp3|wav|pdf|doc|docx|xls|xlsx|txt|zip|rar/;
+    const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
+    const mimetype = allowedTypes.test(file.mimetype);
+    
+    if (mimetype && extname) {
+      return cb(null, true);
+    } else {
+      cb(new Error('File type not supported!'));
+    }
+  }
+});
+
+// Ensure required directories exist
+const fs = require('fs');
+const dirs = ['public/avatars', 'public/uploads'];
+dirs.forEach(dir => {
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+    console.log(`Created directory: ${dir}`);
+  }
+});
 
 // Enable CORS for all routes (for development/testing)
 app.use(cors({
@@ -53,16 +93,23 @@ app.use(express.static('public'));
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 
-// MongoDB connection
-mongoose.connect('mongodb://localhost:27017/websocket_chat', {
+// MongoDB connection - Use environment variable for production
+const MONGO_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/websocket_chat';
+mongoose.connect(MONGO_URI, {
   useNewUrlParser: true,
   useUnifiedTopology: true
+})
+.then(() => console.log('Connected to MongoDB'))
+.catch((err) => {
+  console.error('MongoDB connection error:', err);
+  // Don't exit in production, just log the error
+  if (process.env.NODE_ENV !== 'production') {
+    process.exit(1);
+  }
 });
+
 const db = mongoose.connection;
 db.on('error', console.error.bind(console, 'MongoDB connection error:'));
-db.once('open', () => {
-  console.log('Connected to MongoDB');
-});
 
 
 // Add reaction to a message
@@ -596,6 +643,12 @@ const messageSchema = new mongoose.Schema({
   photo: String,
   audio: String, // path to audio file
   audioDuration: Number, // duration in seconds
+  attachments: [{ // File attachments
+    name: String,
+    size: Number,
+    path: String,
+    type: String
+  }],
   reactions: [{ emoji: String, by: String }],
   replyTo: {
     msgId: String,
@@ -613,10 +666,19 @@ const messageSchema = new mongoose.Schema({
 messageSchema.index({ chatId: 1, timestamp: -1 });
 messageSchema.index({ groupId: 1, timestamp: -1 });
 messageSchema.index({ sender: 1 });
+
+// Clear cached model and recreate with updated schema
+if (mongoose.models.Message) {
+  delete mongoose.models.Message;
+}
+const Message = mongoose.model('Message', messageSchema);
+
 // API to send a message to a chat (with reply support and forwarding)
 app.post('/api/messages/:chatId', async (req, res) => {
   try {
     console.log('[DEBUG] POST /api/messages/:chatId', req.params.chatId, req.body);
+    console.log('[DEBUG] attachments type:', typeof req.body.attachments);
+    console.log('[DEBUG] attachments value:', JSON.stringify(req.body.attachments));
     const { sender, text, photo, audio, audioDuration, replyTo, isForwarded, originalSender } = req.body;
     
     // Get chat to find participants
@@ -651,6 +713,7 @@ app.post('/api/messages/:chatId', async (req, res) => {
       photo,
       audio,
       audioDuration,
+      attachments: req.body.attachments || [],
       replyTo,
       isForwarded: isForwarded || false,
       originalSender: originalSender || null,
@@ -714,6 +777,56 @@ app.post('/api/upload-audio', uploadAudio.single('audio'), async (req, res) => {
   } catch (err) {
     console.error('Error uploading audio:', err);
     res.status(500).json({ success: false, message: 'Error uploading audio', error: err.message });
+  }
+});
+
+// API to upload file attachments for private chat
+app.post('/api/upload-chat-files', uploadFiles.array('files', 10), async (req, res) => {
+  try {
+    if (!req.files || req.files.length === 0) {
+      return res.status(400).json({ success: false, message: 'No files uploaded' });
+    }
+    
+    const files = req.files.map(file => ({
+      name: file.originalname,
+      size: file.size,
+      path: 'uploads/' + file.filename,
+      type: file.mimetype
+    }));
+    
+    res.json({ 
+      success: true, 
+      files: files,
+      message: `${files.length} file(s) uploaded successfully`
+    });
+  } catch (err) {
+    console.error('Error uploading files:', err);
+    res.status(500).json({ success: false, message: 'Error uploading files', error: err.message });
+  }
+});
+
+// API to upload file attachments for group chat
+app.post('/api/upload-group-files', uploadFiles.array('files', 10), async (req, res) => {
+  try {
+    if (!req.files || req.files.length === 0) {
+      return res.status(400).json({ success: false, message: 'No files uploaded' });
+    }
+    
+    const files = req.files.map(file => ({
+      name: file.originalname,
+      size: file.size,
+      path: 'uploads/' + file.filename,
+      type: file.mimetype
+    }));
+    
+    res.json({ 
+      success: true, 
+      files: files,
+      message: `${files.length} file(s) uploaded successfully`
+    });
+  } catch (err) {
+    console.error('Error uploading group files:', err);
+    res.status(500).json({ success: false, message: 'Error uploading files', error: err.message });
   }
 });
 
@@ -837,18 +950,18 @@ app.post('/api/chats/:chatId/delete', async (req, res) => {
   }
 });
 
-const Message = mongoose.model('Message', messageSchema);
 // GROUP CHAT ENDPOINTS
 // Improved error handling for group message send
 app.post('/api/groups/:groupId/message', async (req, res) => {
   try {
     const { groupId } = req.params;
-    const { sender, text, photo, replyTo, isForwarded, originalSender } = req.body;
+    const { sender, text, photo, replyTo, isForwarded, originalSender, attachments } = req.body;
     const msg = await Message.create({
       groupId,
       sender,
       text,
       photo,
+      attachments: attachments || [],
       replyTo,
       isForwarded: isForwarded || false,
       originalSender: originalSender || null
@@ -1237,6 +1350,61 @@ app.get('/api/online-users', (req, res) => {
   res.json({ success: true, users: onlineUsersCache.users, cached: false });
 });
 
+// Email verification endpoint
+app.post('/api/verify-email', async (req, res) => {
+  try {
+    const { email } = req.body;
+    
+    if (!email) {
+      return res.json({ valid: false, message: 'Email is required' });
+    }
+    
+    // Extract domain
+    const domain = email.split('@')[1];
+    
+    if (!domain) {
+      return res.json({ valid: false, message: 'Invalid email format' });
+    }
+    
+    // Check for common free email providers (these are always valid)
+    const trustedDomains = [
+      'gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 
+      'icloud.com', 'protonmail.com', 'aol.com', 'live.com',
+      'msn.com', 'yandex.com', 'zoho.com', 'mail.com'
+    ];
+    
+    if (trustedDomains.includes(domain.toLowerCase())) {
+      return res.json({ valid: true, message: 'Email domain is valid' });
+    }
+    
+    // For other domains, check if they have MX records (can receive email)
+    try {
+      const addresses = await dns.resolveMx(domain);
+      
+      if (addresses && addresses.length > 0) {
+        console.log(`✅ Email domain ${domain} has valid MX records`);
+        return res.json({ valid: true, message: 'Email domain is valid' });
+      } else {
+        console.log(`❌ Email domain ${domain} has no MX records`);
+        return res.json({ valid: false, message: 'Email domain cannot receive emails' });
+      }
+    } catch (err) {
+      console.log(`❌ Email domain ${domain} lookup failed:`, err.code);
+      
+      // Check if domain exists at all
+      if (err.code === 'ENOTFOUND' || err.code === 'ENODATA') {
+        return res.json({ valid: false, message: 'Email domain does not exist' });
+      }
+      
+      // For other DNS errors, be lenient
+      return res.json({ valid: true, message: 'Email format is valid' });
+    }
+  } catch (err) {
+    console.error('Email verification error:', err);
+    return res.json({ valid: false, message: 'Error verifying email' });
+  }
+});
+
 // Registration route
 app.post('/api/register', upload.single('photo'), async (req, res) => {
   const { name, email, handle, password, dob, gender, avatar } = req.body;
@@ -1350,6 +1518,233 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
+// Password reset functionality
+// Store reset codes temporarily (in production, use Redis or similar)
+const resetCodes = new Map(); // { email: { code, expiresAt } }
+
+// Configure email transporter
+let emailTransporter = null;
+
+// Initialize email transporter if credentials are provided
+if (process.env.EMAIL_USER && process.env.EMAIL_PASSWORD) {
+  emailTransporter = nodemailer.createTransport({
+    service: 'gmail',
+    auth: {
+      user: process.env.EMAIL_USER,
+      pass: process.env.EMAIL_PASSWORD
+    }
+  });
+  console.log('✅ Email service configured with Gmail');
+} else {
+  console.log('⚠️  Email credentials not found in .env file');
+  console.log('� Add EMAIL_USER and EMAIL_PASSWORD to .env to enable email sending');
+}
+
+// Email sending function
+async function sendResetCodeEmail(email, code) {
+  try {
+    // Always log to console for debugging
+    console.log(`\n${'='.repeat(50)}`);
+    console.log(`📧 PASSWORD RESET CODE`);
+    console.log(`${'='.repeat(50)}`);
+    console.log(`   Email: ${email}`);
+    console.log(`   Code:  ${code}`);
+    console.log(`   Valid for: 15 minutes`);
+    console.log(`${'='.repeat(50)}`);
+    console.log(`🔑 COPY THIS CODE: ${code}`);
+    console.log(`${'='.repeat(50)}\n`);
+    
+    // Send actual email if configured
+    if (emailTransporter) {
+      const mailOptions = {
+        from: {
+          name: 'Web Socket Chat',
+          address: process.env.EMAIL_USER
+        },
+        to: email,
+        subject: '🔑 Password Reset Code - Web Socket Chat',
+        html: `
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <style>
+              body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; }
+              .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+              .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
+              .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; }
+              .code-box { background: white; border: 3px dashed #667eea; border-radius: 10px; padding: 20px; text-align: center; margin: 20px 0; }
+              .code { font-size: 36px; font-weight: bold; color: #667eea; letter-spacing: 8px; font-family: 'Courier New', monospace; }
+              .warning { color: #e74c3c; font-size: 14px; margin-top: 20px; padding: 15px; background: #fff3cd; border-left: 4px solid #ffc107; border-radius: 5px; }
+              .footer { text-align: center; color: #777; font-size: 12px; margin-top: 20px; }
+            </style>
+          </head>
+          <body>
+            <div class="container">
+              <div class="header">
+                <h1 style="margin:0; font-size:28px;">🔒 Password Reset Request</h1>
+              </div>
+              <div class="content">
+                <p style="font-size:16px;">Hello,</p>
+                <p>You requested to reset your password for your DigiLocker Chat account. Use the verification code below:</p>
+                
+                <div class="code-box">
+                  <p style="margin:0; color:#666; font-size:14px; margin-bottom:10px;">Your 6-Digit Code:</p>
+                  <div class="code">${code}</div>
+                </div>
+                
+                <p style="text-align:center; color:#666; font-size:14px;">
+                  ⏰ This code will expire in <strong>15 minutes</strong>
+                </p>
+                
+                <div class="warning">
+                  <strong>⚠️ Security Notice:</strong><br>
+                  If you didn't request this password reset, please ignore this email and ensure your account is secure.
+                  Never share this code with anyone.
+                </div>
+              </div>
+              <div class="footer">
+                <p>This is an automated message from DigiLocker Chat<br>Please do not reply to this email</p>
+              </div>
+            </div>
+          </body>
+          </html>
+        `
+      };
+      
+      await emailTransporter.sendMail(mailOptions);
+      console.log(`✅ Email sent successfully to ${email}`);
+      return true;
+    } else {
+      console.log('⚠️  Email not sent - using console code for development');
+      return true; // Still return true so the flow continues
+    }
+  } catch (err) {
+    console.error('❌ Email sending error:', err.message);
+    // Still return true to allow development testing with console codes
+    return true;
+  }
+}
+
+// Forgot password - send reset code
+app.post('/api/forgot-password', async (req, res) => {
+  try {
+    const { email } = req.body;
+    
+    if (!email) {
+      return res.json({ success: false, message: 'Email is required' });
+    }
+    
+    // Check if user exists
+    const user = await User.findOne({ email });
+    if (!user) {
+      // Don't reveal if user exists or not for security
+      return res.json({ success: true, message: 'If the email exists, a reset code has been sent.' });
+    }
+    
+    // Generate 6-digit code
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    
+    // Store code with 15 minute expiration
+    resetCodes.set(email, {
+      code: code,
+      expiresAt: Date.now() + 15 * 60 * 1000 // 15 minutes
+    });
+    
+    // Send email with reset code
+    const emailSent = await sendResetCodeEmail(email, code);
+    
+    res.json({ 
+      success: true, 
+      message: '6-digit code sent to your email',
+      // For development only - remove in production
+      devCode: process.env.NODE_ENV === 'production' ? undefined : code
+    });
+  } catch (err) {
+    console.error('Forgot password error:', err);
+    res.status(500).json({ success: false, message: 'Error processing request' });
+  }
+});
+
+// Verify reset code (new endpoint for 2-step process)
+app.post('/api/verify-reset-code', async (req, res) => {
+  try {
+    const { email, code } = req.body;
+    
+    if (!email || !code) {
+      return res.json({ success: false, message: 'Email and code are required' });
+    }
+    
+    // Verify code
+    const resetData = resetCodes.get(email);
+    if (!resetData) {
+      return res.json({ success: false, message: 'Invalid or expired reset code' });
+    }
+    
+    if (Date.now() > resetData.expiresAt) {
+      resetCodes.delete(email);
+      return res.json({ success: false, message: 'Reset code has expired. Please request a new one.' });
+    }
+    
+    if (resetData.code !== code) {
+      return res.json({ success: false, message: 'Invalid code. Please check and try again.' });
+    }
+    
+    // Code is valid, don't delete yet - will delete after password reset
+    res.json({ success: true, message: 'Code verified successfully' });
+  } catch (err) {
+    console.error('Verify code error:', err);
+    res.status(500).json({ success: false, message: 'Error verifying code' });
+  }
+});
+
+// Reset password with code
+app.post('/api/reset-password', async (req, res) => {
+  try {
+    const { email, code, newPassword } = req.body;
+    
+    if (!email || !code || !newPassword) {
+      return res.json({ success: false, message: 'All fields are required' });
+    }
+    
+    // Verify code
+    const resetData = resetCodes.get(email);
+    if (!resetData) {
+      return res.json({ success: false, message: 'Invalid or expired reset code' });
+    }
+    
+    if (Date.now() > resetData.expiresAt) {
+      resetCodes.delete(email);
+      return res.json({ success: false, message: 'Reset code has expired' });
+    }
+    
+    if (resetData.code !== code) {
+      return res.json({ success: false, message: 'Invalid reset code' });
+    }
+    
+    // Find user and update password
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.json({ success: false, message: 'User not found' });
+    }
+    
+    // Hash the new password
+    const saltRounds = 10;
+    const hashedPassword = await bcrypt.hash(newPassword, saltRounds);
+    user.password = hashedPassword;
+    user.isPasswordHashed = true;
+    await user.save();
+    
+    // Remove used code
+    resetCodes.delete(email);
+    
+    console.log(`✅ Password reset successful for user: ${user.handle}`);
+    
+    res.json({ success: true, message: 'Password reset successfully' });
+  } catch (err) {
+    console.error('Reset password error:', err);
+    res.status(500).json({ success: false, message: 'Error resetting password' });
+  }
+});
 
 // Serve static pages for login, register, home, profile, groups, and group chat
 app.get('/login', (req, res) => {
