@@ -37,6 +37,213 @@ if (!window.chatSocket) {
 let message, btn, output, feedback, form, replyPreview;
 
     // Function to load recipient profile and update header
+    async function checkBlockingStatus() {
+        try {
+            console.log('[DEBUG] Checking blocking status:', { chatHandle, chatRecipientHandle });
+            
+            if (!chatHandle || !chatRecipientHandle) {
+                console.error('[DEBUG] Missing handles:', { chatHandle, chatRecipientHandle });
+                return false;
+            }
+            
+            // Check blocking status with new API
+            const res = await fetch(`/api/blocking-status?currentUser=${chatHandle}&otherUser=${chatRecipientHandle}`);
+            const data = await res.json();
+            
+            console.log('[DEBUG] Blocking status response:', data);
+            
+            if (!data.success) {
+                console.error('Failed to check blocking status');
+                return false;
+            }
+            
+            if (data.blockedByMe) {
+                // Current user has blocked the recipient
+                console.log('[DEBUG] I blocked this user, showing unblock banner');
+                showUnblockBanner();
+                hideBlockedMessageBanner();
+                hideMessageInput();
+                return true;
+            } else if (data.blockedByOther) {
+                // Recipient has blocked current user
+                console.log('[DEBUG] I am blocked by this user, showing blocked message');
+                hideUnblockBanner();
+                showBlockedMessageBanner(data.otherUserHandle, data.blockedByOtherAt);
+                hideMessageInput();
+                return true;
+            } else {
+                // No blocking
+                console.log('[DEBUG] No blocking detected');
+                hideUnblockBanner();
+                hideBlockedMessageBanner();
+                showMessageInput();
+                enableMessaging();
+            }
+        } catch (err) {
+            console.error('Failed to check blocking status:', err);
+        }
+        return false;
+    }
+    
+    function showUnblockBanner() {
+        const banner = document.getElementById('unblockBanner');
+        console.log('[DEBUG] showUnblockBanner called, banner element:', banner);
+        if (banner) {
+            banner.style.display = 'block';
+            console.log('[DEBUG] Unblock banner should now be visible');
+        } else {
+            console.error('[DEBUG] Unblock banner element not found!');
+        }
+    }
+    
+    function hideUnblockBanner() {
+        const banner = document.getElementById('unblockBanner');
+        if (banner) {
+            banner.style.display = 'none';
+        }
+    }
+    
+    function showBlockedMessageBanner(blockedByUsername, blockedAt) {
+        const banner = document.getElementById('blockedMessageBanner');
+        const usernameEl = document.getElementById('blockedByUsername');
+        const timeEl = document.getElementById('blockedSinceTime');
+        
+        if (banner && usernameEl && timeEl) {
+            usernameEl.textContent = `@${blockedByUsername} has restricted you from sending messages`;
+            
+            if (blockedAt) {
+                const blockedDate = new Date(blockedAt);
+                const now = new Date();
+                const diffMs = now - blockedDate;
+                const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+                const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+                const diffMinutes = Math.floor(diffMs / (1000 * 60));
+                
+                let timeAgo = '';
+                if (diffDays > 0) {
+                    timeAgo = `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+                } else if (diffHours > 0) {
+                    timeAgo = `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
+                } else if (diffMinutes > 0) {
+                    timeAgo = `${diffMinutes} minute${diffMinutes > 1 ? 's' : ''} ago`;
+                } else {
+                    timeAgo = 'Just now';
+                }
+                
+                const formattedDate = blockedDate.toLocaleDateString('en-US', { 
+                    year: 'numeric', 
+                    month: 'long', 
+                    day: 'numeric' 
+                });
+                
+                timeEl.textContent = `Blocked since: ${timeAgo} (${formattedDate})`;
+            } else {
+                timeEl.textContent = 'Blocked since: Unknown';
+            }
+            
+            banner.style.display = 'block';
+        }
+    }
+    
+    function hideBlockedMessageBanner() {
+        const banner = document.getElementById('blockedMessageBanner');
+        if (banner) {
+            banner.style.display = 'none';
+        }
+    }
+    
+    function hideMessageInput() {
+        const form = document.getElementById('chatForm');
+        const recordingIndicator = document.getElementById('recordingIndicator');
+        console.log('[DEBUG] hideMessageInput called, form:', form);
+        if (form) {
+            form.style.display = 'none';
+            console.log('[DEBUG] Message input hidden');
+        } else {
+            console.error('[DEBUG] Chat form element not found!');
+        }
+        if (recordingIndicator) {
+            recordingIndicator.style.display = 'none';
+        }
+    }
+    
+    function showMessageInput() {
+        const form = document.getElementById('chatForm');
+        console.log('[DEBUG] showMessageInput called, form:', form);
+        if (form) {
+            form.style.display = 'flex';
+            console.log('[DEBUG] Message input shown');
+        }
+    }
+    
+    function disableMessaging(reason) {
+        const messageInput = document.getElementById('message');
+        const sendBtn = document.getElementById('send');
+        const form = document.getElementById('chatForm');
+        
+        if (messageInput) {
+            messageInput.disabled = true;
+            messageInput.placeholder = reason;
+        }
+        if (sendBtn) {
+            sendBtn.disabled = true;
+        }
+        if (form) {
+            form.style.opacity = '0.6';
+        }
+    }
+    
+    function enableMessaging() {
+        const messageInput = document.getElementById('message');
+        const sendBtn = document.getElementById('send');
+        const form = document.getElementById('chatForm');
+        
+        if (messageInput) {
+            messageInput.disabled = false;
+            messageInput.placeholder = 'Type a message...';
+        }
+        if (sendBtn) {
+            sendBtn.disabled = false;
+        }
+        if (form) {
+            form.style.opacity = '1';
+        }
+    }
+    
+    // Unblock user from banner
+    window.unblockUserFromBanner = async function() {
+        if (!chatRecipientHandle || !chatHandle) {
+            showToast('Error: Unable to unblock user', true);
+            return;
+        }
+        
+        try {
+            const res = await fetch('/api/unrestrict', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    handle: chatRecipientHandle, 
+                    currentUser: chatHandle 
+                })
+            });
+            const data = await res.json();
+            
+            if (data.success) {
+                showToast('User unblocked successfully!');
+                hideUnblockBanner();
+                showMessageInput();
+                enableMessaging();
+                // Recheck blocking status to ensure UI is correct
+                await checkBlockingStatus();
+            } else {
+                showToast(data.error || 'Failed to unblock user', true);
+            }
+        } catch (err) {
+            console.error('Error unblocking user:', err);
+            showToast('Error unblocking user', true);
+        }
+    };
+
     async function loadRecipientProfile() {
         if (!chatRecipientHandle) return;
         
@@ -63,6 +270,9 @@ let message, btn, output, feedback, form, replyPreview;
                 }
                 
                 chatRecipient = user.handle;
+                
+                // Check if blocked
+                await checkBlockingStatus();
             }
         } catch (err) {
             console.error('Failed to load recipient profile:', err);
@@ -114,6 +324,14 @@ if (!window.chatInitialized) {
         
         // Initialize all event listeners here
         initializeEventListeners();
+        
+        // Check blocking status after a short delay to ensure everything is loaded
+        setTimeout(() => {
+            if (chatHandle && chatRecipientHandle) {
+                console.log('[DEBUG] Running blocking check from timeout');
+                checkBlockingStatus();
+            }
+        }, 500);
     });
 }
 
@@ -287,11 +505,22 @@ function initializeEventListeners() {
             if (!text) return;
             const replyContext = window.replyTo || null;
             try {
-                await fetch(`/api/messages/${activeChatId}`, {
+                const response = await fetch(`/api/messages/${activeChatId}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ sender: chatHandle, text, replyTo: replyContext })
                 });
+                const data = await response.json();
+                
+                if (!response.ok || !data.success) {
+                    if (response.status === 403) {
+                        showToast('Cannot send message - user may have blocked you or you have blocked them.');
+                    } else {
+                        showToast(data.message || 'Failed to send message.');
+                    }
+                    return;
+                }
+                
                 await window.loadMessages();
                 message.value = '';
                 window.replyTo = null;

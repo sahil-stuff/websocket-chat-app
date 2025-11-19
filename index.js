@@ -255,7 +255,11 @@ const userSchema = new mongoose.Schema({
   dob: String,
   gender: String,
   photo: String, // store filename
-  blockedUsers: { type: [String], default: [] }, // array of blocked user handles
+  blockedUsers: { type: [String], default: [] }, // array of blocked user handles (legacy support)
+  blockedUsersWithTimestamp: [{ 
+    handle: String, 
+    blockedAt: { type: Date, default: Date.now } 
+  }], // new format with timestamps
   isPasswordHashed: { type: Boolean, default: false } // flag to track hashed passwords
 });
 
@@ -281,31 +285,189 @@ function getExpiry(type) {
   }
 }
 
-// API to restrict a user
-app.post('/api/restrict', (req, res) => {
-  const { handle, type } = req.body;
-  if (!handle || !type) return res.json({ success: false, error: 'Handle and type required.' });
-  const expiresAt = getExpiry(type);
-  restrictions[handle] = { type, expiresAt };
-  res.json({ success: true, restricted: Object.entries(restrictions).map(([h, v]) => ({ handle: h, ...v })) });
-});
-
-// API to unrestrict a user
-app.post('/api/unrestrict', (req, res) => {
-  const { handle } = req.body;
-  if (!handle) return res.json({ success: false, error: 'Handle required.' });
-  delete restrictions[handle];
-  res.json({ success: true, restricted: Object.entries(restrictions).map(([h, v]) => ({ handle: h, ...v })) });
-});
-
-// API to get all restricted users
-app.get('/api/restricted', (req, res) => {
-  // Remove expired restrictions
-  const now = new Date();
-  for (const [h, v] of Object.entries(restrictions)) {
-    if (v.expiresAt && v.expiresAt < now) delete restrictions[h];
+// API to restrict/block a user
+app.post('/api/restrict', async (req, res) => {
+  try {
+    const { handle, type, currentUser } = req.body;
+    if (!handle || !type || !currentUser) {
+      return res.json({ success: false, error: 'Handle, type, and currentUser required.' });
+    }
+    
+    // Find the current user and add to their blocked list
+    const user = await User.findOne({ handle: currentUser });
+    if (!user) {
+      return res.json({ success: false, error: 'Current user not found.' });
+    }
+    
+    // Add to blocked users if not already blocked (legacy)
+    if (!user.blockedUsers.includes(handle)) {
+      user.blockedUsers.push(handle);
+    }
+    
+    // Add to new format with timestamp
+    if (!user.blockedUsersWithTimestamp) {
+      user.blockedUsersWithTimestamp = [];
+    }
+    
+    const alreadyBlocked = user.blockedUsersWithTimestamp.find(b => b.handle === handle);
+    if (!alreadyBlocked) {
+      user.blockedUsersWithTimestamp.push({
+        handle: handle,
+        blockedAt: new Date()
+      });
+    }
+    
+    await user.save();
+    
+    // Also maintain in-memory for backward compatibility
+    const expiresAt = getExpiry(type);
+    restrictions[handle] = { type, expiresAt };
+    
+    res.json({ 
+      success: true, 
+      restricted: user.blockedUsers.map(h => ({ handle: h, type: 'blocked' }))
+    });
+  } catch (err) {
+    res.json({ success: false, error: err.message });
   }
-  res.json(Object.entries(restrictions).map(([h, v]) => ({ handle: h, ...v })));
+});
+
+// API to unrestrict/unblock a user
+app.post('/api/unrestrict', async (req, res) => {
+  try {
+    const { handle, currentUser } = req.body;
+    if (!handle || !currentUser) {
+      return res.json({ success: false, error: 'Handle and currentUser required.' });
+    }
+    
+    // Find the current user and remove from their blocked list
+    const user = await User.findOne({ handle: currentUser });
+    if (!user) {
+      return res.json({ success: false, error: 'Current user not found.' });
+    }
+    
+    // Remove from blocked users (legacy)
+    user.blockedUsers = user.blockedUsers.filter(h => h !== handle);
+    
+    // Remove from new format with timestamp
+    if (user.blockedUsersWithTimestamp) {
+      user.blockedUsersWithTimestamp = user.blockedUsersWithTimestamp.filter(b => b.handle !== handle);
+    }
+    
+    await user.save();
+    
+    // Also remove from in-memory
+    delete restrictions[handle];
+    
+    res.json({ 
+      success: true, 
+      restricted: user.blockedUsers.map(h => ({ handle: h, type: 'blocked' }))
+    });
+  } catch (err) {
+    res.json({ success: false, error: err.message });
+  }
+});
+
+// API to get all restricted users for current user
+app.get('/api/restricted', async (req, res) => {
+  try {
+    const currentUser = req.query.handle;
+    if (!currentUser) {
+      return res.json([]);
+    }
+    
+    const user = await User.findOne({ handle: currentUser }).lean();
+    if (!user) {
+      return res.json([]);
+    }
+    
+    res.json(user.blockedUsers.map(h => ({ handle: h, type: 'blocked' })));
+  } catch (err) {
+    res.json([]);
+  }
+});
+
+// API to check if current user is blocked by another user
+app.get('/api/blocking-status', async (req, res) => {
+  try {
+    const { currentUser, otherUser } = req.query;
+    console.log('[DEBUG] Blocking status check:', { currentUser, otherUser });
+    
+    if (!currentUser || !otherUser) {
+      return res.json({ 
+        success: false, 
+        blockedByOther: false, 
+        blockedByMe: false 
+      });
+    }
+    
+    const [myUser, theirUser] = await Promise.all([
+      User.findOne({ handle: currentUser }).lean(),
+      User.findOne({ handle: otherUser }).lean()
+    ]);
+    
+    console.log('[DEBUG] Users found:', { 
+      myUser: myUser ? myUser.handle : 'not found',
+      theirUser: theirUser ? theirUser.handle : 'not found',
+      myBlockedUsers: myUser ? myUser.blockedUsers : [],
+      myBlockedWithTimestamp: myUser ? myUser.blockedUsersWithTimestamp : [],
+      theirBlockedUsers: theirUser ? theirUser.blockedUsers : [],
+      theirBlockedWithTimestamp: theirUser ? theirUser.blockedUsersWithTimestamp : []
+    });
+    
+    let blockedByMe = false;
+    let blockedByMeAt = null;
+    let blockedByOther = false;
+    let blockedByOtherAt = null;
+    
+    // Check if I blocked them
+    if (myUser) {
+      if (myUser.blockedUsersWithTimestamp && myUser.blockedUsersWithTimestamp.length > 0) {
+        const blocked = myUser.blockedUsersWithTimestamp.find(b => b.handle === otherUser);
+        if (blocked) {
+          blockedByMe = true;
+          blockedByMeAt = blocked.blockedAt;
+        }
+      }
+      // Fallback to legacy format
+      if (!blockedByMe && myUser.blockedUsers && myUser.blockedUsers.includes(otherUser)) {
+        blockedByMe = true;
+      }
+    }
+    
+    // Check if they blocked me
+    if (theirUser) {
+      if (theirUser.blockedUsersWithTimestamp && theirUser.blockedUsersWithTimestamp.length > 0) {
+        const blocked = theirUser.blockedUsersWithTimestamp.find(b => b.handle === currentUser);
+        if (blocked) {
+          blockedByOther = true;
+          blockedByOtherAt = blocked.blockedAt;
+        }
+      }
+      // Fallback to legacy format
+      if (!blockedByOther && theirUser.blockedUsers && theirUser.blockedUsers.includes(currentUser)) {
+        blockedByOther = true;
+      }
+    }
+    
+    console.log('[DEBUG] Blocking result:', { blockedByMe, blockedByMeAt, blockedByOther, blockedByOtherAt });
+    
+    res.json({ 
+      success: true,
+      blockedByMe,
+      blockedByMeAt,
+      blockedByOther,
+      blockedByOtherAt,
+      otherUserHandle: otherUser
+    });
+  } catch (err) {
+    res.json({ 
+      success: false, 
+      error: err.message,
+      blockedByOther: false, 
+      blockedByMe: false 
+    });
+  }
 });
 
 // API to delete account
@@ -456,6 +618,32 @@ app.post('/api/messages/:chatId', async (req, res) => {
   try {
     console.log('[DEBUG] POST /api/messages/:chatId', req.params.chatId, req.body);
     const { sender, text, photo, audio, audioDuration, replyTo, isForwarded, originalSender } = req.body;
+    
+    // Get chat to find participants
+    const chat = await Chat.findById(req.params.chatId);
+    if (!chat) {
+      return res.status(404).json({ success: false, message: 'Chat not found.' });
+    }
+    
+    // Check if sender is blocked by any recipient or if sender has blocked any recipient
+    const recipient = chat.participants.find(p => p !== sender);
+    if (recipient) {
+      const [senderUser, recipientUser] = await Promise.all([
+        User.findOne({ handle: sender }),
+        User.findOne({ handle: recipient })
+      ]);
+      
+      // Check if sender has blocked recipient
+      if (senderUser && senderUser.blockedUsers && senderUser.blockedUsers.includes(recipient)) {
+        return res.status(403).json({ success: false, message: 'Cannot send message to blocked user.' });
+      }
+      
+      // Check if recipient has blocked sender
+      if (recipientUser && recipientUser.blockedUsers && recipientUser.blockedUsers.includes(sender)) {
+        return res.status(403).json({ success: false, message: 'Cannot send message - you are blocked by this user.' });
+      }
+    }
+    
     const msg = await Message.create({
       chatId: req.params.chatId,
       sender,
@@ -1301,6 +1489,30 @@ io.on('connection', (socket) => {
     // Lookup user by handle to get photo
     let user = await User.findOne({ handle: data.handle });
     let photo = user && user.photo ? user.photo : '';
+    
+    // Get chat to check blocking status
+    const chat = await Chat.findById(data.chatId);
+    if (chat) {
+      const recipient = chat.participants.find(p => p !== data.handle);
+      if (recipient) {
+        const [senderUser, recipientUser] = await Promise.all([
+          User.findOne({ handle: data.handle }),
+          User.findOne({ handle: recipient })
+        ]);
+        
+        // Check if either user has blocked the other
+        if (senderUser && senderUser.blockedUsers && senderUser.blockedUsers.includes(recipient)) {
+          console.log(`Message blocked: ${data.handle} has blocked ${recipient}`);
+          return; // Don't send message
+        }
+        
+        if (recipientUser && recipientUser.blockedUsers && recipientUser.blockedUsers.includes(data.handle)) {
+          console.log(`Message blocked: ${data.handle} is blocked by ${recipient}`);
+          return; // Don't send message
+        }
+      }
+    }
+    
     // Store message in DB
     await Message.create({
       chatId: data.chatId,

@@ -105,9 +105,10 @@ document.addEventListener('DOMContentLoaded', function() {
     const restrictHandle = document.getElementById('restrictHandle');
     const restrictType = document.getElementById('restrictType');
     const restrictedUsersDiv = document.getElementById('restrictedUsers');
+    const chatHandle = localStorage.getItem('chatHandle');
 
     // Load restricted users on page load
-    fetch('/api/restricted')
+    fetch(`/api/restricted?handle=${chatHandle}`)
         .then(res => res.json())
         .then(data => renderRestrictedUsers(data))
         .catch(() => restrictedUsersDiv.innerHTML = '<em>Could not load restricted users.</em>');
@@ -120,7 +121,7 @@ document.addEventListener('DOMContentLoaded', function() {
         fetch('/api/restrict', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ handle, type })
+            body: JSON.stringify({ handle, type, currentUser: chatHandle })
         })
         .then(res => res.json())
         .then(data => {
@@ -148,7 +149,7 @@ document.addEventListener('DOMContentLoaded', function() {
         fetch('/api/unrestrict', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ handle })
+            body: JSON.stringify({ handle, currentUser: chatHandle })
         })
         .then(res => res.json())
         .then(data => {
