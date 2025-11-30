@@ -1621,8 +1621,8 @@ app.post('/api/forgot-password', async (req, res) => {
     // Check if user exists
     const user = await User.findOne({ email });
     if (!user) {
-      // Don't reveal if user exists or not for security
-      return res.json({ success: true, message: 'If the email exists, a reset code has been sent.' });
+      // Better UX - tell user the email doesn't exist
+      return res.json({ success: false, message: 'No account found with this email address. Please check and try again.' });
     }
     
     // Generate 6-digit code
