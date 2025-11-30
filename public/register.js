@@ -1,7 +1,11 @@
+// Track email verification status
+let emailVerified = false;
+let verifiedEmail = '';
+
 // Email validation function
 async function validateEmail(email) {
-    // Basic regex validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    // Stricter regex validation
+    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
     if (!emailRegex.test(email)) {
         return { valid: false, message: 'Invalid email format' };
     }
@@ -59,33 +63,140 @@ async function validateEmail(email) {
     }
 }
 
+// Email input change handler - trigger OTP sending
+const emailInput = document.getElementById('regEmail');
+const emailVerificationStatus = document.getElementById('emailVerificationStatus');
+const otpSection = document.getElementById('otpSection');
+const otpInput = document.getElementById('otpInput');
+const otpMessage = document.getElementById('otpMessage');
+
+let emailCheckTimeout;
+
+emailInput.addEventListener('input', function() {
+    const email = this.value.trim();
+    emailVerified = false;
+    verifiedEmail = '';
+    emailVerificationStatus.textContent = '';
+    otpSection.style.display = 'none';
+    
+    // Debounce email validation
+    clearTimeout(emailCheckTimeout);
+    
+    if (email.length > 5 && email.includes('@')) {
+        emailCheckTimeout = setTimeout(() => checkAndSendOTP(email), 1000);
+    }
+});
+
+// Function to check email and send OTP
+async function checkAndSendOTP(email) {
+    // Validate email format first
+    const emailValidation = await validateEmail(email);
+    
+    if (!emailValidation.valid) {
+        emailVerificationStatus.textContent = '❌';
+        emailVerificationStatus.title = emailValidation.message;
+        return;
+    }
+    
+    // Send OTP
+    emailVerificationStatus.textContent = '⏳';
+    emailVerificationStatus.title = 'Sending verification code...';
+    
+    try {
+        const response = await fetch('/api/register/send-verification', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+                email, 
+                handle: document.getElementById('regHandle')?.value || 'temp' 
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            emailVerificationStatus.textContent = '📧';
+            emailVerificationStatus.title = 'Verification code sent to your email';
+            otpSection.style.display = 'block';
+            otpMessage.textContent = '📧 Check your email for the 6-digit code';
+            otpMessage.style.color = '#667eea';
+        } else {
+            emailVerificationStatus.textContent = '❌';
+            emailVerificationStatus.title = data.message;
+            otpMessage.textContent = '❌ ' + data.message;
+            otpMessage.style.color = '#dc3545';
+        }
+    } catch (error) {
+        console.error('Error sending OTP:', error);
+        emailVerificationStatus.textContent = '❌';
+        emailVerificationStatus.title = 'Error sending verification code';
+    }
+}
+
+// Verify OTP button
+document.getElementById('verifyOtpBtn').addEventListener('click', async function() {
+    const code = otpInput.value.trim();
+    const email = emailInput.value.trim();
+    
+    if (code.length !== 6 || !/^\d+$/.test(code)) {
+        otpMessage.textContent = '❌ Please enter a valid 6-digit code';
+        otpMessage.style.color = '#dc3545';
+        return;
+    }
+    
+    otpMessage.textContent = '🔐 Verifying code...';
+    otpMessage.style.color = '#667eea';
+    
+    try {
+        const response = await fetch('/api/register/verify-code', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, code })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            emailVerified = true;
+            verifiedEmail = email;
+            emailVerificationStatus.textContent = '✅';
+            emailVerificationStatus.title = 'Email verified!';
+            otpMessage.textContent = '✅ Email verified successfully!';
+            otpMessage.style.color = '#28a745';
+            emailInput.disabled = true;
+            otpSection.style.display = 'none';
+        } else {
+            otpMessage.textContent = '❌ ' + data.message;
+            otpMessage.style.color = '#dc3545';
+        }
+    } catch (error) {
+        console.error('Error verifying OTP:', error);
+        otpMessage.textContent = '❌ Verification failed';
+        otpMessage.style.color = '#dc3545';
+    }
+});
+
+// Resend OTP button
+document.getElementById('resendOtpBtn').addEventListener('click', function() {
+    checkAndSendOTP(emailInput.value.trim());
+});
+
 document.getElementById('registerForm').addEventListener('submit', async function(e) {
     e.preventDefault();
     const regMsg = document.getElementById('regMsg');
     const form = document.getElementById('registerForm');
-    const emailInput = document.getElementById('regEmail');
     const email = emailInput.value.trim();
     
-    // Show loading message
-    regMsg.textContent = 'Validating email...';
-    regMsg.style.color = '#667eea';
-    
-    // Validate email
-    const emailValidation = await validateEmail(email);
-    if (!emailValidation.valid) {
-        regMsg.textContent = emailValidation.message;
+    // Check if email is verified
+    if (!emailVerified || email !== verifiedEmail) {
+        regMsg.textContent = '❌ Please verify your email first';
         regMsg.style.color = '#dc3545';
-        
-        // If there's a suggestion, offer to use it
-        if (emailValidation.suggestion) {
-            if (confirm(`Did you mean ${emailValidation.suggestion}?`)) {
-                emailInput.value = emailValidation.suggestion;
-            }
-        }
+        emailInput.focus();
         return;
     }
     
     regMsg.textContent = 'Creating account...';
+    regMsg.style.color = '#667eea';
     
     const formData = new FormData(form);
     // Add selected avatar if any

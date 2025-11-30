@@ -19,8 +19,23 @@
                 <div>
                     <input type="text" id="regName" name="name" placeholder="Full Name" required class="custom-input" />
                 </div>
-                <div>
+                <div style="position: relative;">
                     <input type="email" id="regEmail" name="email" placeholder="Email Address" required class="custom-input" />
+                    <div id="emailVerificationStatus" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 1.2rem;"></div>
+                </div>
+                <div id="otpSection" style="display: none; margin-top: 10px;">
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <input type="text" id="otpInput" placeholder="Enter 6-digit code" maxlength="6" class="custom-input" style="flex: 1;" />
+                        <button type="button" id="verifyOtpBtn" class="custom-btn custom-btn-primary" style="padding: 12px 20px; white-space: nowrap;">
+                            Verify
+                        </button>
+                    </div>
+                    <div style="margin-top: 8px; text-align: center;">
+                        <button type="button" id="resendOtpBtn" style="background: none; border: none; color: var(--primary-color); text-decoration: underline; cursor: pointer; font-size: 0.9rem;">
+                            Resend Code
+                        </button>
+                    </div>
+                    <div id="otpMessage" style="margin-top: 10px; font-size: 0.9rem; text-align: center;"></div>
                 </div>
                 <div>
                     <input type="text" id="regHandle" name="handle" placeholder="Username" required class="custom-input" />
