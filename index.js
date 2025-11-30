@@ -291,7 +291,8 @@ const userSchema = new mongoose.Schema({
     handle: String, 
     blockedAt: { type: Date, default: Date.now } 
   }], // new format with timestamps
-  isPasswordHashed: { type: Boolean, default: false } // flag to track hashed passwords
+  isPasswordHashed: { type: Boolean, default: false }, // flag to track hashed passwords
+  emailVerified: { type: Boolean, default: false } // track email verification status
 });
 
 // Performance indexes for faster user lookups
@@ -1388,6 +1389,246 @@ app.post('/api/verify-email', async (req, res) => {
     return res.json({ valid: false, message: 'Error verifying email' });
   }
 });
+
+// ===== VERIFIED REGISTRATION ENDPOINTS =====
+
+// Store registration verification codes (email -> {code, handle, expiresAt})
+const registrationCodes = new Map();
+
+// Step 1: Send verification code during registration
+app.post('/api/register/send-verification', async (req, res) => {
+  try {
+    const { email, handle } = req.body;
+    
+    if (!email || !handle) {
+      return res.json({ success: false, message: 'Email and username are required' });
+    }
+    
+    // Validate email format
+    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    if (!emailRegex.test(email)) {
+      return res.json({ success: false, message: 'Invalid email format' });
+    }
+    
+    // Check if email already exists
+    const existingEmail = await User.findOne({ email });
+    if (existingEmail) {
+      return res.json({ success: false, message: 'Email is already registered' });
+    }
+    
+    // Check if username already exists
+    const existingHandle = await User.findOne({ handle });
+    if (existingHandle) {
+      return res.json({ success: false, message: 'Username is already taken' });
+    }
+    
+    // Generate 6-digit code
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
+    
+    // Store code with handle
+    registrationCodes.set(email, { code, handle, expiresAt });
+    
+    // Send email
+    const sent = await sendVerificationEmail(email, code);
+    
+    if (sent) {
+      res.json({ 
+        success: true, 
+        message: 'Verification code sent to your email. Check spam folder if not received.' 
+      });
+    } else {
+      registrationCodes.delete(email);
+      res.json({ success: false, message: 'Failed to send verification email. Please try again.' });
+    }
+    
+  } catch (err) {
+    console.error('Send verification error:', err);
+    res.status(500).json({ success: false, message: 'Error sending verification code' });
+  }
+});
+
+// Step 2: Verify OTP code
+app.post('/api/register/verify-code', async (req, res) => {
+  try {
+    const { email, code } = req.body;
+    
+    if (!email || !code) {
+      return res.json({ success: false, message: 'Email and code are required' });
+    }
+    
+    const regData = registrationCodes.get(email);
+    if (!regData) {
+      return res.json({ success: false, message: 'No verification code found. Please request a new one.' });
+    }
+    
+    if (Date.now() > regData.expiresAt) {
+      registrationCodes.delete(email);
+      return res.json({ success: false, message: 'Verification code expired. Please request a new one.' });
+    }
+    
+    if (regData.code !== code) {
+      return res.json({ success: false, message: 'Invalid code. Please try again.' });
+    }
+    
+    // Generate temporary token for completing registration
+    const token = require('crypto').randomBytes(32).toString('hex');
+    regData.token = token;
+    regData.tokenExpiresAt = Date.now() + 30 * 60 * 1000; // 30 minutes to complete registration
+    
+    res.json({ success: true, message: 'Email verified successfully!', token });
+    
+  } catch (err) {
+    console.error('Verify code error:', err);
+    res.status(500).json({ success: false, message: 'Error verifying code' });
+  }
+});
+
+// Step 3: Complete registration with verified email
+app.post('/api/register/complete', upload.single('photo'), async (req, res) => {
+  try {
+    const { name, email, handle, password, dob, gender, avatar, token } = req.body;
+    
+    if (!name || !email || !handle || !password || !dob || !gender || !token) {
+      return res.status(400).json({ success: false, message: 'All fields required.' });
+    }
+    
+    // Verify token
+    const regData = registrationCodes.get(email);
+    if (!regData || regData.token !== token) {
+      return res.status(401).json({ success: false, message: 'Invalid or expired verification token' });
+    }
+    
+    if (Date.now() > regData.tokenExpiresAt) {
+      registrationCodes.delete(email);
+      return res.status(401).json({ success: false, message: 'Verification expired. Please start registration again.' });
+    }
+    
+    // Verify handle matches
+    if (regData.handle !== handle) {
+      return res.status(400).json({ success: false, message: 'Username mismatch. Please start again.' });
+    }
+    
+    // Double-check email and handle not taken (safety check)
+    const existingEmail = await User.findOne({ email });
+    if (existingEmail) {
+      registrationCodes.delete(email);
+      return res.status(409).json({ success: false, message: 'Email already registered.' });
+    }
+    
+    const existingHandle = await User.findOne({ handle });
+    if (existingHandle) {
+      registrationCodes.delete(email);
+      return res.status(409).json({ success: false, message: 'Username already taken.' });
+    }
+    
+    // Process photo/avatar
+    let photo = '';
+    if (req.file) {
+      photo = req.file.filename;
+    } else if (avatar) {
+      photo = avatar; // Emoji avatar
+    } else {
+      // Assign random default avatar
+      let avatars = [];
+      if (gender && gender.toLowerCase() === 'male') {
+        avatars = ['avatars/man1.png', 'avatars/man2.png', 'avatars/man3.png', 'avatars/man4.png', 'avatars/man5.png'];
+      } else if (gender && gender.toLowerCase() === 'female') {
+        avatars = ['avatars/woman1.png', 'avatars/woman2.png', 'avatars/woman3.png', 'avatars/woman4.png', 'avatars/woman5.png'];
+      } else {
+        avatars = ['avatars/apple.png', 'avatars/banana.png', 'avatars/orange.png', 'avatars/grape.png', 'avatars/watermelon.png', 'avatars/strawberry.png', 'avatars/pineapple.png', 'avatars/cherry.png'];
+      }
+      photo = avatars[Math.floor(Math.random() * avatars.length)];
+    }
+    
+    // Hash password
+    const saltRounds = 10;
+    const hashedPassword = await bcrypt.hash(password, saltRounds);
+    
+    // Create user with emailVerified flag
+    const user = new User({ 
+      name, 
+      email, 
+      handle, 
+      password: hashedPassword, 
+      dob, 
+      gender, 
+      photo,
+      emailVerified: true // Mark as verified
+    });
+    
+    await user.save();
+    
+    // Clear registration data
+    registrationCodes.delete(email);
+    
+    res.json({ success: true, message: 'Account created successfully!' });
+    
+  } catch (err) {
+    console.error('Complete registration error:', err);
+    res.status(500).json({ success: false, message: 'Error creating account' });
+  }
+});
+
+// Email sending function for verification
+async function sendVerificationEmail(email, code) {
+  try {
+    const transporter = nodemailer.createTransport({
+      service: 'gmail',
+      auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASSWORD
+      }
+    });
+
+    const mailOptions = {
+      from: process.env.EMAIL_USER,
+      to: email,
+      subject: '🚀 Verify Your Email - Chat App',
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f5f7fa; border-radius: 10px;">
+          <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; border-radius: 10px 10px 0 0; text-align: center;">
+            <h1 style="color: white; margin: 0; font-size: 28px;">🚀 Welcome to Chat App!</h1>
+          </div>
+          
+          <div style="background: white; padding: 40px; border-radius: 0 0 10px 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
+            <p style="font-size: 16px; color: #333; margin-bottom: 20px;">
+              Thank you for signing up! To complete your registration, please use the verification code below:
+            </p>
+            
+            <div style="background: #f8f9fa; border: 2px dashed #667eea; padding: 20px; border-radius: 10px; text-align: center; margin: 30px 0;">
+              <p style="color: #666; font-size: 14px; margin: 0 0 10px 0;">Your Verification Code:</p>
+              <h2 style="color: #667eea; font-size: 36px; margin: 0; letter-spacing: 8px; font-weight: bold;">${code}</h2>
+            </div>
+            
+            <p style="font-size: 14px; color: #666; margin-top: 20px;">
+              ⏰ This code will expire in <strong>10 minutes</strong>.
+            </p>
+            
+            <p style="font-size: 14px; color: #666; margin-top: 20px;">
+              If you didn't request this code, please ignore this email.
+            </p>
+            
+            <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
+            
+            <p style="font-size: 12px; color: #999; text-align: center; margin: 0;">
+              This is an automated email. Please do not reply.
+            </p>
+          </div>
+        </div>
+      `
+    };
+
+    await transporter.sendMail(mailOptions);
+    console.log('Verification email sent to:', email, 'with code:', code);
+    return true;
+  } catch (error) {
+    console.error('Error sending verification email:', error);
+    return false;
+  }
+}
+
+// ===== END VERIFIED REGISTRATION =====
 
 // Registration route
 app.post('/api/register', upload.single('photo'), async (req, res) => {
