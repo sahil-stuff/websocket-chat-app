@@ -70,8 +70,8 @@ document.addEventListener('DOMContentLoaded', function() {
         // Step 1: Send reset code
         resetEmail = document.getElementById('resetEmail').value.trim();
         
-        // Validate email format first
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        // Validate email format first with stricter regex
+        const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
         if (!emailRegex.test(resetEmail)) {
             resetMsg.textContent = '❌ Please enter a valid email address';
             resetMsg.style.color = '#dc3545';
