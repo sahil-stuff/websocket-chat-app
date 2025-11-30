@@ -47,6 +47,135 @@
                 </div>
             </div>
 
+            <!-- Appearance Settings -->
+            <div class="custom-section" style="margin-top: 32px;">
+                <h3 class="custom-section-title">🎨 Appearance</h3>
+                <p style="color: var(--text-secondary); margin-bottom: 16px; font-size: 0.95rem;">Customize your chat experience</p>
+                
+                <div style="display: grid; gap: 16px;">
+                    <!-- Dark Mode Toggle -->
+                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px; background: var(--card-bg); border: 1px solid #e0e0e0; border-radius: 12px;">
+                        <div>
+                            <h4 style="margin: 0 0 4px 0; font-size: 1rem; font-weight: 600; color: var(--text-primary);">🌙 Dark Mode</h4>
+                            <p style="margin: 0; font-size: 0.85rem; color: var(--text-secondary);">Switch between light and dark theme</p>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="darkModeToggle">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    
+                    <!-- Accent Color Picker -->
+                    <div style="padding: 16px; background: var(--card-bg); border: 1px solid #e0e0e0; border-radius: 12px;">
+                        <h4 style="margin: 0 0 12px 0; font-size: 1rem; font-weight: 600; color: var(--text-primary);">🎨 Accent Color</h4>
+                        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                            <button class="color-option" data-color="#667eea" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);" title="Purple (Default)"></button>
+                            <button class="color-option" data-color="#4285f4" style="background: linear-gradient(135deg, #4285f4 0%, #1e88e5 100%);" title="Blue"></button>
+                            <button class="color-option" data-color="#ea4335" style="background: linear-gradient(135deg, #ea4335 0%, #c62828 100%);" title="Red"></button>
+                            <button class="color-option" data-color="#34a853" style="background: linear-gradient(135deg, #34a853 0%, #2e7d32 100%);" title="Green"></button>
+                            <button class="color-option" data-color="#fbbc04" style="background: linear-gradient(135deg, #fbbc04 0%, #f57f17 100%);" title="Yellow"></button>
+                            <button class="color-option" data-color="#ff6b6b" style="background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);" title="Pink"></button>
+                        </div>
+                    </div>
+                    
+                    <!-- Chat Background -->
+                    <div style="padding: 16px; background: var(--card-bg); border: 1px solid #e0e0e0; border-radius: 12px;">
+                        <h4 style="margin: 0 0 12px 0; font-size: 1rem; font-weight: 600; color: var(--text-primary);">🖼️ Chat Background</h4>
+                        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                            <button class="bg-option" data-bg="default" style="width: 60px; height: 60px; border-radius: 8px; border: 2px solid #e0e0e0; background: #ffffff;" title="Default"></button>
+                            <button class="bg-option" data-bg="#f5f5f5" style="width: 60px; height: 60px; border-radius: 8px; border: 2px solid #e0e0e0; background: #f5f5f5;" title="Light Gray"></button>
+                            <button class="bg-option" data-bg="#e8eaf6" style="width: 60px; height: 60px; border-radius: 8px; border: 2px solid #e0e0e0; background: #e8eaf6;" title="Light Purple"></button>
+                            <button class="bg-option" data-bg="#e3f2fd" style="width: 60px; height: 60px; border-radius: 8px; border: 2px solid #e0e0e0; background: #e3f2fd;" title="Light Blue"></button>
+                            <button class="bg-option" data-bg="#f1f8e9" style="width: 60px; height: 60px; border-radius: 8px; border: 2px solid #e0e0e0; background: #f1f8e9;" title="Light Green"></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Notification Settings -->
+            <div class="custom-section" style="margin-top: 32px;">
+                <h3 class="custom-section-title">🔔 Notifications</h3>
+                <p style="color: var(--text-secondary); margin-bottom: 16px; font-size: 0.95rem;">Manage how you receive notifications</p>
+                
+                <div style="display: grid; gap: 16px;">
+                    <!-- Sound Notifications -->
+                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px; background: var(--card-bg); border: 1px solid #e0e0e0; border-radius: 12px;">
+                        <div>
+                            <h4 style="margin: 0 0 4px 0; font-size: 1rem; font-weight: 600; color: var(--text-primary);">🔊 Sound Notifications</h4>
+                            <p style="margin: 0; font-size: 0.85rem; color: var(--text-secondary);">Play sound when receiving messages</p>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="soundNotifications" checked>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                    
+                    <!-- Desktop Notifications -->
+                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px; background: var(--card-bg); border: 1px solid #e0e0e0; border-radius: 12px;">
+                        <div style="flex: 1;">
+                            <h4 style="margin: 0 0 4px 0; font-size: 1rem; font-weight: 600; color: var(--text-primary);">🖥️ Desktop Notifications</h4>
+                            <p style="margin: 0; font-size: 0.85rem; color: var(--text-secondary);">Show desktop notifications for new messages</p>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="desktopNotifications">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Security Settings -->
+            <div class="custom-section" style="margin-top: 32px;">
+                <h3 class="custom-section-title">🔒 Security</h3>
+                <p style="color: var(--text-secondary); margin-bottom: 16px; font-size: 0.95rem;">Enhance your account security</p>
+                
+                <div style="display: grid; gap: 16px;">
+                    <!-- Two-Factor Authentication -->
+                    <div style="padding: 16px; background: var(--card-bg); border: 1px solid #e0e0e0; border-radius: 12px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                            <div>
+                                <h4 style="margin: 0 0 4px 0; font-size: 1rem; font-weight: 600; color: var(--text-primary);">🔐 Two-Factor Authentication</h4>
+                                <p style="margin: 0; font-size: 0.85rem; color: var(--text-secondary);">Add an extra layer of security</p>
+                            </div>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="twoFactorAuth">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </div>
+                        <div id="twoFactorSetup" style="display: none; margin-top: 16px; padding-top: 16px; border-top: 1px solid #e0e0e0;">
+                            <p style="margin: 0 0 12px 0; font-size: 0.9rem; color: var(--text-primary);">Enter your email to receive verification codes:</p>
+                            <input type="email" id="twoFactorEmail" placeholder="your@email.com" class="custom-input" style="margin-bottom: 12px;" />
+                            <button id="enableTwoFactor" class="custom-btn custom-btn-primary" style="width: 100%;">
+                                <span>Enable 2FA</span>
+                            </button>
+                        </div>
+                        <div id="twoFactorEnabled" style="display: none; margin-top: 16px; padding: 12px; background: #e8f5e9; border-radius: 8px;">
+                            <p style="margin: 0; font-size: 0.9rem; color: #2e7d32;">✅ Two-factor authentication is enabled</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Active Sessions -->
+                    <div style="padding: 16px; background: var(--card-bg); border: 1px solid #e0e0e0; border-radius: 12px;">
+                        <h4 style="margin: 0 0 12px 0; font-size: 1rem; font-weight: 600; color: var(--text-primary);">📱 Active Sessions</h4>
+                        <p style="margin: 0 0 16px 0; font-size: 0.85rem; color: var(--text-secondary);">Manage devices logged into your account</p>
+                        <div id="activeSessions">
+                            <div class="session-item" style="padding: 12px; background: #f5f5f5; border-radius: 8px; margin-bottom: 8px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center;">
+                                    <div>
+                                        <p style="margin: 0; font-weight: 600; color: var(--text-primary);">💻 Current Device</p>
+                                        <p style="margin: 4px 0 0 0; font-size: 0.85rem; color: var(--text-secondary);" id="currentDeviceInfo">Loading...</p>
+                                    </div>
+                                    <span style="color: #4caf50; font-size: 0.85rem; font-weight: 600;">Active</span>
+                                </div>
+                            </div>
+                        </div>
+                        <button id="logoutAllSessions" class="custom-btn" style="width: 100%; margin-top: 12px; background: #f5f5f5; color: #e53935; border: 1px solid #ffcdd2;">
+                            <span>Logout from all other devices</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             <!-- Account Deletion Section -->
             <div class="custom-section" style="margin-top: 32px; border-top: 2px solid #f0f0f0; padding-top: 32px;">
                 <h3 class="custom-section-title" style="color: #e53935;">⚠️ Danger Zone</h3>

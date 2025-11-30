@@ -36,6 +36,9 @@ if (!window.chatSocket) {
 // DOM elements - will be initialized after DOM loads
 let message, btn, output, feedback, form, replyPreview;
 
+// Initialize file attachment handler
+let fileHandler;
+
     // Function to load recipient profile and update header
     async function checkBlockingStatus() {
         try {
@@ -291,6 +294,17 @@ if (!window.chatInitialized) {
         feedback = document.getElementById('feedback');
         form = document.getElementById('chatForm');
         
+        // Initialize file attachment handler
+        if (typeof FileAttachmentHandler !== 'undefined') {
+            fileHandler = new FileAttachmentHandler({
+                attachBtnId: 'attachBtn',
+                fileInputId: 'fileInput',
+                previewAreaId: 'filePreviewArea',
+                previewContainerId: 'filePreviewContainer',
+                clearBtnId: 'clearFiles'
+            });
+        }
+        
         // Create reply preview element
         replyPreview = document.createElement('div');
         replyPreview.id = 'replyPreview';
@@ -451,12 +465,40 @@ if (!window.chatInitialized) {
                                     </div>
                                 </div>
                             ` : `
-                                <div class="custom-message-text">${
+                                ${msg.attachments && msg.attachments.length > 0 ? `
+                                    <div class="message-attachments" style="margin-bottom:8px;">
+                                        ${msg.attachments.map(file => {
+                                            const isImage = file.type.startsWith('image/');
+                                            const isVideo = file.type.startsWith('video/');
+                                            return isImage ? `
+                                                <div style="position:relative;border-radius:8px;overflow:hidden;max-width:300px;margin-bottom:4px;">
+                                                    <img src="/${file.path}" alt="${file.name}" style="width:100%;display:block;cursor:pointer;" onclick="window.open('/${file.path}', '_blank')" />
+                                                    <div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.6);color:white;padding:4px 8px;font-size:0.75rem;">${file.name}</div>
+                                                </div>
+                                            ` : isVideo ? `
+                                                <div style="position:relative;border-radius:8px;overflow:hidden;max-width:300px;margin-bottom:4px;">
+                                                    <video src="/${file.path}" controls style="width:100%;display:block;"></video>
+                                                    <div style="position:absolute;bottom:30px;left:0;right:0;background:rgba(0,0,0,0.6);color:white;padding:4px 8px;font-size:0.75rem;">${file.name}</div>
+                                                </div>
+                                            ` : `
+                                                <a href="/${file.path}" download="${file.name}" style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:#f5f5f5;border-radius:8px;text-decoration:none;color:#333;margin-bottom:4px;">
+                                                    <span style="font-size:1.5rem;">📎</span>
+                                                    <div style="flex:1;">
+                                                        <div style="font-weight:600;font-size:0.9rem;">${file.name}</div>
+                                                        <div style="font-size:0.75rem;color:#666;">${(file.size / 1024).toFixed(1)} KB</div>
+                                                    </div>
+                                                    <span style="font-size:1.2rem;">⬇️</span>
+                                                </a>
+                                            `;
+                                        }).join('')}
+                                    </div>
+                                ` : ''}
+                                ${msg.text && msg.text !== '📎 Attachment' ? `<div class="custom-message-text">${
                                     // Clean up old forwarded message format
                                     msg.isForwarded && msg.text.includes('📩 Forwarded from @') 
                                         ? msg.text.replace(/^📩 Forwarded from @[\w_]+\s*\n*\s*/i, '').trim()
                                         : msg.text
-                                }</div>
+                                }</div>` : ''}
                                 ${reactionsHtml}
                                 <div class="custom-message-time">
                                     ${timestamp}${deliveryTick}
@@ -502,13 +544,33 @@ function initializeEventListeners() {
         form.addEventListener('submit', async function(e) {
             e.preventDefault();
             const text = message.value.trim();
-            if (!text) return;
+            const hasFiles = fileHandler && fileHandler.hasFiles();
+            
+            if (!text && !hasFiles) return;
+            
             const replyContext = window.replyTo || null;
+            
             try {
+                // Upload files first if any
+                let attachments = null;
+                if (hasFiles) {
+                    attachments = await fileHandler.uploadFiles(activeChatId, chatHandle, false);
+                    if (!attachments) {
+                        showToast('Failed to upload files');
+                        return;
+                    }
+                }
+                
+                // Send message with or without attachments
                 const response = await fetch(`/api/messages/${activeChatId}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ sender: chatHandle, text, replyTo: replyContext })
+                    body: JSON.stringify({ 
+                        sender: chatHandle, 
+                        text: text || '📎 Attachment', 
+                        replyTo: replyContext,
+                        attachments: attachments
+                    })
                 });
                 const data = await response.json();
                 

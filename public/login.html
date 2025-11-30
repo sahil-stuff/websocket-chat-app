@@ -30,12 +30,49 @@
                 </button>
             </form>
             
+            <div style="text-align: center; margin: 16px 0;">
+                <a href="#" onclick="showForgotPassword(); return false;" class="custom-link" style="font-size: 0.9rem; color: var(--primary-color); text-decoration: none;">
+                    Forgot your password?
+                </a>
+            </div>
+            
             <div class="custom-link-group">
                 <span>Don't have an account?</span><br>
                 <a href="register.html" class="custom-link">Create one now</a>
             </div>
             
             <div id="loginMsg" class="custom-msg"></div>
+        </div>
+        
+        <!-- Forgot Password Modal -->
+        <div id="forgotPasswordModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:10000; align-items:center; justify-content:center;">
+            <div style="background:white; border-radius:20px; padding:40px; max-width:450px; width:90%; box-shadow:0 20px 60px rgba(0,0,0,0.3); position:relative;">
+                <button onclick="closeForgotPassword()" style="position:absolute; top:16px; right:16px; background:none; border:none; font-size:1.5rem; cursor:pointer; color:#999; width:36px; height:36px; display:flex; align-items:center; justify-content:center; border-radius:50%; transition:all 0.2s;" onmouseover="this.style.background='#f0f0f0'; this.style.color='#333';" onmouseout="this.style.background='none'; this.style.color='#999';">
+                    &times;
+                </button>
+                
+                <div style="text-align:center; margin-bottom:24px;">
+                    <div style="font-size:3rem; margin-bottom:12px;">🔑</div>
+                    <h2 style="font-size:1.8rem; font-weight:700; color:#333; margin:0 0 8px 0;">Reset Password</h2>
+                    <p style="color:#666; font-size:0.95rem; margin:0;">Enter your email to receive a password reset code</p>
+                </div>
+                
+                <form id="forgotPasswordForm" style="margin-bottom:20px;">
+                    <input type="email" id="resetEmail" placeholder="Enter your email address" required style="width:100%; padding:14px; border:2px solid #e0e0e0; border-radius:12px; font-size:1rem; margin-bottom:16px; box-sizing:border-box; transition:all 0.2s;" onfocus="this.style.borderColor='#667eea';" onblur="this.style.borderColor='#e0e0e0';" />
+                    
+                    <div id="resetCodeSection" style="display:none;">
+                        <input type="text" id="resetCode" placeholder="Enter 6-digit code" maxlength="6" style="width:100%; padding:14px; border:2px solid #e0e0e0; border-radius:12px; font-size:1.2rem; text-align:center; letter-spacing:8px; margin-bottom:16px; box-sizing:border-box; font-weight:600;" onfocus="this.style.borderColor='#667eea';" onblur="this.style.borderColor='#e0e0e0';" />
+                        <input type="password" id="newPassword" placeholder="Enter new password" style="width:100%; padding:14px; border:2px solid #e0e0e0; border-radius:12px; font-size:1rem; margin-bottom:16px; box-sizing:border-box;" onfocus="this.style.borderColor='#667eea';" onblur="this.style.borderColor='#e0e0e0';" />
+                        <input type="password" id="confirmPassword" placeholder="Confirm new password" style="width:100%; padding:14px; border:2px solid #e0e0e0; border-radius:12px; font-size:1rem; margin-bottom:16px; box-sizing:border-box;" onfocus="this.style.borderColor='#667eea';" onblur="this.style.borderColor='#e0e0e0';" />
+                    </div>
+                    
+                    <button type="submit" id="resetSubmitBtn" style="width:100%; padding:14px; background:linear-gradient(135deg, #667eea 0%, #764ba2 100%); color:white; border:none; border-radius:12px; font-size:1rem; font-weight:600; cursor:pointer; transition:all 0.2s; box-shadow:0 4px 15px rgba(102, 126, 234, 0.3);" onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 6px 20px rgba(102, 126, 234, 0.4)';" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 15px rgba(102, 126, 234, 0.3)';">
+                        Send Reset Code
+                    </button>
+                </form>
+                
+                <div id="resetMsg" style="text-align:center; font-size:0.9rem; margin-top:12px;"></div>
+            </div>
         </div>
     </div>
     <script src="/login.js"></script>

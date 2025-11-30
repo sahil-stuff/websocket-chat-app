@@ -34,6 +34,17 @@ document.addEventListener('DOMContentLoaded', function() {
     closeProfileModal = document.getElementById('closeProfileModal');
     replyPreview = document.getElementById('replyPreview');
     
+    // Initialize file attachment handler for group chat
+    if (typeof FileAttachmentHandler !== 'undefined') {
+        window.groupFileHandler = new FileAttachmentHandler({
+            attachBtnId: 'groupAttachBtn',
+            fileInputId: 'groupFileInput',
+            previewAreaId: 'groupFilePreviewArea',
+            previewContainerId: 'groupFilePreviewContainer',
+            clearBtnId: 'groupClearFiles'
+        });
+    }
+    
     if (!chatWindowContainer) {
         console.error('chatWindowContainer not found!');
         return;
@@ -142,7 +153,35 @@ function renderChatWindow(messages) {
                     </div>
                 </div>
             ` : `
-                <div class='msg-text-${m._id}' style='font-size:0.95em;word-wrap:break-word;line-height:1.4;margin:4px 0;'>${m.text}</div>
+                ${m.attachments && m.attachments.length > 0 ? `
+                    <div class="message-attachments" style="margin-bottom:8px;">
+                        ${m.attachments.map(file => {
+                            const isImage = file.type.startsWith('image/');
+                            const isVideo = file.type.startsWith('video/');
+                            return isImage ? `
+                                <div style="position:relative;border-radius:8px;overflow:hidden;max-width:300px;margin-bottom:4px;">
+                                    <img src="/${file.path}" alt="${file.name}" style="width:100%;display:block;cursor:pointer;" onclick="window.open('/${file.path}', '_blank')" />
+                                    <div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.6);color:white;padding:4px 8px;font-size:0.75rem;">${file.name}</div>
+                                </div>
+                            ` : isVideo ? `
+                                <div style="position:relative;border-radius:8px;overflow:hidden;max-width:300px;margin-bottom:4px;">
+                                    <video src="/${file.path}" controls style="width:100%;display:block;"></video>
+                                    <div style="position:absolute;bottom:30px;left:0;right:0;background:rgba(0,0,0,0.6);color:white;padding:4px 8px;font-size:0.75rem;">${file.name}</div>
+                                </div>
+                            ` : `
+                                <a href="/${file.path}" download="${file.name}" style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:${isSender ? 'rgba(255,255,255,0.2)' : '#f5f5f5'};border-radius:8px;text-decoration:none;color:${isSender ? '#fff' : '#333'};margin-bottom:4px;">
+                                    <span style="font-size:1.5rem;">📎</span>
+                                    <div style="flex:1;">
+                                        <div style="font-weight:600;font-size:0.9rem;">${file.name}</div>
+                                        <div style="font-size:0.75rem;color:${isSender ? 'rgba(255,255,255,0.8)' : '#666'};">${(file.size / 1024).toFixed(1)} KB</div>
+                                    </div>
+                                    <span style="font-size:1.2rem;">⬇️</span>
+                                </a>
+                            `;
+                        }).join('')}
+                    </div>
+                ` : ''}
+                ${m.text ? `<div class='msg-text-${m._id}' style='font-size:0.95em;word-wrap:break-word;line-height:1.4;margin:4px 0;'>${m.text}</div>` : ''}
                 <div style='display:flex;align-items:center;justify-content:space-between;margin-top:4px;'>
                     <span style='font-size:0.7em;color:${isSender ? 'rgba(255,255,255,0.8)' : '#999'};'>${new Date(m.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
                     <span onclick='showMessageMenu("${m._id}", ${isSender})' style='font-size:1.2em;color:${isSender ? 'rgba(255,255,255,0.7)' : '#999'};cursor:pointer;margin-left:8px;line-height:1;'>⋮</span>
@@ -156,10 +195,14 @@ function renderChatWindow(messages) {
     const sendMsgForm = document.getElementById('groupChatForm');
     const msgInput = document.getElementById('groupChatInput');
     if (sendMsgForm && msgInput) {
-        sendMsgForm.addEventListener('submit', function(e) {
+        sendMsgForm.addEventListener('submit', async function(e) {
             e.preventDefault();
             const text = msgInput.value.trim();
-            if (!text) return;
+            
+            // Check if we have files or text
+            const hasFiles = window.groupFileHandler && window.groupFileHandler.hasFiles();
+            if (!text && !hasFiles) return;
+            
             if (!groupId || groupId === 'null' || groupId === 'undefined') {
                 console.error('Invalid group ID at message send');
                 alert('Invalid group ID. Please refresh and try again.');
@@ -170,10 +213,23 @@ function renderChatWindow(messages) {
             console.log('Sender:', handle);
             console.log('Text:', text);
             
+            // Upload files if any
+            let attachments = null;
+            if (hasFiles) {
+                try {
+                    attachments = await window.groupFileHandler.uploadFiles(groupId, handle, true);
+                    console.log('Files uploaded:', attachments);
+                } catch (err) {
+                    console.error('File upload failed:', err);
+                    alert('Failed to upload files. Please try again.');
+                    return;
+                }
+            }
+            
             fetch(`/api/groups/${groupId}/message`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ sender: handle, text, replyTo })
+                body: JSON.stringify({ sender: handle, text, replyTo, attachments })
             })
             .then(res => res.json())
             .then(data => {
@@ -183,6 +239,12 @@ function renderChatWindow(messages) {
                     replyTo = null;
                     const replyPreview = document.getElementById('replyPreview');
                     if (replyPreview) replyPreview.style.display = 'none';
+                    
+                    // Clear file handler after successful send
+                    if (window.groupFileHandler) {
+                        window.groupFileHandler.clearFiles();
+                    }
+                    
                     fetchMessages();
                 } else {
                     console.error('Failed to send message:', data.message);

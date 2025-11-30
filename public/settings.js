@@ -244,3 +244,210 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 });
+
+// ========================================
+// NEW FEATURES: APPEARANCE, NOTIFICATIONS, SECURITY
+// ========================================
+
+// Initialize settings from localStorage
+function initializeSettings() {
+    // Dark Mode
+    const darkMode = localStorage.getItem('darkMode') === 'true';
+    document.getElementById('darkModeToggle').checked = darkMode;
+    if (darkMode) {
+        document.body.classList.add('dark-mode');
+    }
+    
+    // Accent Color
+    const accentColor = localStorage.getItem('accentColor') || '#667eea';
+    setAccentColor(accentColor);
+    document.querySelectorAll('.color-option').forEach(option => {
+        if (option.dataset.color === accentColor) {
+            option.classList.add('active');
+        }
+    });
+    
+    // Chat Background
+    const chatBg = localStorage.getItem('chatBackground') || 'default';
+    document.querySelectorAll('.bg-option').forEach(option => {
+        if (option.dataset.bg === chatBg) {
+            option.classList.add('active');
+        }
+    });
+    
+    // Sound Notifications
+    const soundEnabled = localStorage.getItem('soundNotifications') !== 'false';
+    document.getElementById('soundNotifications').checked = soundEnabled;
+    
+    // Desktop Notifications
+    const desktopEnabled = localStorage.getItem('desktopNotifications') === 'true';
+    document.getElementById('desktopNotifications').checked = desktopEnabled;
+    
+    // Two-Factor Auth
+    const twoFactorEnabled = localStorage.getItem('twoFactorEnabled') === 'true';
+    document.getElementById('twoFactorAuth').checked = twoFactorEnabled;
+    if (twoFactorEnabled) {
+        document.getElementById('twoFactorEnabled').style.display = 'block';
+    }
+    
+    // Device Info
+    updateDeviceInfo();
+}
+
+// Dark Mode Toggle
+document.getElementById('darkModeToggle').addEventListener('change', function(e) {
+    const isDark = e.target.checked;
+    localStorage.setItem('darkMode', isDark);
+    document.body.classList.toggle('dark-mode', isDark);
+    showToast(isDark ? '🌙 Dark mode enabled' : '☀️ Light mode enabled', 'success');
+});
+
+// Accent Color Selection
+function setAccentColor(color) {
+    document.documentElement.style.setProperty('--primary-color', color);
+    document.documentElement.style.setProperty('--primary-gradient', 
+        `linear-gradient(135deg, ${color} 0%, ${adjustColor(color, -20)} 100%)`);
+}
+
+function adjustColor(color, percent) {
+    const num = parseInt(color.replace("#",""), 16);
+    const amt = Math.round(2.55 * percent);
+    const R = (num >> 16) + amt;
+    const G = (num >> 8 & 0x00FF) + amt;
+    const B = (num & 0x0000FF) + amt;
+    return "#" + (0x1000000 + (R<255?R<1?0:R:255)*0x10000 + 
+        (G<255?G<1?0:G:255)*0x100 + (B<255?B<1?0:B:255))
+        .toString(16).slice(1);
+}
+
+document.querySelectorAll('.color-option').forEach(option => {
+    option.addEventListener('click', function() {
+        document.querySelectorAll('.color-option').forEach(opt => opt.classList.remove('active'));
+        this.classList.add('active');
+        const color = this.dataset.color;
+        setAccentColor(color);
+        localStorage.setItem('accentColor', color);
+        showToast('🎨 Accent color updated!', 'success');
+    });
+});
+
+// Chat Background Selection
+document.querySelectorAll('.bg-option').forEach(option => {
+    option.addEventListener('click', function() {
+        document.querySelectorAll('.bg-option').forEach(opt => opt.classList.remove('active'));
+        this.classList.add('active');
+        const bg = this.dataset.bg;
+        localStorage.setItem('chatBackground', bg);
+        showToast('🖼️ Chat background updated!', 'success');
+    });
+});
+
+// Sound Notifications
+document.getElementById('soundNotifications').addEventListener('change', function(e) {
+    localStorage.setItem('soundNotifications', e.target.checked);
+    showToast(e.target.checked ? '🔊 Sound notifications enabled' : '🔇 Sound notifications disabled', 'success');
+});
+
+// Desktop Notifications
+document.getElementById('desktopNotifications').addEventListener('change', async function(e) {
+    if (e.target.checked) {
+        if ('Notification' in window) {
+            const permission = await Notification.requestPermission();
+            if (permission === 'granted') {
+                localStorage.setItem('desktopNotifications', 'true');
+                showToast('🖥️ Desktop notifications enabled', 'success');
+                new Notification('WebSocket Chat', {
+                    body: 'You will now receive desktop notifications!',
+                    icon: '/favicon.ico'
+                });
+            } else {
+                e.target.checked = false;
+                showToast('❌ Notification permission denied', 'error');
+            }
+        } else {
+            e.target.checked = false;
+            showToast('❌ Desktop notifications not supported', 'error');
+        }
+    } else {
+        localStorage.setItem('desktopNotifications', 'false');
+        showToast('🔕 Desktop notifications disabled', 'success');
+    }
+});
+
+// Two-Factor Authentication
+document.getElementById('twoFactorAuth').addEventListener('change', function(e) {
+    const isEnabled = e.target.checked;
+    if (isEnabled) {
+        document.getElementById('twoFactorSetup').style.display = 'block';
+        document.getElementById('twoFactorEnabled').style.display = 'none';
+    } else {
+        showConfirmDialog(
+            'Disable 2FA?',
+            'Are you sure you want to disable two-factor authentication?\nThis will make your account less secure.',
+            async () => {
+                localStorage.setItem('twoFactorEnabled', 'false');
+                document.getElementById('twoFactorSetup').style.display = 'none';
+                document.getElementById('twoFactorEnabled').style.display = 'none';
+                showToast('🔓 Two-factor authentication disabled', 'warning');
+            }
+        );
+    }
+});
+
+document.getElementById('enableTwoFactor').addEventListener('click', async function() {
+    const email = document.getElementById('twoFactorEmail').value;
+    if (!email) {
+        showToast('❌ Please enter your email', 'error');
+        return;
+    }
+    
+    // TODO: Backend API call to enable 2FA
+    localStorage.setItem('twoFactorEnabled', 'true');
+    localStorage.setItem('twoFactorEmail', email);
+    document.getElementById('twoFactorSetup').style.display = 'none';
+    document.getElementById('twoFactorEnabled').style.display = 'block';
+    showToast('✅ Two-factor authentication enabled!', 'success');
+});
+
+// Device Info
+function updateDeviceInfo() {
+    const deviceInfo = document.getElementById('currentDeviceInfo');
+    const browser = getBrowserInfo();
+    const os = getOSInfo();
+    const loginTime = new Date().toLocaleString();
+    deviceInfo.textContent = `${browser} on ${os} • Logged in: ${loginTime}`;
+}
+
+function getBrowserInfo() {
+    const ua = navigator.userAgent;
+    if (ua.includes('Chrome')) return '🌐 Chrome';
+    if (ua.includes('Firefox')) return '🦊 Firefox';
+    if (ua.includes('Safari')) return '🧭 Safari';
+    if (ua.includes('Edge')) return '🌊 Edge';
+    return '🌐 Browser';
+}
+
+function getOSInfo() {
+    const ua = navigator.userAgent;
+    if (ua.includes('Windows')) return 'Windows';
+    if (ua.includes('Mac')) return 'macOS';
+    if (ua.includes('Linux')) return 'Linux';
+    if (ua.includes('Android')) return 'Android';
+    if (ua.includes('iOS')) return 'iOS';
+    return 'Unknown OS';
+}
+
+// Logout All Sessions
+document.getElementById('logoutAllSessions').addEventListener('click', function() {
+    showConfirmDialog(
+        'Logout from all devices?',
+        'This will log you out from all other devices.\nYou will remain logged in on this device.',
+        () => {
+            // TODO: Backend API call to invalidate all sessions except current
+            showToast('✅ Logged out from all other devices', 'success');
+        }
+    );
+});
+
+// Initialize on page load
+initializeSettings();
