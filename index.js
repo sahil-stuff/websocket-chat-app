@@ -72,16 +72,6 @@ const uploadFiles = multer({
   }
 });
 
-// Ensure required directories exist
-const fs = require('fs');
-const dirs = ['public/avatars', 'public/uploads'];
-dirs.forEach(dir => {
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-    console.log(`Created directory: ${dir}`);
-  }
-});
-
 // Enable CORS for all routes (for development/testing)
 app.use(cors({
   origin: '*', // Allow all origins; restrict in production
@@ -93,23 +83,17 @@ app.use(express.static('public'));
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 
-// MongoDB connection - Use environment variable for production
-const MONGO_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/websocket_chat';
-mongoose.connect(MONGO_URI, {
+// MongoDB connection
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/websocket_chat';
+mongoose.connect(MONGODB_URI, {
   useNewUrlParser: true,
   useUnifiedTopology: true
-})
-.then(() => console.log('Connected to MongoDB'))
-.catch((err) => {
-  console.error('MongoDB connection error:', err);
-  // Don't exit in production, just log the error
-  if (process.env.NODE_ENV !== 'production') {
-    process.exit(1);
-  }
 });
-
 const db = mongoose.connection;
 db.on('error', console.error.bind(console, 'MongoDB connection error:'));
+db.once('open', () => {
+  console.log('Connected to MongoDB');
+});
 
 
 // Add reaction to a message
