@@ -6,3 +6,8 @@ public/config.js
 .DS_Store
 uploads/*
 !uploads/.gitkeep
+public/uploads/*
+!public/uploads/.gitkeep
+test-mongo.js
+local-server.log
+server.log
