@@ -1591,9 +1591,18 @@ async function sendVerificationEmail(email, code) {
     });
 
     const mailOptions = {
-      from: process.env.EMAIL_USER,
+      from: {
+        name: 'WebSocket Chat App',
+        address: process.env.EMAIL_USER
+      },
       to: email,
-      subject: '🚀 Verify Your Email - Chat App',
+      replyTo: process.env.EMAIL_USER,
+      subject: 'Verify Your Email - WebSocket Chat',
+      headers: {
+        'X-Priority': '1',
+        'X-MSMail-Priority': 'High',
+        'Importance': 'high'
+      },
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f5f7fa; border-radius: 10px;">
           <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; border-radius: 10px 10px 0 0; text-align: center;">
@@ -1803,11 +1812,17 @@ async function sendResetCodeEmail(email, code) {
     if (emailTransporter) {
       const mailOptions = {
         from: {
-          name: 'Web Socket Chat',
+          name: 'WebSocket Chat App',
           address: process.env.EMAIL_USER
         },
         to: email,
-        subject: '🔑 Password Reset Code - Web Socket Chat',
+        replyTo: process.env.EMAIL_USER,
+        subject: 'Password Reset Code - WebSocket Chat',
+        headers: {
+          'X-Priority': '1',
+          'X-MSMail-Priority': 'High',
+          'Importance': 'high'
+        },
         html: `
           <!DOCTYPE html>
           <html>
