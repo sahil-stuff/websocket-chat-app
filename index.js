@@ -2275,8 +2275,6 @@ app.get('/security-questions', (req, res) => {
 
 const port = process.env.PORT || 4000;
 const fs = require('fs');
-// Bonjour for zero-config LAN discovery
-const bonjour = require('bonjour')();
 const uploadsDir = path.join(__dirname, 'public', 'uploads');
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir);
@@ -2338,8 +2336,6 @@ app.use((req, res) => {
 
 const server = app.listen(port, '0.0.0.0', () => {
   console.log(`App is listening on 0.0.0.0:${port}`);
-  // Advertise the chat server on LAN
-  bonjour.publish({ name: 'WebSocketChat', type: 'http', port });
 });
 
 // Enable CORS for socket.io
