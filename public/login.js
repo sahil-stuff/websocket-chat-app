@@ -120,17 +120,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('newPassword').style.display = 'none';
                 document.getElementById('confirmPassword').style.display = 'none';
                 document.getElementById('resetSubmitBtn').textContent = 'Verify Code';
-                
-                // Show dev code if email failed
-                if (data.devCode) {
-                    console.log(`🔑 Development Code: ${data.devCode}`);
-                    resetMsg.innerHTML = `⚠️ Email service unavailable<br><strong>Your code is: ${data.devCode}</strong><br><small style="color:#666;">Copy this code to verify</small>`;
-                    resetMsg.style.color = '#ff9800';
-                } else {
-                    resetMsg.innerHTML = `✅ 6-digit code sent to <strong>${resetEmail}</strong><br><small style="color:#666;">Check your inbox and spam folder</small>`;
-                    resetMsg.style.color = '#28a745';
-                }
-                
+                resetMsg.innerHTML = `✅ 6-digit code sent to <strong>${resetEmail}</strong><br><small style="color:#666;">Check your inbox and spam folder. If not received, check spam/junk folder.</small>`;
+                resetMsg.style.color = '#28a745';
                 document.getElementById('resetEmail').disabled = true;
             } else {
                 resetMsg.textContent = data.message || 'Failed to send reset code';

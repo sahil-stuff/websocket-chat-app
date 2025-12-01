@@ -1904,16 +1904,13 @@ app.post('/api/forgot-password', async (req, res) => {
     if (emailSent) {
       res.json({ 
         success: true, 
-        message: 'Verification code sent to your email. Please check your inbox and spam folder.',
-        // For development only - remove in production
-        devCode: process.env.NODE_ENV === 'production' ? undefined : code
+        message: 'Verification code sent to your email. Please check your inbox and spam folder.'
       });
     } else {
-      // Email failed but code is in console logs
+      // Email service failed - show error
       res.json({ 
-        success: true, 
-        message: 'Code generated (check server logs if email not received)',
-        devCode: code // Show code in response if email fails
+        success: false, 
+        message: 'Failed to send verification email. Please try again later or contact support.'
       });
     }
   } catch (err) {
