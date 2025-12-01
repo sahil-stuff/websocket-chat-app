@@ -36,7 +36,217 @@ if (!window.chatSocket) {
 // DOM elements - will be initialized after DOM loads
 let message, btn, output, feedback, form, replyPreview;
 
+// Initialize file attachment handler
+let fileHandler;
+
     // Function to load recipient profile and update header
+    async function checkBlockingStatus() {
+        try {
+            console.log('[DEBUG] Checking blocking status:', { chatHandle, chatRecipientHandle });
+            
+            if (!chatHandle || !chatRecipientHandle) {
+                console.error('[DEBUG] Missing handles:', { chatHandle, chatRecipientHandle });
+                return false;
+            }
+            
+            // Check blocking status with new API
+            const res = await fetch(`/api/blocking-status?currentUser=${chatHandle}&otherUser=${chatRecipientHandle}`);
+            const data = await res.json();
+            
+            console.log('[DEBUG] Blocking status response:', data);
+            
+            if (!data.success) {
+                console.error('Failed to check blocking status');
+                return false;
+            }
+            
+            if (data.blockedByMe) {
+                // Current user has blocked the recipient
+                console.log('[DEBUG] I blocked this user, showing unblock banner');
+                showUnblockBanner();
+                hideBlockedMessageBanner();
+                hideMessageInput();
+                return true;
+            } else if (data.blockedByOther) {
+                // Recipient has blocked current user
+                console.log('[DEBUG] I am blocked by this user, showing blocked message');
+                hideUnblockBanner();
+                showBlockedMessageBanner(data.otherUserHandle, data.blockedByOtherAt);
+                hideMessageInput();
+                return true;
+            } else {
+                // No blocking
+                console.log('[DEBUG] No blocking detected');
+                hideUnblockBanner();
+                hideBlockedMessageBanner();
+                showMessageInput();
+                enableMessaging();
+            }
+        } catch (err) {
+            console.error('Failed to check blocking status:', err);
+        }
+        return false;
+    }
+    
+    function showUnblockBanner() {
+        const banner = document.getElementById('unblockBanner');
+        console.log('[DEBUG] showUnblockBanner called, banner element:', banner);
+        if (banner) {
+            banner.style.display = 'block';
+            console.log('[DEBUG] Unblock banner should now be visible');
+        } else {
+            console.error('[DEBUG] Unblock banner element not found!');
+        }
+    }
+    
+    function hideUnblockBanner() {
+        const banner = document.getElementById('unblockBanner');
+        if (banner) {
+            banner.style.display = 'none';
+        }
+    }
+    
+    function showBlockedMessageBanner(blockedByUsername, blockedAt) {
+        const banner = document.getElementById('blockedMessageBanner');
+        const usernameEl = document.getElementById('blockedByUsername');
+        const timeEl = document.getElementById('blockedSinceTime');
+        
+        if (banner && usernameEl && timeEl) {
+            usernameEl.textContent = `@${blockedByUsername} has restricted you from sending messages`;
+            
+            if (blockedAt) {
+                const blockedDate = new Date(blockedAt);
+                const now = new Date();
+                const diffMs = now - blockedDate;
+                const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+                const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+                const diffMinutes = Math.floor(diffMs / (1000 * 60));
+                
+                let timeAgo = '';
+                if (diffDays > 0) {
+                    timeAgo = `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+                } else if (diffHours > 0) {
+                    timeAgo = `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
+                } else if (diffMinutes > 0) {
+                    timeAgo = `${diffMinutes} minute${diffMinutes > 1 ? 's' : ''} ago`;
+                } else {
+                    timeAgo = 'Just now';
+                }
+                
+                const formattedDate = blockedDate.toLocaleDateString('en-US', { 
+                    year: 'numeric', 
+                    month: 'long', 
+                    day: 'numeric' 
+                });
+                
+                timeEl.textContent = `Blocked since: ${timeAgo} (${formattedDate})`;
+            } else {
+                timeEl.textContent = 'Blocked since: Unknown';
+            }
+            
+            banner.style.display = 'block';
+        }
+    }
+    
+    function hideBlockedMessageBanner() {
+        const banner = document.getElementById('blockedMessageBanner');
+        if (banner) {
+            banner.style.display = 'none';
+        }
+    }
+    
+    function hideMessageInput() {
+        const form = document.getElementById('chatForm');
+        const recordingIndicator = document.getElementById('recordingIndicator');
+        console.log('[DEBUG] hideMessageInput called, form:', form);
+        if (form) {
+            form.style.display = 'none';
+            console.log('[DEBUG] Message input hidden');
+        } else {
+            console.error('[DEBUG] Chat form element not found!');
+        }
+        if (recordingIndicator) {
+            recordingIndicator.style.display = 'none';
+        }
+    }
+    
+    function showMessageInput() {
+        const form = document.getElementById('chatForm');
+        console.log('[DEBUG] showMessageInput called, form:', form);
+        if (form) {
+            form.style.display = 'flex';
+            console.log('[DEBUG] Message input shown');
+        }
+    }
+    
+    function disableMessaging(reason) {
+        const messageInput = document.getElementById('message');
+        const sendBtn = document.getElementById('send');
+        const form = document.getElementById('chatForm');
+        
+        if (messageInput) {
+            messageInput.disabled = true;
+            messageInput.placeholder = reason;
+        }
+        if (sendBtn) {
+            sendBtn.disabled = true;
+        }
+        if (form) {
+            form.style.opacity = '0.6';
+        }
+    }
+    
+    function enableMessaging() {
+        const messageInput = document.getElementById('message');
+        const sendBtn = document.getElementById('send');
+        const form = document.getElementById('chatForm');
+        
+        if (messageInput) {
+            messageInput.disabled = false;
+            messageInput.placeholder = 'Type a message...';
+        }
+        if (sendBtn) {
+            sendBtn.disabled = false;
+        }
+        if (form) {
+            form.style.opacity = '1';
+        }
+    }
+    
+    // Unblock user from banner
+    window.unblockUserFromBanner = async function() {
+        if (!chatRecipientHandle || !chatHandle) {
+            showToast('Error: Unable to unblock user', true);
+            return;
+        }
+        
+        try {
+            const res = await fetch('/api/unrestrict', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    handle: chatRecipientHandle, 
+                    currentUser: chatHandle 
+                })
+            });
+            const data = await res.json();
+            
+            if (data.success) {
+                showToast('User unblocked successfully!');
+                hideUnblockBanner();
+                showMessageInput();
+                enableMessaging();
+                // Recheck blocking status to ensure UI is correct
+                await checkBlockingStatus();
+            } else {
+                showToast(data.error || 'Failed to unblock user', true);
+            }
+        } catch (err) {
+            console.error('Error unblocking user:', err);
+            showToast('Error unblocking user', true);
+        }
+    };
+
     async function loadRecipientProfile() {
         if (!chatRecipientHandle) return;
         
@@ -63,6 +273,9 @@ let message, btn, output, feedback, form, replyPreview;
                 }
                 
                 chatRecipient = user.handle;
+                
+                // Check if blocked
+                await checkBlockingStatus();
             }
         } catch (err) {
             console.error('Failed to load recipient profile:', err);
@@ -80,6 +293,17 @@ if (!window.chatInitialized) {
         output = document.getElementById('output');
         feedback = document.getElementById('feedback');
         form = document.getElementById('chatForm');
+        
+        // Initialize file attachment handler
+        if (typeof FileAttachmentHandler !== 'undefined') {
+            fileHandler = new FileAttachmentHandler({
+                attachBtnId: 'attachBtn',
+                fileInputId: 'fileInput',
+                previewAreaId: 'filePreviewArea',
+                previewContainerId: 'filePreviewContainer',
+                clearBtnId: 'clearFiles'
+            });
+        }
         
         // Create reply preview element
         replyPreview = document.createElement('div');
@@ -114,6 +338,14 @@ if (!window.chatInitialized) {
         
         // Initialize all event listeners here
         initializeEventListeners();
+        
+        // Check blocking status after a short delay to ensure everything is loaded
+        setTimeout(() => {
+            if (chatHandle && chatRecipientHandle) {
+                console.log('[DEBUG] Running blocking check from timeout');
+                checkBlockingStatus();
+            }
+        }, 500);
     });
 }
 
@@ -135,6 +367,11 @@ if (!window.chatInitialized) {
             }
             // Remove any loading indicator
             output.innerHTML = '';
+            
+            // Mark this chat as seen (for unread indicator)
+            if (activeChatId) {
+                localStorage.setItem(`lastSeen_${activeChatId}`, new Date().toISOString());
+            }
             let hidden = JSON.parse(localStorage.getItem('hiddenMessages') || '{}');
             let userName = localStorage.getItem('userName');
             let userHandle = localStorage.getItem('chatHandle');
@@ -202,17 +439,72 @@ if (!window.chatInitialized) {
                                     ${msg.originalSender ? `<div style="font-size: 0.8rem; color: ${isSender ? 'rgba(255,255,255,0.8)' : '#5568d3'}; font-style: italic; opacity: 0.85;">From: @${msg.originalSender}</div>` : ''}
                                 </div>
                             ` : ''}
-                            <div class="custom-message-text">${
-                                // Clean up old forwarded message format
-                                msg.isForwarded && msg.text.includes('📩 Forwarded from @') 
-                                    ? msg.text.replace(/^📩 Forwarded from @[\w_]+\s*\n*\s*/i, '').trim()
-                                    : msg.text
-                            }</div>
-                            ${reactionsHtml}
-                            <div class="custom-message-time">
-                                ${timestamp}${deliveryTick}
-                            </div>
-                            <span class="custom-message-menu" onclick="event.stopPropagation(); hideQuickReactions('${msg._id}'); window.showMessageMenu('${msg._id}', ${isSender})">⋮</span>
+                            ${msg.audio ? `
+                                <div class="audio-message-container">
+                                    <div class="audio-message">
+                                        <button onclick="toggleAudioPlayback('audio-${msg._id}')" style="background:${isSender ? 'rgba(255,255,255,0.3)' : 'rgba(102,126,234,0.2)'};">
+                                            <svg id="play-icon-${msg._id}" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                                                <path d="M8 5v14l11-7z"/>
+                                            </svg>
+                                            <svg id="pause-icon-${msg._id}" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="display:none;">
+                                                <path d="M6 4h4v16H6zM14 4h4v16h-4z"/>
+                                            </svg>
+                                        </button>
+                                        <div class="audio-waveform">
+                                            <div class="audio-progress" id="progress-${msg._id}" style="width:0%;"></div>
+                                        </div>
+                                        <span class="audio-duration">${formatDuration(msg.audioDuration || 0)}</span>
+                                        <audio id="audio-${msg._id}" src="/${msg.audio}" preload="metadata" style="display:none;"></audio>
+                                    </div>
+                                    ${reactionsHtml}
+                                    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:4px;">
+                                        <div class="custom-message-time" style="position:static;">
+                                            ${timestamp}${deliveryTick}
+                                        </div>
+                                        <span class="custom-message-menu" style="position:static;" onclick="event.stopPropagation(); hideQuickReactions('${msg._id}'); window.showMessageMenu('${msg._id}', ${isSender})">⋮</span>
+                                    </div>
+                                </div>
+                            ` : `
+                                ${msg.attachments && msg.attachments.length > 0 ? `
+                                    <div class="message-attachments" style="margin-bottom:8px;">
+                                        ${msg.attachments.map(file => {
+                                            const isImage = file.type.startsWith('image/');
+                                            const isVideo = file.type.startsWith('video/');
+                                            return isImage ? `
+                                                <div style="position:relative;border-radius:8px;overflow:hidden;max-width:300px;margin-bottom:4px;">
+                                                    <img src="/${file.path}" alt="${file.name}" style="width:100%;display:block;cursor:pointer;" onclick="window.open('/${file.path}', '_blank')" />
+                                                    <div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.6);color:white;padding:4px 8px;font-size:0.75rem;">${file.name}</div>
+                                                </div>
+                                            ` : isVideo ? `
+                                                <div style="position:relative;border-radius:8px;overflow:hidden;max-width:300px;margin-bottom:4px;">
+                                                    <video src="/${file.path}" controls style="width:100%;display:block;"></video>
+                                                    <div style="position:absolute;bottom:30px;left:0;right:0;background:rgba(0,0,0,0.6);color:white;padding:4px 8px;font-size:0.75rem;">${file.name}</div>
+                                                </div>
+                                            ` : `
+                                                <a href="/${file.path}" download="${file.name}" style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:#f5f5f5;border-radius:8px;text-decoration:none;color:#333;margin-bottom:4px;">
+                                                    <span style="font-size:1.5rem;">📎</span>
+                                                    <div style="flex:1;">
+                                                        <div style="font-weight:600;font-size:0.9rem;">${file.name}</div>
+                                                        <div style="font-size:0.75rem;color:#666;">${(file.size / 1024).toFixed(1)} KB</div>
+                                                    </div>
+                                                    <span style="font-size:1.2rem;">⬇️</span>
+                                                </a>
+                                            `;
+                                        }).join('')}
+                                    </div>
+                                ` : ''}
+                                ${msg.text && msg.text !== '📎 Attachment' ? `<div class="custom-message-text">${
+                                    // Clean up old forwarded message format
+                                    msg.isForwarded && msg.text.includes('📩 Forwarded from @') 
+                                        ? msg.text.replace(/^📩 Forwarded from @[\w_]+\s*\n*\s*/i, '').trim()
+                                        : msg.text
+                                }</div>` : ''}
+                                ${reactionsHtml}
+                                <div class="custom-message-time">
+                                    ${timestamp}${deliveryTick}
+                                </div>
+                                <span class="custom-message-menu" onclick="event.stopPropagation(); hideQuickReactions('${msg._id}'); window.showMessageMenu('${msg._id}', ${isSender})">⋮</span>
+                            `}
                             <div class="quick-reactions" id="quick-reactions-${msg._id}" style="display:none;position:absolute;bottom:-35px;left:50%;transform:translateX(-50%);background:white;padding:6px 10px;border-radius:20px;box-shadow:0 4px 12px rgba(0,0,0,0.15);z-index:50;">
                                 <span onclick="event.stopPropagation(); sendReaction('${msg._id}','❤️')" style="cursor:pointer;font-size:1.3rem;margin:0 4px;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.3)'" onmouseout="this.style.transform='scale(1)'">❤️</span>
                                 <span onclick="event.stopPropagation(); sendReaction('${msg._id}','😂')" style="cursor:pointer;font-size:1.3rem;margin:0 4px;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.3)'" onmouseout="this.style.transform='scale(1)'">😂</span>
@@ -252,14 +544,45 @@ function initializeEventListeners() {
         form.addEventListener('submit', async function(e) {
             e.preventDefault();
             const text = message.value.trim();
-            if (!text) return;
+            const hasFiles = fileHandler && fileHandler.hasFiles();
+            
+            if (!text && !hasFiles) return;
+            
             const replyContext = window.replyTo || null;
+            
             try {
-                await fetch(`/api/messages/${activeChatId}`, {
+                // Upload files first if any
+                let attachments = null;
+                if (hasFiles) {
+                    attachments = await fileHandler.uploadFiles(activeChatId, chatHandle, false);
+                    if (!attachments) {
+                        showToast('Failed to upload files');
+                        return;
+                    }
+                }
+                
+                // Send message with or without attachments
+                const response = await fetch(`/api/messages/${activeChatId}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ sender: chatHandle, text, replyTo: replyContext })
+                    body: JSON.stringify({ 
+                        sender: chatHandle, 
+                        text: text || '📎 Attachment', 
+                        replyTo: replyContext,
+                        attachments: attachments
+                    })
                 });
+                const data = await response.json();
+                
+                if (!response.ok || !data.success) {
+                    if (response.status === 403) {
+                        showToast('Cannot send message - user may have blocked you or you have blocked them.');
+                    } else {
+                        showToast(data.message || 'Failed to send message.');
+                    }
+                    return;
+                }
+                
                 await window.loadMessages();
                 message.value = '';
                 window.replyTo = null;
@@ -507,7 +830,7 @@ function initializeEventListeners() {
     }
     
     // Update status immediately and periodically
-    setInterval(updateRecipientStatus, 5000);
+    setInterval(updateRecipientStatus, 15000); // Reduced frequency from 5s to 15s for better performance
     updateRecipientStatus();
     
     socket.on('updateOnline', () => {
@@ -932,6 +1255,56 @@ window.clearConversation = async function() {
     } catch (err) {
         showToast('Error clearing conversation.');
     }
+};
+
+// Audio playback functions
+function formatDuration(seconds) {
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+window.toggleAudioPlayback = function(audioId) {
+    const audio = document.getElementById(audioId);
+    const playIcon = document.getElementById('play-icon-' + audioId.replace('audio-', ''));
+    const pauseIcon = document.getElementById('pause-icon-' + audioId.replace('audio-', ''));
+    const progress = document.getElementById('progress-' + audioId.replace('audio-', ''));
+    
+    if (!audio) return;
+    
+    if (audio.paused) {
+        // Pause all other audio first
+        document.querySelectorAll('audio').forEach(a => {
+            if (a.id !== audioId) {
+                a.pause();
+                const otherPlayIcon = document.getElementById('play-icon-' + a.id.replace('audio-', ''));
+                const otherPauseIcon = document.getElementById('pause-icon-' + a.id.replace('audio-', ''));
+                if (otherPlayIcon) otherPlayIcon.style.display = 'block';
+                if (otherPauseIcon) otherPauseIcon.style.display = 'none';
+            }
+        });
+        
+        audio.play();
+        if (playIcon) playIcon.style.display = 'none';
+        if (pauseIcon) pauseIcon.style.display = 'block';
+    } else {
+        audio.pause();
+        if (playIcon) playIcon.style.display = 'block';
+        if (pauseIcon) pauseIcon.style.display = 'none';
+    }
+    
+    // Update progress bar
+    audio.ontimeupdate = function() {
+        const percent = (audio.currentTime / audio.duration) * 100;
+        if (progress) progress.style.width = percent + '%';
+    };
+    
+    // Reset on end
+    audio.onended = function() {
+        if (playIcon) playIcon.style.display = 'block';
+        if (pauseIcon) pauseIcon.style.display = 'none';
+        if (progress) progress.style.width = '0%';
+    };
 };
 window.deleteChat = async function() {
     try {

@@ -132,5 +132,5 @@
     }
 
     // Refresh URL every 30 seconds to catch changes
-    setInterval(loadUrl, 30000);
+    setInterval(loadUrl, 60000); // Reduced frequency from 30s to 60s for better performance
 })();

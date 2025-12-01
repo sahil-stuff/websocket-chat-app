@@ -289,14 +289,40 @@
     </div>
     
     <script>
+        // Get URL parameters and user info
         const urlParams = new URLSearchParams(window.location.search);
         const recipientHandle = urlParams.get('recipient');
         const chatHandle = localStorage.getItem('chatHandle');
-        const activeChatId = localStorage.getItem('activeChatId');
+        let activeChatId = localStorage.getItem('activeChatId');
 
         console.log('Script loaded, recipientHandle:', recipientHandle);
         console.log('chatHandle:', chatHandle);
         console.log('activeChatId:', activeChatId);
+
+        // Function to get or create chat ID
+        async function ensureChatId() {
+            if (activeChatId) {
+                return activeChatId;
+            }
+            
+            // Create or get chat between current user and recipient
+            try {
+                const res = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ participants: [chatHandle, recipientHandle] })
+                });
+                const data = await res.json();
+                if (data.success && data.chatId) {
+                    activeChatId = data.chatId;
+                    localStorage.setItem('activeChatId', activeChatId);
+                    return activeChatId;
+                }
+            } catch (err) {
+                console.error('Error getting chat ID:', err);
+            }
+            return null;
+        }
 
         async function loadUserDetails() {
             if (!recipientHandle) {
@@ -304,6 +330,9 @@
                 history.back();
                 return;
             }
+            
+            // Ensure we have a chat ID before proceeding
+            await ensureChatId();
 
             try {
                 // Fetch user profile
@@ -395,13 +424,21 @@
             setTimeout(() => toast.remove(), 3000);
         }
 
-        function clearConversation() {
+        async function clearConversation() {
             console.log('clearConversation called');
+            
+            // Ensure we have a chat ID
+            const chatId = await ensureChatId();
+            if (!chatId) {
+                showToast('Cannot clear conversation - chat not found', true);
+                return;
+            }
+            
             showConfirmModal(
                 'Clear Conversation',
                 'Clear all messages from this chat? This will remove all messages for you only.',
                 () => {
-                    fetch(`/api/chats/${activeChatId}/clear`, {
+                    fetch(`/api/chats/${chatId}/clear`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ handle: chatHandle })
@@ -549,6 +586,10 @@
 
         function confirmBlock() {
             const duration = document.getElementById('blockDuration').value;
+            const currentUser = localStorage.getItem('chatHandle');
+            
+            console.log('Blocking user:', recipientHandle, 'by:', currentUser, 'for:', duration);
+            
             closeBlockModal();
             
             fetch('/api/restrict', {
@@ -556,11 +597,13 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ 
                     handle: recipientHandle, 
-                    type: duration 
+                    type: duration,
+                    currentUser: currentUser
                 })
             })
             .then(res => res.json())
             .then(data => {
+                console.log('Block response:', data);
                 if (data.success) {
                     showToast('User blocked successfully!');
                     setTimeout(() => window.location.href = 'chat-list.html', 1500);
@@ -569,18 +612,26 @@
                 }
             })
             .catch(err => {
-                console.error('Error:', err);
+                console.error('Error blocking user:', err);
                 showToast('Error blocking user', true);
             });
         }
 
-        function deleteChat() {
+        async function deleteChat() {
             console.log('deleteChat called');
+            
+            // Ensure we have a chat ID
+            const chatId = await ensureChatId();
+            if (!chatId) {
+                showToast('Cannot delete chat - chat not found', true);
+                return;
+            }
+            
             showConfirmModal(
                 'Delete Chat',
                 'Delete this entire chat? This action cannot be undone and will remove the chat from your list.',
                 () => {
-                    fetch(`/api/chats/${activeChatId}/delete`, {
+                    fetch(`/api/chats/${chatId}/delete`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ handle: chatHandle })
@@ -603,7 +654,7 @@
             );
         }
 
-        // Make functions globally accessible
+        // Make functions globally accessible for onclick handlers
         window.clearConversation = clearConversation;
         window.blockUser = blockUser;
         window.deleteChat = deleteChat;
@@ -613,6 +664,12 @@
 
         // Load details on page load
         document.addEventListener('DOMContentLoaded', loadUserDetails);
+        
+        console.log('Functions registered:', {
+            clearConversation: typeof window.clearConversation,
+            blockUser: typeof window.blockUser,
+            deleteChat: typeof window.deleteChat
+        });
     </script>
 </body>
 </html>

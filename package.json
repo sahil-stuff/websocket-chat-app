@@ -1,8 +1,12 @@
 {
   "name": "WebSocket",
   "version": "1.0.0",
-  "description": "",
+  "description": "WebSocket Chat Application",
   "main": "index.js",
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  },
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node index.js",
@@ -24,9 +28,13 @@
     "tailwindcss": "^4.1.17"
   },
   "dependencies": {
+    "bcrypt": "^6.0.0",
     "bonjour": "^3.3.0",
+    "compression": "^1.8.1",
+    "dotenv": "^17.2.3",
     "mongoose": "^8.19.2",
     "multer": "^2.0.2",
+    "nodemailer": "^7.0.10",
     "to": "^0.2.9",
     "update": "^0.4.2"
   }
