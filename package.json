@@ -30,16 +30,11 @@
   "dependencies": {
     "@sendgrid/mail": "^8.1.6",
     "bcrypt": "^6.0.0",
-    "bonjour": "^3.3.0",
     "compression": "^1.8.1",
     "dotenv": "^17.2.3",
-    "form-data": "^4.0.5",
-    "mailgun.js": "^12.2.0",
     "mongoose": "^8.19.2",
     "multer": "^2.0.2",
     "nodemailer": "^7.0.10",
-    "resend": "^6.5.2",
-    "to": "^0.2.9",
-    "update": "^0.4.2"
+    "resend": "^6.5.2"
   }
 }
