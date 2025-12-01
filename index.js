@@ -1619,11 +1619,13 @@ async function sendVerificationEmail(email, code) {
       `
     };
 
-    await transporter.sendMail(mailOptions);
-    console.log('Verification email sent to:', email, 'with code:', code);
+    const info = await transporter.sendMail(mailOptions);
+    console.log('✅ Verification email sent to:', email, 'with code:', code);
+    console.log(`📧 Message ID: ${info.messageId}`);
     return true;
   } catch (error) {
-    console.error('Error sending verification email:', error);
+    console.error('❌ Error sending verification email:', error);
+    console.error('❌ Error details:', JSON.stringify(error, null, 2));
     return false;
   }
 }
@@ -1836,17 +1838,20 @@ async function sendResetCodeEmail(email, code) {
         `
       };
       
-      await emailTransporter.sendMail(mailOptions);
+      const info = await emailTransporter.sendMail(mailOptions);
       console.log(`✅ Email sent successfully to ${email}`);
+      console.log(`📧 Message ID: ${info.messageId}`);
+      console.log(`📬 Response: ${info.response}`);
       return true;
     } else {
-      console.log('⚠️  Email not sent - using console code for development');
-      return true; // Still return true so the flow continues
+      console.log('⚠️  Email not sent - emailTransporter not configured');
+      console.log('💡 Using console code for development/testing');
+      return false; // Return false so the response indicates email service issue
     }
   } catch (err) {
-    console.error('❌ Email sending error:', err.message);
-    // Still return true to allow development testing with console codes
-    return true;
+    console.error('❌ Email sending error:', err);
+    console.error('❌ Error details:', JSON.stringify(err, null, 2));
+    return false; // Return false to indicate email failure
   }
 }
 
@@ -1878,12 +1883,21 @@ app.post('/api/forgot-password', async (req, res) => {
     // Send email with reset code
     const emailSent = await sendResetCodeEmail(email, code);
     
-    res.json({ 
-      success: true, 
-      message: '6-digit code sent to your email',
-      // For development only - remove in production
-      devCode: process.env.NODE_ENV === 'production' ? undefined : code
-    });
+    if (emailSent) {
+      res.json({ 
+        success: true, 
+        message: 'Verification code sent to your email. Please check your inbox and spam folder.',
+        // For development only - remove in production
+        devCode: process.env.NODE_ENV === 'production' ? undefined : code
+      });
+    } else {
+      // Email failed but code is in console logs
+      res.json({ 
+        success: true, 
+        message: 'Code generated (check server logs if email not received)',
+        devCode: code // Show code in response if email fails
+      });
+    }
   } catch (err) {
     console.error('Forgot password error:', err);
     res.status(500).json({ success: false, message: 'Error processing request' });
