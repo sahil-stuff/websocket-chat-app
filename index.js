@@ -1608,8 +1608,7 @@ async function sendVerificationEmail(email, code) {
             </p>
           </div>
         </div>
-      `
-    `;
+      `;
     
     // Use Resend if available (production - preferred)
     if (useResend) {
