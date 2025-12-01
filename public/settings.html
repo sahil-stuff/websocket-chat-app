@@ -176,6 +176,101 @@
                 </div>
             </div>
 
+            <!-- Security Questions -->
+            <div class="custom-section" style="margin-top: 32px;">
+                <h3 class="custom-section-title">🔐 Security Questions</h3>
+                <p style="color: var(--text-secondary); margin-bottom: 16px; font-size: 0.95rem;">Update your security questions for password recovery</p>
+                
+                <div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 12px; margin-bottom: 20px; border-radius: 4px;">
+                    <div style="display: flex; align-items: start; gap: 10px;">
+                        <span style="font-size: 1.2rem;">⚠️</span>
+                        <div style="font-size: 0.85rem; color: #856404;">
+                            <strong>Security Notice:</strong> You must enter your current password to update security questions.
+                        </div>
+                    </div>
+                </div>
+                
+                <form id="updateSecurityQuestionsForm" class="custom-form">
+                    <!-- Current Password Verification -->
+                    <div style="margin-bottom: 20px; padding: 16px; background: #e3f2fd; border-radius: 8px;">
+                        <label for="securityPassword" style="display: block; font-weight: 600; margin-bottom: 8px; color: var(--text-primary);">
+                            Current Password <span style="color: #e74c3c;">*</span>
+                        </label>
+                        <input 
+                            type="password" 
+                            id="securityPassword" 
+                            name="securityPassword" 
+                            placeholder="Enter your current password" 
+                            required 
+                            class="custom-input"
+                        />
+                    </div>
+                    
+                    <!-- Security Question 1 -->
+                    <div style="margin-bottom: 16px;">
+                        <label style="display: block; font-size: 0.9rem; color: var(--text-primary); margin-bottom: 8px; font-weight: 600;">
+                            Security Question 1 <span style="color: #e74c3c;">*</span>
+                        </label>
+                        <select id="updateSecurityQuestion1" name="updateSecurityQuestion1" required class="custom-input">
+                            <option value="">Choose a question...</option>
+                            <option value="What was the name of your first pet?">What was the name of your first pet?</option>
+                            <option value="In what city were you born?">In what city were you born?</option>
+                            <option value="What is your mother's maiden name?">What is your mother's maiden name?</option>
+                            <option value="What was the name of your first school?">What was the name of your first school?</option>
+                            <option value="What is your favorite book?">What is your favorite book?</option>
+                            <option value="What was your childhood nickname?">What was your childhood nickname?</option>
+                            <option value="What is the name of your favorite childhood friend?">What is the name of your favorite childhood friend?</option>
+                        </select>
+                        <input 
+                            type="text" 
+                            id="updateSecurityAnswer1" 
+                            name="updateSecurityAnswer1" 
+                            placeholder="Your answer" 
+                            required 
+                            class="custom-input" 
+                            style="margin-top: 8px;" 
+                        />
+                    </div>
+                    
+                    <!-- Security Question 2 -->
+                    <div style="margin-bottom: 20px;">
+                        <label style="display: block; font-size: 0.9rem; color: var(--text-primary); margin-bottom: 8px; font-weight: 600;">
+                            Security Question 2 <span style="color: #e74c3c;">*</span>
+                        </label>
+                        <select id="updateSecurityQuestion2" name="updateSecurityQuestion2" required class="custom-input">
+                            <option value="">Choose a question...</option>
+                            <option value="What is your favorite movie?">What is your favorite movie?</option>
+                            <option value="What was the make of your first car?">What was the make of your first car?</option>
+                            <option value="What is your favorite food?">What is your favorite food?</option>
+                            <option value="What is the name of the street you grew up on?">What is the name of the street you grew up on?</option>
+                            <option value="What is your favorite sport?">What is your favorite sport?</option>
+                            <option value="What was the name of your first teacher?">What was the name of your first teacher?</option>
+                            <option value="What is your dream vacation destination?">What is your dream vacation destination?</option>
+                        </select>
+                        <input 
+                            type="text" 
+                            id="updateSecurityAnswer2" 
+                            name="updateSecurityAnswer2" 
+                            placeholder="Your answer" 
+                            required 
+                            class="custom-input" 
+                            style="margin-top: 8px;" 
+                        />
+                    </div>
+                    
+                    <button type="submit" class="custom-btn custom-btn-primary">
+                        <span>Update Security Questions</span>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                            <polyline points="17 21 17 13 7 13 7 21"/>
+                            <polyline points="7 3 7 8 15 8"/>
+                        </svg>
+                    </button>
+                </form>
+                
+                <div id="securityQuestionsMsg" class="custom-msg" style="margin-top: 16px;"></div>
+            </div>
+
             <!-- Account Deletion Section -->
             <div class="custom-section" style="margin-top: 32px; border-top: 2px solid #f0f0f0; padding-top: 32px;">
                 <h3 class="custom-section-title" style="color: #e53935;">⚠️ Danger Zone</h3>

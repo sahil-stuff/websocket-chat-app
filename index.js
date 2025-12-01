@@ -11,9 +11,7 @@ const multer = require('multer');
 const path = require('path');
 const bcrypt = require('bcrypt');
 const dns = require('dns').promises;
-const nodemailer = require('nodemailer');
-const sgMail = require('@sendgrid/mail');
-const { Resend } = require('resend');
+// Email packages removed - no longer needed (email service not available)
 
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
@@ -1396,24 +1394,54 @@ app.post('/api/verify-email', async (req, res) => {
   }
 });
 
-// ===== VERIFIED REGISTRATION ENDPOINTS =====
+// ==================================================
+// REGISTRATION - EMAIL VALIDATION & SECURITY QUESTIONS
+// ==================================================
+// Email OTP verification removed (email service not available)
+// Basic email format/DNS validation + security questions for account security
 
-// Store registration verification codes (email -> {code, handle, expiresAt})
-const registrationCodes = new Map();
+// Helper function to validate email format and domain
+async function validateEmail(email) {
+  try {
+    // Check email format
+    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    if (!emailRegex.test(email)) {
+      return { valid: false, message: 'Invalid email format' };
+    }
+    
+    // Extract domain
+    const domain = email.split('@')[1];
+    
+    // Check if domain has MX records (basic validation)
+    try {
+      const mxRecords = await dns.resolveMx(domain);
+      if (mxRecords && mxRecords.length > 0) {
+        return { valid: true, message: 'Email is valid' };
+      }
+    } catch (err) {
+      return { valid: false, message: 'Email domain does not exist or is not configured to receive emails' };
+    }
+    
+    return { valid: false, message: 'Invalid email domain' };
+  } catch (error) {
+    console.error('Email validation error:', error);
+    return { valid: false, message: 'Unable to validate email' };
+  }
+}
 
-// Step 1: Send verification code during registration
-app.post('/api/register/send-verification', async (req, res) => {
+// Email validation endpoint - checks email format, domain validity, and availability
+app.post('/api/validate-email', async (req, res) => {
   try {
     const { email, handle } = req.body;
     
-    if (!email || !handle) {
-      return res.json({ success: false, message: 'Email and username are required' });
+    if (!email) {
+      return res.json({ success: false, message: 'Email is required' });
     }
     
-    // Validate email format
-    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-    if (!emailRegex.test(email)) {
-      return res.json({ success: false, message: 'Invalid email format' });
+    // Validate email format and domain
+    const validation = await validateEmail(email);
+    if (!validation.valid) {
+      return res.json({ success: false, message: validation.message });
     }
     
     // Check if email already exists
@@ -1422,109 +1450,65 @@ app.post('/api/register/send-verification', async (req, res) => {
       return res.json({ success: false, message: 'Email is already registered' });
     }
     
-    // Check if username already exists
-    const existingHandle = await User.findOne({ handle });
-    if (existingHandle) {
-      return res.json({ success: false, message: 'Username is already taken' });
+    // Check if username already exists (if provided)
+    if (handle) {
+      const existingHandle = await User.findOne({ handle });
+      if (existingHandle) {
+        return res.json({ success: false, message: 'Username is already taken' });
+      }
     }
     
-    // Generate 6-digit code
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
-    
-    // Store code with handle
-    registrationCodes.set(email, { code, handle, expiresAt });
-    
-    // Send email
-    const sent = await sendVerificationEmail(email, code);
-    
-    if (sent) {
-      res.json({ 
-        success: true, 
-        message: 'Verification code sent to your email. Check spam folder if not received.' 
-      });
-    } else {
-      registrationCodes.delete(email);
-      res.json({ success: false, message: 'Failed to send verification email. Please try again.' });
-    }
+    res.json({ success: true, message: 'Email is valid and available' });
     
   } catch (err) {
-    console.error('Send verification error:', err);
-    res.status(500).json({ success: false, message: 'Error sending verification code' });
+    console.error('Email validation error:', err);
+    res.status(500).json({ success: false, message: 'Error validating email' });
   }
 });
 
-// Step 2: Verify OTP code
-app.post('/api/register/verify-code', async (req, res) => {
-  try {
-    const { email, code } = req.body;
-    
-    if (!email || !code) {
-      return res.json({ success: false, message: 'Email and code are required' });
-    }
-    
-    const regData = registrationCodes.get(email);
-    if (!regData) {
-      return res.json({ success: false, message: 'No verification code found. Please request a new one.' });
-    }
-    
-    if (Date.now() > regData.expiresAt) {
-      registrationCodes.delete(email);
-      return res.json({ success: false, message: 'Verification code expired. Please request a new one.' });
-    }
-    
-    if (regData.code !== code) {
-      return res.json({ success: false, message: 'Invalid code. Please try again.' });
-    }
-    
-    // Generate temporary token for completing registration
-    const token = require('crypto').randomBytes(32).toString('hex');
-    regData.token = token;
-    regData.tokenExpiresAt = Date.now() + 30 * 60 * 1000; // 30 minutes to complete registration
-    
-    res.json({ success: true, message: 'Email verified successfully!', token });
-    
-  } catch (err) {
-    console.error('Verify code error:', err);
-    res.status(500).json({ success: false, message: 'Error verifying code' });
+// Registration route - now includes security questions
+app.post('/api/register', upload.single('photo'), async (req, res) => {
+  let { name, email, handle, password, dob, gender, avatar, securityQuestions } = req.body;
+  
+  // Validate required fields
+  if (!name || !email || !handle || !password || !dob || !gender) {
+    return res.status(400).json({ success: false, message: 'All fields required.' });
   }
-});
-
-// Step 3: Complete registration with verified email
-app.post('/api/register/complete', upload.single('photo'), async (req, res) => {
+  
+  // Parse security questions if it's a JSON string (from FormData)
+  if (typeof securityQuestions === 'string') {
+    try {
+      securityQuestions = JSON.parse(securityQuestions);
+    } catch (err) {
+      return res.status(400).json({ success: false, message: 'Invalid security questions format.' });
+    }
+  }
+  
+  // Validate security questions
+  if (!securityQuestions || !Array.isArray(securityQuestions) || securityQuestions.length !== 2) {
+    return res.status(400).json({ success: false, message: 'Two security questions are required.' });
+  }
+  
+  // Validate each security question has question and answer
+  for (let i = 0; i < securityQuestions.length; i++) {
+    const sq = securityQuestions[i];
+    if (!sq.question || !sq.answer) {
+      return res.status(400).json({ success: false, message: 'Both question and answer are required for each security question.' });
+    }
+    if (sq.answer.trim().length < 2) {
+      return res.status(400).json({ success: false, message: 'Security question answers must be at least 2 characters long.' });
+    }
+  }
+  
   try {
-    const { name, email, handle, password, dob, gender, avatar, token } = req.body;
-    
-    if (!name || !email || !handle || !password || !dob || !gender || !token) {
-      return res.status(400).json({ success: false, message: 'All fields required.' });
-    }
-    
-    // Verify token
-    const regData = registrationCodes.get(email);
-    if (!regData || regData.token !== token) {
-      return res.status(401).json({ success: false, message: 'Invalid or expired verification token' });
-    }
-    
-    if (Date.now() > regData.tokenExpiresAt) {
-      registrationCodes.delete(email);
-      return res.status(401).json({ success: false, message: 'Verification expired. Please start registration again.' });
-    }
-    
-    // Verify handle matches
-    if (regData.handle !== handle) {
-      return res.status(400).json({ success: false, message: 'Username mismatch. Please start again.' });
-    }
-    
-    // Double-check email and handle not taken (safety check)
+    // Check if email or handle already exists
     const existingEmail = await User.findOne({ email });
     if (existingEmail) {
-      registrationCodes.delete(email);
       return res.status(409).json({ success: false, message: 'Email already registered.' });
     }
     
     const existingHandle = await User.findOne({ handle });
     if (existingHandle) {
-      registrationCodes.delete(email);
       return res.status(409).json({ success: false, message: 'Username already taken.' });
     }
     
@@ -1533,25 +1517,54 @@ app.post('/api/register/complete', upload.single('photo'), async (req, res) => {
     if (req.file) {
       photo = req.file.filename;
     } else if (avatar) {
-      photo = avatar; // Emoji avatar
+      photo = avatar; // avatar is a path to a default avatar
     } else {
-      // Assign random default avatar
+      // Assign a random gender-specific avatar if none provided
       let avatars = [];
       if (gender && gender.toLowerCase() === 'male') {
-        avatars = ['avatars/man1.png', 'avatars/man2.png', 'avatars/man3.png', 'avatars/man4.png', 'avatars/man5.png'];
+        avatars = [
+          'avatars/man1.png',
+          'avatars/man2.png',
+          'avatars/man3.png',
+          'avatars/man4.png',
+          'avatars/man5.png'
+        ];
       } else if (gender && gender.toLowerCase() === 'female') {
-        avatars = ['avatars/woman1.png', 'avatars/woman2.png', 'avatars/woman3.png', 'avatars/woman4.png', 'avatars/woman5.png'];
+        avatars = [
+          'avatars/woman1.png',
+          'avatars/woman2.png',
+          'avatars/woman3.png',
+          'avatars/woman4.png',
+          'avatars/woman5.png'
+        ];
       } else {
-        avatars = ['avatars/apple.png', 'avatars/banana.png', 'avatars/orange.png', 'avatars/grape.png', 'avatars/watermelon.png', 'avatars/strawberry.png', 'avatars/pineapple.png', 'avatars/cherry.png'];
+        avatars = [
+          'avatars/apple.png',
+          'avatars/banana.png',
+          'avatars/orange.png',
+          'avatars/grape.png',
+          'avatars/watermelon.png',
+          'avatars/strawberry.png',
+          'avatars/pineapple.png',
+          'avatars/cherry.png'
+        ];
       }
       photo = avatars[Math.floor(Math.random() * avatars.length)];
     }
     
-    // Hash password
+    // Hash the password
     const saltRounds = 10;
     const hashedPassword = await bcrypt.hash(password, saltRounds);
     
-    // Create user with emailVerified flag
+    // Hash security question answers (case-insensitive)
+    const hashedSecurityQuestions = await Promise.all(
+      securityQuestions.map(async (sq) => ({
+        question: sq.question,
+        answer: await bcrypt.hash(sq.answer.toLowerCase().trim(), saltRounds)
+      }))
+    );
+    
+    // Create new user
     const user = new User({ 
       name, 
       email, 
@@ -1560,196 +1573,15 @@ app.post('/api/register/complete', upload.single('photo'), async (req, res) => {
       dob, 
       gender, 
       photo,
-      emailVerified: true // Mark as verified
-    });
-    
-    await user.save();
-    
-    // Clear registration data
-    registrationCodes.delete(email);
-    
-    res.json({ success: true, message: 'Account created successfully!' });
-    
-  } catch (err) {
-    console.error('Complete registration error:', err);
-    res.status(500).json({ success: false, message: 'Error creating account' });
-  }
-});
-
-// Email sending function for verification
-async function sendVerificationEmail(email, code) {
-  try {
-    console.log(`📧 Sending verification code ${code} to ${email}`);
-    
-    const htmlContent = `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f5f7fa; border-radius: 10px;">
-          <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; border-radius: 10px 10px 0 0; text-align: center;">
-            <h1 style="color: white; margin: 0; font-size: 28px;">🚀 Welcome to Chat App!</h1>
-          </div>
-          
-          <div style="background: white; padding: 40px; border-radius: 0 0 10px 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
-            <p style="font-size: 16px; color: #333; margin-bottom: 20px;">
-              Thank you for signing up! To complete your registration, please use the verification code below:
-            </p>
-            
-            <div style="background: #f8f9fa; border: 2px dashed #667eea; padding: 20px; border-radius: 10px; text-align: center; margin: 30px 0;">
-              <p style="color: #666; font-size: 14px; margin: 0 0 10px 0;">Your Verification Code:</p>
-              <h2 style="color: #667eea; font-size: 36px; margin: 0; letter-spacing: 8px; font-weight: bold;">${code}</h2>
-            </div>
-            
-            <p style="font-size: 14px; color: #666; margin-top: 20px;">
-              ⏰ This code will expire in <strong>10 minutes</strong>.
-            </p>
-            
-            <p style="font-size: 14px; color: #666; margin-top: 20px;">
-              If you didn't request this code, please ignore this email.
-            </p>
-            
-            <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
-            
-            <p style="font-size: 12px; color: #999; text-align: center; margin: 0;">
-              This is an automated email. Please do not reply.
-            </p>
-          </div>
-        </div>
-      `;
-    
-    // Use Resend if available (production - preferred)
-    if (useResend) {
-      try {
-        const { data, error } = await resendClient.emails.send({
-          from: 'WebSocket Chat <onboarding@resend.dev>',
-          to: email,
-          subject: 'Verify Your Email - WebSocket Chat',
-          html: htmlContent
-        });
-        
-        if (error) {
-          console.error('❌ Resend API error:', error);
-          return false;
-        }
-        
-        console.log('✅ Verification email sent via Resend to:', email);
-        console.log(`📧 Email ID: ${data?.id || 'N/A'}`);
-        return true;
-      } catch (err) {
-        console.error('❌ Resend error:', err);
-        return false;
-      }
-    }
-    // Fallback to SendGrid
-    else if (useSendGrid) {
-      const msg = {
-        to: email,
-        from: {
-          email: process.env.EMAIL_USER || 'websocketchat.help@gmail.com',
-          name: 'WebSocket Chat App'
-        },
-        subject: 'Verify Your Email - WebSocket Chat',
-        html: htmlContent
-      };
-      
-      await sgMail.send(msg);
-      console.log('✅ Verification email sent via SendGrid to:', email);
-      return true;
-    } 
-    // Fallback to SMTP (local development)
-    else if (emailTransporter) {
-      const mailOptions = {
-        from: {
-          name: 'WebSocket Chat App',
-          address: process.env.EMAIL_USER
-        },
-        to: email,
-        replyTo: process.env.EMAIL_USER,
-        subject: 'Verify Your Email - WebSocket Chat',
-        html: htmlContent
-      };
-      
-      const info = await emailTransporter.sendMail(mailOptions);
-      console.log('✅ Verification email sent via SMTP to:', email);
-      console.log(`📧 Message ID: ${info.messageId}`);
-      return true;
-    } else {
-      console.log('⚠️ No email service configured');
-      return false;
-    }
-  } catch (error) {
-    console.error('❌ Error sending verification email:', error);
-    console.error('❌ Error details:', JSON.stringify(error, null, 2));
-    return false;
-  }
-}
-
-// ===== END VERIFIED REGISTRATION =====
-
-// Registration route
-app.post('/api/register', upload.single('photo'), async (req, res) => {
-  const { name, email, handle, password, dob, gender, avatar } = req.body;
-  let photo = '';
-  if (req.file) {
-    photo = req.file.filename;
-  } else if (avatar) {
-    photo = avatar; // avatar is a path to a default avatar
-  } else {
-    // Assign a random gender-specific avatar if none provided
-    let avatars = [];
-    if (gender && gender.toLowerCase() === 'male') {
-      avatars = [
-        'avatars/man1.png',
-        'avatars/man2.png',
-        'avatars/man3.png',
-        'avatars/man4.png',
-        'avatars/man5.png'
-      ];
-    } else if (gender && gender.toLowerCase() === 'female') {
-      avatars = [
-        'avatars/woman1.png',
-        'avatars/woman2.png',
-        'avatars/woman3.png',
-        'avatars/woman4.png',
-        'avatars/woman5.png'
-      ];
-    } else {
-      avatars = [
-        'avatars/apple.png',
-        'avatars/banana.png',
-        'avatars/orange.png',
-        'avatars/grape.png',
-        'avatars/watermelon.png',
-        'avatars/strawberry.png',
-        'avatars/pineapple.png',
-        'avatars/cherry.png'
-      ];
-    }
-    photo = avatars[Math.floor(Math.random() * avatars.length)];
-  }
-  if (!name || !email || !handle || !password || !dob || !gender) {
-    return res.status(400).json({ success: false, message: 'All fields required.' });
-  }
-  try {
-    const existing = await User.findOne({ email });
-    if (existing) {
-      return res.status(409).json({ success: false, message: 'Email already registered.' });
-    }
-    
-    // Hash the password for new users
-    const saltRounds = 10;
-    const hashedPassword = await bcrypt.hash(password, saltRounds);
-    
-    const user = new User({ 
-      name, 
-      email, 
-      handle, 
-      password: hashedPassword, 
-      dob, 
-      gender, 
-      photo,
+      securityQuestions: hashedSecurityQuestions,
       isPasswordHashed: true // Mark that this password is hashed
     });
+    
     await user.save();
-    return res.json({ success: true, message: 'Registration successful.' });
+    console.log(`✅ New user registered: ${handle} (${email}) with security questions`);
+    return res.json({ success: true, message: 'Registration successful! You can now login.' });
   } catch (err) {
+    console.error('Registration error:', err);
     return res.status(500).json({ success: false, message: 'Error registering user.' });
   }
 });
@@ -1796,309 +1628,12 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
-// Password reset functionality
-// Store reset codes temporarily (in production, use Redis or similar)
-const resetCodes = new Map(); // { email: { code, expiresAt } }
-
-// Configure email service (Resend for production, Nodemailer for local)
-let emailTransporter = null;
-let resendClient = null;
-let useSendGrid = false;
-let useResend = false;
-
-// Initialize Resend if API key is provided (preferred for production)
-if (process.env.RESEND_API_KEY) {
-  resendClient = new Resend(process.env.RESEND_API_KEY);
-  useResend = true;
-  console.log('✅ Email service configured with Resend');
-}
-// Fallback to SendGrid if available
-else if (process.env.SENDGRID_API_KEY) {
-  sgMail.setApiKey(process.env.SENDGRID_API_KEY);
-  useSendGrid = true;
-  console.log('✅ Email service configured with SendGrid');
-} 
-// Fallback to Gmail SMTP for local development
-else if (process.env.EMAIL_USER && process.env.EMAIL_PASSWORD) {
-  emailTransporter = nodemailer.createTransport({
-    host: 'smtp.gmail.com',
-    port: 465,
-    secure: true,
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASSWORD
-    },
-    tls: {
-      rejectUnauthorized: true,
-      minVersion: 'TLSv1.2'
-    },
-    connectionTimeout: 10000,
-    greetingTimeout: 10000,
-    socketTimeout: 10000
-  });
-  console.log('✅ Email service configured with Gmail SMTP (local development)');
-} else {
-  console.log('⚠️  Email credentials not found');
-  console.log('💡 Add SENDGRID_API_KEY (production) or EMAIL_USER/EMAIL_PASSWORD (local) to .env');
-}
-
-// Email sending function
-async function sendResetCodeEmail(email, code) {
-  try {
-    // Always log to console for debugging
-    console.log(`\n${'='.repeat(50)}`);
-    console.log(`📧 PASSWORD RESET CODE`);
-    console.log(`${'='.repeat(50)}`);
-    console.log(`   Email: ${email}`);
-    console.log(`   Code:  ${code}`);
-    console.log(`   Valid for: 15 minutes`);
-    console.log(`${'='.repeat(50)}`);
-    console.log(`🔑 COPY THIS CODE: ${code}`);
-    console.log(`${'='.repeat(50)}\n`);
-    
-    const htmlContent = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <style>
-          body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; }
-          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-          .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
-          .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; }
-          .code-box { background: white; border: 3px dashed #667eea; border-radius: 10px; padding: 20px; text-align: center; margin: 20px 0; }
-          .code { font-size: 36px; font-weight: bold; color: #667eea; letter-spacing: 8px; font-family: 'Courier New', monospace; }
-          .warning { color: #e74c3c; font-size: 14px; margin-top: 20px; padding: 15px; background: #fff3cd; border-left: 4px solid #ffc107; border-radius: 5px; }
-          .footer { text-align: center; color: #777; font-size: 12px; margin-top: 20px; }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          <div class="header">
-            <h1 style="margin:0; font-size:28px;">🔒 Password Reset Request</h1>
-          </div>
-          <div class="content">
-            <p style="font-size:16px;">Hello,</p>
-            <p>You requested to reset your password for your WebSocket Chat account. Use the verification code below:</p>
-            
-            <div class="code-box">
-              <p style="margin:0; color:#666; font-size:14px; margin-bottom:10px;">Your 6-Digit Code:</p>
-              <div class="code">${code}</div>
-            </div>
-            
-            <p style="text-align:center; color:#666; font-size:14px;">
-              ⏰ This code will expire in <strong>15 minutes</strong>
-            </p>
-            
-            <div class="warning">
-              <strong>⚠️ Security Notice:</strong><br>
-              If you didn't request this password reset, please ignore this email and ensure your account is secure.
-              Never share this code with anyone.
-            </div>
-          </div>
-          <div class="footer">
-            <p>This is an automated message from WebSocket Chat<br>Please do not reply to this email</p>
-          </div>
-        </div>
-      </body>
-      </html>
-    `;
-    
-    // Use Resend if available (production - preferred)
-    if (useResend) {
-      try {
-        const { data, error } = await resendClient.emails.send({
-          from: 'WebSocket Chat <onboarding@resend.dev>',
-          to: email,
-          subject: 'Password Reset Code - WebSocket Chat',
-          html: htmlContent
-        });
-        
-        if (error) {
-          console.error('❌ Resend API error:', error);
-          return false;
-        }
-        
-        console.log(`✅ Email sent via Resend to ${email}`);
-        console.log(`📧 Email ID: ${data?.id || 'N/A'}`);
-        console.log(`📧 Full response:`, JSON.stringify(data, null, 2));
-        return true;
-      } catch (err) {
-        console.error('❌ Resend error:', err);
-        return false;
-      }
-    }
-    // Fallback to SendGrid
-    else if (useSendGrid) {
-      const msg = {
-        to: email,
-        from: {
-          email: process.env.EMAIL_USER || 'websocketchat.help@gmail.com',
-          name: 'WebSocket Chat App'
-        },
-        subject: 'Password Reset Code - WebSocket Chat',
-        html: htmlContent
-      };
-      
-      await sgMail.send(msg);
-      console.log(`✅ Email sent via SendGrid to ${email}`);
-      return true;
-    } 
-    // Fallback to SMTP (local development)
-    else if (emailTransporter) {
-      const mailOptions = {
-        from: {
-          name: 'WebSocket Chat App',
-          address: process.env.EMAIL_USER
-        },
-        to: email,
-        replyTo: process.env.EMAIL_USER,
-        subject: 'Password Reset Code - WebSocket Chat',
-        html: htmlContent
-      };
-      
-      const info = await emailTransporter.sendMail(mailOptions);
-      console.log(`✅ Email sent successfully to ${email}`);
-      console.log(`📧 Message ID: ${info.messageId}`);
-      console.log(`📬 Response: ${info.response}`);
-      return true;
-    } else {
-      console.log('⚠️  Email not sent - emailTransporter not configured');
-      console.log('💡 Using console code for development/testing');
-      return false; // Return false so the response indicates email service issue
-    }
-  } catch (err) {
-    console.error('❌ Email sending error:', err);
-    console.error('❌ Error details:', JSON.stringify(err, null, 2));
-    return false; // Return false to indicate email failure
-  }
-}
-
-// Forgot password - send reset code
-app.post('/api/forgot-password', async (req, res) => {
-  try {
-    const { email } = req.body;
-    
-    if (!email) {
-      return res.json({ success: false, message: 'Email is required' });
-    }
-    
-    // Check if user exists
-    const user = await User.findOne({ email });
-    if (!user) {
-      // Better UX - tell user the email doesn't exist
-      return res.json({ success: false, message: 'No account found with this email address. Please check and try again.' });
-    }
-    
-    // Generate 6-digit code
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    
-    // Store code with 15 minute expiration
-    resetCodes.set(email, {
-      code: code,
-      expiresAt: Date.now() + 15 * 60 * 1000 // 15 minutes
-    });
-    
-    // Send email with reset code
-    const emailSent = await sendResetCodeEmail(email, code);
-    
-    if (emailSent) {
-      res.json({ 
-        success: true, 
-        message: 'Verification code sent to your email. Please check your inbox and spam folder.'
-      });
-    } else {
-      // Email service failed - show error
-      res.json({ 
-        success: false, 
-        message: 'Failed to send verification email. Please try again later or contact support.'
-      });
-    }
-  } catch (err) {
-    console.error('Forgot password error:', err);
-    res.status(500).json({ success: false, message: 'Error processing request' });
-  }
-});
-
-// Verify reset code (new endpoint for 2-step process)
-app.post('/api/verify-reset-code', async (req, res) => {
-  try {
-    const { email, code } = req.body;
-    
-    if (!email || !code) {
-      return res.json({ success: false, message: 'Email and code are required' });
-    }
-    
-    // Verify code
-    const resetData = resetCodes.get(email);
-    if (!resetData) {
-      return res.json({ success: false, message: 'Invalid or expired reset code' });
-    }
-    
-    if (Date.now() > resetData.expiresAt) {
-      resetCodes.delete(email);
-      return res.json({ success: false, message: 'Reset code has expired. Please request a new one.' });
-    }
-    
-    if (resetData.code !== code) {
-      return res.json({ success: false, message: 'Invalid code. Please check and try again.' });
-    }
-    
-    // Code is valid, don't delete yet - will delete after password reset
-    res.json({ success: true, message: 'Code verified successfully' });
-  } catch (err) {
-    console.error('Verify code error:', err);
-    res.status(500).json({ success: false, message: 'Error verifying code' });
-  }
-});
-
-// Reset password with code
-app.post('/api/reset-password', async (req, res) => {
-  try {
-    const { email, code, newPassword } = req.body;
-    
-    if (!email || !code || !newPassword) {
-      return res.json({ success: false, message: 'All fields are required' });
-    }
-    
-    // Verify code
-    const resetData = resetCodes.get(email);
-    if (!resetData) {
-      return res.json({ success: false, message: 'Invalid or expired reset code' });
-    }
-    
-    if (Date.now() > resetData.expiresAt) {
-      resetCodes.delete(email);
-      return res.json({ success: false, message: 'Reset code has expired' });
-    }
-    
-    if (resetData.code !== code) {
-      return res.json({ success: false, message: 'Invalid reset code' });
-    }
-    
-    // Find user and update password
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res.json({ success: false, message: 'User not found' });
-    }
-    
-    // Hash the new password
-    const saltRounds = 10;
-    const hashedPassword = await bcrypt.hash(newPassword, saltRounds);
-    user.password = hashedPassword;
-    user.isPasswordHashed = true;
-    await user.save();
-    
-    // Remove used code
-    resetCodes.delete(email);
-    
-    console.log(`✅ Password reset successful for user: ${user.handle}`);
-    
-    res.json({ success: true, message: 'Password reset successfully' });
-  } catch (err) {
-    console.error('Reset password error:', err);
-    res.status(500).json({ success: false, message: 'Error resetting password' });
-  }
-});
+// ==================================================
+// PASSWORD RESET - SECURITY QUESTIONS ONLY
+// ==================================================
+// Email service disabled (SMTP blocked on Render, API services require domain verification)
+// Users can reset password via security questions at /reset-password page
+console.log('ℹ️  Password reset available via security questions only');
 
 // ==================================================
 // SECURITY QUESTIONS ENDPOINTS
@@ -2244,6 +1779,70 @@ app.post('/api/reset-password-security', async (req, res) => {
   } catch (err) {
     console.error('Reset password security error:', err);
     res.status(500).json({ success: false, message: 'Error resetting password' });
+  }
+});
+
+// Update security questions - requires password verification
+app.post('/api/update-security-questions', async (req, res) => {
+  try {
+    const { email, currentPassword, securityQuestions } = req.body;
+    
+    if (!email || !currentPassword) {
+      return res.json({ success: false, message: 'Email and current password are required' });
+    }
+    
+    if (!securityQuestions || !Array.isArray(securityQuestions) || securityQuestions.length !== 2) {
+      return res.json({ success: false, message: 'Two security questions are required' });
+    }
+    
+    // Validate each security question has question and answer
+    for (let i = 0; i < securityQuestions.length; i++) {
+      const sq = securityQuestions[i];
+      if (!sq.question || !sq.answer) {
+        return res.json({ success: false, message: 'Both question and answer are required for each security question' });
+      }
+      if (sq.answer.trim().length < 2) {
+        return res.json({ success: false, message: 'Security question answers must be at least 2 characters long' });
+      }
+    }
+    
+    // Find user
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.json({ success: false, message: 'User not found' });
+    }
+    
+    // Verify current password
+    let passwordMatch = false;
+    if (user.isPasswordHashed) {
+      passwordMatch = await bcrypt.compare(currentPassword, user.password);
+    } else {
+      passwordMatch = (currentPassword === user.password);
+    }
+    
+    if (!passwordMatch) {
+      return res.json({ success: false, message: 'Incorrect password' });
+    }
+    
+    // Hash new security question answers
+    const saltRounds = 10;
+    const hashedSecurityQuestions = await Promise.all(
+      securityQuestions.map(async (sq) => ({
+        question: sq.question,
+        answer: await bcrypt.hash(sq.answer.toLowerCase().trim(), saltRounds)
+      }))
+    );
+    
+    // Update security questions
+    user.securityQuestions = hashedSecurityQuestions;
+    await user.save();
+    
+    console.log(`✅ Security questions updated for user: ${user.handle}`);
+    
+    res.json({ success: true, message: 'Security questions updated successfully!' });
+  } catch (err) {
+    console.error('Update security questions error:', err);
+    res.status(500).json({ success: false, message: 'Error updating security questions' });
   }
 });
 

@@ -449,5 +449,91 @@ document.getElementById('logoutAllSessions').addEventListener('click', function(
     );
 });
 
+// Update Security Questions Handler
+document.getElementById('updateSecurityQuestionsForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const securityQuestionsMsg = document.getElementById('securityQuestionsMsg');
+    const currentPassword = document.getElementById('securityPassword').value;
+    const question1 = document.getElementById('updateSecurityQuestion1').value;
+    const answer1 = document.getElementById('updateSecurityAnswer1').value.trim();
+    const question2 = document.getElementById('updateSecurityQuestion2').value;
+    const answer2 = document.getElementById('updateSecurityAnswer2').value.trim();
+    
+    // Validation
+    if (!currentPassword) {
+        securityQuestionsMsg.textContent = '❌ Please enter your current password';
+        securityQuestionsMsg.style.color = '#dc3545';
+        return;
+    }
+    
+    if (!question1 || !answer1 || !question2 || !answer2) {
+        securityQuestionsMsg.textContent = '❌ Please answer both security questions';
+        securityQuestionsMsg.style.color = '#dc3545';
+        return;
+    }
+    
+    if (answer1.length < 2 || answer2.length < 2) {
+        securityQuestionsMsg.textContent = '❌ Security question answers must be at least 2 characters';
+        securityQuestionsMsg.style.color = '#dc3545';
+        return;
+    }
+    
+    if (question1 === question2) {
+        securityQuestionsMsg.textContent = '❌ Please select two different security questions';
+        securityQuestionsMsg.style.color = '#dc3545';
+        return;
+    }
+    
+    securityQuestionsMsg.textContent = '🔄 Updating security questions...';
+    securityQuestionsMsg.style.color = '#667eea';
+    
+    try {
+        const user = JSON.parse(localStorage.getItem('user'));
+        if (!user || !user.email) {
+            securityQuestionsMsg.textContent = '❌ User not found. Please login again';
+            securityQuestionsMsg.style.color = '#dc3545';
+            return;
+        }
+        
+        const response = await fetch('/api/update-security-questions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                email: user.email,
+                currentPassword: currentPassword,
+                securityQuestions: [
+                    { question: question1, answer: answer1 },
+                    { question: question2, answer: answer2 }
+                ]
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            securityQuestionsMsg.textContent = '✅ ' + data.message;
+            securityQuestionsMsg.style.color = '#28a745';
+            showToast('✅ Security questions updated successfully', 'success');
+            
+            // Clear form
+            document.getElementById('securityPassword').value = '';
+            document.getElementById('updateSecurityAnswer1').value = '';
+            document.getElementById('updateSecurityAnswer2').value = '';
+            document.getElementById('updateSecurityQuestion1').value = '';
+            document.getElementById('updateSecurityQuestion2').value = '';
+        } else {
+            securityQuestionsMsg.textContent = '❌ ' + data.message;
+            securityQuestionsMsg.style.color = '#dc3545';
+            showToast('❌ ' + data.message, 'error');
+        }
+    } catch (err) {
+        console.error('Update security questions error:', err);
+        securityQuestionsMsg.textContent = '❌ Error updating security questions';
+        securityQuestionsMsg.style.color = '#dc3545';
+        showToast('❌ Error updating security questions', 'error');
+    }
+});
+
 // Initialize on page load
 initializeSettings();
