@@ -12,6 +12,7 @@ const path = require('path');
 const bcrypt = require('bcrypt');
 const dns = require('dns').promises;
 const nodemailer = require('nodemailer');
+const sgMail = require('@sendgrid/mail');
 
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
@@ -1573,37 +1574,9 @@ app.post('/api/register/complete', upload.single('photo'), async (req, res) => {
 // Email sending function for verification
 async function sendVerificationEmail(email, code) {
   try {
-    const transporter = nodemailer.createTransport({
-      host: 'smtp.gmail.com',
-      port: 465,
-      secure: true,
-      auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASSWORD
-      },
-      tls: {
-        rejectUnauthorized: true,
-        minVersion: 'TLSv1.2'
-      },
-      connectionTimeout: 10000,
-      greetingTimeout: 10000,
-      socketTimeout: 10000
-    });
-
-    const mailOptions = {
-      from: {
-        name: 'WebSocket Chat App',
-        address: process.env.EMAIL_USER
-      },
-      to: email,
-      replyTo: process.env.EMAIL_USER,
-      subject: 'Verify Your Email - WebSocket Chat',
-      headers: {
-        'X-Priority': '1',
-        'X-MSMail-Priority': 'High',
-        'Importance': 'high'
-      },
-      html: `
+    console.log(`📧 Sending verification code ${code} to ${email}`);
+    
+    const htmlContent = `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f5f7fa; border-radius: 10px;">
           <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; border-radius: 10px 10px 0 0; text-align: center;">
             <h1 style="color: white; margin: 0; font-size: 28px;">🚀 Welcome to Chat App!</h1>
@@ -1635,12 +1608,45 @@ async function sendVerificationEmail(email, code) {
           </div>
         </div>
       `
-    };
-
-    const info = await transporter.sendMail(mailOptions);
-    console.log('✅ Verification email sent to:', email, 'with code:', code);
-    console.log(`📧 Message ID: ${info.messageId}`);
-    return true;
+    `;
+    
+    // Use SendGrid if available (production)
+    if (useSendGrid) {
+      const msg = {
+        to: email,
+        from: {
+          email: process.env.EMAIL_USER || 'websocketchat.help@gmail.com',
+          name: 'WebSocket Chat App'
+        },
+        subject: 'Verify Your Email - WebSocket Chat',
+        html: htmlContent
+      };
+      
+      await sgMail.send(msg);
+      console.log('✅ Verification email sent via SendGrid to:', email);
+      return true;
+    } 
+    // Fallback to SMTP (local development)
+    else if (emailTransporter) {
+      const mailOptions = {
+        from: {
+          name: 'WebSocket Chat App',
+          address: process.env.EMAIL_USER
+        },
+        to: email,
+        replyTo: process.env.EMAIL_USER,
+        subject: 'Verify Your Email - WebSocket Chat',
+        html: htmlContent
+      };
+      
+      const info = await emailTransporter.sendMail(mailOptions);
+      console.log('✅ Verification email sent via SMTP to:', email);
+      console.log(`📧 Message ID: ${info.messageId}`);
+      return true;
+    } else {
+      console.log('⚠️ No email service configured');
+      return false;
+    }
   } catch (error) {
     console.error('❌ Error sending verification email:', error);
     console.error('❌ Error details:', JSON.stringify(error, null, 2));
@@ -1767,15 +1773,22 @@ app.post('/api/login', async (req, res) => {
 // Store reset codes temporarily (in production, use Redis or similar)
 const resetCodes = new Map(); // { email: { code, expiresAt } }
 
-// Configure email transporter
+// Configure email service (SendGrid for production, Nodemailer for local)
 let emailTransporter = null;
+let useSendGrid = false;
 
-// Initialize email transporter if credentials are provided
-if (process.env.EMAIL_USER && process.env.EMAIL_PASSWORD) {
+// Initialize SendGrid if API key is provided (preferred for production)
+if (process.env.SENDGRID_API_KEY) {
+  sgMail.setApiKey(process.env.SENDGRID_API_KEY);
+  useSendGrid = true;
+  console.log('✅ Email service configured with SendGrid');
+} 
+// Fallback to Gmail SMTP for local development
+else if (process.env.EMAIL_USER && process.env.EMAIL_PASSWORD) {
   emailTransporter = nodemailer.createTransport({
     host: 'smtp.gmail.com',
-    port: 465, // Use port 465 for SSL (more reliable on cloud platforms)
-    secure: true, // Use SSL
+    port: 465,
+    secure: true,
     auth: {
       user: process.env.EMAIL_USER,
       pass: process.env.EMAIL_PASSWORD
@@ -1784,14 +1797,14 @@ if (process.env.EMAIL_USER && process.env.EMAIL_PASSWORD) {
       rejectUnauthorized: true,
       minVersion: 'TLSv1.2'
     },
-    connectionTimeout: 10000, // 10 seconds
+    connectionTimeout: 10000,
     greetingTimeout: 10000,
     socketTimeout: 10000
   });
-  console.log('✅ Email service configured with Gmail (SSL on port 465)');
+  console.log('✅ Email service configured with Gmail SMTP (local development)');
 } else {
-  console.log('⚠️  Email credentials not found in .env file');
-  console.log('💡 Add EMAIL_USER and EMAIL_PASSWORD to .env to enable email sending');
+  console.log('⚠️  Email credentials not found');
+  console.log('💡 Add SENDGRID_API_KEY (production) or EMAIL_USER/EMAIL_PASSWORD (local) to .env');
 }
 
 // Email sending function
@@ -1808,8 +1821,71 @@ async function sendResetCodeEmail(email, code) {
     console.log(`🔑 COPY THIS CODE: ${code}`);
     console.log(`${'='.repeat(50)}\n`);
     
-    // Send actual email if configured
-    if (emailTransporter) {
+    const htmlContent = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <style>
+          body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; }
+          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+          .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
+          .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; }
+          .code-box { background: white; border: 3px dashed #667eea; border-radius: 10px; padding: 20px; text-align: center; margin: 20px 0; }
+          .code { font-size: 36px; font-weight: bold; color: #667eea; letter-spacing: 8px; font-family: 'Courier New', monospace; }
+          .warning { color: #e74c3c; font-size: 14px; margin-top: 20px; padding: 15px; background: #fff3cd; border-left: 4px solid #ffc107; border-radius: 5px; }
+          .footer { text-align: center; color: #777; font-size: 12px; margin-top: 20px; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <h1 style="margin:0; font-size:28px;">🔒 Password Reset Request</h1>
+          </div>
+          <div class="content">
+            <p style="font-size:16px;">Hello,</p>
+            <p>You requested to reset your password for your WebSocket Chat account. Use the verification code below:</p>
+            
+            <div class="code-box">
+              <p style="margin:0; color:#666; font-size:14px; margin-bottom:10px;">Your 6-Digit Code:</p>
+              <div class="code">${code}</div>
+            </div>
+            
+            <p style="text-align:center; color:#666; font-size:14px;">
+              ⏰ This code will expire in <strong>15 minutes</strong>
+            </p>
+            
+            <div class="warning">
+              <strong>⚠️ Security Notice:</strong><br>
+              If you didn't request this password reset, please ignore this email and ensure your account is secure.
+              Never share this code with anyone.
+            </div>
+          </div>
+          <div class="footer">
+            <p>This is an automated message from WebSocket Chat<br>Please do not reply to this email</p>
+          </div>
+        </div>
+      </body>
+      </html>
+    `;
+    
+    // Use SendGrid if available (production)
+    if (useSendGrid) {
+      const msg = {
+        to: email,
+        from: {
+          email: process.env.EMAIL_USER || 'websocketchat.help@gmail.com',
+          name: 'WebSocket Chat App'
+        },
+        subject: 'Password Reset Code - WebSocket Chat',
+        html: htmlContent
+      };
+      
+      await sgMail.send(msg);
+      console.log(`✅ Email sent via SendGrid to ${email}`);
+      return true;
+    } 
+    // Fallback to SMTP (local development)
+    else if (emailTransporter) {
       const mailOptions = {
         from: {
           name: 'WebSocket Chat App',
@@ -1818,57 +1894,7 @@ async function sendResetCodeEmail(email, code) {
         to: email,
         replyTo: process.env.EMAIL_USER,
         subject: 'Password Reset Code - WebSocket Chat',
-        headers: {
-          'X-Priority': '1',
-          'X-MSMail-Priority': 'High',
-          'Importance': 'high'
-        },
-        html: `
-          <!DOCTYPE html>
-          <html>
-          <head>
-            <style>
-              body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; }
-              .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-              .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
-              .content { background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; }
-              .code-box { background: white; border: 3px dashed #667eea; border-radius: 10px; padding: 20px; text-align: center; margin: 20px 0; }
-              .code { font-size: 36px; font-weight: bold; color: #667eea; letter-spacing: 8px; font-family: 'Courier New', monospace; }
-              .warning { color: #e74c3c; font-size: 14px; margin-top: 20px; padding: 15px; background: #fff3cd; border-left: 4px solid #ffc107; border-radius: 5px; }
-              .footer { text-align: center; color: #777; font-size: 12px; margin-top: 20px; }
-            </style>
-          </head>
-          <body>
-            <div class="container">
-              <div class="header">
-                <h1 style="margin:0; font-size:28px;">🔒 Password Reset Request</h1>
-              </div>
-              <div class="content">
-                <p style="font-size:16px;">Hello,</p>
-                <p>You requested to reset your password for your DigiLocker Chat account. Use the verification code below:</p>
-                
-                <div class="code-box">
-                  <p style="margin:0; color:#666; font-size:14px; margin-bottom:10px;">Your 6-Digit Code:</p>
-                  <div class="code">${code}</div>
-                </div>
-                
-                <p style="text-align:center; color:#666; font-size:14px;">
-                  ⏰ This code will expire in <strong>15 minutes</strong>
-                </p>
-                
-                <div class="warning">
-                  <strong>⚠️ Security Notice:</strong><br>
-                  If you didn't request this password reset, please ignore this email and ensure your account is secure.
-                  Never share this code with anyone.
-                </div>
-              </div>
-              <div class="footer">
-                <p>This is an automated message from DigiLocker Chat<br>Please do not reply to this email</p>
-              </div>
-            </div>
-          </body>
-          </html>
-        `
+        html: htmlContent
       };
       
       const info = await emailTransporter.sendMail(mailOptions);
