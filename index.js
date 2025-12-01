@@ -1612,16 +1612,26 @@ async function sendVerificationEmail(email, code) {
     
     // Use Resend if available (production - preferred)
     if (useResend) {
-      const data = await resendClient.emails.send({
-        from: 'WebSocket Chat <onboarding@resend.dev>',
-        to: email,
-        subject: 'Verify Your Email - WebSocket Chat',
-        html: htmlContent
-      });
-      
-      console.log('✅ Verification email sent via Resend to:', email);
-      console.log(`📧 Email ID: ${data.id}`);
-      return true;
+      try {
+        const { data, error } = await resendClient.emails.send({
+          from: 'WebSocket Chat <onboarding@resend.dev>',
+          to: email,
+          subject: 'Verify Your Email - WebSocket Chat',
+          html: htmlContent
+        });
+        
+        if (error) {
+          console.error('❌ Resend API error:', error);
+          return false;
+        }
+        
+        console.log('✅ Verification email sent via Resend to:', email);
+        console.log(`📧 Email ID: ${data?.id || 'N/A'}`);
+        return true;
+      } catch (err) {
+        console.error('❌ Resend error:', err);
+        return false;
+      }
     }
     // Fallback to SendGrid
     else if (useSendGrid) {
@@ -1891,16 +1901,27 @@ async function sendResetCodeEmail(email, code) {
     
     // Use Resend if available (production - preferred)
     if (useResend) {
-      const data = await resendClient.emails.send({
-        from: 'WebSocket Chat <onboarding@resend.dev>',
-        to: email,
-        subject: 'Password Reset Code - WebSocket Chat',
-        html: htmlContent
-      });
-      
-      console.log(`✅ Email sent via Resend to ${email}`);
-      console.log(`📧 Email ID: ${data.id}`);
-      return true;
+      try {
+        const { data, error } = await resendClient.emails.send({
+          from: 'WebSocket Chat <onboarding@resend.dev>',
+          to: email,
+          subject: 'Password Reset Code - WebSocket Chat',
+          html: htmlContent
+        });
+        
+        if (error) {
+          console.error('❌ Resend API error:', error);
+          return false;
+        }
+        
+        console.log(`✅ Email sent via Resend to ${email}`);
+        console.log(`📧 Email ID: ${data?.id || 'N/A'}`);
+        console.log(`📧 Full response:`, JSON.stringify(data, null, 2));
+        return true;
+      } catch (err) {
+        console.error('❌ Resend error:', err);
+        return false;
+      }
     }
     // Fallback to SendGrid
     else if (useSendGrid) {
