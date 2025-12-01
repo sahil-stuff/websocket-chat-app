@@ -294,7 +294,11 @@ const userSchema = new mongoose.Schema({
     blockedAt: { type: Date, default: Date.now } 
   }], // new format with timestamps
   isPasswordHashed: { type: Boolean, default: false }, // flag to track hashed passwords
-  emailVerified: { type: Boolean, default: false } // track email verification status
+  emailVerified: { type: Boolean, default: false }, // track email verification status
+  securityQuestions: [{
+    question: String,
+    answer: String // will be hashed for security
+  }]
 });
 
 // Performance indexes for faster user lookups
@@ -2096,6 +2100,153 @@ app.post('/api/reset-password', async (req, res) => {
   }
 });
 
+// ==================================================
+// SECURITY QUESTIONS ENDPOINTS
+// ==================================================
+
+// Set up security questions (during registration or in settings)
+app.post('/api/set-security-questions', async (req, res) => {
+  try {
+    const { handle, questions } = req.body;
+    
+    if (!handle || !questions || questions.length < 2) {
+      return res.json({ 
+        success: false, 
+        message: 'Please provide at least 2 security questions' 
+      });
+    }
+    
+    // Validate questions format
+    for (let q of questions) {
+      if (!q.question || !q.answer) {
+        return res.json({ 
+          success: false, 
+          message: 'Each question must have a question and answer' 
+        });
+      }
+      if (q.answer.trim().length < 2) {
+        return res.json({ 
+          success: false, 
+          message: 'Answers must be at least 2 characters long' 
+        });
+      }
+    }
+    
+    // Find user
+    const user = await User.findOne({ handle });
+    if (!user) {
+      return res.json({ success: false, message: 'User not found' });
+    }
+    
+    // Hash answers for security (case-insensitive comparison later)
+    const hashedQuestions = await Promise.all(questions.map(async (q) => ({
+      question: q.question,
+      answer: await bcrypt.hash(q.answer.toLowerCase().trim(), 10)
+    })));
+    
+    user.securityQuestions = hashedQuestions;
+    await user.save();
+    
+    console.log(`✅ Security questions set for user: ${handle}`);
+    
+    res.json({ success: true, message: 'Security questions saved successfully' });
+  } catch (err) {
+    console.error('Set security questions error:', err);
+    res.status(500).json({ success: false, message: 'Error saving security questions' });
+  }
+});
+
+// Get security questions for a user (without answers)
+app.post('/api/get-security-questions', async (req, res) => {
+  try {
+    const { email } = req.body;
+    
+    if (!email) {
+      return res.json({ success: false, message: 'Email is required' });
+    }
+    
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.json({ success: false, message: 'No account found with this email' });
+    }
+    
+    if (!user.securityQuestions || user.securityQuestions.length === 0) {
+      return res.json({ 
+        success: false, 
+        message: 'No security questions set up for this account. Please use email reset.' 
+      });
+    }
+    
+    // Return only the questions, not the answers
+    const questions = user.securityQuestions.map((q, index) => ({
+      index,
+      question: q.question
+    }));
+    
+    res.json({ success: true, questions });
+  } catch (err) {
+    console.error('Get security questions error:', err);
+    res.status(500).json({ success: false, message: 'Error fetching security questions' });
+  }
+});
+
+// Verify security answers and reset password
+app.post('/api/reset-password-security', async (req, res) => {
+  try {
+    const { email, answers, newPassword } = req.body;
+    
+    if (!email || !answers || !newPassword) {
+      return res.json({ success: false, message: 'All fields are required' });
+    }
+    
+    if (newPassword.length < 6) {
+      return res.json({ success: false, message: 'Password must be at least 6 characters' });
+    }
+    
+    // Find user
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.json({ success: false, message: 'User not found' });
+    }
+    
+    if (!user.securityQuestions || user.securityQuestions.length === 0) {
+      return res.json({ success: false, message: 'No security questions set up' });
+    }
+    
+    // Verify all answers (case-insensitive)
+    let allCorrect = true;
+    for (let i = 0; i < answers.length; i++) {
+      const userAnswer = answers[i].toLowerCase().trim();
+      const storedAnswer = user.securityQuestions[i].answer;
+      const match = await bcrypt.compare(userAnswer, storedAnswer);
+      if (!match) {
+        allCorrect = false;
+        break;
+      }
+    }
+    
+    if (!allCorrect) {
+      return res.json({ 
+        success: false, 
+        message: 'One or more answers are incorrect. Please try again.' 
+      });
+    }
+    
+    // Hash the new password
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    user.password = hashedPassword;
+    user.isPasswordHashed = true;
+    await user.save();
+    
+    console.log(`✅ Password reset via security questions for user: ${user.handle}`);
+    
+    res.json({ success: true, message: 'Password reset successfully!' });
+  } catch (err) {
+    console.error('Reset password security error:', err);
+    res.status(500).json({ success: false, message: 'Error resetting password' });
+  }
+});
+
 // Serve static pages for login, register, home, profile, groups, and group chat
 app.get('/login', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'login.html'));
@@ -2114,6 +2265,12 @@ app.get('/groups', (req, res) => {
 });
 app.get('/group-chat', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'group-chat.html'));
+});
+app.get('/reset-password', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'reset-password.html'));
+});
+app.get('/security-questions', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'security-questions.html'));
 });
 
 const port = process.env.PORT || 4000;
