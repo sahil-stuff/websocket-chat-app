@@ -13,6 +13,7 @@ const bcrypt = require('bcrypt');
 const dns = require('dns').promises;
 const nodemailer = require('nodemailer');
 const sgMail = require('@sendgrid/mail');
+const { Resend } = require('resend');
 
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
@@ -1610,8 +1611,21 @@ async function sendVerificationEmail(email, code) {
       `
     `;
     
-    // Use SendGrid if available (production)
-    if (useSendGrid) {
+    // Use Resend if available (production - preferred)
+    if (useResend) {
+      const data = await resendClient.emails.send({
+        from: 'WebSocket Chat <onboarding@resend.dev>',
+        to: email,
+        subject: 'Verify Your Email - WebSocket Chat',
+        html: htmlContent
+      });
+      
+      console.log('✅ Verification email sent via Resend to:', email);
+      console.log(`📧 Email ID: ${data.id}`);
+      return true;
+    }
+    // Fallback to SendGrid
+    else if (useSendGrid) {
       const msg = {
         to: email,
         from: {
@@ -1773,12 +1787,20 @@ app.post('/api/login', async (req, res) => {
 // Store reset codes temporarily (in production, use Redis or similar)
 const resetCodes = new Map(); // { email: { code, expiresAt } }
 
-// Configure email service (SendGrid for production, Nodemailer for local)
+// Configure email service (Resend for production, Nodemailer for local)
 let emailTransporter = null;
+let resendClient = null;
 let useSendGrid = false;
+let useResend = false;
 
-// Initialize SendGrid if API key is provided (preferred for production)
-if (process.env.SENDGRID_API_KEY) {
+// Initialize Resend if API key is provided (preferred for production)
+if (process.env.RESEND_API_KEY) {
+  resendClient = new Resend(process.env.RESEND_API_KEY);
+  useResend = true;
+  console.log('✅ Email service configured with Resend');
+}
+// Fallback to SendGrid if available
+else if (process.env.SENDGRID_API_KEY) {
   sgMail.setApiKey(process.env.SENDGRID_API_KEY);
   useSendGrid = true;
   console.log('✅ Email service configured with SendGrid');
@@ -1868,8 +1890,21 @@ async function sendResetCodeEmail(email, code) {
       </html>
     `;
     
-    // Use SendGrid if available (production)
-    if (useSendGrid) {
+    // Use Resend if available (production - preferred)
+    if (useResend) {
+      const data = await resendClient.emails.send({
+        from: 'WebSocket Chat <onboarding@resend.dev>',
+        to: email,
+        subject: 'Password Reset Code - WebSocket Chat',
+        html: htmlContent
+      });
+      
+      console.log(`✅ Email sent via Resend to ${email}`);
+      console.log(`📧 Email ID: ${data.id}`);
+      return true;
+    }
+    // Fallback to SendGrid
+    else if (useSendGrid) {
       const msg = {
         to: email,
         from: {
