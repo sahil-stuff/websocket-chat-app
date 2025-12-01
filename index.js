@@ -1574,11 +1574,20 @@ app.post('/api/register/complete', upload.single('photo'), async (req, res) => {
 async function sendVerificationEmail(email, code) {
   try {
     const transporter = nodemailer.createTransport({
-      service: 'gmail',
+      host: 'smtp.gmail.com',
+      port: 465,
+      secure: true,
       auth: {
         user: process.env.EMAIL_USER,
         pass: process.env.EMAIL_PASSWORD
-      }
+      },
+      tls: {
+        rejectUnauthorized: true,
+        minVersion: 'TLSv1.2'
+      },
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 10000
     });
 
     const mailOptions = {
@@ -1755,16 +1764,25 @@ let emailTransporter = null;
 // Initialize email transporter if credentials are provided
 if (process.env.EMAIL_USER && process.env.EMAIL_PASSWORD) {
   emailTransporter = nodemailer.createTransport({
-    service: 'gmail',
+    host: 'smtp.gmail.com',
+    port: 465, // Use port 465 for SSL (more reliable on cloud platforms)
+    secure: true, // Use SSL
     auth: {
       user: process.env.EMAIL_USER,
       pass: process.env.EMAIL_PASSWORD
-    }
+    },
+    tls: {
+      rejectUnauthorized: true,
+      minVersion: 'TLSv1.2'
+    },
+    connectionTimeout: 10000, // 10 seconds
+    greetingTimeout: 10000,
+    socketTimeout: 10000
   });
-  console.log('✅ Email service configured with Gmail');
+  console.log('✅ Email service configured with Gmail (SSL on port 465)');
 } else {
   console.log('⚠️  Email credentials not found in .env file');
-  console.log('� Add EMAIL_USER and EMAIL_PASSWORD to .env to enable email sending');
+  console.log('💡 Add EMAIL_USER and EMAIL_PASSWORD to .env to enable email sending');
 }
 
 // Email sending function
