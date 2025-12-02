@@ -1,7 +1,7 @@
 // video-call.js - Video Conferencing with WebRTC
-// Get user info from localStorage
-const user = JSON.parse(localStorage.getItem('user') || '{}');
-if (!user || !user.handle) {
+// Check if user is logged in
+const chatHandle = localStorage.getItem('chatHandle');
+if (!chatHandle) {
     window.location.href = '/login.html';
 }
 
@@ -71,7 +71,7 @@ async function init() {
         // Join the room
         socket.emit('joinVideoCall', {
             roomId,
-            handle: user.handle,
+            handle: chatHandle,
             recipientHandle
         });
 
@@ -119,7 +119,7 @@ async function startLocalStream() {
         });
 
         // Add local video to grid
-        addVideoElement('local', user.handle, localStream, true);
+        addVideoElement('local', chatHandle, localStream, true);
 
     } catch (error) {
         console.error('Error accessing media devices:', error);
@@ -391,7 +391,7 @@ socket.on('reconnect', (attemptNumber) => {
     // Rejoin the video call room
     socket.emit('joinVideoCall', {
         roomId,
-        handle: user.handle,
+        handle: chatHandle,
         recipientHandle
     });
 });
