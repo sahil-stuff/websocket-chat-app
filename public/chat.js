@@ -564,13 +564,14 @@ function initializeEventListeners() {
             
             try {
                 // Upload files first if any
-                let attachments = null;
+                let attachments = [];
                 if (hasFiles) {
-                    attachments = await fileHandler.uploadFiles(activeChatId, chatHandle, false);
-                    if (!attachments) {
+                    const uploadedFiles = await fileHandler.uploadFiles(activeChatId, chatHandle, false);
+                    if (!uploadedFiles) {
                         showToast('Failed to upload files');
                         return;
                     }
+                    attachments = uploadedFiles;
                 }
                 
                 // Send message with or without attachments

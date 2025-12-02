@@ -191,7 +191,7 @@ class FileAttachmentHandler {
     }
     
     async uploadFiles(chatId, handle, isGroupChat = false) {
-        if (this.selectedFiles.length === 0) return null;
+        if (this.selectedFiles.length === 0) return [];
         
         const formData = new FormData();
         this.selectedFiles.forEach((file, index) => {
@@ -208,19 +208,29 @@ class FileAttachmentHandler {
                 body: formData
             });
             
-            const data = await response.json();
+            if (!response.ok) {
+                console.error('Upload response not OK:', response.status, response.statusText);
+                const errorText = await response.text();
+                console.error('Upload error response:', errorText);
+                this.showToast('❌ Upload failed: ' + response.statusText, 'error');
+                return [];
+            }
             
-            if (data.success) {
+            const data = await response.json();
+            console.log('Upload response data:', data);
+            
+            if (data.success && Array.isArray(data.files)) {
                 this.clearAllFiles();
-                return data.files; // Array of file URLs
+                return data.files; // Array of file objects
             } else {
+                console.error('Upload failed:', data);
                 this.showToast('❌ ' + (data.message || 'File upload failed'), 'error');
-                return null;
+                return [];
             }
         } catch (error) {
             console.error('File upload error:', error);
             this.showToast('❌ Error uploading files', 'error');
-            return null;
+            return [];
         }
     }
     
