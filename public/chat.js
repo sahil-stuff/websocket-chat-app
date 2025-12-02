@@ -1324,3 +1324,24 @@ window.deleteChat = async function() {
         showToast('Error deleting chat.');
     }
 };
+
+// Video Call Button Handler
+document.addEventListener('DOMContentLoaded', () => {
+    const videoCallBtn = document.getElementById('videoCallBtn');
+    if (videoCallBtn) {
+        videoCallBtn.addEventListener('click', () => {
+            if (!chatRecipientHandle) {
+                showToast('⚠️ Unable to start video call');
+                return;
+            }
+            
+            // Generate unique room ID for this 1-on-1 call
+            const roomId = [chatHandle, chatRecipientHandle].sort().join('-');
+            
+            // Open video call in new window
+            window.open(`/video-call.html?room=${roomId}&with=${chatRecipientHandle}`, '_blank', 'width=1200,height=800');
+            
+            showToast(`📹 Starting video call with ${chatRecipientHandle}...`);
+        });
+    }
+});

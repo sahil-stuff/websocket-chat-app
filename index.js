@@ -1871,6 +1871,9 @@ app.get('/reset-password', (req, res) => {
 app.get('/security-questions', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'security-questions.html'));
 });
+app.get('/video-call', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'video-call.html'));
+});
 
 const port = process.env.PORT || 4000;
 const fs = require('fs');
@@ -2109,6 +2112,180 @@ io.on('connection', (socket) => {
     
     // Notify others in the channel
     socket.to(channelId).emit('voiceUserMuted', { handle, isMuted });
+  });
+
+  // ==================== VIDEO CONFERENCING WEBRTC SIGNALING ====================
+  
+  // Store video call rooms: { roomId: [{ socketId, handle }] }
+  const videoRooms = new Map();
+
+  // Join video call
+  socket.on('joinVideoCall', (data) => {
+    const { roomId, handle, recipientHandle } = data;
+    
+    console.log(`${handle} joining video call room: ${roomId}`);
+    
+    // Join the socket.io room
+    socket.join(roomId);
+    
+    // Get or create room participant list
+    if (!videoRooms.has(roomId)) {
+      videoRooms.set(roomId, []);
+    }
+    
+    const room = videoRooms.get(roomId);
+    
+    // Add user to room
+    room.push({ socketId: socket.id, handle });
+    
+    // Notify others in the room
+    socket.to(roomId).emit('videoUserJoined', {
+      socketId: socket.id,
+      handle
+    });
+    
+    // Send current participants to the new user
+    socket.emit('videoCallJoined', {
+      participants: room
+    });
+    
+    console.log(`Video room ${roomId} now has ${room.length} participants`);
+  });
+
+  // Leave video call
+  socket.on('leaveVideoCall', (data) => {
+    const { roomId } = data;
+    
+    if (videoRooms.has(roomId)) {
+      const room = videoRooms.get(roomId);
+      const userIndex = room.findIndex(p => p.socketId === socket.id);
+      
+      if (userIndex !== -1) {
+        const user = room[userIndex];
+        room.splice(userIndex, 1);
+        
+        // Notify others
+        socket.to(roomId).emit('videoUserLeft', {
+          socketId: socket.id,
+          handle: user.handle
+        });
+        
+        console.log(`${user.handle} left video room ${roomId}`);
+        
+        // Clean up empty rooms
+        if (room.length === 0) {
+          videoRooms.delete(roomId);
+          console.log(`Video room ${roomId} deleted (empty)`);
+        }
+      }
+    }
+    
+    socket.leave(roomId);
+  });
+
+  // Video WebRTC Signaling: Send offer
+  socket.on('videoOffer', (data) => {
+    const { to, offer, roomId } = data;
+    
+    // Get sender info from room
+    const room = videoRooms.get(roomId);
+    const sender = room?.find(p => p.socketId === socket.id);
+    
+    if (sender) {
+      // Forward the offer to the target peer
+      io.to(to).emit('videoOffer', {
+        from: sender.handle,
+        fromSocketId: socket.id,
+        offer
+      });
+      
+      console.log(`Video offer from ${sender.handle} to ${to}`);
+    }
+  });
+
+  // Video WebRTC Signaling: Send answer
+  socket.on('videoAnswer', (data) => {
+    const { to, answer, roomId } = data;
+    
+    // Get sender info from room
+    const room = videoRooms.get(roomId);
+    const sender = room?.find(p => p.socketId === socket.id);
+    
+    if (sender) {
+      // Forward the answer to the target peer
+      io.to(to).emit('videoAnswer', {
+        from: sender.handle,
+        fromSocketId: socket.id,
+        answer
+      });
+      
+      console.log(`Video answer from ${sender.handle} to ${to}`);
+    }
+  });
+
+  // Video WebRTC Signaling: Exchange ICE candidates
+  socket.on('videoIceCandidate', (data) => {
+    const { to, candidate, roomId } = data;
+    
+    // Get sender info from room
+    const room = videoRooms.get(roomId);
+    const sender = room?.find(p => p.socketId === socket.id);
+    
+    if (sender) {
+      // Forward the ICE candidate to the target peer
+      io.to(to).emit('videoIceCandidate', {
+        from: sender.handle,
+        fromSocketId: socket.id,
+        candidate
+      });
+    }
+  });
+
+  // Toggle video/audio track
+  socket.on('videoToggleTrack', (data) => {
+    const { roomId, type, enabled } = data;
+    
+    // Get sender info from room
+    const room = videoRooms.get(roomId);
+    const sender = room?.find(p => p.socketId === socket.id);
+    
+    if (sender) {
+      // Notify others in the room
+      socket.to(roomId).emit('videoTrackToggled', {
+        socketId: socket.id,
+        handle: sender.handle,
+        type,
+        enabled
+      });
+      
+      console.log(`${sender.handle} ${enabled ? 'enabled' : 'disabled'} ${type}`);
+    }
+  });
+
+  // Handle disconnect - cleanup video rooms
+  const originalDisconnect = socket.disconnect;
+  socket.on('disconnect', () => {
+    // Clean up video rooms
+    videoRooms.forEach((room, roomId) => {
+      const userIndex = room.findIndex(p => p.socketId === socket.id);
+      if (userIndex !== -1) {
+        const user = room[userIndex];
+        room.splice(userIndex, 1);
+        
+        // Notify others
+        io.to(roomId).emit('videoUserLeft', {
+          socketId: socket.id,
+          handle: user.handle
+        });
+        
+        console.log(`${user.handle} disconnected from video room ${roomId}`);
+        
+        // Clean up empty rooms
+        if (room.length === 0) {
+          videoRooms.delete(roomId);
+        }
+      }
+    });
   });
 });
 

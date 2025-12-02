@@ -45,6 +45,22 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
     
+    // Initialize group video call button
+    const groupVideoCallBtn = document.getElementById('groupVideoCallBtn');
+    if (groupVideoCallBtn) {
+        groupVideoCallBtn.addEventListener('click', () => {
+            if (!groupId) {
+                showToast('❌ Cannot start video call: Group ID missing');
+                return;
+            }
+            // Use group ID as room ID for group video calls
+            const roomId = `group-${groupId}`;
+            const groupName = group ? group.name : 'Group';
+            window.open(`/video-call.html?room=${roomId}&with=${groupName}`, '_blank', 'width=1200,height=800');
+            showToast(`📹 Starting group video call for ${groupName}...`);
+        });
+    }
+    
     if (!chatWindowContainer) {
         console.error('chatWindowContainer not found!');
         return;
