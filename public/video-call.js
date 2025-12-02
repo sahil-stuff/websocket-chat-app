@@ -35,6 +35,7 @@ let participants = {}; // { socketId: { handle, videoEnabled, audioEnabled } }
 let isVideoEnabled = true;
 let isAudioEnabled = true;
 let isSharingScreen = false;
+let currentFacingMode = 'user'; // 'user' for front camera, 'environment' for back camera
 let callStartTime = null;
 let timerInterval = null;
 
@@ -45,6 +46,7 @@ const participantCount = document.getElementById('participantCount');
 const callTimer = document.getElementById('callTimer');
 const toggleMicBtn = document.getElementById('toggleMicBtn');
 const toggleVideoBtn = document.getElementById('toggleVideoBtn');
+const switchCameraBtn = document.getElementById('switchCameraBtn');
 const shareScreenBtn = document.getElementById('shareScreenBtn');
 const showParticipantsBtn = document.getElementById('showParticipantsBtn');
 const toggleChatBtn = document.getElementById('toggleChatBtn');
@@ -125,7 +127,8 @@ async function startLocalStream() {
         localStream = await navigator.mediaDevices.getUserMedia({
             video: {
                 width: { ideal: 1280 },
-                height: { ideal: 720 }
+                height: { ideal: 720 },
+                facingMode: currentFacingMode
             },
             audio: {
                 echoCancellation: true,
@@ -498,6 +501,78 @@ toggleVideoBtn.addEventListener('click', () => {
     
     showNotification(isVideoEnabled ? '📹 Camera on' : '📷 Camera off');
 });
+
+// Switch camera (front/back)
+if (switchCameraBtn) {
+    switchCameraBtn.addEventListener('click', async () => {
+        if (!localStream || isSharingScreen) {
+            showNotification('⚠️ Cannot switch camera while screen sharing');
+            return;
+        }
+        
+        if (!isVideoEnabled) {
+            showNotification('⚠️ Please turn on camera first');
+            return;
+        }
+        
+        try {
+            // Toggle facing mode
+            currentFacingMode = currentFacingMode === 'user' ? 'environment' : 'user';
+            
+            // Stop current video track
+            const videoTrack = localStream.getVideoTracks()[0];
+            if (videoTrack) {
+                videoTrack.stop();
+            }
+            
+            // Get new stream with different camera
+            const newStream = await navigator.mediaDevices.getUserMedia({
+                video: {
+                    width: { ideal: 1280 },
+                    height: { ideal: 720 },
+                    facingMode: currentFacingMode
+                },
+                audio: false // Don't request audio again
+            });
+            
+            const newVideoTrack = newStream.getVideoTracks()[0];
+            
+            // Replace video track in local stream
+            localStream.removeTrack(videoTrack);
+            localStream.addTrack(newVideoTrack);
+            
+            // Update local video element
+            const localVideo = document.querySelector('#video-local video');
+            if (localVideo) {
+                localVideo.srcObject = localStream;
+            }
+            
+            // Replace track in all peer connections
+            Object.values(peerConnections).forEach(pc => {
+                const sender = pc.getSenders().find(s => s.track && s.track.kind === 'video');
+                if (sender) {
+                    sender.replaceTrack(newVideoTrack);
+                }
+            });
+            
+            const cameraName = currentFacingMode === 'user' ? 'front' : 'back';
+            showNotification(`📷 Switched to ${cameraName} camera`);
+            
+        } catch (error) {
+            console.error('Error switching camera:', error);
+            // Revert facing mode if switch failed
+            currentFacingMode = currentFacingMode === 'user' ? 'environment' : 'user';
+            
+            if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') {
+                showNotification('❌ No other camera found');
+            } else if (error.name === 'NotAllowedError') {
+                showNotification('❌ Camera permission denied');
+            } else {
+                showNotification('❌ Failed to switch camera');
+            }
+        }
+    });
+}
 
 shareScreenBtn.addEventListener('click', async () => {
     if (!isSharingScreen) {
