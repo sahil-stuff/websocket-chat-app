@@ -85,21 +85,37 @@ async function init() {
 
     } catch (error) {
         console.error('Init error:', error);
+        console.error('Error name:', error.name);
+        console.error('Error message:', error.message);
         let errorMessage = '❌ Failed to access camera/microphone';
+        let helpText = '';
         
         // Provide more specific error messages
         if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
-            errorMessage = '❌ Camera/microphone permission denied. Please allow access and refresh.';
+            errorMessage = '❌ Camera/microphone permission denied';
+            helpText = 'Click the camera icon in your browser\'s address bar and allow access, then refresh this page.';
         } else if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') {
-            errorMessage = '❌ No camera/microphone found. Please check your device.';
+            errorMessage = '❌ No camera/microphone found';
+            helpText = 'Please check that your camera and microphone are connected.';
         } else if (error.name === 'NotReadableError' || error.name === 'TrackStartError') {
-            errorMessage = '❌ Camera/microphone already in use by another application.';
+            errorMessage = '❌ Camera/microphone already in use';
+            helpText = 'Close other applications using your camera/microphone (like Zoom, Teams, etc.) and try again.';
         } else if (error.name === 'OverconstrainedError') {
-            errorMessage = '❌ Camera/microphone constraints could not be satisfied.';
+            errorMessage = '❌ Camera/microphone constraints not satisfied';
+            helpText = 'Your camera may not support the requested resolution. Try with a different camera.';
+        } else {
+            helpText = `Error: ${error.name} - ${error.message}`;
         }
         
         showNotification(errorMessage);
-        loadingOverlay.innerHTML = `<div class="spinner"></div><p>${errorMessage}</p><button onclick="window.close()" style="margin-top:20px;padding:10px 20px;background:#e53935;color:white;border:none;border-radius:4px;cursor:pointer;">Close</button>`;
+        loadingOverlay.innerHTML = `
+            <div style="text-align:center;padding:20px;">
+                <p style="font-size:1.2rem;margin-bottom:15px;">${errorMessage}</p>
+                <p style="font-size:0.9rem;color:#ccc;margin-bottom:20px;">${helpText}</p>
+                <button onclick="location.reload()" style="margin:10px;padding:10px 20px;background:#667eea;color:white;border:none;border-radius:4px;cursor:pointer;">Try Again</button>
+                <button onclick="window.close()" style="margin:10px;padding:10px 20px;background:#e53935;color:white;border:none;border-radius:4px;cursor:pointer;">Close</button>
+            </div>
+        `;
     }
 }
 
