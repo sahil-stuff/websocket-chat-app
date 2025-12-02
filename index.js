@@ -2058,8 +2058,10 @@ io.on('connection', (socket) => {
   });
   // When a user logs in, they emit 'online' with their handle
   socket.on('online', (handle) => {
+    console.log(`[ONLINE] User ${handle} registered with socket ID: ${socket.id}`);
     onlineUsers[handle] = socket.id;
     onlineUsersCache.timestamp = 0; // Invalidate cache
+    console.log(`[ONLINE] Current online users:`, Object.keys(onlineUsers));
     io.emit('updateOnline', Object.keys(onlineUsers));
   });
 

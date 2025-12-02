@@ -26,6 +26,21 @@ if (!window.chatSocket) {
             reconnectionDelay: 1000
         });
         window.chatSocket = socket;
+        
+        // Register user as online when socket connects
+        socket.on('connect', () => {
+            if (chatHandle) {
+                console.log('Chat: Socket connected, registering user as online');
+                socket.emit('online', chatHandle);
+            }
+        });
+        
+        socket.on('reconnect', () => {
+            if (chatHandle) {
+                console.log('Chat: Socket reconnected, re-registering user');
+                socket.emit('online', chatHandle);
+            }
+        });
     } else {
         console.error('Socket.io failed to load');
     }
@@ -1466,6 +1481,14 @@ document.addEventListener('DOMContentLoaded', () => {
             // Generate unique room ID for this 1-on-1 call
             const roomId = [chatHandle, chatRecipientHandle].sort().join('-');
             
+            console.log('[VIDEO CALL] Initiating call:', {
+                caller: chatHandle,
+                recipient: chatRecipientHandle,
+                roomId: roomId,
+                callType: 'video',
+                chatId: activeChatId
+            });
+            
             // Emit call initiation to server
             socket.emit('initiateCall', {
                 caller: chatHandle,
@@ -1493,6 +1516,14 @@ document.addEventListener('DOMContentLoaded', () => {
             
             // Generate unique room ID for this 1-on-1 call
             const roomId = [chatHandle, chatRecipientHandle].sort().join('-');
+            
+            console.log('[VOICE CALL] Initiating call:', {
+                caller: chatHandle,
+                recipient: chatRecipientHandle,
+                roomId: roomId,
+                callType: 'voice',
+                chatId: activeChatId
+            });
             
             // Emit call initiation to server
             socket.emit('initiateCall', {

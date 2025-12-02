@@ -84,8 +84,19 @@ function setupWebSocket() {
     const socketServer = (typeof TUNNEL_URL !== 'undefined' && TUNNEL_URL) ? TUNNEL_URL : 'http://localhost:4000';
     const socket = io(socketServer);
     
-    // Join the group room
-    socket.emit('joinRoom', groupId);
+    // Register user as online
+    socket.on('connect', () => {
+        console.log('Group chat: Socket connected, registering user as online');
+        socket.emit('online', chatHandle);
+        // Join the group room
+        socket.emit('joinRoom', groupId);
+    });
+    
+    socket.on('reconnect', () => {
+        console.log('Group chat: Socket reconnected, re-registering user');
+        socket.emit('online', chatHandle);
+        socket.emit('joinRoom', groupId);
+    });
     
     // Listen for new group messages
     socket.on('groupMessage', (data) => {

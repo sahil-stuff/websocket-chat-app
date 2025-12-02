@@ -166,6 +166,17 @@ loadChats();
 if (typeof io !== 'undefined') {
     const socket = io();
     
+    // Register user as online on connection
+    socket.on('connect', () => {
+        console.log('Chat list: Socket connected, registering user as online');
+        socket.emit('online', chatHandle);
+    });
+    
+    socket.on('reconnect', () => {
+        console.log('Chat list: Socket reconnected, re-registering user');
+        socket.emit('online', chatHandle);
+    });
+    
     // Listen for chat list updates from backend
     socket.on('chatListUpdate', (data) => {
         // Only update if this message is for the current user
@@ -187,7 +198,4 @@ if (typeof io !== 'undefined') {
         console.log('Group message received:', msg);
         loadChats();
     });
-    
-    // Mark user as online
-    socket.emit('online', chatHandle);
 }

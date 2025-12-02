@@ -5,6 +5,18 @@ if (!chatHandle) {
 }
 
 const socket = io();
+
+// Register user as online
+socket.on('connect', () => {
+  console.log('Voice channels: Socket connected, registering user as online');
+  socket.emit('online', chatHandle);
+});
+
+socket.on('reconnect', () => {
+  console.log('Voice channels: Socket reconnected, re-registering user');
+  socket.emit('online', chatHandle);
+});
+
 let channels = [];
 
 // Load all voice channels
