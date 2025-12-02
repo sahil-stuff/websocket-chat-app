@@ -110,6 +110,16 @@ let fileHandler;
         const banner = document.getElementById('blockedMessageBanner');
         const usernameEl = document.getElementById('blockedByUsername');
         const timeEl = document.getElementById('blockedSinceTime');
+        const onlineStatusEl = document.getElementById('onlineStatus');
+        const feedback = document.getElementById('feedback');
+        
+        // Hide activity status when blocked
+        if (onlineStatusEl) {
+            onlineStatusEl.style.display = 'none';
+        }
+        if (feedback) {
+            feedback.style.display = 'none';
+        }
         
         if (banner && usernameEl && timeEl) {
             usernameEl.textContent = `@${blockedByUsername} has restricted you from sending messages`;
@@ -150,8 +160,19 @@ let fileHandler;
     
     function hideBlockedMessageBanner() {
         const banner = document.getElementById('blockedMessageBanner');
+        const onlineStatusEl = document.getElementById('onlineStatus');
+        const feedback = document.getElementById('feedback');
+        
         if (banner) {
             banner.style.display = 'none';
+        }
+        
+        // Show activity status when unblocked
+        if (onlineStatusEl) {
+            onlineStatusEl.style.display = 'flex';
+        }
+        if (feedback) {
+            feedback.style.display = 'block';
         }
     }
     
@@ -159,9 +180,12 @@ let fileHandler;
         const messageInput = document.getElementById('message');
         const sendBtn = document.getElementById('send');
         const recordingIndicator = document.getElementById('recordingIndicator');
+        const attachBtn = document.getElementById('attachBtn');
+        const voiceBtn = document.getElementById('voiceBtn');
+        const videoCallBtn = document.getElementById('videoCallBtn');
         console.log('[DEBUG] hideMessageInput called');
         
-        // Hide only message input and send button, keep action buttons visible
+        // Hide message input, send button, and all action buttons
         if (messageInput) {
             messageInput.style.display = 'none';
             console.log('[DEBUG] Message input hidden');
@@ -173,14 +197,30 @@ let fileHandler;
         if (recordingIndicator) {
             recordingIndicator.style.display = 'none';
         }
+        // Hide action buttons when blocked
+        if (attachBtn) {
+            attachBtn.style.display = 'none';
+            console.log('[DEBUG] Attach button hidden');
+        }
+        if (voiceBtn) {
+            voiceBtn.style.display = 'none';
+            console.log('[DEBUG] Voice button hidden');
+        }
+        if (videoCallBtn) {
+            videoCallBtn.style.display = 'none';
+            console.log('[DEBUG] Video call button hidden');
+        }
     }
     
     function showMessageInput() {
         const messageInput = document.getElementById('message');
         const sendBtn = document.getElementById('send');
+        const attachBtn = document.getElementById('attachBtn');
+        const voiceBtn = document.getElementById('voiceBtn');
+        const videoCallBtn = document.getElementById('videoCallBtn');
         console.log('[DEBUG] showMessageInput called');
         
-        // Show message input and send button
+        // Show message input, send button, and action buttons
         if (messageInput) {
             messageInput.style.display = 'block';
             console.log('[DEBUG] Message input shown');
@@ -188,6 +228,19 @@ let fileHandler;
         if (sendBtn) {
             sendBtn.style.display = 'flex';
             console.log('[DEBUG] Send button shown');
+        }
+        // Show action buttons when unblocked
+        if (attachBtn) {
+            attachBtn.style.display = 'flex';
+            console.log('[DEBUG] Attach button shown');
+        }
+        if (voiceBtn) {
+            voiceBtn.style.display = 'flex';
+            console.log('[DEBUG] Voice button shown');
+        }
+        if (videoCallBtn) {
+            videoCallBtn.style.display = 'flex';
+            console.log('[DEBUG] Video call button shown');
         }
     }
     
@@ -867,12 +920,19 @@ function initializeEventListeners() {
                         statusEl.style.fontWeight = '500';
                     }
                 }
+            })
+            .catch(err => {
+                console.error('Error fetching online status:', err);
             });
     }
     
-    // Update status immediately and periodically
-    setInterval(updateRecipientStatus, 15000); // Reduced frequency from 5s to 15s for better performance
-    updateRecipientStatus();
+    // Update status immediately on page load (priority)
+    if (chatRecipient) {
+        updateRecipientStatus();
+    }
+    
+    // Update status periodically
+    setInterval(updateRecipientStatus, 15000);
     
     socket.on('updateOnline', () => {
         updateRecipientStatus();

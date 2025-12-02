@@ -998,30 +998,59 @@ app.post('/api/chats/:chatId/delete', async (req, res) => {
 app.post('/api/groups/:groupId/message', async (req, res) => {
   try {
     const { groupId } = req.params;
-    const { sender, text, photo, replyTo, isForwarded, originalSender, attachments } = req.body;
+    const { sender, text, photo, audio, audioDuration, replyTo, isForwarded, originalSender, attachments } = req.body;
+    
+    // Verify group exists and sender is a member
+    const group = await Group.findById(groupId);
+    if (!group) {
+      return res.status(404).json({ success: false, message: 'Group not found.' });
+    }
+    if (!group.members.some(m => m.handle === sender)) {
+      return res.status(403).json({ success: false, message: 'Not a group member.' });
+    }
+    
+    // Create message with all fields
     const msg = await Message.create({
       groupId,
       sender,
       text,
       photo,
+      audio,
+      audioDuration,
       attachments: attachments || [],
       replyTo,
       isForwarded: isForwarded || false,
       originalSender: originalSender || null
     });
+    
     if (!msg || !msg._id) {
       return res.status(500).json({ success: false, message: 'Group message not saved to database.' });
     }
+    
+    // Emit real-time event to all group members
     if (global.io) {
       global.io.to(groupId).emit('groupMessage', {
         groupId,
-        message: text,
-        sender,
-        photo,
-        replyTo: replyTo || null,
-        isForwarded: isForwarded || false
+        message: msg
+      });
+      
+      // Notify all group members to update their chat list
+      group.members.forEach(member => {
+        global.io.emit('chatListUpdate', { 
+          handle: member.handle,
+          groupId: groupId,
+          lastMessage: {
+            text: text,
+            sender: sender,
+            photo: photo,
+            audio: audio,
+            attachments: attachments,
+            timestamp: msg.timestamp
+          }
+        });
       });
     }
+    
     res.json({ success: true, message: msg });
   } catch (err) {
     console.error('Error in /api/groups/:groupId/message:', err);
@@ -1089,38 +1118,7 @@ app.post('/api/groups/:groupId/role', async (req, res) => {
 });
 
 // Send message to group
-app.post('/api/groups/:groupId/message', async (req, res) => {
-  const { sender, text, photo, audio, audioDuration, replyTo } = req.body;
-  const group = await Group.findById(req.params.groupId);
-  if (!group) return res.status(404).json({ success: false, message: 'Group not found.' });
-  if (!group.members.some(m => m.handle === sender)) return res.status(403).json({ success: false, message: 'Not a group member.' });
-  const msg = await Message.create({ groupId: group._id, sender, text, photo, audio, audioDuration, replyTo });
-  
-  // Emit real-time event to all group members
-  if (global.io) {
-    global.io.to(req.params.groupId).emit('groupMessage', {
-      groupId: req.params.groupId,
-      message: msg
-    });
-    
-    // Notify all group members to update their chat list
-    group.members.forEach(member => {
-      global.io.emit('chatListUpdate', { 
-        handle: member.handle,
-        groupId: req.params.groupId,
-        lastMessage: {
-          text: text,
-          sender: sender,
-          photo: photo,
-          audio: audio,
-          timestamp: msg.timestamp
-        }
-      });
-    });
-  }
-  
-  res.json({ success: true, message: msg });
-});
+// Duplicate endpoint removed - see line 998 for the primary group message endpoint
 
 // Get all messages for a group
 app.get('/api/groups/:groupId/messages', async (req, res) => {
