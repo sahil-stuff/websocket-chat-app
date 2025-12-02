@@ -2229,12 +2229,21 @@ io.on('connection', (socket) => {
     });
     
     // Emit to recipient to show incoming call UI
-    io.emit('incomingCall', {
-      caller,
-      roomId,
-      callType,
-      chatId
-    });
+    // Find the recipient's socket ID and emit only to them
+    const recipientSocketId = onlineUsers[recipient];
+    if (recipientSocketId) {
+      io.to(recipientSocketId).emit('incomingCall', {
+        caller,
+        roomId,
+        callType,
+        chatId
+      });
+      console.log(`Sent incoming call notification to ${recipient} (${recipientSocketId})`);
+    } else {
+      console.log(`Recipient ${recipient} is not online`);
+      // Optionally notify caller that recipient is offline
+      socket.emit('recipientOffline', { recipient });
+    }
   });
   
   // Accept call
@@ -2247,11 +2256,14 @@ io.on('connection', (socket) => {
     activeCallRequests.delete(recipient);
     
     // Notify caller that call was accepted
-    io.emit('callAccepted', {
-      recipient,
-      roomId,
-      callType
-    });
+    const callerSocketId = onlineUsers[caller];
+    if (callerSocketId) {
+      io.to(callerSocketId).emit('callAccepted', {
+        recipient,
+        roomId,
+        callType
+      });
+    }
   });
   
   // Decline call
@@ -2277,11 +2289,14 @@ io.on('connection', (socket) => {
     }
     
     // Notify caller
-    io.emit('callDeclined', {
-      recipient,
-      roomId,
-      callType
-    });
+    const callerSocketId = onlineUsers[caller];
+    if (callerSocketId) {
+      io.to(callerSocketId).emit('callDeclined', {
+        recipient,
+        roomId,
+        callType
+      });
+    }
   });
   
   // Call not answered (timeout/missed)
@@ -2304,13 +2319,28 @@ io.on('connection', (socket) => {
       });
       
       // Notify both users to show in chat
-      io.emit('callMissedNotification', {
-        caller,
-        recipient,
-        callType,
-        chatId,
-        timestamp: Date.now()
-      });
+      const callerSocketId = onlineUsers[caller];
+      const recipientSocketId = onlineUsers[recipient];
+      
+      if (callerSocketId) {
+        io.to(callerSocketId).emit('callMissedNotification', {
+          caller,
+          recipient,
+          callType,
+          chatId,
+          timestamp: Date.now()
+        });
+      }
+      
+      if (recipientSocketId) {
+        io.to(recipientSocketId).emit('callMissedNotification', {
+          caller,
+          recipient,
+          callType,
+          chatId,
+          timestamp: Date.now()
+        });
+      }
     } catch (err) {
       console.error('Error saving missed call:', err);
     }

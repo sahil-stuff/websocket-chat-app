@@ -182,6 +182,7 @@ let fileHandler;
         const recordingIndicator = document.getElementById('recordingIndicator');
         const attachBtn = document.getElementById('attachBtn');
         const voiceBtn = document.getElementById('voiceBtn');
+        const voiceCallBtn = document.getElementById('voiceCallBtn');
         const videoCallBtn = document.getElementById('videoCallBtn');
         console.log('[DEBUG] hideMessageInput called');
         
@@ -206,6 +207,10 @@ let fileHandler;
             voiceBtn.style.display = 'none';
             console.log('[DEBUG] Voice button hidden');
         }
+        if (voiceCallBtn) {
+            voiceCallBtn.style.display = 'none';
+            console.log('[DEBUG] Voice call button hidden');
+        }
         if (videoCallBtn) {
             videoCallBtn.style.display = 'none';
             console.log('[DEBUG] Video call button hidden');
@@ -217,6 +222,7 @@ let fileHandler;
         const sendBtn = document.getElementById('send');
         const attachBtn = document.getElementById('attachBtn');
         const voiceBtn = document.getElementById('voiceBtn');
+        const voiceCallBtn = document.getElementById('voiceCallBtn');
         const videoCallBtn = document.getElementById('videoCallBtn');
         console.log('[DEBUG] showMessageInput called');
         
@@ -237,6 +243,10 @@ let fileHandler;
         if (voiceBtn) {
             voiceBtn.style.display = 'flex';
             console.log('[DEBUG] Voice button shown');
+        }
+        if (voiceCallBtn) {
+            voiceCallBtn.style.display = 'flex';
+            console.log('[DEBUG] Voice call button shown');
         }
         if (videoCallBtn) {
             videoCallBtn.style.display = 'flex';
@@ -1471,6 +1481,34 @@ document.addEventListener('DOMContentLoaded', () => {
             showToast(`📹 Starting video call with ${chatRecipientHandle}...`);
         });
     }
+    
+    // Voice Call Button Handler
+    const voiceCallBtn = document.getElementById('voiceCallBtn');
+    if (voiceCallBtn) {
+        voiceCallBtn.addEventListener('click', () => {
+            if (!chatRecipientHandle) {
+                showToast('⚠️ Unable to start voice call');
+                return;
+            }
+            
+            // Generate unique room ID for this 1-on-1 call
+            const roomId = [chatHandle, chatRecipientHandle].sort().join('-');
+            
+            // Emit call initiation to server
+            socket.emit('initiateCall', {
+                caller: chatHandle,
+                recipient: chatRecipientHandle,
+                roomId: roomId,
+                callType: 'voice',
+                chatId: activeChatId
+            });
+            
+            // Open voice call in new window (using video-call.html for both audio and video)
+            window.open(`/video-call.html?room=${roomId}&with=${chatRecipientHandle}&type=voice`, '_blank', 'width=600,height=700');
+            
+            showToast(`📞 Starting voice call with ${chatRecipientHandle}...`);
+        });
+    }
 });
 
 // Listen for incoming calls
@@ -1506,7 +1544,7 @@ socket.on('incomingCall', (data) => {
             }
         </style>
         <div style="text-align: center; color: white;">
-            <div style="font-size: 80px; margin-bottom: 20px;">📹</div>
+            <div style="font-size: 80px; margin-bottom: 20px;">${callType === 'voice' ? '📞' : '📹'}</div>
             <div style="font-size: 28px; font-weight: bold; margin-bottom: 10px;">${caller}</div>
             <div style="font-size: 20px; color: #aaa; margin-bottom: 40px;">Incoming ${callType} call...</div>
             <div style="display: flex; gap: 30px;">
@@ -1581,7 +1619,8 @@ socket.on('incomingCall', (data) => {
         ringtone.pause();
         overlay.remove();
         
-        // Open video call window
-        window.open(`/video-call.html?room=${roomId}&with=${caller}`, '_blank', 'width=1200,height=800');
+        // Open appropriate call window based on call type (using video-call.html for both)
+        const windowSize = callType === 'voice' ? 'width=600,height=700' : 'width=1200,height=800';
+        window.open(`/video-call.html?room=${roomId}&with=${caller}&type=${callType}`, '_blank', windowSize);
     });
 });
