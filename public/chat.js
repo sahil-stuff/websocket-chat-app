@@ -156,14 +156,19 @@ let fileHandler;
     }
     
     function hideMessageInput() {
-        const form = document.getElementById('chatForm');
+        const messageInput = document.getElementById('message');
+        const sendBtn = document.getElementById('send');
         const recordingIndicator = document.getElementById('recordingIndicator');
-        console.log('[DEBUG] hideMessageInput called, form:', form);
-        if (form) {
-            form.style.display = 'none';
+        console.log('[DEBUG] hideMessageInput called');
+        
+        // Hide only message input and send button, keep action buttons visible
+        if (messageInput) {
+            messageInput.style.display = 'none';
             console.log('[DEBUG] Message input hidden');
-        } else {
-            console.error('[DEBUG] Chat form element not found!');
+        }
+        if (sendBtn) {
+            sendBtn.style.display = 'none';
+            console.log('[DEBUG] Send button hidden');
         }
         if (recordingIndicator) {
             recordingIndicator.style.display = 'none';
@@ -171,11 +176,18 @@ let fileHandler;
     }
     
     function showMessageInput() {
-        const form = document.getElementById('chatForm');
-        console.log('[DEBUG] showMessageInput called, form:', form);
-        if (form) {
-            form.style.display = 'flex';
+        const messageInput = document.getElementById('message');
+        const sendBtn = document.getElementById('send');
+        console.log('[DEBUG] showMessageInput called');
+        
+        // Show message input and send button
+        if (messageInput) {
+            messageInput.style.display = 'block';
             console.log('[DEBUG] Message input shown');
+        }
+        if (sendBtn) {
+            sendBtn.style.display = 'flex';
+            console.log('[DEBUG] Send button shown');
         }
     }
     
