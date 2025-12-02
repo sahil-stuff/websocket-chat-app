@@ -139,19 +139,26 @@
 
         /* Controls Bar */
         .controls-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
             background: rgba(30, 30, 30, 0.95);
             padding: 20px;
             display: flex;
             justify-content: center;
             align-items: center;
-            gap: 15px;
+            gap: 12px;
             border-top: 1px solid rgba(255,255,255,0.1);
             backdrop-filter: blur(10px);
+            z-index: 100;
+            min-height: 96px;
+            flex-wrap: wrap;
         }
 
         .control-btn {
-            width: 56px;
-            height: 56px;
+            width: 54px;
+            height: 54px;
             border-radius: 50%;
             border: none;
             background: rgba(255,255,255,0.1);
@@ -162,6 +169,7 @@
             justify-content: center;
             transition: all 0.2s ease;
             position: relative;
+            flex-shrink: 0;
         }
 
         .control-btn:hover {
@@ -419,15 +427,259 @@
             font-size: 0.9rem;
             opacity: 0.7;
         }
+
+        /* Incoming Call UI */
+        .incoming-call-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, #1e1e1e 0%, #2d2d2d 100%);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10000;
+            animation: flashingBorder 2s infinite;
+        }
+
+        @keyframes flashingBorder {
+            0%, 100% { box-shadow: inset 0 0 0 4px rgba(102, 126, 234, 0.3); }
+            50% { box-shadow: inset 0 0 0 8px rgba(102, 126, 234, 0.8); }
+        }
+
+        .incoming-call-avatar {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: #667eea;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            color: white;
+            margin-bottom: 20px;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .incoming-call-name {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: white;
+            margin-bottom: 10px;
+        }
+
+        .incoming-call-type {
+            font-size: 1.1rem;
+            color: #aaa;
+            margin-bottom: 40px;
+        }
+
+        .incoming-call-actions {
+            display: flex;
+            gap: 40px;
+        }
+
+        .call-action-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+        }
+
+        .call-action-btn .btn-circle {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.2s ease;
+        }
+
+        .call-action-btn:hover .btn-circle {
+            transform: scale(1.1);
+        }
+
+        .call-action-btn.accept .btn-circle {
+            background: #4caf50;
+        }
+
+        .call-action-btn.decline .btn-circle {
+            background: #ea4335;
+        }
+
+        .call-action-btn svg {
+            width: 32px;
+            height: 32px;
+            stroke: white;
+        }
+
+        .call-action-btn .btn-label {
+            color: white;
+            font-size: 0.9rem;
+        }
+
+        /* Connecting State */
+        .connecting-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 30px 50px;
+            border-radius: 12px;
+            display: none;
+            align-items: center;
+            gap: 15px;
+            z-index: 200;
+        }
+
+        .connecting-overlay .spinner {
+            width: 30px;
+            height: 30px;
+            border: 3px solid rgba(255,255,255,0.2);
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        .connecting-overlay .text {
+            color: white;
+            font-size: 1.1rem;
+        }
+
+        /* PIP Button */
+        .pip-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.6);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            z-index: 150;
+        }
+
+        .pip-btn:hover {
+            background: rgba(0, 0, 0, 0.8);
+            transform: scale(1.1);
+        }
+
+        .pip-btn svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        /* Video Swap/Toggle Button */
+        .video-swap-btn {
+            position: absolute;
+            bottom: 140px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.6);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            z-index: 150;
+        }
+
+        .video-swap-btn:hover {
+            background: rgba(0, 0, 0, 0.8);
+            transform: scale(1.1);
+        }
+
+        .video-swap-btn svg {
+            width: 24px;
+            height: 24px;
+        }
+
+        /* Adjust video grid for controls bar */
+        .video-grid {
+            padding-bottom: 120px;
+        }
     </style>
 </head>
 <body>
+    <!-- Incoming Call Overlay -->
+    <div class="incoming-call-overlay" id="incomingCallOverlay">
+        <div class="incoming-call-avatar" id="incomingAvatar">👤</div>
+        <div class="incoming-call-name" id="incomingCallerName">Unknown</div>
+        <div class="incoming-call-type">📹 Incoming Video Call</div>
+        <div class="incoming-call-actions">
+            <div class="call-action-btn decline" id="declineCallBtn">
+                <div class="btn-circle">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M23 1 L1 23 M1 1 L23 23" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <div class="btn-label">Decline</div>
+            </div>
+            <div class="call-action-btn accept" id="acceptCallBtn">
+                <div class="btn-circle">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+                    </svg>
+                </div>
+                <div class="btn-label">Accept</div>
+            </div>
+        </div>
+    </div>
+
     <!-- Loading Overlay -->
     <div class="loading-overlay" id="loadingOverlay">
         <div class="loading-spinner"></div>
         <div class="loading-text">Connecting to video call...</div>
         <div class="loading-subtext">Please wait</div>
     </div>
+
+    <!-- Connecting State -->
+    <div class="connecting-overlay" id="connectingOverlay">
+        <div class="spinner"></div>
+        <div class="text">Connecting...</div>
+    </div>
+
+    <!-- PIP Button -->
+    <button class="pip-btn" id="pipBtn" title="Picture in Picture">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+            <rect x="13" y="11" width="8" height="6" rx="1" ry="1" fill="currentColor"/>
+        </svg>
+    </button>
+
+    <!-- Video Swap Button -->
+    <button class="video-swap-btn" id="videoSwapBtn" title="Toggle video view">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 12L1 9l3-3"/>
+            <path d="M1 9h11"/>
+            <path d="M20 12l3-3-3-3"/>
+            <path d="M23 9H12"/>
+            <path d="M4 21l-3-3 3-3"/>
+            <path d="M1 18h11"/>
+            <path d="M20 21l3-3-3-3"/>
+            <path d="M23 18H12"/>
+        </svg>
+    </button>
 
     <div class="video-call-container">
         <!-- Call Header -->

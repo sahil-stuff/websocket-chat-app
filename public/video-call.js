@@ -56,6 +56,12 @@ const participantsSidebar = document.getElementById('participantsSidebar');
 const closeSidebarBtn = document.getElementById('closeSidebarBtn');
 const participantsList = document.getElementById('participantsList');
 const loadingOverlay = document.getElementById('loadingOverlay');
+const incomingCallOverlay = document.getElementById('incomingCallOverlay');
+const acceptCallBtn = document.getElementById('acceptCallBtn');
+const declineCallBtn = document.getElementById('declineCallBtn');
+const connectingOverlay = document.getElementById('connectingOverlay');
+const pipBtn = document.getElementById('pipBtn');
+const videoSwapBtn = document.getElementById('videoSwapBtn');
 
 // Initialize
 async function init() {
@@ -77,12 +83,10 @@ async function init() {
             recipientHandle
         });
 
-        // Start call timer
-        startCallTimer();
-
-        // Hide loading overlay
+        // Hide loading overlay and show connecting state
         setTimeout(() => {
             loadingOverlay.style.display = 'none';
+            connectingOverlay.style.display = 'flex';
         }, 1000);
 
     } catch (error) {
@@ -300,6 +304,14 @@ socket.on('videoUserJoined', ({ socketId, handle }) => {
     participants[socketId] = { handle, videoEnabled: true, audioEnabled: true };
     updateParticipantCount();
     updateParticipantsList();
+
+    // Hide connecting overlay and start timer when first participant joins
+    if (Object.keys(participants).length === 1 && connectingOverlay) {
+        connectingOverlay.style.display = 'none';
+        if (!callStartTime) {
+            startCallTimer();
+        }
+    }
 
     // Create offer for new user
     const pc = createPeerConnection(socketId, handle);
@@ -677,6 +689,66 @@ copyLinkBtn.addEventListener('click', () => {
         showNotification('❌ Failed to copy link');
     });
 });
+
+// Picture in Picture
+if (pipBtn) {
+    pipBtn.addEventListener('click', async () => {
+        try {
+            const localVideo = document.querySelector('#video-local video');
+            if (!localVideo) {
+                showNotification('❌ No video to show in PIP');
+                return;
+            }
+
+            if (document.pictureInPictureElement) {
+                await document.exitPictureInPicture();
+                showNotification('📺 Exited PIP mode');
+            } else {
+                await localVideo.requestPictureInPicture();
+                showNotification('📺 Entered PIP mode');
+            }
+        } catch (error) {
+            console.error('PIP error:', error);
+            showNotification('❌ PIP not supported');
+        }
+    });
+}
+
+// Video Swap - Toggle between local and remote video prominence
+if (videoSwapBtn) {
+    let isLocalPrimary = true;
+    videoSwapBtn.addEventListener('click', () => {
+        const localContainer = document.getElementById('video-local');
+        const remoteVideos = Array.from(videoGrid.children).filter(v => v.id !== 'video-local');
+        
+        if (remoteVideos.length === 0) {
+            showNotification('⚠️ No other participants to swap with');
+            return;
+        }
+
+        isLocalPrimary = !isLocalPrimary;
+        
+        if (isLocalPrimary) {
+            // Make local video large
+            if (localContainer) {
+                localContainer.style.cssText = 'grid-column: 1 / -1; grid-row: 1 / -1;';
+            }
+            remoteVideos.forEach(v => {
+                v.style.cssText = 'position: absolute; top: 20px; right: 80px; width: 150px; height: 200px; z-index: 100;';
+            });
+        } else {
+            // Make remote video large
+            if (localContainer) {
+                localContainer.style.cssText = 'position: absolute; top: 20px; right: 80px; width: 150px; height: 200px; z-index: 100;';
+            }
+            remoteVideos.forEach(v => {
+                v.style.cssText = '';
+            });
+        }
+        
+        showNotification(`🔄 ${isLocalPrimary ? 'Your' : 'Remote'} video is now primary`);
+    });
+}
 
 // End call
 function endCall() {
