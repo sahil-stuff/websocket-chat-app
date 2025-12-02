@@ -17,14 +17,13 @@
     }
     
     // Initialize socket connection if not already connected
-    // Try to reuse existing socket from other scripts
     let socket;
     if (typeof window.socket !== 'undefined') {
         socket = window.socket;
         console.log('Incoming call handler: Using existing window.socket');
     } else if (typeof window.chatSocket !== 'undefined') {
         socket = window.chatSocket;
-        window.socket = socket; // Store reference
+        window.socket = socket;
         console.log('Incoming call handler: Using existing window.chatSocket');
     } else {
         socket = io({
@@ -35,22 +34,30 @@
         });
         window.socket = socket;
         console.log('Incoming call handler: Created new socket connection');
-        
-        // Register user as online when socket connects (only for new socket)
-        socket.on('connect', () => {
-            console.log('Incoming call handler: Socket connected, registering user as online');
-            socket.emit('online', chatHandle);
-        });
-        
-        // Re-register on reconnection
-        socket.on('reconnect', () => {
-            console.log('Incoming call handler: Socket reconnected, re-registering user');
-            socket.emit('online', chatHandle);
-        });
     }
+    
+    // Register user as online immediately if socket is already connected
+    if (socket.connected) {
+        console.log('Incoming call handler: Socket already connected, registering user as online');
+        socket.emit('online', chatHandle);
+    }
+    
+    // Register user as online when socket connects
+    socket.on('connect', () => {
+        console.log('Incoming call handler: Socket connected, registering user as online');
+        socket.emit('online', chatHandle);
+    });
+    
+    // Re-register on reconnection
+    socket.on('reconnect', () => {
+        console.log('Incoming call handler: Socket reconnected, re-registering user');
+        socket.emit('online', chatHandle);
+    });
     
     let currentCallOverlay = null;
     let currentRingtone = null;
+    
+    console.log('Incoming call handler initialized for user:', chatHandle);
     
     // Toast notification function
     function showToast(message, type = 'info') {
@@ -328,27 +335,16 @@
     }
     
     // Listen for incoming calls
-    socket.on('incomingCall', (data) => {
-        console.log('Incoming call handler: Received incomingCall event', data);
-        showIncomingCall(data);
-    });
-    
-    // Listen for recipient offline notification
-    socket.on('recipientOffline', (data) => {
-        console.log('Incoming call handler: Recipient is offline', data);
-        showToast(`❌ ${data.recipient} is not available`, 'error');
-    });
+    socket.on('incomingCall', showIncomingCall);
     
     // Listen for call accepted (for caller)
     socket.on('callAccepted', (data) => {
-        console.log('Incoming call handler: Call accepted', data);
         const { recipient, roomId, callType } = data;
         showToast(`✓ ${recipient} accepted your ${callType} call`, 'success');
     });
     
     // Listen for call declined (for caller)
     socket.on('callDeclined', (data) => {
-        console.log('Incoming call handler: Call declined', data);
         const { recipient, callType } = data;
         showToast(`📵 ${recipient} declined your ${callType} call`, 'warning');
     });

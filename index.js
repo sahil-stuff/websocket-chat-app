@@ -1391,6 +1391,15 @@ app.get('/api/online-users', (req, res) => {
   res.json({ success: true, users: onlineUsersCache.users, cached: false });
 });
 
+// Debug endpoint to check online users with socket IDs
+app.get('/api/debug/online-users', (req, res) => {
+  res.json({ 
+    success: true, 
+    onlineUsers: onlineUsers,
+    count: Object.keys(onlineUsers).length
+  });
+});
+
 // Email verification endpoint
 app.post('/api/verify-email', async (req, res) => {
   try {
