@@ -371,7 +371,7 @@ if (!window.chatInitialized) {
             return;
         }
         try {
-            const res = await fetch(`/api/messages/${activeChatId}`);
+            const res = await fetch(`/api/messages/${activeChatId}?currentUser=${chatHandle}`);
             const data = await res.json();
             if (!data.success || !Array.isArray(data.messages)) {
                 output.innerHTML = `<div style='color:#e53935;padding:24px;text-align:center;'>Failed to load messages. Check your connection.</div>`;
@@ -401,6 +401,34 @@ if (!window.chatInitialized) {
             let renderedHtml = '';
             for (const msg of data.messages) {
                 if (hidden[activeChatId] && hidden[activeChatId].includes(msg._id)) continue;
+                
+                // Handle missed call system messages
+                if (msg.isMissedCall) {
+                    const msgDate = new Date(msg.timestamp);
+                    const timestamp = !isNaN(msgDate.getTime()) ? msgDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+                    
+                    renderedHtml += `
+                        <div style="display: flex; justify-content: center; margin: 12px 0;">
+                            <div style="
+                                background: rgba(239, 68, 68, 0.1);
+                                border: 1px solid rgba(239, 68, 68, 0.3);
+                                border-radius: 8px;
+                                padding: 10px 16px;
+                                max-width: 400px;
+                                text-align: center;
+                                font-size: 0.9rem;
+                                color: #666;
+                            ">
+                                <div style="font-weight: 500; color: #ef4444; margin-bottom: 4px;">
+                                    ${msg.message}
+                                </div>
+                                <div style="font-size: 0.75rem; color: #999;">${timestamp}</div>
+                            </div>
+                        </div>
+                    `;
+                    renderedCount++;
+                    continue;
+                }
                 
                 const isSender = msg.sender === chatHandle;
                 const msgDate = new Date(msg.timestamp || msg.createdAt);
@@ -895,6 +923,23 @@ function initializeEventListeners() {
         }
     });
 
+    // Listen for missed call notifications
+    socket.on('callMissedNotification', (data) => {
+        const { caller, recipient, callType, chatId } = data;
+        
+        // Show toast notification
+        if (recipient === chatHandle) {
+            showToast(`📵 Missed ${callType} call from ${caller}`);
+        } else if (caller === chatHandle) {
+            showToast(`📵 ${recipient} didn't answer your ${callType} call`);
+        }
+        
+        // Reload messages if this is the active chat
+        if (chatId === activeChatId) {
+            window.loadMessages();
+        }
+    });
+
     // --- Typing Feedback ---
     if (message && !message.dataset.typingListenerAttached) {
         message.dataset.typingListenerAttached = 'true';
@@ -1351,10 +1396,132 @@ document.addEventListener('DOMContentLoaded', () => {
             // Generate unique room ID for this 1-on-1 call
             const roomId = [chatHandle, chatRecipientHandle].sort().join('-');
             
+            // Emit call initiation to server
+            socket.emit('initiateCall', {
+                caller: chatHandle,
+                recipient: chatRecipientHandle,
+                roomId: roomId,
+                callType: 'video',
+                chatId: activeChatId
+            });
+            
             // Open video call in new window
             window.open(`/video-call.html?room=${roomId}&with=${chatRecipientHandle}`, '_blank', 'width=1200,height=800');
             
             showToast(`📹 Starting video call with ${chatRecipientHandle}...`);
         });
     }
+});
+
+// Listen for incoming calls
+socket.on('incomingCall', (data) => {
+    const { caller, roomId, callType, chatId } = data;
+    
+    // Only show if this user is the recipient
+    if (caller === chatHandle) return;
+    
+    // Create incoming call overlay
+    const overlay = document.createElement('div');
+    overlay.className = 'incoming-call-overlay';
+    overlay.style.cssText = `
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.9);
+        z-index: 10000;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        animation: flashingBorder 1s infinite;
+    `;
+    
+    overlay.innerHTML = `
+        <style>
+            @keyframes flashingBorder {
+                0%, 100% { box-shadow: inset 0 0 0 0px rgba(74, 222, 128, 0.8); }
+                50% { box-shadow: inset 0 0 0 8px rgba(74, 222, 128, 0.8); }
+            }
+        </style>
+        <div style="text-align: center; color: white;">
+            <div style="font-size: 80px; margin-bottom: 20px;">📹</div>
+            <div style="font-size: 28px; font-weight: bold; margin-bottom: 10px;">${caller}</div>
+            <div style="font-size: 20px; color: #aaa; margin-bottom: 40px;">Incoming ${callType} call...</div>
+            <div style="display: flex; gap: 30px;">
+                <button id="declineIncomingCall" style="
+                    padding: 15px 40px;
+                    font-size: 18px;
+                    background: #ef4444;
+                    color: white;
+                    border: none;
+                    border-radius: 50px;
+                    cursor: pointer;
+                    font-weight: bold;
+                ">Decline</button>
+                <button id="acceptIncomingCall" style="
+                    padding: 15px 40px;
+                    font-size: 18px;
+                    background: #34a853;
+                    color: white;
+                    border: none;
+                    border-radius: 50px;
+                    cursor: pointer;
+                    font-weight: bold;
+                ">Accept</button>
+            </div>
+        </div>
+    `;
+    
+    document.body.appendChild(overlay);
+    
+    // Play ringtone (if available)
+    const ringtone = new Audio('/ringtone.mp3');
+    ringtone.loop = true;
+    ringtone.play().catch(() => {}); // Ignore if no ringtone file
+    
+    // Auto-decline after 30 seconds
+    const timeout = setTimeout(() => {
+        socket.emit('callMissed', {
+            caller: caller,
+            recipient: chatHandle,
+            roomId: roomId,
+            callType: callType,
+            chatId: chatId
+        });
+        ringtone.pause();
+        overlay.remove();
+        showToast('📵 Missed call from ' + caller);
+    }, 30000);
+    
+    // Decline button
+    document.getElementById('declineIncomingCall').addEventListener('click', () => {
+        clearTimeout(timeout);
+        socket.emit('declineCall', {
+            caller: caller,
+            recipient: chatHandle,
+            roomId: roomId,
+            callType: callType,
+            chatId: chatId
+        });
+        ringtone.pause();
+        overlay.remove();
+        showToast('📵 Call declined');
+    });
+    
+    // Accept button
+    document.getElementById('acceptIncomingCall').addEventListener('click', () => {
+        clearTimeout(timeout);
+        socket.emit('acceptCall', {
+            caller: caller,
+            recipient: chatHandle,
+            roomId: roomId
+        });
+        ringtone.pause();
+        overlay.remove();
+        
+        // Open video call window
+        window.open(`/video-call.html?room=${roomId}&with=${caller}`, '_blank', 'width=1200,height=800');
+    });
 });

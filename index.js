@@ -175,20 +175,45 @@ app.get('/api/messages/:chatId', async (req, res) => {
     const limit = parseInt(req.query.limit) || 50;
     const skip = parseInt(req.query.skip) || 0;
     
+    // Fetch regular messages
     const messages = await Message.find({ chatId: req.params.chatId })
       .sort({ timestamp: -1 })
       .limit(limit)
       .skip(skip);
     
+    // Fetch missed calls for this chat
+    const missedCalls = await MissedCall.find({ chatId: req.params.chatId })
+      .sort({ timestamp: -1 })
+      .limit(20); // Last 20 missed calls
+    
+    // Convert missed calls to message format
+    const missedCallMessages = missedCalls.map(call => ({
+      _id: call._id,
+      chatId: call.chatId,
+      handle: 'system',
+      message: call.status === 'missed' 
+        ? `📵 Missed ${call.callType} call ${call.caller === req.query.currentUser ? 'to' : 'from'} ${call.caller === req.query.currentUser ? call.recipient : call.caller}`
+        : `📵 ${call.callType.charAt(0).toUpperCase() + call.callType.slice(1)} call ${call.status}`,
+      timestamp: call.timestamp,
+      isMissedCall: true,
+      callType: call.callType,
+      callStatus: call.status
+    }));
+    
+    // Merge and sort by timestamp
+    const allMessages = [...messages, ...missedCallMessages]
+      .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+    
     const total = await Message.countDocuments({ chatId: req.params.chatId });
     
     res.json({ 
       success: true, 
-      messages: messages.reverse(), // Reverse to show oldest first
+      messages: allMessages,
       hasMore: skip + messages.length < total,
       total
     });
   } catch (err) {
+    console.error('Error fetching messages:', err);
     res.status(500).json({ success: false, message: 'Error fetching messages.' });
   }
 });
@@ -661,6 +686,23 @@ if (mongoose.models.Message) {
   delete mongoose.models.Message;
 }
 const Message = mongoose.model('Message', messageSchema);
+
+// Missed Call Schema
+const missedCallSchema = new mongoose.Schema({
+  caller: { type: String, required: true }, // handle of caller
+  recipient: { type: String, required: true }, // handle of recipient
+  chatId: String, // for 1-on-1 calls
+  groupId: String, // for group calls
+  callType: { type: String, enum: ['voice', 'video'], required: true },
+  status: { type: String, enum: ['missed', 'declined', 'cancelled'], default: 'missed' },
+  timestamp: { type: Date, default: Date.now },
+  seen: { type: Boolean, default: false }
+});
+
+missedCallSchema.index({ recipient: 1, seen: 1, timestamp: -1 });
+missedCallSchema.index({ chatId: 1, timestamp: -1 });
+
+const MissedCall = mongoose.model('MissedCall', missedCallSchema);
 
 // API to send a message to a chat (with reply support and forwarding)
 app.post('/api/messages/:chatId', async (req, res) => {
@@ -1875,6 +1917,45 @@ app.get('/video-call', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'video-call.html'));
 });
 
+// Get missed calls for a user
+app.get('/api/missed-calls/:handle', async (req, res) => {
+  try {
+    const { handle } = req.params;
+    const missedCalls = await MissedCall.find({ recipient: handle, seen: false })
+      .sort({ timestamp: -1 })
+      .limit(50);
+    
+    res.json({ success: true, missedCalls, count: missedCalls.length });
+  } catch (err) {
+    console.error('Error fetching missed calls:', err);
+    res.status(500).json({ success: false, message: 'Error fetching missed calls' });
+  }
+});
+
+// Mark missed calls as seen
+app.post('/api/missed-calls/mark-seen', async (req, res) => {
+  try {
+    const { handle, callIds } = req.body;
+    
+    if (callIds && callIds.length > 0) {
+      await MissedCall.updateMany(
+        { _id: { $in: callIds }, recipient: handle },
+        { $set: { seen: true } }
+      );
+    } else {
+      await MissedCall.updateMany(
+        { recipient: handle },
+        { $set: { seen: true } }
+      );
+    }
+    
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Error marking calls as seen:', err);
+    res.status(500).json({ success: false, message: 'Error updating calls' });
+  }
+});
+
 const port = process.env.PORT || 4000;
 const fs = require('fs');
 const uploadsDir = path.join(__dirname, 'public', 'uploads');
@@ -2118,6 +2199,112 @@ io.on('connection', (socket) => {
   
   // Store video call rooms: { roomId: [{ socketId, handle }] }
   const videoRooms = new Map();
+  
+  // Store active call requests: { recipientHandle: { caller, roomId, callType, timestamp } }
+  const activeCallRequests = new Map();
+
+  // Initiate video/voice call
+  socket.on('initiateCall', async (data) => {
+    const { caller, recipient, roomId, callType, chatId } = data;
+    
+    console.log(`${caller} initiating ${callType} call to ${recipient}`);
+    
+    // Store the call request
+    activeCallRequests.set(recipient, {
+      caller,
+      roomId,
+      callType,
+      chatId,
+      timestamp: Date.now()
+    });
+    
+    // Emit to recipient to show incoming call UI
+    io.emit('incomingCall', {
+      caller,
+      roomId,
+      callType,
+      chatId
+    });
+  });
+  
+  // Accept call
+  socket.on('acceptCall', async (data) => {
+    const { caller, recipient, roomId, callType } = data;
+    
+    console.log(`${recipient} accepted ${callType} call from ${caller}`);
+    
+    // Remove from pending requests
+    activeCallRequests.delete(recipient);
+    
+    // Notify caller that call was accepted
+    io.emit('callAccepted', {
+      recipient,
+      roomId,
+      callType
+    });
+  });
+  
+  // Decline call
+  socket.on('declineCall', async (data) => {
+    const { caller, recipient, roomId, callType, chatId } = data;
+    
+    console.log(`${recipient} declined ${callType} call from ${caller}`);
+    
+    // Remove from pending requests
+    activeCallRequests.delete(recipient);
+    
+    // Save as missed/declined call
+    try {
+      await MissedCall.create({
+        caller,
+        recipient,
+        chatId,
+        callType,
+        status: 'declined'
+      });
+    } catch (err) {
+      console.error('Error saving declined call:', err);
+    }
+    
+    // Notify caller
+    io.emit('callDeclined', {
+      recipient,
+      roomId,
+      callType
+    });
+  });
+  
+  // Call not answered (timeout/missed)
+  socket.on('callMissed', async (data) => {
+    const { caller, recipient, roomId, callType, chatId } = data;
+    
+    console.log(`${callType} call from ${caller} to ${recipient} was missed`);
+    
+    // Remove from pending requests
+    activeCallRequests.delete(recipient);
+    
+    // Save as missed call
+    try {
+      await MissedCall.create({
+        caller,
+        recipient,
+        chatId,
+        callType,
+        status: 'missed'
+      });
+      
+      // Notify both users to show in chat
+      io.emit('callMissedNotification', {
+        caller,
+        recipient,
+        callType,
+        chatId,
+        timestamp: Date.now()
+      });
+    } catch (err) {
+      console.error('Error saving missed call:', err);
+    }
+  });
 
   // Join video call
   socket.on('joinVideoCall', (data) => {

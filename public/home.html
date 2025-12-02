@@ -127,10 +127,26 @@
             </div>
             
             <div class="menu-grid">
-                <div class="menu-card" onclick="window.location.href='chat-list.html'">
+                <div class="menu-card" onclick="window.location.href='chat-list.html'" style="position: relative;">
                     <span class="menu-card-icon">💬</span>
                     <div class="menu-card-title">Chats</div>
                     <div class="menu-card-desc">View your conversations</div>
+                    <span id="missedCallBadge" style="
+                        position: absolute;
+                        top: 15px;
+                        right: 15px;
+                        background: #ef4444;
+                        color: white;
+                        border-radius: 50%;
+                        width: 28px;
+                        height: 28px;
+                        display: none;
+                        align-items: center;
+                        justify-content: center;
+                        font-size: 12px;
+                        font-weight: bold;
+                        box-shadow: 0 2px 8px rgba(239, 68, 68, 0.4);
+                    "></span>
                 </div>
                 
                 <div class="menu-card" onclick="window.location.href='online-users.html'">
@@ -176,6 +192,7 @@
         </div>
     </div>
     
+    <script src="/socket.io/socket.io.js"></script>
     <script>
         // Show username and handle logout
         const chatHandle = localStorage.getItem('chatHandle');
@@ -200,6 +217,35 @@
                     eval(onclickAttr);
                 }
             });
+        });
+
+        // Fetch and display missed calls count
+        async function fetchMissedCallsCount() {
+            try {
+                const response = await fetch(`/api/missed-calls/${chatHandle}`);
+                const data = await response.json();
+                
+                if (data.success && data.count > 0) {
+                    const badge = document.getElementById('missedCallBadge');
+                    badge.textContent = data.count > 99 ? '99+' : data.count;
+                    badge.style.display = 'flex';
+                }
+            } catch (error) {
+                console.error('Error fetching missed calls:', error);
+            }
+        }
+
+        // Call on page load
+        if (chatHandle) {
+            fetchMissedCallsCount();
+        }
+
+        // Listen for new missed calls in real-time
+        const socket = io();
+        socket.on('callMissedNotification', (data) => {
+            if (data.recipient === chatHandle || data.caller === chatHandle) {
+                fetchMissedCallsCount();
+            }
         });
     </script>
 </body>
