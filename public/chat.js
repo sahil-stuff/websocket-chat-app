@@ -715,10 +715,11 @@ function initializeEventListeners() {
                     return;
                 }
                 
-                // Show brief success notification for sent message
-                if (window.NotificationHelper) {
-                    window.NotificationHelper.showToast('Message sent', 'success', 1000);
-                }
+                // Optional: Show very brief success notification for sent message (no sound)
+                // Commented out to avoid any confusion - sent message appears in chat immediately
+                // if (window.NotificationHelper) {
+                //     window.NotificationHelper.showToast('✓', 'success', 500);
+                // }
                 
                 await window.loadMessages();
                 message.value = '';
@@ -1006,6 +1007,7 @@ function initializeEventListeners() {
             window.loadMessages();
             
             // Only play sound and show notification if message is from someone else
+            console.log('🔍 Message sender:', data.sender, '| Current user:', chatHandle, '| Show notification:', data.sender !== chatHandle);
             if (data.sender !== chatHandle) {
                 // Use notification helper if available
                 if (window.NotificationHelper) {

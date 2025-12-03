@@ -168,9 +168,12 @@
         const { caller, roomId, callType, chatId } = data;
         
         // Don't show notification for our own calls
-        if (caller === chatHandle) return;
+        if (caller === chatHandle) {
+            console.log('🚫 Ignoring own call notification from:', caller);
+            return;
+        }
         
-        console.log('📞 Showing incoming call from:', caller, 'Type:', callType);
+        console.log('📞 Showing incoming call from:', caller, 'Type:', callType, 'Current user:', chatHandle);
         
         // Use NotificationHelper for additional notifications
         if (window.NotificationHelper) {
