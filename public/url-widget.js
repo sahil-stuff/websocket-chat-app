@@ -54,6 +54,14 @@
             widget.style.opacity = '0.7';
         });
         
+        // Check if widget should be hidden
+        if (localStorage.getItem('hideUrlWidget') === 'true') {
+            return; // Don't create or add widget
+        }
+        
+        document.body.appendChild(widget);
+        
+        // Add event listeners AFTER appending to DOM
         widget.addEventListener('click', (e) => {
             if (e.target.id !== 'close-widget') {
                 copyUrl();
@@ -61,19 +69,14 @@
         });
         
         // Close widget functionality
-        document.getElementById('close-widget').addEventListener('click', (e) => {
-            e.stopPropagation();
-            widget.style.display = 'none';
-            localStorage.setItem('hideUrlWidget', 'true');
-        });
-        
-        // Check if widget should be hidden
-        if (localStorage.getItem('hideUrlWidget') === 'true') {
-            widget.style.display = 'none';
-            return; // Don't add to body
+        const closeBtn = document.getElementById('close-widget');
+        if (closeBtn) {
+            closeBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                widget.style.display = 'none';
+                localStorage.setItem('hideUrlWidget', 'true');
+            });
         }
-        
-        document.body.appendChild(widget);
         
         // Load the current URL
         loadUrl();
@@ -90,6 +93,11 @@
                 currentUrl = data.url;
                 const icon = document.getElementById('url-icon');
                 const text = document.getElementById('url-text');
+                
+                if (!icon || !text) {
+                    console.warn('URL widget elements not found');
+                    return;
+                }
                 
                 if (data.type === 'tunnel') {
                     icon.textContent = '🌐';

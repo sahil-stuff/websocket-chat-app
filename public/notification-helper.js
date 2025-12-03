@@ -211,5 +211,27 @@
         setTimeout(requestPermission, 2000);
     }
     
+    // Enable audio on first user interaction (required by browsers)
+    let audioEnabled = false;
+    function enableAudio() {
+        if (!audioEnabled) {
+            initAudio();
+            // Try to play and immediately pause to unlock audio
+            if (notificationAudio) {
+                notificationAudio.play().then(() => {
+                    notificationAudio.pause();
+                    notificationAudio.currentTime = 0;
+                }).catch(() => {});
+            }
+            audioEnabled = true;
+            console.log('🔊 Audio enabled for notifications');
+        }
+    }
+    
+    // Listen for any user interaction to enable audio
+    ['click', 'touchstart', 'keydown'].forEach(event => {
+        document.addEventListener(event, enableAudio, { once: true });
+    });
+    
     console.log('✅ Notification Helper initialized');
 })();
