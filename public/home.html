@@ -193,6 +193,7 @@
     </div>
     
     <script src="/socket.io/socket.io.js"></script>
+    <script src="/notification-helper.js"></script>
     <script src="/incoming-call-handler.js"></script>
     <script>
         // Show username and handle logout
@@ -201,6 +202,12 @@
             document.getElementById('homeUser').textContent = chatHandle;
         } else {
             window.location.href = 'login.html';
+        }
+        
+        // Ensure socket is created and user is registered as online
+        if (!window.socket && typeof io !== 'undefined') {
+            window.socket = io();
+            console.log('Home: Created socket connection');
         }
         
         document.getElementById('logoutBtn').onclick = function() {
@@ -241,13 +248,14 @@
             fetchMissedCallsCount();
         }
 
-        // Listen for new missed calls in real-time
-        const socket = io();
-        socket.on('callMissedNotification', (data) => {
-            if (data.recipient === chatHandle || data.caller === chatHandle) {
-                fetchMissedCallsCount();
-            }
-        });
+        // Listen for new missed calls in real-time (reuse existing socket)
+        if (window.socket) {
+            window.socket.on('callMissedNotification', (data) => {
+                if (data.recipient === chatHandle || data.caller === chatHandle) {
+                    fetchMissedCallsCount();
+                }
+            });
+        }
     </script>
 </body>
 </html>

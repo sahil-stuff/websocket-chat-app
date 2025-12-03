@@ -87,7 +87,16 @@
     
     // Play ringtone
     function playRingtone() {
-        // Try to load ringtone file
+        console.log('🔔 Playing ringtone...');
+        
+        // Use NotificationHelper if available
+        if (window.NotificationHelper) {
+            window.NotificationHelper.playSound('call');
+            // Return a dummy object for compatibility
+            return { pause: () => window.NotificationHelper.stopCallSound && window.NotificationHelper.stopCallSound() };
+        }
+        
+        // Fallback to original implementation
         const ringtone = new Audio('/ringtone.mp3');
         ringtone.loop = true;
         ringtone.volume = 0.7;
@@ -160,6 +169,21 @@
         
         // Don't show notification for our own calls
         if (caller === chatHandle) return;
+        
+        console.log('📞 Showing incoming call from:', caller, 'Type:', callType);
+        
+        // Use NotificationHelper for additional notifications
+        if (window.NotificationHelper) {
+            window.NotificationHelper.notify({
+                title: `Incoming ${callType} call`,
+                message: `${caller} is calling you...`,
+                type: 'call',
+                sender: caller,
+                sound: false, // We handle call sound separately
+                desktop: true,
+                toast: false // We show full screen overlay
+            });
+        }
         
         // Remove any existing call overlay
         removeCallOverlay();
@@ -335,25 +359,84 @@
     }
     
     // Listen for incoming calls
-    socket.on('incomingCall', showIncomingCall);
+    socket.on('incomingCall', (data) => {
+        console.log('🔔 INCOMING CALL EVENT RECEIVED:', data);
+        showIncomingCall(data);
+    });
+    
+    // Listen for recipient offline notification
+    socket.on('recipientOffline', (data) => {
+        console.log('❌ Recipient offline:', data);
+        if (window.NotificationHelper) {
+            window.NotificationHelper.notify({
+                title: 'Call Failed',
+                message: `${data.recipient} is not available`,
+                type: 'error',
+                sender: data.recipient,
+                sound: true,
+                desktop: true,
+                toast: true
+            });
+        } else {
+            showToast(`❌ ${data.recipient} is not available`, 'error');
+        }
+    });
     
     // Listen for call accepted (for caller)
     socket.on('callAccepted', (data) => {
+        console.log('✅ Call accepted:', data);
         const { recipient, roomId, callType } = data;
-        showToast(`✓ ${recipient} accepted your ${callType} call`, 'success');
+        if (window.NotificationHelper) {
+            window.NotificationHelper.notify({
+                title: 'Call Accepted',
+                message: `${recipient} accepted your ${callType} call`,
+                type: 'success',
+                sender: recipient,
+                sound: true,
+                desktop: true,
+                toast: true
+            });
+        } else {
+            showToast(`✓ ${recipient} accepted your ${callType} call`, 'success');
+        }
     });
     
     // Listen for call declined (for caller)
     socket.on('callDeclined', (data) => {
+        console.log('❌ Call declined:', data);
         const { recipient, callType } = data;
-        showToast(`📵 ${recipient} declined your ${callType} call`, 'warning');
+        if (window.NotificationHelper) {
+            window.NotificationHelper.notify({
+                title: 'Call Declined',
+                message: `${recipient} declined your ${callType} call`,
+                type: 'warning',
+                sender: recipient,
+                sound: true,
+                desktop: true,
+                toast: true
+            });
+        } else {
+            showToast(`📵 ${recipient} declined your ${callType} call`, 'warning');
+        }
     });
     
     // Listen for missed call notification
     socket.on('callMissedNotification', (data) => {
         const { caller, recipient, callType } = data;
         if (recipient === chatHandle) {
-            showToast(`📵 Missed ${callType} call from ${caller}`, 'warning');
+            if (window.NotificationHelper) {
+                window.NotificationHelper.notify({
+                    title: 'Missed Call',
+                    message: `Missed ${callType} call`,
+                    type: 'warning',
+                    sender: caller,
+                    sound: true,
+                    desktop: true,
+                    toast: true
+                });
+            } else {
+                showToast(`📵 Missed ${callType} call from ${caller}`, 'warning');
+            }
         }
     });
     
@@ -366,5 +449,25 @@
         });
     }
     
-    console.log('Incoming call handler initialized for user:', chatHandle);
+    // Verify socket listeners are attached
+    console.log('✅ Incoming call handler initialized for user:', chatHandle);
+    console.log('📡 Socket ID:', socket.id);
+    console.log('🔌 Socket connected:', socket.connected);
+    console.log('👂 Event listeners registered: incomingCall, callAccepted, callDeclined, callMissedNotification');
+    
+    // Make socket globally accessible for debugging
+    window._incomingCallSocket = socket;
+    window._incomingCallHandler = {
+        chatHandle: chatHandle,
+        testIncomingCall: function(caller, callType) {
+            console.log('🧪 Testing incoming call notification...');
+            showIncomingCall({
+                caller: caller || 'TestCaller',
+                roomId: 'test-room',
+                callType: callType || 'video',
+                chatId: 'test-chat'
+            });
+        }
+    };
+    console.log('🧪 Test function available: window._incomingCallHandler.testIncomingCall("CallerName", "video")');
 })();

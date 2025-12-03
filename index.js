@@ -2086,6 +2086,12 @@ io.on('connection', (socket) => {
     io.emit('updateOnline', Object.keys(onlineUsers));
   });
 
+  // Join chat room for real-time updates
+  socket.on('joinChat', (chatId) => {
+    socket.join(chatId);
+    console.log(`👥 Socket ${socket.id} joined chat room: ${chatId}`);
+  });
+
   // Chat and Message logic
   socket.on('chat', async function(data) {
     // Lookup user by handle to get photo
@@ -2116,18 +2122,24 @@ io.on('connection', (socket) => {
     }
     
     // Store message in DB
-    await Message.create({
+    const savedMessage = await Message.create({
       chatId: data.chatId,
       sender: data.handle,
       text: data.message,
       photo: photo
     });
+    
+    console.log(`💬 Message from ${data.handle} in chat ${data.chatId}: "${data.message?.substring(0, 50)}..."`);
+    
+    // Emit to all users in the chat room
     io.to(data.chatId).emit('chat', {
       chatId: data.chatId,
       message: data.message,
       sender: data.handle,
       photo: photo
     });
+    
+    console.log(`✅ Message broadcast to chat room: ${data.chatId}`);
   });
 
   socket.on('typing', (data) => {
@@ -2142,6 +2154,7 @@ io.on('connection', (socket) => {
   });
   socket.on('joinChat', (chatId) => {
     socket.join(chatId);
+    console.log(`📥 Socket ${socket.id} joined chat room: ${chatId}`);
   });
   
   // ==================== VOICE CHANNEL WEBRTC SIGNALING ====================
@@ -2228,7 +2241,10 @@ io.on('connection', (socket) => {
   socket.on('initiateCall', async (data) => {
     const { caller, recipient, roomId, callType, chatId } = data;
     
-    console.log(`${caller} initiating ${callType} call to ${recipient}`);
+    console.log(`\n🔔 ========== INCOMING CALL ==========`);
+    console.log(`📞 ${caller} initiating ${callType} call to ${recipient}`);
+    console.log(`📍 Room ID: ${roomId}`);
+    console.log(`💬 Chat ID: ${chatId}`);
     
     // Store the call request
     activeCallRequests.set(recipient, {
@@ -2242,6 +2258,10 @@ io.on('connection', (socket) => {
     // Emit to recipient to show incoming call UI
     // Find the recipient's socket ID and emit only to them
     const recipientSocketId = onlineUsers[recipient];
+    console.log(`🔍 Looking up recipient "${recipient}" in onlineUsers...`);
+    console.log(`📋 Current online users:`, Object.keys(onlineUsers));
+    console.log(`🆔 Recipient socket ID:`, recipientSocketId || 'NOT FOUND');
+    
     if (recipientSocketId) {
       io.to(recipientSocketId).emit('incomingCall', {
         caller,
@@ -2249,12 +2269,15 @@ io.on('connection', (socket) => {
         callType,
         chatId
       });
-      console.log(`Sent incoming call notification to ${recipient} (${recipientSocketId})`);
+      console.log(`✅ Sent incoming call notification to ${recipient} (${recipientSocketId})`);
+      console.log(`📤 Event data:`, { caller, roomId, callType, chatId });
     } else {
-      console.log(`Recipient ${recipient} is not online`);
-      // Optionally notify caller that recipient is offline
+      console.log(`❌ Recipient ${recipient} is not online`);
+      console.log(`📋 Available online users:`, Object.keys(onlineUsers).join(', ') || 'None');
+      // Notify caller that recipient is offline
       socket.emit('recipientOffline', { recipient });
     }
+    console.log(`========================================\n`);
   });
   
   // Accept call

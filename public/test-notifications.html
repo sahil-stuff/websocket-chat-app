@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notification System Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #1a1a2e;
+            color: #eee;
+        }
+        h1 {
+            color: #4ade80;
+            text-align: center;
+        }
+        .test-section {
+            background: #16213e;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            border-left: 4px solid #4ade80;
+        }
+        button {
+            background: #4ade80;
+            color: #1a1a2e;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            margin: 5px;
+            transition: all 0.2s;
+        }
+        button:hover {
+            background: #22c55e;
+            transform: translateY(-2px);
+        }
+        button:active {
+            transform: translateY(0);
+        }
+        .info {
+            background: #0f3460;
+            padding: 15px;
+            border-radius: 6px;
+            margin: 10px 0;
+            font-size: 14px;
+        }
+        .status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+        .status.ok {
+            background: #22c55e;
+            color: white;
+        }
+        .status.error {
+            background: #ef4444;
+            color: white;
+        }
+        .status.pending {
+            background: #f59e0b;
+            color: white;
+        }
+        #log {
+            background: #0f1419;
+            padding: 15px;
+            border-radius: 6px;
+            margin-top: 20px;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        #log div {
+            margin: 5px 0;
+            padding: 5px;
+            border-left: 3px solid #4ade80;
+            padding-left: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔔 Real-Time Notification System Test</h1>
+    
+    <div class="test-section">
+        <h2>System Status</h2>
+        <div class="info">
+            <strong>Socket.io:</strong> <span id="socketStatus" class="status pending">Checking...</span><br>
+            <strong>NotificationHelper:</strong> <span id="notificationHelperStatus" class="status pending">Checking...</span><br>
+            <strong>IncomingCallHandler:</strong> <span id="callHandlerStatus" class="status pending">Checking...</span><br>
+            <strong>Notification Permission:</strong> <span id="permissionStatus" class="status pending">Checking...</span>
+        </div>
+    </div>
+
+    <div class="test-section">
+        <h2>📨 Message Notifications</h2>
+        <button onclick="testMessageNotification()">Test Message Notification</button>
+        <button onclick="testMessageSound()">Test Message Sound</button>
+        <button onclick="testMessageToast()">Test Message Toast</button>
+    </div>
+
+    <div class="test-section">
+        <h2>📞 Call Notifications</h2>
+        <button onclick="testIncomingCall()">Test Incoming Call (Full Screen)</button>
+        <button onclick="testCallSound()">Test Call Ringtone</button>
+        <button onclick="stopCallSound()">Stop Call Ringtone</button>
+    </div>
+
+    <div class="test-section">
+        <h2>✅ Status Notifications</h2>
+        <button onclick="testSuccessNotification()">Test Success</button>
+        <button onclick="testErrorNotification()">Test Error</button>
+        <button onclick="testWarningNotification()">Test Warning</button>
+        <button onclick="testInfoNotification()">Test Info</button>
+    </div>
+
+    <div class="test-section">
+        <h2>🧪 Advanced Tests</h2>
+        <button onclick="testAllNotifications()">Test All Notifications</button>
+        <button onclick="requestPermission()">Request Notification Permission</button>
+        <button onclick="checkOnlineUsers()">Check Online Users</button>
+    </div>
+
+    <div class="test-section">
+        <h2>📋 Test Log</h2>
+        <div id="log"></div>
+    </div>
+
+    <!-- Load dependencies -->
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/notification-helper.js"></script>
+    <script src="/incoming-call-handler.js"></script>
+    
+    <script>
+        const log = document.getElementById('log');
+        
+        function addLog(message) {
+            const div = document.createElement('div');
+            div.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            log.insertBefore(div, log.firstChild);
+        }
+
+        // Check system status
+        function checkStatus() {
+            // Socket.io
+            if (typeof io !== 'undefined' && window.socket) {
+                document.getElementById('socketStatus').className = 'status ok';
+                document.getElementById('socketStatus').textContent = 'Connected ✓';
+                addLog('✅ Socket.io connected');
+            } else {
+                document.getElementById('socketStatus').className = 'status error';
+                document.getElementById('socketStatus').textContent = 'Not Connected ✗';
+                addLog('❌ Socket.io not connected');
+            }
+
+            // NotificationHelper
+            if (window.NotificationHelper) {
+                document.getElementById('notificationHelperStatus').className = 'status ok';
+                document.getElementById('notificationHelperStatus').textContent = 'Loaded ✓';
+                addLog('✅ NotificationHelper loaded');
+            } else {
+                document.getElementById('notificationHelperStatus').className = 'status error';
+                document.getElementById('notificationHelperStatus').textContent = 'Not Loaded ✗';
+                addLog('❌ NotificationHelper not loaded');
+            }
+
+            // IncomingCallHandler
+            if (window._incomingCallHandler) {
+                document.getElementById('callHandlerStatus').className = 'status ok';
+                document.getElementById('callHandlerStatus').textContent = 'Loaded ✓';
+                addLog('✅ IncomingCallHandler loaded');
+            } else {
+                document.getElementById('callHandlerStatus').className = 'status error';
+                document.getElementById('callHandlerStatus').textContent = 'Not Loaded ✗';
+                addLog('❌ IncomingCallHandler not loaded');
+            }
+
+            // Notification Permission
+            if ('Notification' in window) {
+                const permission = Notification.permission;
+                if (permission === 'granted') {
+                    document.getElementById('permissionStatus').className = 'status ok';
+                    document.getElementById('permissionStatus').textContent = 'Granted ✓';
+                    addLog('✅ Notification permission granted');
+                } else if (permission === 'denied') {
+                    document.getElementById('permissionStatus').className = 'status error';
+                    document.getElementById('permissionStatus').textContent = 'Denied ✗';
+                    addLog('❌ Notification permission denied');
+                } else {
+                    document.getElementById('permissionStatus').className = 'status pending';
+                    document.getElementById('permissionStatus').textContent = 'Not Requested';
+                    addLog('⚠️ Notification permission not requested');
+                }
+            } else {
+                document.getElementById('permissionStatus').className = 'status error';
+                document.getElementById('permissionStatus').textContent = 'Not Supported ✗';
+                addLog('❌ Notifications not supported');
+            }
+        }
+
+        // Test functions
+        function testMessageNotification() {
+            if (window.NotificationHelper) {
+                window.NotificationHelper.notify({
+                    title: 'New Message',
+                    message: 'This is a test message',
+                    type: 'message',
+                    sender: 'TestUser',
+                    sound: true,
+                    desktop: true,
+                    toast: true
+                });
+                addLog('📨 Tested full message notification');
+            } else {
+                addLog('❌ NotificationHelper not available');
+            }
+        }
+
+        function testMessageSound() {
+            if (window.NotificationHelper) {
+                window.NotificationHelper.playSound('message');
+                addLog('🔊 Played message sound');
+            } else {
+                addLog('❌ NotificationHelper not available');
+            }
+        }
+
+        function testMessageToast() {
+            if (window.NotificationHelper) {
+                window.NotificationHelper.showToast('Test message received!', 'info');
+                addLog('📋 Showed toast notification');
+            } else {
+                addLog('❌ NotificationHelper not available');
+            }
+        }
+
+        function testIncomingCall() {
+            if (window._incomingCallHandler) {
+                window._incomingCallHandler.testIncomingCall('TestCaller', 'video');
+                addLog('📞 Tested incoming call overlay');
+            } else {
+                addLog('❌ IncomingCallHandler not available');
+            }
+        }
+
+        function testCallSound() {
+            if (window.NotificationHelper) {
+                window.NotificationHelper.playSound('call');
+                addLog('🔔 Playing call ringtone');
+            } else {
+                addLog('❌ NotificationHelper not available');
+            }
+        }
+
+        function stopCallSound() {
+            if (window.NotificationHelper && window.NotificationHelper.stopCallSound) {
+                window.NotificationHelper.stopCallSound();
+                addLog('🔕 Stopped call ringtone');
+            } else {
+                addLog('❌ stopCallSound not available');
+            }
+        }
+
+        function testSuccessNotification() {
+            if (window.NotificationHelper) {
+                window.NotificationHelper.notify({
+                    title: 'Success',
+                    message: 'Operation completed successfully!',
+                    type: 'success',
+                    sound: true,
+                    desktop: true,
+                    toast: true
+                });
+                addLog('✅ Tested success notification');
+            } else {
+                addLog('❌ NotificationHelper not available');
+            }
+        }
+
+        function testErrorNotification() {
+            if (window.NotificationHelper) {
+                window.NotificationHelper.notify({
+                    title: 'Error',
+                    message: 'Something went wrong!',
+                    type: 'error',
+                    sound: true,
+                    desktop: true,
+                    toast: true
+                });
+                addLog('❌ Tested error notification');
+            } else {
+                addLog('❌ NotificationHelper not available');
+            }
+        }
+
+        function testWarningNotification() {
+            if (window.NotificationHelper) {
+                window.NotificationHelper.notify({
+                    title: 'Warning',
+                    message: 'Please be careful!',
+                    type: 'warning',
+                    sound: true,
+                    desktop: true,
+                    toast: true
+                });
+                addLog('⚠️ Tested warning notification');
+            } else {
+                addLog('❌ NotificationHelper not available');
+            }
+        }
+
+        function testInfoNotification() {
+            if (window.NotificationHelper) {
+                window.NotificationHelper.notify({
+                    title: 'Information',
+                    message: 'Here is some information',
+                    type: 'info',
+                    sound: false,
+                    desktop: true,
+                    toast: true
+                });
+                addLog('ℹ️ Tested info notification');
+            } else {
+                addLog('❌ NotificationHelper not available');
+            }
+        }
+
+        function testAllNotifications() {
+            addLog('🧪 Starting comprehensive test...');
+            setTimeout(() => testMessageNotification(), 500);
+            setTimeout(() => testSuccessNotification(), 1500);
+            setTimeout(() => testWarningNotification(), 2500);
+            setTimeout(() => testInfoNotification(), 3500);
+            setTimeout(() => {
+                addLog('✅ Comprehensive test completed');
+            }, 4500);
+        }
+
+        function requestPermission() {
+            if ('Notification' in window) {
+                Notification.requestPermission().then(permission => {
+                    checkStatus();
+                    addLog(`🔔 Notification permission: ${permission}`);
+                });
+            } else {
+                addLog('❌ Notifications not supported');
+            }
+        }
+
+        async function checkOnlineUsers() {
+            try {
+                const response = await fetch('/api/debug/online-users');
+                const data = await response.json();
+                addLog(`👥 Online users: ${data.count} - ${JSON.stringify(data.onlineUsers)}`);
+            } catch (err) {
+                addLog('❌ Failed to check online users: ' + err.message);
+            }
+        }
+
+        // Initialize
+        setTimeout(checkStatus, 1000);
+        addLog('🚀 Test page initialized');
+    </script>
+</body>
+</html>

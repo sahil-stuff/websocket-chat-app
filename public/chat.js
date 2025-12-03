@@ -413,6 +413,18 @@ if (!window.chatInitialized) {
             window.location.href = 'login.html';
             return;
         }
+        
+        // Request notification permission
+        if ('Notification' in window && Notification.permission === 'default') {
+            Notification.requestPermission().then(permission => {
+                if (permission === 'granted') {
+                    console.log('✅ Notification permission granted');
+                } else {
+                    console.log('⚠️ Notification permission denied');
+                }
+            });
+        }
+        
         // Set chatRecipient from chatRecipientHandle
         if (chatRecipientHandle) {
             chatRecipient = chatRecipientHandle;
@@ -421,6 +433,7 @@ if (!window.chatInitialized) {
         
         // Join the chat room for real-time updates
         if (activeChatId && socket) {
+            console.log('📡 Joining chat room:', activeChatId);
             socket.emit('joinChat', activeChatId);
         }
         
@@ -700,6 +713,11 @@ function initializeEventListeners() {
                         showToast(data.message || 'Failed to send message.');
                     }
                     return;
+                }
+                
+                // Show brief success notification for sent message
+                if (window.NotificationHelper) {
+                    window.NotificationHelper.showToast('Message sent', 'success', 1000);
                 }
                 
                 await window.loadMessages();
@@ -984,8 +1002,30 @@ function initializeEventListeners() {
     });
     socket.on('chat', (data) => {
         if (data.chatId === activeChatId) {
+            console.log('📨 New message received in real-time:', data);
             window.loadMessages();
-            playNotificationSound();
+            
+            // Only play sound and show notification if message is from someone else
+            if (data.sender !== chatHandle) {
+                // Use notification helper if available
+                if (window.NotificationHelper) {
+                    window.NotificationHelper.notify({
+                        title: 'New Message',
+                        message: data.message ? data.message.substring(0, 100) : 'Sent a message',
+                        type: 'message',
+                        sender: data.sender,
+                        sound: true,
+                        desktop: true,
+                        toast: true
+                    });
+                } else {
+                    // Fallback to basic notification
+                    playNotificationSound();
+                    showToast(`💬 ${data.sender}: ${data.message ? data.message.substring(0, 50) : 'New message'}...`);
+                }
+            } else {
+                console.log('✅ Your message sent successfully');
+            }
         }
     });
     socket.on('messagesDelivered', (data) => {
@@ -1012,11 +1052,29 @@ function initializeEventListeners() {
     socket.on('callMissedNotification', (data) => {
         const { caller, recipient, callType, chatId } = data;
         
-        // Show toast notification
+        // Show notification using NotificationHelper
         if (recipient === chatHandle) {
-            showToast(`📵 Missed ${callType} call from ${caller}`);
+            const message = `Missed ${callType} call`;
+            if (window.NotificationHelper) {
+                window.NotificationHelper.notify({
+                    title: 'Missed Call',
+                    message: message,
+                    type: 'warning',
+                    sender: caller,
+                    sound: true,
+                    desktop: true,
+                    toast: true
+                });
+            } else {
+                showToast(`📵 ${message} from ${caller}`);
+            }
         } else if (caller === chatHandle) {
-            showToast(`📵 ${recipient} didn't answer your ${callType} call`);
+            const message = `${recipient} didn't answer your ${callType} call`;
+            if (window.NotificationHelper) {
+                window.NotificationHelper.showToast(message, 'info');
+            } else {
+                showToast(`📵 ${message}`);
+            }
         }
         
         // Reload messages if this is the active chat
