@@ -20,38 +20,50 @@
     let socket;
     if (typeof window.socket !== 'undefined') {
         socket = window.socket;
-        console.log('Incoming call handler: Using existing window.socket');
+        console.log('📞 Incoming call handler: Using existing window.socket', socket.id);
     } else if (typeof window.chatSocket !== 'undefined') {
         socket = window.chatSocket;
         window.socket = socket;
-        console.log('Incoming call handler: Using existing window.chatSocket');
+        console.log('📞 Incoming call handler: Using existing window.chatSocket', socket.id);
     } else {
+        console.log('📞 Incoming call handler: Creating NEW socket connection');
         socket = io({
+            transports: ["websocket", "polling"],
             reconnection: true,
             reconnectionDelay: 1000,
             reconnectionDelayMax: 5000,
             reconnectionAttempts: 5
         });
         window.socket = socket;
-        console.log('Incoming call handler: Created new socket connection');
+        window.chatSocket = socket;
     }
     
     // Register user as online immediately if socket is already connected
     if (socket.connected) {
-        console.log('Incoming call handler: Socket already connected, registering user as online');
+        console.log('📞 Socket already connected, registering user:', chatHandle, 'Socket ID:', socket.id);
         socket.emit('online', chatHandle);
+        console.log('✅ Emitted "online" event for user:', chatHandle);
+    } else {
+        console.log('⏳ Socket not yet connected, waiting for connect event...');
     }
     
     // Register user as online when socket connects
     socket.on('connect', () => {
-        console.log('Incoming call handler: Socket connected, registering user as online');
+        console.log('📞 Incoming call handler: Socket connected!', socket.id);
+        console.log('📡 Registering user as online:', chatHandle);
         socket.emit('online', chatHandle);
+        console.log('✅ Emitted "online" event for user:', chatHandle);
     });
     
     // Re-register on reconnection
     socket.on('reconnect', () => {
-        console.log('Incoming call handler: Socket reconnected, re-registering user');
+        console.log('🔄 Incoming call handler: Socket reconnected');
+        console.log('📡 Re-registering user:', chatHandle);
         socket.emit('online', chatHandle);
+    });
+    
+    socket.on('connect_error', (error) => {
+        console.error('❌ Incoming call handler: Socket connection error:', error);
     });
     
     let currentCallOverlay = null;
@@ -363,7 +375,11 @@
     
     // Listen for incoming calls
     socket.on('incomingCall', (data) => {
-        console.log('🔔 INCOMING CALL EVENT RECEIVED:', data);
+        console.log('🔔🔔🔔 INCOMING CALL EVENT RECEIVED 🔔🔔🔔');
+        console.log('📞 Call data:', data);
+        console.log('👤 Current user:', chatHandle);
+        console.log('📡 Socket ID:', socket.id);
+        console.log('🔌 Socket connected:', socket.connected);
         showIncomingCall(data);
     });
     

@@ -19,33 +19,85 @@ const socketServer = (typeof TUNNEL_URL !== 'undefined' && TUNNEL_URL)
 let socket;
 if (!window.chatSocket) {
     if (typeof io !== 'undefined') {
+        console.log('🔌 Connecting to socket server:', socketServer);
         socket = io(socketServer, { 
-            transports: ["websocket"],
+            transports: ["websocket", "polling"],
             reconnection: true,
             reconnectionAttempts: 5,
             reconnectionDelay: 1000
         });
         window.chatSocket = socket;
+        window.socket = socket; // Also set as window.socket for other scripts
         
-        // Register user as online when socket connects
+        // CRITICAL: Register user as online when socket connects
         socket.on('connect', () => {
+            console.log('✅ Chat: Socket connected!', socket.id);
             if (chatHandle) {
-                console.log('Chat: Socket connected, registering user as online');
+                console.log('📡 CRITICAL: Registering user as ONLINE:', chatHandle);
                 socket.emit('online', chatHandle);
+                console.log('✅ Emitted "online" event - You should now be ONLINE and can receive calls');
+                
+                // Verify registration after 500ms
+                setTimeout(() => {
+                    fetch('/api/debug/online-users')
+                        .then(r => r.json())
+                        .then(data => {
+                            if (data.onlineUsers && data.onlineUsers[chatHandle]) {
+                                console.log('✅✅✅ CONFIRMED: You are registered as ONLINE! Socket ID:', data.onlineUsers[chatHandle]);
+                            } else {
+                                console.error('❌❌❌ ERROR: You are NOT registered as online! Available users:', Object.keys(data.onlineUsers || {}));
+                            }
+                        });
+                }, 500);
+                
+                // Join chat room if on chat page
+                const activeChatId = localStorage.getItem('activeChatId');
+                if (activeChatId) {
+                    console.log('📡 Auto-joining chat room on connect:', activeChatId);
+                    socket.emit('joinChat', activeChatId);
+                }
+            } else {
+                console.error('❌ Cannot register as online - chatHandle is null!');
             }
+        });
+        
+        socket.on('connect_error', (error) => {
+            console.error('❌ Socket connection error:', error);
         });
         
         socket.on('reconnect', () => {
+            console.log('🔄 Chat: Socket reconnected');
             if (chatHandle) {
-                console.log('Chat: Socket reconnected, re-registering user');
+                console.log('📡 Re-registering user:', chatHandle);
                 socket.emit('online', chatHandle);
+                
+                // Re-join chat room on reconnect
+                const activeChatId = localStorage.getItem('activeChatId');
+                if (activeChatId) {
+                    console.log('📡 Re-joining chat room on reconnect:', activeChatId);
+                    socket.emit('joinChat', activeChatId);
+                }
             }
         });
     } else {
-        console.error('Socket.io failed to load');
+        console.error('❌ Socket.io failed to load');
     }
 } else {
     socket = window.chatSocket;
+    console.log('♻️ Reusing existing socket connection', socket.id);
+    
+    // IMPORTANT: Re-register as online when reusing socket
+    if (chatHandle && socket.connected) {
+        console.log('📡 Re-registering as ONLINE with existing socket:', chatHandle);
+        socket.emit('online', chatHandle);
+    }
+    
+    // Still need to join chat room if not already joined
+    const activeChatId = localStorage.getItem('activeChatId');
+    if (activeChatId && socket.connected) {
+        console.log('📡 Joining chat room with existing socket:', activeChatId);
+        socket.emit('joinChat', activeChatId);
+    }
 }
 
 // DOM elements - will be initialized after DOM loads
@@ -951,6 +1003,21 @@ function initializeEventListeners() {
     // --- Online Status ---
     function updateRecipientStatus() {
         if (!chatRecipient) return;
+        
+        // Use cached data if available (instant update)
+        if (window.isUserOnline) {
+            const isOnline = window.isUserOnline(chatRecipient);
+            const statusEl = document.getElementById('chatRecipientStatus');
+            if (statusEl) {
+                statusEl.textContent = isOnline ? 'Online' : 'Offline';
+                statusEl.style.color = isOnline ? '#43ea7c' : 'rgba(255,255,255,0.7)';
+                statusEl.style.fontSize = '0.85rem';
+                statusEl.style.fontWeight = '500';
+            }
+            return;
+        }
+        
+        // Fallback to API if cache not available
         fetch('/api/online-users')
             .then(r => r.json())
             .then(data => {
@@ -975,33 +1042,44 @@ function initializeEventListeners() {
         updateRecipientStatus();
     }
     
-    // Update status periodically
-    setInterval(updateRecipientStatus, 15000);
+    // Reduce interval to 3 seconds for faster updates
+    setInterval(updateRecipientStatus, 3000);
     
+    // Update immediately when socket broadcasts online status changes
     socket.on('updateOnline', () => {
-        updateRecipientStatus();
+        console.log('📡 Online users updated, refreshing status...');
+        // Small delay to ensure cache is updated
+        setTimeout(updateRecipientStatus, 100);
     });
 
     // --- Socket Events ---
     // Remove existing listeners to prevent duplicates
-    socket.off('messageDeleted');
-    socket.off('messageReacted');
-    socket.off('chat');
-    socket.off('messagesDelivered');
-    socket.off('typing');
-    socket.off('updateOnline');
+    if (!socket) {
+        console.error('❌ Socket not initialized! Cannot set up listeners.');
+    } else {
+        console.log('✅ Setting up socket event listeners...');
+        
+        socket.off('messageDeleted');
+        socket.off('messageReacted');
+        socket.off('chat');
+        socket.off('messagesDelivered');
+        socket.off('typing');
+        socket.off('updateOnline');
     
     socket.on('messageDeleted', (data) => {
+        console.log('🗑️ Message deleted event received:', data);
         if (data.chatId === activeChatId) {
             window.loadMessages();
         }
     });
     socket.on('messageReacted', (data) => {
+        console.log('😊 Message reacted event received:', data);
         if (data.chatId === activeChatId) {
             window.loadMessages();
         }
     });
     socket.on('chat', (data) => {
+        console.log('💬 CHAT EVENT RECEIVED:', data);
         if (data.chatId === activeChatId) {
             console.log('📨 New message received in real-time:', data);
             window.loadMessages();
@@ -1031,6 +1109,7 @@ function initializeEventListeners() {
         }
     });
     socket.on('messagesDelivered', (data) => {
+        console.log('✅ Messages delivered event:', data);
         if (data.chatId === activeChatId) {
             window.loadMessages();
         }
@@ -1084,6 +1163,8 @@ function initializeEventListeners() {
             window.loadMessages();
         }
     });
+    
+    } // Close the socket check if statement
 
     // --- Typing Feedback ---
     if (message && !message.dataset.typingListenerAttached) {
@@ -1558,10 +1639,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 chatId: activeChatId
             });
             
-            // Open video call in new window
-            window.open(`/video-call.html?room=${roomId}&with=${chatRecipientHandle}`, '_blank', 'width=1200,height=800');
+            // DON'T open video window yet - wait for recipient to accept!
+            // Window will open when 'callAccepted' event is received
             
-            showToast(`📹 Starting video call with ${chatRecipientHandle}...`);
+            showToast(`📹 Calling ${chatRecipientHandle}... Waiting for answer...`);
         });
     }
     
@@ -1594,124 +1675,64 @@ document.addEventListener('DOMContentLoaded', () => {
                 chatId: activeChatId
             });
             
-            // Open voice call in new window (using video-call.html for both audio and video)
-            window.open(`/video-call.html?room=${roomId}&with=${chatRecipientHandle}&type=voice`, '_blank', 'width=600,height=700');
+            // DON'T open call window yet - wait for recipient to accept!
+            // Window will open when 'callAccepted' event is received
             
-            showToast(`📞 Starting voice call with ${chatRecipientHandle}...`);
+            showToast(`📞 Calling ${chatRecipientHandle}... Waiting for answer...`);
         });
     }
 });
 
-// Listen for incoming calls
-socket.on('incomingCall', (data) => {
-    const { caller, roomId, callType, chatId } = data;
+// Force register as online (manual button)
+window.forceRegisterOnline = function() {
+    if (!chatHandle) {
+        showToast('❌ No user logged in');
+        return;
+    }
     
-    // Only show if this user is the recipient
-    if (caller === chatHandle) return;
+    if (!socket || !socket.connected) {
+        showToast('❌ Socket not connected');
+        return;
+    }
     
-    // Create incoming call overlay
-    const overlay = document.createElement('div');
-    overlay.className = 'incoming-call-overlay';
-    overlay.style.cssText = `
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: rgba(0, 0, 0, 0.9);
-        z-index: 10000;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        animation: flashingBorder 1s infinite;
-    `;
+    console.log('🔌 MANUAL: Force registering as online:', chatHandle);
+    socket.emit('online', chatHandle);
     
-    overlay.innerHTML = `
-        <style>
-            @keyframes flashingBorder {
-                0%, 100% { box-shadow: inset 0 0 0 0px rgba(74, 222, 128, 0.8); }
-                50% { box-shadow: inset 0 0 0 8px rgba(74, 222, 128, 0.8); }
-            }
-        </style>
-        <div style="text-align: center; color: white;">
-            <div style="font-size: 80px; margin-bottom: 20px;">${callType === 'voice' ? '📞' : '📹'}</div>
-            <div style="font-size: 28px; font-weight: bold; margin-bottom: 10px;">${caller}</div>
-            <div style="font-size: 20px; color: #aaa; margin-bottom: 40px;">Incoming ${callType} call...</div>
-            <div style="display: flex; gap: 30px;">
-                <button id="declineIncomingCall" style="
-                    padding: 15px 40px;
-                    font-size: 18px;
-                    background: #ef4444;
-                    color: white;
-                    border: none;
-                    border-radius: 50px;
-                    cursor: pointer;
-                    font-weight: bold;
-                ">Decline</button>
-                <button id="acceptIncomingCall" style="
-                    padding: 15px 40px;
-                    font-size: 18px;
-                    background: #34a853;
-                    color: white;
-                    border: none;
-                    border-radius: 50px;
-                    cursor: pointer;
-                    font-weight: bold;
-                ">Accept</button>
-            </div>
-        </div>
-    `;
+    // Verify after 500ms
+    setTimeout(() => {
+        fetch('/api/debug/online-users')
+            .then(r => r.json())
+            .then(data => {
+                if (data.onlineUsers && data.onlineUsers[chatHandle]) {
+                    console.log('✅ SUCCESS: Manually registered as ONLINE!');
+                    showToast('✅ You are now ONLINE and can receive calls!');
+                    document.getElementById('forceOnlineBtn').style.background = 'rgba(74, 222, 128, 0.3)';
+                } else {
+                    console.error('❌ FAILED: Still not registered!');
+                    showToast('❌ Registration failed! Check server logs.');
+                }
+            });
+    }, 500);
+};
+
+// NOTE: incoming-call-handler.js handles the 'incomingCall' event globally
+// No need to duplicate the handler here
+
+// Listen for call accepted (caller receives this)
+socket.on('callAccepted', (data) => {
+    console.log('✅ Call accepted by recipient:', data);
+    const { recipient, roomId, callType } = data;
     
-    document.body.appendChild(overlay);
+    // Open call window now that recipient accepted
+    const windowSize = callType === 'voice' ? 'width=600,height=700' : 'width=1200,height=800';
+    window.open(`/video-call.html?room=${roomId}&with=${recipient}&type=${callType}`, '_blank', windowSize);
     
-    // Play ringtone (if available)
-    const ringtone = new Audio('/ringtone.mp3');
-    ringtone.loop = true;
-    ringtone.play().catch(() => {}); // Ignore if no ringtone file
-    
-    // Auto-decline after 30 seconds
-    const timeout = setTimeout(() => {
-        socket.emit('callMissed', {
-            caller: caller,
-            recipient: chatHandle,
-            roomId: roomId,
-            callType: callType,
-            chatId: chatId
-        });
-        ringtone.pause();
-        overlay.remove();
-        showToast('📵 Missed call from ' + caller);
-    }, 30000);
-    
-    // Decline button
-    document.getElementById('declineIncomingCall').addEventListener('click', () => {
-        clearTimeout(timeout);
-        socket.emit('declineCall', {
-            caller: caller,
-            recipient: chatHandle,
-            roomId: roomId,
-            callType: callType,
-            chatId: chatId
-        });
-        ringtone.pause();
-        overlay.remove();
-        showToast('📵 Call declined');
-    });
-    
-    // Accept button
-    document.getElementById('acceptIncomingCall').addEventListener('click', () => {
-        clearTimeout(timeout);
-        socket.emit('acceptCall', {
-            caller: caller,
-            recipient: chatHandle,
-            roomId: roomId
-        });
-        ringtone.pause();
-        overlay.remove();
-        
-        // Open appropriate call window based on call type (using video-call.html for both)
-        const windowSize = callType === 'voice' ? 'width=600,height=700' : 'width=1200,height=800';
-        window.open(`/video-call.html?room=${roomId}&with=${caller}&type=${callType}`, '_blank', windowSize);
-    });
+    showToast(`✅ ${recipient} accepted your call!`);
+});
+
+// Listen for call declined (caller receives this)
+socket.on('callDeclined', (data) => {
+    console.log('❌ Call declined by recipient:', data);
+    const { recipient, callType } = data;
+    showToast(`📵 ${recipient} declined your ${callType} call`);
 });

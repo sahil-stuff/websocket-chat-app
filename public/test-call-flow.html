@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Call Flow</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        h1 { color: #333; margin-bottom: 20px; }
+        .section {
+            margin: 20px 0;
+            padding: 15px;
+            background: #f9f9f9;
+            border-left: 4px solid #667eea;
+            border-radius: 4px;
+        }
+        button {
+            padding: 12px 24px;
+            margin: 5px;
+            border: none;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        button:hover { transform: scale(1.05); }
+        button:active { transform: scale(0.95); }
+        input {
+            padding: 10px;
+            margin: 5px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            width: 200px;
+        }
+        #log {
+            background: #1e1e1e;
+            color: #00ff00;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 400px;
+            overflow-y: auto;
+            margin-top: 20px;
+        }
+        .status {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-weight: bold;
+            margin: 5px;
+        }
+        .online { background: #4ade80; color: white; }
+        .offline { background: #ef4444; color: white; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 Call Flow Debugger</h1>
+        
+        <div class="section">
+            <h3>1. Login</h3>
+            <input type="text" id="username" placeholder="Enter your username" />
+            <button onclick="login()">Login</button>
+            <div id="loginStatus"></div>
+        </div>
+        
+        <div class="section">
+            <h3>2. Connection Status</h3>
+            <div id="connectionStatus">Not connected</div>
+        </div>
+        
+        <div class="section">
+            <h3>3. Online Users</h3>
+            <button onclick="checkOnlineUsers()">Refresh Online Users</button>
+            <div id="onlineUsers">Click refresh to see online users</div>
+        </div>
+        
+        <div class="section">
+            <h3>4. Make Test Call</h3>
+            <input type="text" id="recipientName" placeholder="Recipient username" />
+            <button onclick="makeCall('video')">Video Call</button>
+            <button onclick="makeCall('voice')">Voice Call</button>
+        </div>
+        
+        <div class="section">
+            <h3>5. Test Incoming Call UI</h3>
+            <button onclick="testIncomingCall()">Simulate Incoming Call</button>
+        </div>
+        
+        <h3>📝 Debug Log:</h3>
+        <div id="log"></div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/notification-helper.js"></script>
+    <script src="/incoming-call-handler.js"></script>
+    <script>
+        let currentUser = null;
+        let socket = window.socket || window.chatSocket;
+        
+        function log(message, color = '#00ff00') {
+            const logDiv = document.getElementById('log');
+            const timestamp = new Date().toLocaleTimeString();
+            logDiv.innerHTML += `<div style="color: ${color};">[${timestamp}] ${message}</div>`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+            console.log(message);
+        }
+        
+        function login() {
+            const username = document.getElementById('username').value.trim();
+            if (!username) {
+                alert('Please enter a username');
+                return;
+            }
+            
+            currentUser = username;
+            localStorage.setItem('chatHandle', username);
+            localStorage.setItem('userName', username);
+            
+            // Initialize socket if not already done
+            if (!socket) {
+                socket = io('http://localhost:4000', {
+                    transports: ["websocket", "polling"],
+                    reconnection: true
+                });
+                window.socket = socket;
+                window.chatSocket = socket;
+                
+                socket.on('connect', () => {
+                    log('✅ Socket connected: ' + socket.id, '#4ade80');
+                    socket.emit('online', currentUser);
+                    log('📡 Emitted "online" event for: ' + currentUser, '#4ade80');
+                    updateConnectionStatus();
+                });
+                
+                socket.on('disconnect', () => {
+                    log('❌ Socket disconnected', '#ef4444');
+                    updateConnectionStatus();
+                });
+                
+                socket.on('incomingCall', (data) => {
+                    log('🔔🔔🔔 INCOMING CALL RECEIVED: ' + JSON.stringify(data), '#fbbf24');
+                });
+            } else {
+                if (socket.connected) {
+                    socket.emit('online', currentUser);
+                    log('📡 Emitted "online" event for: ' + currentUser, '#4ade80');
+                }
+            }
+            
+            document.getElementById('loginStatus').innerHTML = `<span class="status online">Logged in as ${username}</span>`;
+            log('👤 Logged in as: ' + username, '#60a5fa');
+            updateConnectionStatus();
+        }
+        
+        function updateConnectionStatus() {
+            const status = document.getElementById('connectionStatus');
+            if (socket && socket.connected) {
+                status.innerHTML = `<span class="status online">✅ Connected (Socket ID: ${socket.id})</span>`;
+            } else {
+                status.innerHTML = `<span class="status offline">❌ Disconnected</span>`;
+            }
+        }
+        
+        async function checkOnlineUsers() {
+            try {
+                const response = await fetch('http://localhost:4000/api/debug/online-users');
+                const data = await response.json();
+                
+                const div = document.getElementById('onlineUsers');
+                if (data.success && data.count > 0) {
+                    const users = Object.keys(data.onlineUsers);
+                    div.innerHTML = `<strong>Online users (${data.count}):</strong><br>` + 
+                        users.map(u => `<span class="status online">${u}</span>`).join('');
+                    log('📋 Online users: ' + users.join(', '), '#60a5fa');
+                } else {
+                    div.innerHTML = '<span class="status offline">No users online</span>';
+                    log('📋 No users online', '#fbbf24');
+                }
+            } catch (err) {
+                log('❌ Error checking online users: ' + err.message, '#ef4444');
+            }
+        }
+        
+        function makeCall(callType) {
+            if (!currentUser) {
+                alert('Please login first');
+                return;
+            }
+            
+            const recipient = document.getElementById('recipientName').value.trim();
+            if (!recipient) {
+                alert('Please enter recipient username');
+                return;
+            }
+            
+            const roomId = [currentUser, recipient].sort().join('-');
+            const callData = {
+                caller: currentUser,
+                recipient: recipient,
+                roomId: roomId,
+                callType: callType,
+                chatId: 'test-chat-' + Date.now()
+            };
+            
+            log('📞 Initiating ' + callType + ' call to: ' + recipient, '#a78bfa');
+            log('📦 Call data: ' + JSON.stringify(callData), '#a78bfa');
+            
+            socket.emit('initiateCall', callData);
+            log('✅ Emitted "initiateCall" event', '#4ade80');
+        }
+        
+        function testIncomingCall() {
+            if (window._incomingCallHandler && window._incomingCallHandler.testIncomingCall) {
+                log('🧪 Testing incoming call UI...', '#fbbf24');
+                window._incomingCallHandler.testIncomingCall('TestCaller', 'video');
+            } else {
+                alert('Incoming call handler not available. Make sure incoming-call-handler.js is loaded.');
+            }
+        }
+        
+        // Auto-update connection status every 2 seconds
+        setInterval(updateConnectionStatus, 2000);
+        
+        // Initial log
+        log('🚀 Call Flow Debugger loaded', '#60a5fa');
+        log('ℹ️  Open this page in 2 browser windows with different usernames', '#60a5fa');
+    </script>
+</body>
+</html>

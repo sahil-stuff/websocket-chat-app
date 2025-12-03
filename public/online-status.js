@@ -6,11 +6,11 @@
             window._globalSocket = io();
             window._globalSocket.emit('online', chatHandle);
             
-            // Cache online users for 10 seconds
+            // Cache online users for 2 seconds (faster updates)
             window._onlineUsersCache = {
                 users: [],
                 timestamp: 0,
-                duration: 10000
+                duration: 2000
             };
             
             window._globalSocket.on('updateOnline', users => {
@@ -19,7 +19,7 @@
                 window._onlineUsersCache = {
                     users: users,
                     timestamp: Date.now(),
-                    duration: 10000
+                    duration: 2000
                 };
             });
             
@@ -49,7 +49,7 @@
                             window._onlineUsersCache = {
                                 users: data.users,
                                 timestamp: now,
-                                duration: 10000
+                                duration: 2000
                             };
                             return data.users;
                         }

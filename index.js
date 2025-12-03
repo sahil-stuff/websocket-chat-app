@@ -1372,7 +1372,7 @@ app.get('/api/profile/:handle', async (req, res) => {
 
 // API to get online users with caching
 let onlineUsersCache = { users: [], timestamp: 0 };
-const CACHE_DURATION = 10000; // 10 seconds cache
+const CACHE_DURATION = 2000; // 2 seconds cache for faster updates
 
 app.get('/api/online-users', (req, res) => {
   const now = Date.now();
@@ -2052,6 +2052,15 @@ var io = require('socket.io')(server, {
 // Make io globally available for REST API routes
 global.io = io;
 
+// Log all socket connections
+io.on('connection', (socket) => {
+  console.log('🔌 NEW SOCKET CONNECTION:', socket.id);
+  
+  socket.on('disconnect', () => {
+    console.log('🔌 SOCKET DISCONNECTED:', socket.id);
+  });
+});
+
 // Socket event for reaction
 io.on('connection', (socket) => {
   socket.on('messageReacted', (data) => {
@@ -2067,10 +2076,14 @@ io.on('connection', (socket) => {
   });
   // When a user logs in, they emit 'online' with their handle
   socket.on('online', (handle) => {
-    console.log(`[ONLINE] User ${handle} registered with socket ID: ${socket.id}`);
+    console.log(`\n✅ ========== USER ONLINE EVENT ==========`);
+    console.log(`👤 User: ${handle}`);
+    console.log(`🆔 Socket ID: ${socket.id}`);
     onlineUsers[handle] = socket.id;
     onlineUsersCache.timestamp = 0; // Invalidate cache
-    console.log(`[ONLINE] Current online users:`, Object.keys(onlineUsers));
+    console.log(`📋 Current online users (${Object.keys(onlineUsers).length}):`, Object.keys(onlineUsers));
+    console.log(`📋 Online users map:`, onlineUsers);
+    console.log(`========================================\n`);
     io.emit('updateOnline', Object.keys(onlineUsers));
   });
 
