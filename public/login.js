@@ -3,6 +3,11 @@ document.getElementById('loginForm').addEventListener('submit', async function(e
     const email = document.getElementById('loginEmail').value;
     const password = document.getElementById('loginPassword').value;
     const loginMsg = document.getElementById('loginMsg');
+    const loginBtn = document.getElementById('loginBtn');
+    if (loginBtn) {
+        loginBtn.disabled = true;
+        loginBtn.innerHTML = 'Logging In... <span class="btn-spinner" aria-hidden="true"></span>';
+    }
     try {
         const res = await fetch('/api/login', {
             method: 'POST',
@@ -13,15 +18,19 @@ document.getElementById('loginForm').addEventListener('submit', async function(e
         if (data.success) {
             loginMsg.textContent = 'Login successful! Redirecting to home...';
             loginMsg.style.color = '#28a745';
+            // Store both token and handle
+            localStorage.setItem('token', data.token);
             localStorage.setItem('chatHandle', data.handle);
             setTimeout(() => { window.location.href = 'home.html'; }, 1500);
         } else {
             loginMsg.textContent = data.message;
             loginMsg.style.color = '#dc3545';
+            if (loginBtn) { loginBtn.disabled = false; loginBtn.innerHTML = 'Log In'; }
         }
     } catch (err) {
         loginMsg.textContent = 'Error logging in.';
         loginMsg.style.color = '#dc3545';
+        if (loginBtn) { loginBtn.disabled = false; loginBtn.innerHTML = 'Log In'; }
     }
 });
 

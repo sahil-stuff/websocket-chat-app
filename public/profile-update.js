@@ -1,3 +1,13 @@
+// Helper function for authenticated fetch
+function authFetch(url, options = {}) {
+    const token = localStorage.getItem('token');
+    if (token) {
+        options.headers = options.headers || {};
+        options.headers['Authorization'] = `Bearer ${token}`;
+    }
+    return fetch(url, options);
+}
+
 // Profile update logic with avatar selection
 // This script will allow users to update their profile photo by uploading or choosing from avatars
 
@@ -8,7 +18,7 @@ document.addEventListener('DOMContentLoaded', async function() {
     if (!chatHandle) return;
 
     // Fetch user profile and fill form
-    const res = await fetch('/api/profile/' + chatHandle);
+    const res = await authFetch('/api/profile/' + chatHandle);
     const data = await res.json();
     if (data.success && data.user) {
         const user = data.user;
@@ -78,7 +88,7 @@ document.addEventListener('DOMContentLoaded', async function() {
             formData.append('avatar', window.selectedAvatar);
         }
         try {
-            const res = await fetch('/api/profile-update', {
+            const res = await authFetch('/api/profile-update', {
                 method: 'POST',
                 body: formData
             });

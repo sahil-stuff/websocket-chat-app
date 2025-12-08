@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Message Context Menu</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@300..700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "primary": "#0d59f2",
+              "background-light": "#f5f6f8",
+              "background-dark": "#101622",
+            },
+            fontFamily: {
+              "display": ["Spline Sans", "sans-serif"]
+            },
+            borderRadius: {"DEFAULT": "1rem", "lg": "2rem", "xl": "3rem", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            font-size: 20px;
+        }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display">
+<div class="relative flex min-h-screen w-full flex-col items-center justify-center p-4">
+<div aria-hidden="true" class="absolute inset-0 bg-black/30 backdrop-blur-sm"></div>
+<div class="w-full max-w-lg">
+<!-- Background Chat Message -->
+<div class="flex items-end gap-3 p-4">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full w-10 shrink-0" data-alt="Avatar of Jordan Lee" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuBtVnTODRbuhTc2XgM3mltcX9hFG_qr_fqPjP8TiOOZ2aEmpE0KK2yAhTDdtjulJyqZtCLwAfJgpARnONdTOYjU-0eC72p72vnd6HbMu1x6j2fdpH5dDJFGhHtt90vCIT3MDiRDL0EmikQf_ZuPPq2ftszyekAXVVGImg99M3ntMeHTXdHuUru8EtCifUYk-_KAN3smVkCCqr4dt5GKfsl8jFIJJBwxDbnx3fzEF082-yPGAfDLzQX5ClzztaqovtmAbrmmj4cQNja5");'></div>
+<div class="relative flex flex-1 flex-col gap-1 items-start">
+<p class="text-slate-500 dark:text-slate-400 text-[13px] font-normal leading-normal max-w-[360px]">Jordan Lee</p>
+<p class="text-base font-normal leading-normal flex max-w-[360px] rounded-xl px-4 py-3 bg-white dark:bg-slate-800 text-slate-800 dark:text-white">Hey team, just wanted to share the latest design mockups. Let me know what you think!</p>
+<!-- Context Menu -->
+<div class="absolute -right-4 top-1/2 -translate-y-1/2 z-10 w-64">
+<div class="flex flex-col rounded bg-background-light dark:bg-slate-800/80 backdrop-blur-xl shadow-2xl ring-1 ring-black/5">
+<div class="flex flex-col p-2">
+<!-- Reply -->
+<div class="flex items-center gap-4 rounded px-3 h-11 hover:bg-primary/10 cursor-pointer">
+<div class="flex items-center justify-center shrink-0 size-7 text-slate-500 dark:text-slate-400">
+<span class="material-symbols-outlined">reply</span>
+</div>
+<p class="text-slate-700 dark:text-slate-200 text-sm font-normal leading-normal flex-1 truncate">Reply</p>
+</div>
+<!-- Forward -->
+<div class="flex items-center gap-4 rounded px-3 h-11 hover:bg-primary/10 cursor-pointer">
+<div class="flex items-center justify-center shrink-0 size-7 text-slate-500 dark:text-slate-400">
+<span class="material-symbols-outlined">forward</span>
+</div>
+<p class="text-slate-700 dark:text-slate-200 text-sm font-normal leading-normal flex-1 truncate">Forward</p>
+</div>
+<!-- Copy Text -->
+<div class="flex items-center gap-4 rounded px-3 h-11 hover:bg-primary/10 cursor-pointer">
+<div class="flex items-center justify-center shrink-0 size-7 text-slate-500 dark:text-slate-400">
+<span class="material-symbols-outlined">content_copy</span>
+</div>
+<p class="text-slate-700 dark:text-slate-200 text-sm font-normal leading-normal flex-1 truncate">Copy text</p>
+</div>
+<!-- Info -->
+<div class="flex items-center gap-4 rounded px-3 h-11 hover:bg-primary/10 cursor-pointer">
+<div class="flex items-center justify-center shrink-0 size-7 text-slate-500 dark:text-slate-400">
+<span class="material-symbols-outlined">info</span>
+</div>
+<p class="text-slate-700 dark:text-slate-200 text-sm font-normal leading-normal flex-1 truncate">Info</p>
+</div>
+</div>
+<hr class="border-slate-200 dark:border-slate-700/60 mx-2"/>
+<div class="flex flex-col p-2">
+<!-- Delete for me -->
+<div class="flex items-center gap-4 rounded px-3 h-11 hover:bg-primary/10 cursor-pointer">
+<div class="flex items-center justify-center shrink-0 size-7 text-red-500">
+<span class="material-symbols-outlined">delete</span>
+</div>
+<p class="text-red-500 text-sm font-normal leading-normal flex-1 truncate">Delete for me</p>
+</div>
+<!-- Delete for everyone -->
+<div class="flex items-center gap-4 rounded px-3 h-11 hover:bg-primary/10 cursor-pointer">
+<div class="flex items-center justify-center shrink-0 size-7 text-red-500">
+<span class="material-symbols-outlined">delete_forever</span>
+</div>
+<p class="text-red-500 text-sm font-normal leading-normal flex-1 truncate">Delete for everyone</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Another background message for context -->
+<div class="flex items-end gap-3 p-4 flex-row-reverse">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full w-10 shrink-0" data-alt="Avatar of Alex Chen" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuD4mrJs5uP-wzve1V4a6DIFe_20pdutrHTi5TDiwEi8GZtWX8sNn1kLP_KRRn-x0AUk8cyJO7AyBoBL6_i8bdIZ5rq2PZh4-3GHvneCuZGBANWI5jGXs9WySvzH-vsdbOntcDsPrDOfL11PN_55q-h8ZFqyOO2uGuDqSqIMixNzXD_XwSFegvVg6bAZMx0NGqKnhMZbEUXpDFmJaJW-zxX5LW2MLFEVTbCQJQWku6ntUIhSSwdLOlvzCUG75UUASTv1u6AKRy84t3UR");'></div>
+<div class="flex flex-1 flex-col gap-1 items-end">
+<p class="text-slate-500 dark:text-slate-400 text-[13px] font-normal leading-normal max-w-[360px]">You</p>
+<p class="text-base font-normal leading-normal flex max-w-[360px] rounded-xl px-4 py-3 bg-primary text-white">
+                        Looks great! I especially like the new color palette. I'll review the specifics and get back to you with detailed feedback tomorrow.
+                    </p>
+</div>
+</div>
+</div>
+</div>
+</body></html>

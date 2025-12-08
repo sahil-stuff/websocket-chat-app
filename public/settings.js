@@ -1,3 +1,13 @@
+// Helper function for authenticated fetch
+function authFetch(url, options = {}) {
+    const token = localStorage.getItem('token');
+    if (token) {
+        options.headers = options.headers || {};
+        options.headers['Authorization'] = `Bearer ${token}`;
+    }
+    return fetch(url, options);
+}
+
 // settings.js - Handles user restriction logic for settings.html
 
 // Toast notification function
@@ -108,7 +118,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const chatHandle = localStorage.getItem('chatHandle');
 
     // Load restricted users on page load
-    fetch(`/api/restricted?handle=${chatHandle}`)
+    authFetch(`/api/restricted?handle=${chatHandle}`)
         .then(res => res.json())
         .then(data => renderRestrictedUsers(data))
         .catch(() => restrictedUsersDiv.innerHTML = '<em>Could not load restricted users.</em>');
@@ -118,7 +128,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const handle = restrictHandle.value.trim();
         const type = restrictType.value;
         if (!handle) return;
-        fetch('/api/restrict', {
+        authFetch('/api/restrict', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ handle, type, currentUser: chatHandle })
@@ -146,7 +156,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     window.unrestrictUser = function(handle) {
-        fetch('/api/unrestrict', {
+        authFetch('/api/unrestrict', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ handle, currentUser: chatHandle })
@@ -218,7 +228,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
             
-            const response = await fetch('/api/delete-account', {
+            const response = await authFetch('/api/delete-account', {
                 method: 'POST',
                 headers: { 
                     'Content-Type': 'application/json',
@@ -496,7 +506,7 @@ document.getElementById('updateSecurityQuestionsForm').addEventListener('submit'
             return;
         }
         
-        const response = await fetch('/api/update-security-questions', {
+        const response = await authFetch('/api/update-security-questions', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -532,6 +542,44 @@ document.getElementById('updateSecurityQuestionsForm').addEventListener('submit'
         securityQuestionsMsg.textContent = '❌ Error updating security questions';
         securityQuestionsMsg.style.color = '#dc3545';
         showToast('❌ Error updating security questions', 'error');
+    }
+});
+
+// Privacy & Controls Settings
+const privacySettings = {
+    showName: localStorage.getItem('privacy_showName') !== 'false', // default true
+    showDOB: localStorage.getItem('privacy_showDOB') === 'true',
+    showEmail: localStorage.getItem('privacy_showEmail') === 'true'
+};
+
+// Initialize privacy toggles
+document.addEventListener('DOMContentLoaded', () => {
+    const showNameToggle = document.getElementById('showName');
+    const showDOBToggle = document.getElementById('showDOB');
+    const showEmailToggle = document.getElementById('showEmail');
+    
+    if (showNameToggle) {
+        showNameToggle.checked = privacySettings.showName;
+        showNameToggle.addEventListener('change', (e) => {
+            localStorage.setItem('privacy_showName', e.target.checked);
+            showToast(e.target.checked ? 'Name will be visible on chat details' : 'Name will be hidden on chat details', 'success');
+        });
+    }
+    
+    if (showDOBToggle) {
+        showDOBToggle.checked = privacySettings.showDOB;
+        showDOBToggle.addEventListener('change', (e) => {
+            localStorage.setItem('privacy_showDOB', e.target.checked);
+            showToast(e.target.checked ? 'Date of Birth will be visible on chat details' : 'Date of Birth will be hidden on chat details', 'success');
+        });
+    }
+    
+    if (showEmailToggle) {
+        showEmailToggle.checked = privacySettings.showEmail;
+        showEmailToggle.addEventListener('change', (e) => {
+            localStorage.setItem('privacy_showEmail', e.target.checked);
+            showToast(e.target.checked ? 'Email (masked) will be visible on chat details' : 'Email will be hidden on chat details', 'success');
+        });
     }
 });
 

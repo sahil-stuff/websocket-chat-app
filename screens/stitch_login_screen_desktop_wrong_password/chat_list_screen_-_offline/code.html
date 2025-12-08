@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Chat List Screen - Offline</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@300..700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "primary": "#0d59f2",
+              "background-light": "#f5f6f8",
+              "background-dark": "#101622",
+            },
+            fontFamily: {
+              "display": ["Spline Sans", "sans-serif"]
+            },
+            borderRadius: {"DEFAULT": "1rem", "lg": "2rem", "xl": "3rem", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings:
+            'FILL' 0,
+            'wght' 400,
+            'GRAD' 0,
+            'opsz' 24
+        }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-gray-800 dark:text-gray-200">
+<div class="flex h-screen w-full">
+<!-- SideNavBar -->
+<aside class="flex h-full w-24 flex-col items-center justify-between bg-white/5 dark:bg-black/20 p-4 border-r border-white/10">
+<div class="flex flex-col items-center gap-6">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-12" data-alt="Alex Doe's profile picture" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuBThaZuxoI0N4ZEcGFvCr6JR6Iws5lQnvKtfdb00tinNt8HeugbB8Erb1YW3Z1neQlVBXqjjK7S02zOOdIF_789DgXzy0ef_a5a_jd7wb0XqzhDmU9e10OQac1F7MUpbRsJGUcR5JiabpLFvijJuJwleLiANYrktd09BOh30Vn4HqUm7MFm5869WcWj4AcjLaznUx5P4bzEKCcXgpv5ve3An4YhvSsUp3msVAd_fPb2-0MDHMwUwQMNRQY3GlzgHNcthzOBF9s5LMPx");'></div>
+<div class="flex flex-col items-center gap-2">
+<a class="flex h-12 w-12 items-center justify-center rounded-full bg-primary/20 dark:bg-primary/30 text-primary" href="#">
+<span class="material-symbols-outlined text-2xl">chat</span>
+</a>
+<a class="flex h-12 w-12 items-center justify-center rounded-full hover:bg-white/10 dark:hover:bg-black/20 text-gray-500 dark:text-gray-400" href="#">
+<span class="material-symbols-outlined text-2xl">call</span>
+</a>
+<a class="flex h-12 w-12 items-center justify-center rounded-full hover:bg-white/10 dark:hover:bg-black/20 text-gray-500 dark:text-gray-400" href="#">
+<span class="material-symbols-outlined text-2xl">contacts</span>
+</a>
+</div>
+</div>
+<div class="flex flex-col items-center gap-4">
+<a class="flex h-12 w-12 items-center justify-center rounded-full hover:bg-white/10 dark:hover:bg-black/20 text-gray-500 dark:text-gray-400" href="#">
+<span class="material-symbols-outlined text-2xl">settings</span>
+</a>
+</div>
+</aside>
+<!-- Chat List Column -->
+<main class="relative flex h-full w-[380px] flex-col border-r border-white/10 bg-white/5 dark:bg-black/10">
+<div class="p-6">
+<div class="flex flex-wrap justify-between gap-3"><p class="text-gray-900 dark:text-white text-4xl font-black leading-tight tracking-[-0.033em] min-w-72">Chats</p></div>
+</div>
+<div class="px-6 pb-4">
+<label class="flex flex-col min-w-40 h-12 w-full">
+<div class="flex w-full flex-1 items-stretch rounded-xl h-full">
+<div class="text-gray-400 dark:text-gray-500 flex border-none bg-gray-200 dark:bg-background-dark items-center justify-center pl-4 rounded-l-xl border-r-0">
+<span class="material-symbols-outlined">search</span>
+</div>
+<input class="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-r-xl text-gray-900 dark:text-white focus:outline-0 focus:ring-0 border-none bg-gray-200 dark:bg-background-dark focus:border-none h-full placeholder:text-gray-400 dark:placeholder:text-gray-500 px-4 pl-2 text-base font-normal leading-normal" placeholder="Search conversations..." value=""/>
+</div>
+</label>
+</div>
+<!-- Chat List -->
+<div class="flex-1 overflow-y-auto px-4">
+<!-- Active Chat Item -->
+<div class="flex items-center gap-4 p-3 rounded-lg bg-primary/20 dark:bg-primary/30 cursor-pointer">
+<div class="relative">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-12" data-alt="Olivia's profile picture" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuC2D2w79XLNDZS8Qsf-m35n3YyGxuZHEsb4QaD4v_8TTsQ5WvG_NchSZC1YHcJBBnH0GM0sKt3SjMAbzOTuoxdU4wQNkQf0s5l-dg4kMA20ZG5FeI-Sfd4EzRbcsmBCMMcsWXm_4S3qggFg44orvoQXbOLzx2s3UwOPJz88hopSDrr2VHmLp27jxrE6m2wBdCFbIvwSC7NWARNEylHjjPHK4HRsz0tzQjq4pCwEMWlgySRAtpo--XsE8ryouyJg19cWE7sH-TfigUmF");'></div>
+</div>
+<div class="flex-1">
+<div class="flex justify-between items-center">
+<h3 class="text-base font-bold text-gray-900 dark:text-white">Olivia</h3>
+<p class="text-xs text-gray-500 dark:text-gray-400">2:30 PM</p>
+</div>
+<p class="text-sm text-gray-600 dark:text-gray-400 truncate">Yeah, I'm looking forward to it! See you then.</p>
+</div>
+</div>
+<!-- Chat Item 2 -->
+<div class="flex items-center gap-4 p-3 rounded-lg hover:bg-gray-200/50 dark:hover:bg-black/20 cursor-pointer">
+<div class="relative">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-12" data-alt="Project Team's group avatar" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuBnnr1RoBkVIYTxjtD9-G-ZBN3A8JtXP9jUQwCORTI4PaqiyWM_cwiWhPtI87v1GejhgGA17ykSp6hHyLRGYv9fOhzcUCjeNTMrGYaiMcuwls7N3CJgKWGyJgtUUB3GPV-cCsiKFyP5FCWibZVbya9pQuRPLFCesUI0fsXSKGOHXnfJNCtJuGrzLdTkjZK71sPxlU_6pgVENxDNe9Y2VJqFzIIbUD9opUqrLy4R_uhQXs7nazDip8_wkj7mSdR9Mk9PM6044x9RA8In");'></div>
+</div>
+<div class="flex-1">
+<div class="flex justify-between items-center">
+<h3 class="text-base font-bold text-gray-900 dark:text-white">Project Team</h3>
+<p class="text-xs text-gray-500 dark:text-gray-400">1:45 PM</p>
+</div>
+<div class="flex justify-between items-center">
+<p class="text-sm text-gray-600 dark:text-gray-400 truncate">Can you check the latest design file?</p>
+<span class="flex items-center justify-center text-xs font-bold text-white bg-green-500 dark:bg-green-600 rounded-full h-5 w-5">3</span>
+</div>
+</div>
+</div>
+<!-- Chat Item 3 -->
+<div class="flex items-center gap-4 p-3 rounded-lg hover:bg-gray-200/50 dark:hover:bg-black/20 cursor-pointer">
+<div class="relative">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-12" data-alt="Liam's profile picture" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuA6sinzBCSpaCz5HagbYzNW36OV49pLRt1VhA9uiDxuxbGx0cg9FGbKc6dw-MCDO2Kx05ohidZi6Qo11GXIL_mnF1gKrxhpiYtbQXsy43Pf7oSqKNcNfT1pOTen6pl8serPBkybBF-jpROugDf23HilDRhJbf1v7DU7U4vK_u6sgL9Y82c0R-1El1cFD8wGYdFg798kmF6Vw7LSnD1enCSgaV_huVfq44u66JvJ8FGyM5xOdfbMa2SKHY0OkCEL1HnRPNIbmYX_mVeX");'></div>
+</div>
+<div class="flex-1">
+<div class="flex justify-between items-center">
+<h3 class="text-base font-bold text-gray-900 dark:text-white">Liam</h3>
+<p class="text-xs text-gray-500 dark:text-gray-400">Yesterday</p>
+</div>
+<p class="text-sm text-gray-600 dark:text-gray-400 truncate">Got it, thanks!</p>
+</div>
+</div>
+</div>
+<!-- FAB -->
+<div class="absolute bottom-6 right-6">
+<button class="flex cursor-not-allowed items-center justify-center rounded-full h-14 w-14 bg-gray-300 dark:bg-gray-600 text-gray-500 dark:text-gray-400 opacity-50">
+<span class="material-symbols-outlined text-2xl">add</span>
+</button>
+</div>
+</main>
+<!-- Content Area -->
+<section class="flex flex-1 flex-col h-full bg-gray-100 dark:bg-background-dark">
+<!-- ActionPanel / Offline Banner -->
+<div class="p-4 border-b border-white/10">
+<div class="flex flex-1 flex-col items-start justify-between gap-4 rounded-lg bg-amber-500/10 dark:bg-amber-500/20 border border-amber-500/20 dark:border-amber-500/30 p-4 sm:flex-row sm:items-center">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-amber-500 dark:text-amber-400">signal_wifi_off</span>
+<div class="flex flex-col gap-0">
+<p class="text-gray-900 dark:text-white text-base font-bold leading-tight">You are currently offline</p>
+<p class="text-gray-600 dark:text-gray-400 text-sm font-normal leading-normal">Connection lost. Attempting to reconnect...</p>
+</div>
+</div>
+</div>
+</div>
+<!-- Main Content Placeholder -->
+<div class="flex flex-1 flex-col items-center justify-center text-center p-8">
+<div class="flex items-center justify-center h-24 w-24 rounded-full bg-primary/10 mb-6">
+<span class="material-symbols-outlined text-5xl text-primary">cloud_off</span>
+</div>
+<h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-2">You're offline</h2>
+<p class="max-w-md text-gray-500 dark:text-gray-400">Please check your internet connection. Messages will sync when you reconnect.</p>
+</div>
+</section>
+</div>
+</body></html>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Security Questions Setup - Success</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@300..700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "primary": "#0d59f2",
+              "background-light": "#f5f6f8",
+              "background-dark": "#101622",
+            },
+            fontFamily: {
+              "display": ["Spline Sans", "sans-serif"]
+            },
+            borderRadius: {"DEFAULT": "1rem", "lg": "2rem", "xl": "3rem", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 48;
+        }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-gray-800 dark:text-gray-200 antialiased">
+<div class="relative flex h-auto min-h-screen w-full flex-col items-center justify-center p-4">
+<div class="w-full max-w-md rounded-lg bg-white dark:bg-slate-900/40 p-8 shadow-xl shadow-slate-200/50 dark:shadow-black/50 ring-1 ring-slate-200 dark:ring-slate-800">
+<div class="flex flex-col items-center justify-center space-y-6">
+<!-- Success Icon -->
+<div class="flex h-20 w-20 items-center justify-center rounded-full bg-green-500/20 text-green-500">
+<span class="material-symbols-outlined !text-5xl" data-icon="check_circle">check_circle</span>
+</div>
+<!-- HeadlineText -->
+<div class="text-center">
+<h1 class="text-slate-900 dark:text-white tracking-tight text-2xl font-bold leading-tight">Setup Complete</h1>
+</div>
+<!-- BodyText -->
+<div class="text-center">
+<p class="text-slate-600 dark:text-slate-400 text-base font-normal leading-relaxed">
+                        Your security questions have been successfully configured. You can now use them to recover your account if you forget your password.
+                    </p>
+</div>
+<!-- SingleButton -->
+<div class="w-full pt-4">
+<button class="flex min-w-[84px] w-full cursor-pointer items-center justify-center overflow-hidden rounded-full h-12 px-5 bg-primary text-white text-base font-bold leading-normal tracking-[0.015em] transition-all hover:bg-primary/90 focus:outline-none focus:ring-4 focus:ring-primary/30">
+<span class="truncate">Continue to Dashboard</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</body></html>

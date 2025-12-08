@@ -203,8 +203,12 @@ class FileAttachmentHandler {
         
         try {
             const endpoint = isGroupChat ? '/api/upload-group-files' : '/api/upload-chat-files';
+            const token = localStorage.getItem('token');
             const response = await fetch(endpoint, {
                 method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                },
                 body: formData
             });
             

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Setup Security Questions</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@300..700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#0d59f2",
+                        "background-light": "#f5f6f8",
+                        "background-dark": "#101622",
+                    },
+                    fontFamily: {
+                        "display": ["Spline Sans", "sans-serif"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "1rem",
+                        "lg": "2rem",
+                        "xl": "3rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+<style>.material-symbols-outlined {
+    font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+    user-select: none
+    }
+.form-select {
+    background-image: url(https://lh3.googleusercontent.com/aida-public/AB6AXuBm97LLdlZcDi9ik0te_7V-MNQzoJzfSmZIGU1yBEPH9LjVXtSOBmAxqKLMnsdnuO8qRkn4Wevd0hIn3GtFtiW7KsZwy_X0l58fKuiRltEuTDG4zqXTTb8Z4WHQHFpSoORtREFvmuFtx8QJwlEaK_CwxJu1BbJTg0OkbM260KV4D7zQwy3unhbdnNxWV0yZXWdlYTz9A70lcwC1Y06qqjAbSVa27aSg-xJWR6Z4pYcP_SqbRUC7bj0XAv3ZTyGbxVTttulormbrwfOJ);
+    background-position: right 0.75rem center;
+    background-repeat: no-repeat;
+    background-size: 1.5em 1.5em;
+    padding-right: 2.5rem;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none
+    }</style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display antialiased">
+<div class="relative flex min-h-screen w-full flex-col items-center justify-center p-4 sm:p-6 lg:p-8">
+<div class="w-full max-w-2xl">
+<div class="flex flex-col gap-6">
+<!-- Page Heading -->
+<div class="text-center">
+<h1 class="text-slate-900 dark:text-white text-3xl sm:text-4xl font-black leading-tight tracking-[-0.033em]">Setup Security Questions</h1>
+<p class="text-slate-500 dark:text-[#90a4cb] text-base font-normal leading-normal mt-2">These questions will be used to verify your identity if you forget your password.</p>
+</div>
+<div class="flex flex-col gap-6 rounded-lg bg-white/50 dark:bg-[#182234]/50 p-6 sm:p-8 backdrop-blur-sm border border-slate-200 dark:border-[#314368]">
+<!-- Question 1 -->
+<div class="flex flex-col gap-4">
+<label class="flex flex-col min-w-40 flex-1">
+<p class="text-slate-900 dark:text-white text-base font-medium leading-normal pb-2">Question 1</p>
+<select class="form-select w-full min-w-0 flex-1 resize-none overflow-hidden rounded text-slate-900 dark:text-white focus:outline-0 focus:ring-2 focus:ring-primary/50 border border-slate-300 dark:border-[#314368] bg-background-light dark:bg-[#182234] focus:border-primary h-14 placeholder:text-slate-400 dark:placeholder:text-[#90a4cb] px-4 py-3 text-base font-normal leading-normal">
+<option>Select a question</option>
+<option>What was your first pet's name?</option>
+<option>What is your mother's maiden name?</option>
+<option>What city were you born in?</option>
+<option>What was the name of your elementary school?</option>
+</select>
+</label>
+<label class="flex flex-col min-w-40 flex-1">
+<p class="text-slate-900 dark:text-white text-base font-medium leading-normal pb-2">Answer 1</p>
+<div class="relative flex w-full flex-1 items-stretch">
+<input class="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded text-slate-900 dark:text-white focus:outline-0 focus:ring-2 focus:ring-primary/50 border border-slate-300 dark:border-[#314368] bg-background-light dark:bg-[#182234] focus:border-primary h-14 placeholder:text-slate-400 dark:placeholder:text-[#90a4cb] px-4 py-3 text-base font-normal leading-normal pr-12" placeholder="Enter your answer" type="password" value=""/>
+<button class="absolute inset-y-0 right-0 flex items-center justify-center px-4 text-slate-500 dark:text-[#90a4cb] hover:text-primary dark:hover:text-white" data-icon="Eye" type="button">
+<span class="material-symbols-outlined">visibility</span>
+</button>
+</div>
+</label>
+</div>
+<!-- Question 2 -->
+<div class="flex flex-col gap-4">
+<label class="flex flex-col min-w-40 flex-1">
+<p class="text-slate-900 dark:text-white text-base font-medium leading-normal pb-2">Question 2</p>
+<select class="form-select w-full min-w-0 flex-1 resize-none overflow-hidden rounded text-slate-900 dark:text-white focus:outline-0 focus:ring-2 focus:ring-primary/50 border border-slate-300 dark:border-[#314368] bg-background-light dark:bg-[#182234] focus:border-primary h-14 placeholder:text-slate-400 dark:placeholder:text-[#90a4cb] px-4 py-3 text-base font-normal leading-normal">
+<option>Select a question</option>
+<option>What was the make of your first car?</option>
+<option>What is your favorite book?</option>
+<option>In what city did your parents meet?</option>
+<option>What is the name of your favorite childhood friend?</option>
+</select>
+</label>
+<label class="flex flex-col min-w-40 flex-1">
+<p class="text-slate-900 dark:text-white text-base font-medium leading-normal pb-2">Answer 2</p>
+<div class="relative flex w-full flex-1 items-stretch">
+<input class="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded text-slate-900 dark:text-white focus:outline-0 focus:ring-2 focus:ring-primary/50 border border-slate-300 dark:border-[#314368] bg-background-light dark:bg-[#182234] focus:border-primary h-14 placeholder:text-slate-400 dark:placeholder:text-[#90a4cb] px-4 py-3 text-base font-normal leading-normal pr-12" placeholder="Enter your answer" type="password" value=""/>
+<button class="absolute inset-y-0 right-0 flex items-center justify-center px-4 text-slate-500 dark:text-[#90a4cb] hover:text-primary dark:hover:text-white" data-icon="Eye" type="button">
+<span class="material-symbols-outlined">visibility</span>
+</button>
+</div>
+</label>
+</div>
+<!-- Question 3 -->
+<div class="flex flex-col gap-4">
+<label class="flex flex-col min-w-40 flex-1">
+<p class="text-slate-900 dark:text-white text-base font-medium leading-normal pb-2">Question 3</p>
+<select class="form-select w-full min-w-0 flex-1 resize-none overflow-hidden rounded text-slate-900 dark:text-white focus:outline-0 focus:ring-2 focus:ring-primary/50 border border-slate-300 dark:border-[#314368] bg-background-light dark:bg-[#182234] focus:border-primary h-14 placeholder:text-slate-400 dark:placeholder:text-[#90a4cb] px-4 py-3 text-base font-normal leading-normal">
+<option>Select a question</option>
+<option>What was the first concert you attended?</option>
+<option>What is your favorite movie?</option>
+<option>What is the name of the street you grew up on?</option>
+<option>What is your paternal grandmother's first name?</option>
+</select>
+</label>
+<label class="flex flex-col min-w-40 flex-1">
+<p class="text-slate-900 dark:text-white text-base font-medium leading-normal pb-2">Answer 3</p>
+<div class="relative flex w-full flex-1 items-stretch">
+<input class="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded text-slate-900 dark:text-white focus:outline-0 focus:ring-2 focus:ring-primary/50 border border-slate-300 dark:border-[#314368] bg-background-light dark:bg-[#182234] focus:border-primary h-14 placeholder:text-slate-400 dark:placeholder:text-[#90a4cb] px-4 py-3 text-base font-normal leading-normal pr-12" placeholder="Enter your answer" type="password" value=""/>
+<button class="absolute inset-y-0 right-0 flex items-center justify-center px-4 text-slate-500 dark:text-[#90a4cb] hover:text-primary dark:hover:text-white" data-icon="Eye" type="button">
+<span class="material-symbols-outlined">visibility</span>
+</button>
+</div>
+</label>
+</div>
+</div>
+<!-- Action Buttons -->
+<div class="flex flex-col items-center gap-4 pt-2">
+<button class="flex h-14 w-full cursor-pointer items-center justify-center rounded bg-primary text-base font-bold text-white transition-colors hover:bg-primary/90">Save &amp; Continue</button>
+<button class="flex h-14 w-full cursor-pointer items-center justify-center rounded bg-transparent text-base font-bold text-slate-600 dark:text-[#90a4cb] transition-colors hover:bg-slate-500/10">Cancel</button>
+</div>
+</div>
+</div>
+</div>
+</body></html>

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Chat Window - Message Reply UI</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#0d59f2",
+                        "background-light": "#f5f6f8",
+                        "background-dark": "#101622",
+                    },
+                    fontFamily: {
+                        "display": ["Spline Sans", "sans-serif"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "1rem",
+                        "lg": "2rem",
+                        "xl": "3rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            font-size: 20px;
+        }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display">
+<div class="relative flex h-screen w-full flex-col bg-background-light dark:bg-background-dark group/design-root overflow-hidden">
+<div class="flex h-full grow flex-col">
+<div class="flex flex-1 justify-center p-4 sm:p-6 lg:p-8">
+<div class="flex flex-col max-w-4xl flex-1 bg-white/50 dark:bg-[#101623]/50 rounded-lg shadow-xl backdrop-blur-xl border border-white/10 dark:border-black/20">
+<header class="flex items-center justify-between whitespace-nowrap border-b border-solid border-black/10 dark:border-white/10 px-6 py-4">
+<div class="flex items-center gap-4">
+<div class="relative">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10" data-alt="Avatar of Alex Chen" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuAne215M1Ciy6GYwMjpYPDHP5kAEdmJmaMskYZNZA-o5ehcA2lLuNUZ5MAr3Uz-Za7sNZiEHEoHfNDSy-R0GXdn7n6108gCviqd-Fm6JajAINRLG-ZXzcre9yOmpIsynHq9A3GVwBnlJZlrWlK_s7hryoJPmZAH572CjEOifOHq52XjyUJ_2B7tBDaPl_pKyEsgZe2Wasgn2nfe5Of6aGrN5V5_8no4gb9CK3AUAqaT2FH66EXrgmfw7teN8tML4raO_-0WioowpR_b");'></div>
+<div class="absolute bottom-0 right-0 size-3 rounded-full bg-green-500 border-2 border-[#101623]"></div>
+</div>
+<h2 class="text-slate-900 dark:text-white text-lg font-bold leading-tight tracking-[-0.015em]">Alex Chen</h2>
+</div>
+<div class="flex flex-1 justify-end gap-2">
+<button class="flex max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-full h-10 w-10 bg-black/5 dark:bg-[#222f49] text-slate-700 dark:text-white gap-2 text-sm font-bold leading-normal tracking-[0.015em] min-w-0">
+<span class="material-symbols-outlined text-slate-600 dark:text-white">call</span>
+</button>
+<button class="flex max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-full h-10 w-10 bg-black/5 dark:bg-[#222f49] text-slate-700 dark:text-white gap-2 text-sm font-bold leading-normal tracking-[0.015em] min-w-0">
+<span class="material-symbols-outlined text-slate-600 dark:text-white">videocam</span>
+</button>
+<button class="flex max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-full h-10 w-10 bg-black/5 dark:bg-[#222f49] text-slate-700 dark:text-white gap-2 text-sm font-bold leading-normal tracking-[0.015em] min-w-0">
+<span class="material-symbols-outlined text-slate-600 dark:text-white">more_vert</span>
+</button>
+</div>
+</header>
+<main class="flex-1 overflow-y-auto p-6 space-y-6">
+<div class="flex items-end gap-3">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full w-10 shrink-0" data-alt="Avatar of Alex Chen" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuARTF2o9lBPefrulIY8XrW5jEdM1noHaDG0CAcn2ATc0a5bfgI2g_9EusO07WcMc3E10QWRE5DmDcO3i7kihzbrLhAX0Gb1VIRXeXbiSwm2-tNovYDoFO0ObP1GRJRvPZKU19DVzjEvC1ZClVKZBX-C54Ef3CUaYL4yLtJ3FK0BsQPuxVJq-Pzbv6mblfgbbtHHfbI8cQfOqNA81vO5nNjFTKdNjl9DRITR95ZX8rLFMVQVUKiEhxoBHeu2du3e1HiC_AuzomfHugWH");'></div>
+<div class="flex flex-1 flex-col gap-1 items-start">
+<p class="text-slate-500 dark:text-[#90a4cb] text-[13px] font-medium leading-normal max-w-[360px]">Alex Chen</p>
+<p class="text-base font-normal leading-normal flex max-w-[360px] rounded-xl rounded-bl-sm px-4 py-3 bg-slate-200 dark:bg-[#222f49] text-slate-900 dark:text-white">
+                                    Hey, are we still on for lunch tomorrow? I was thinking about that new cafe downtown.
+                                </p>
+</div>
+</div>
+<div class="flex items-end gap-3 justify-end">
+<div class="flex flex-1 flex-col gap-1 items-end">
+<p class="text-slate-500 dark:text-[#90a4cb] text-[13px] font-medium leading-normal max-w-[360px] text-right">You</p>
+<p class="text-base font-normal leading-normal flex max-w-[360px] rounded-xl rounded-br-sm px-4 py-3 bg-primary text-white">Sounds good to me! What time were you thinking?</p>
+</div>
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full w-10 shrink-0" data-alt="User's avatar" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuD2MPBThNJ_ZZAd4g9WVXgpYV3A0KRr-krm9DhAa1Xac3lGQ2eGTm7Trkbw9Ema31Prdof5V7_z9LmYEVWd5Lv45mlKumWBJucRiyp9SdiXLA2W6a88BNz6zRRBUbuX7fsmKW0LQrKRs_kV1Te6J7TnSDjBljEUqDKZjhdCC97j-GsjDSjZ0WUKycmRz9nnQgY3xs3xZ4gMVeDjV8EKVXCW6PqPHn5A3cQZ0eHhsZy285rbRajLVXvexfzUu1tAvdXyqj-fsUKE5KPm");'></div>
+</div>
+<div class="flex items-end gap-3">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full w-10 shrink-0" data-alt="Avatar of Alex Chen" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuB9vWNeQi5KmVE8UWSKq4HRAVg3bZFg0t60cP9htZ3XicZ1qd4xsxWCVB4mNcVzxmBPOdtGB2a1zgw6c5nTE1hTTvDVk0tQuuHL2yUkYm6qEg9V1BE5tWBOND9tBfdzrDvispMwMiKO2AzyQOeypcbJ3crnHmLofBFHGS5oXP_oiASNtGyNSmCRDA2_0XjSSg4LyZQH7K4m_bFtRhYiY1AYRT8DIwvMvLIZCy_TUNrkdUcx1OknNMrVjw9VlziUYOMGt87E0UJwxZIU");'></div>
+<div class="flex flex-1 flex-col gap-1 items-start">
+<p class="text-slate-500 dark:text-[#90a4cb] text-[13px] font-medium leading-normal max-w-[360px]">Alex Chen</p>
+<p class="text-base font-normal leading-normal flex max-w-[360px] rounded-xl rounded-bl-sm px-4 py-3 bg-slate-200 dark:bg-[#222f49] text-slate-900 dark:text-white">How about 12:30 PM? Should give us enough time.</p>
+</div>
+</div>
+</main>
+<footer class="p-4 border-t border-black/10 dark:border-white/10">
+<div class="flex items-center gap-4 bg-slate-200 dark:bg-[#101623] px-4 min-h-[72px] py-2 justify-between rounded">
+<div class="flex items-center gap-4 flex-1">
+<div class="text-primary flex items-center justify-center shrink-0 size-12">
+<span class="material-symbols-outlined !text-2xl" style="font-variation-settings: 'wght' 500;">reply</span>
+</div>
+<div class="flex flex-col justify-center overflow-hidden">
+<p class="text-primary text-sm font-semibold leading-normal">Replying to Alex Chen</p>
+<p class="text-slate-600 dark:text-[#90a4cb] text-sm font-normal leading-normal truncate">How about 12:30 PM? Should give us enough time.</p>
+</div>
+</div>
+<div class="shrink-0">
+<button class="text-slate-500 dark:text-white flex size-8 items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/10">
+<span class="material-symbols-outlined !text-2xl">close</span>
+</button>
+</div>
+</div>
+<div class="mt-2 flex items-center gap-2">
+<button class="flex items-center justify-center h-10 w-10 shrink-0 rounded-full text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10">
+<span class="material-symbols-outlined">add_circle</span>
+</button>
+<input class="flex-1 h-10 px-4 bg-transparent border-none focus:ring-0 text-slate-800 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400" placeholder="Reply to Alex..." type="text"/>
+<button class="flex items-center justify-center h-10 w-10 shrink-0 rounded-full text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10">
+<span class="material-symbols-outlined">mood</span>
+</button>
+<button class="flex items-center justify-center h-10 w-10 shrink-0 rounded-full bg-primary text-white">
+<span class="material-symbols-outlined">send</span>
+</button>
+</div>
+</footer>
+</div>
+</div>
+</div>
+</div>
+</body></html>

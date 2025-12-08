@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Call - Chat App</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #7c3aed 0%, #a855f7 50%, #c026d3 100%);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            overflow: hidden;
+        }
+
+        .video-call-container {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            background: linear-gradient(135deg, #7c3aed 0%, #a855f7 50%, #c026d3 100%);
+            padding: 20px;
+        }
+        
+        /* Main call card - centered purple card */
+        .call-card {
+            position: relative;
+            background: rgba(124, 58, 237, 0.95);
+            border-radius: 32px;
+            box-shadow: 
+                0 25px 50px rgba(0, 0, 0, 0.3),
+                0 0 0 1px rgba(255, 255, 255, 0.1);
+            padding: 60px 50px;
+            max-width: 480px;
+            width: 90%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 40px;
+            backdrop-filter: blur(20px);
+            z-index: 10;
+        }
+
+        /* Video Grid */
+        .video-grid {
+            flex: 1;
+            display: grid;
+            gap: 10px;
+            padding: 10px;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            grid-auto-rows: minmax(200px, 1fr);
+            overflow-y: auto;
+        }
+
+        .video-grid.one-participant {
+            grid-template-columns: 1fr;
+        }
+
+        .video-grid.two-participants {
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        .video-grid.three-to-four-participants {
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        .video-grid.many-participants {
+            grid-template-columns: repeat(3, 1fr);
+        }
+
+        /* Video Container - Enhanced modern design */
+        .video-container {
+            position: relative;
+            background: #000;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 
+                0 8px 24px rgba(0,0,0,0.4),
+                0 0 0 1px rgba(255,255,255,0.05);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .video-container:hover {
+            transform: scale(1.03);
+            box-shadow: 
+                0 12px 32px rgba(0,0,0,0.5),
+                0 0 0 1px rgba(255,255,255,0.1);
+        }
+
+        .video-container video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .video-container.local-video {
+            border: 3px solid #6366f1;
+            box-shadow: 
+                0 8px 24px rgba(99, 102, 241, 0.4),
+                0 0 0 1px rgba(99, 102, 241, 0.3);
+        }
+
+        /* User Info Overlay */
+        .user-info {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .user-info .status-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #34a853;
+        }
+
+        .user-info.muted .status-indicator {
+            background: #ea4335;
+        }
+
+        /* Audio-only placeholder */
+        .audio-placeholder {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .audio-placeholder .avatar {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            font-size: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255,255,255,0.2);
+            margin-bottom: 15px;
+        }
+
+        .audio-placeholder .name {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+
+        .audio-placeholder .status {
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+
+        /* Controls Bar - Enhanced modern design */
+        .controls-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(15, 23, 42, 0.95);
+            padding: 24px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 16px;
+            border-top: 1px solid rgba(255,255,255,0.08);
+            backdrop-filter: blur(20px);
+            box-shadow: 0 -4px 24px rgba(0,0,0,0.3);
+            z-index: 100;
+            min-height: 96px;
+            flex-wrap: wrap;
+        }
+
+        .control-btn {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(255,255,255,0.12);
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            flex-shrink: 0;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        .control-btn:hover {
+            background: rgba(255,255,255,0.2);
+            transform: scale(1.15);
+            box-shadow: 0 6px 16px rgba(0,0,0,0.3);
+        }
+
+        .control-btn:active {
+            transform: scale(0.95);
+        }
+
+        .control-btn svg {
+            width: 26px;
+            height: 26px;
+        }
+
+        .control-btn.active {
+            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+            box-shadow: 0 4px 16px rgba(99, 102, 241, 0.4);
+        }
+
+        .control-btn.active:hover {
+            box-shadow: 0 6px 20px rgba(99, 102, 241, 0.5);
+        }
+
+        .control-btn.danger {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            box-shadow: 0 4px 16px rgba(239, 68, 68, 0.4);
+        }
+
+        .control-btn.danger:hover {
+            background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+            box-shadow: 0 6px 20px rgba(239, 68, 68, 0.5);
+        }
+
+        /* Tooltip */
+        .control-btn::before {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 70px;
+            background: rgba(0,0,0,0.9);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+        }
+
+        .control-btn:hover::before {
+            opacity: 1;
+        }
+
+        /* Header */
+        .call-header {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .call-info {
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            pointer-events: auto;
+        }
+
+        .call-info .title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .call-info .participants {
+            font-size: 0.85rem;
+            opacity: 0.8;
+        }
+
+        .call-timer {
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            font-size: 1.1rem;
+            font-weight: 600;
+            font-family: 'Courier New', monospace;
+            pointer-events: auto;
+        }
+
+        /* Participants Sidebar */
+        .participants-sidebar {
+            position: fixed;
+            right: -350px;
+            top: 0;
+            width: 350px;
+            height: 100vh;
+            background: rgba(30, 30, 30, 0.98);
+            backdrop-filter: blur(10px);
+            transition: right 0.3s ease;
+            z-index: 100;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .participants-sidebar.open {
+            right: 0;
+        }
+
+        .participants-sidebar .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .participants-sidebar .header h3 {
+            color: white;
+            margin: 0;
+            font-size: 1.2rem;
+        }
+
+        .participants-sidebar .close-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+            padding: 5px;
+        }
+
+        .participant-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            margin-bottom: 10px;
+            color: white;
+        }
+
+        .participant-item .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+        }
+
+        .participant-item .info {
+            flex: 1;
+        }
+
+        .participant-item .name {
+            font-weight: 600;
+            margin-bottom: 2px;
+        }
+
+        .participant-item .status {
+            font-size: 0.8rem;
+            opacity: 0.7;
+        }
+
+        .participant-item .icons {
+            display: flex;
+            gap: 8px;
+        }
+
+        .participant-item .icons svg {
+            width: 18px;
+            height: 18px;
+            opacity: 0.6;
+        }
+
+        .participant-item .icons svg.active {
+            opacity: 1;
+            color: #34a853;
+        }
+
+        .participant-item .icons svg.muted {
+            color: #ea4335;
+        }
+
+        /* Notifications */
+        .notification {
+            position: fixed;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.9);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+            animation: slideDown 0.3s ease;
+            z-index: 1000;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translate(-50%, -20px);
+            }
+            to {
+                opacity: 1;
+                transform: translate(-50%, 0);
+            }
+        }
+
+        /* Loading State */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            color: white;
+        }
+
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(255,255,255,0.2);
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            font-size: 1.1rem;
+            margin-bottom: 10px;
+        }
+
+        .loading-subtext {
+            font-size: 0.9rem;
+            opacity: 0.7;
+        }
+
+        /* Incoming Call UI */
+        .incoming-call-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, #1e1e1e 0%, #2d2d2d 100%);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10000;
+            animation: flashingBorder 2s infinite;
+        }
+
+        @keyframes flashingBorder {
+            0%, 100% { box-shadow: inset 0 0 0 4px rgba(102, 126, 234, 0.3); }
+            50% { box-shadow: inset 0 0 0 8px rgba(102, 126, 234, 0.8); }
+        }
+
+        .incoming-call-avatar {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: #667eea;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            color: white;
+            margin-bottom: 20px;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .incoming-call-name {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: white;
+            margin-bottom: 10px;
+        }
+
+        .incoming-call-type {
+            font-size: 1.1rem;
+            color: #aaa;
+            margin-bottom: 40px;
+        }
+
+        .incoming-call-actions {
+            display: flex;
+            gap: 40px;
+        }
+
+        .call-action-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+        }
+
+        .call-action-btn .btn-circle {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.2s ease;
+        }
+
+        .call-action-btn:hover .btn-circle {
+            transform: scale(1.1);
+        }
+
+        .call-action-btn.accept .btn-circle {
+            background: #4caf50;
+        }
+
+        .call-action-btn.decline .btn-circle {
+            background: #ea4335;
+        }
+
+        .call-action-btn svg {
+            width: 32px;
+            height: 32px;
+            stroke: white;
+        }
+
+        .call-action-btn .btn-label {
+            color: white;
+            font-size: 0.9rem;
+        }
+
+        /* Connecting State */
+        .connecting-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 30px 50px;
+            border-radius: 12px;
+            display: none;
+            align-items: center;
+            gap: 15px;
+            z-index: 200;
+        }
+
+        .connecting-overlay .spinner {
+            width: 30px;
+            height: 30px;
+            border: 3px solid rgba(255,255,255,0.2);
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        .connecting-overlay .text {
+            color: white;
+            font-size: 1.1rem;
+        }
+
+        /* PIP Button */
+        .pip-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.6);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            z-index: 150;
+        }
+
+        .pip-btn:hover {
+            background: rgba(0, 0, 0, 0.8);
+            transform: scale(1.1);
+        }
+
+        .pip-btn svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        /* Video Swap/Toggle Button */
+        .video-swap-btn {
+            position: absolute;
+            bottom: 140px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.6);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            z-index: 150;
+        }
+
+        .video-swap-btn:hover {
+            background: rgba(0, 0, 0, 0.8);
+            transform: scale(1.1);
+        }
+
+        .video-swap-btn svg {
+            width: 24px;
+            height: 24px;
+        }
+
+        /* Adjust video grid for controls bar */
+        .video-grid {
+            padding-bottom: 120px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Incoming Call Overlay -->
+    <div class="incoming-call-overlay" id="incomingCallOverlay">
+        <div class="incoming-call-avatar" id="incomingAvatar">👤</div>
+        <div class="incoming-call-name" id="incomingCallerName">Unknown</div>
+        <div class="incoming-call-type">📹 Incoming Video Call</div>
+        <div class="incoming-call-actions">
+            <div class="call-action-btn decline" id="declineCallBtn">
+                <div class="btn-circle">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M23 1 L1 23 M1 1 L23 23" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <div class="btn-label">Decline</div>
+            </div>
+            <div class="call-action-btn accept" id="acceptCallBtn">
+                <div class="btn-circle">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+                    </svg>
+                </div>
+                <div class="btn-label">Accept</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">Connecting to video call...</div>
+        <div class="loading-subtext">Please wait</div>
+    </div>
+
+    <!-- Connecting State -->
+    <div class="connecting-overlay" id="connectingOverlay">
+        <div class="spinner"></div>
+        <div class="text">Connecting...</div>
+    </div>
+
+    <!-- PIP Button -->
+    <button class="pip-btn" id="pipBtn" title="Picture in Picture">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+            <rect x="13" y="11" width="8" height="6" rx="1" ry="1" fill="currentColor"/>
+        </svg>
+    </button>
+
+    <!-- Video Swap Button -->
+    <button class="video-swap-btn" id="videoSwapBtn" title="Toggle video view">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 12L1 9l3-3"/>
+            <path d="M1 9h11"/>
+            <path d="M20 12l3-3-3-3"/>
+            <path d="M23 9H12"/>
+            <path d="M4 21l-3-3 3-3"/>
+            <path d="M1 18h11"/>
+            <path d="M20 21l3-3-3-3"/>
+            <path d="M23 18H12"/>
+        </svg>
+    </button>
+
+    <div class="video-call-container">
+        <!-- Call Header -->
+        <div class="call-header">
+            <div class="call-info">
+                <div class="title" id="callTitle">Video Call</div>
+                <div class="participants" id="participantCount">1 participant</div>
+            </div>
+            <div style="display:flex;gap:12px;align-items:center;">
+                <button id="copyLinkBtn" style="background:rgba(102,126,234,0.2);color:white;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-size:0.85rem;transition:all 0.2s;" onmouseover="this.style.background='rgba(102,126,234,0.4)'" onmouseout="this.style.background='rgba(102,126,234,0.2)'">
+                    📋 Copy Link
+                </button>
+                <div class="call-timer" id="callTimer">00:00</div>
+            </div>
+        </div>
+
+        <!-- Video Grid -->
+        <div class="video-grid" id="videoGrid">
+            <!-- Videos will be dynamically added here -->
+        </div>
+
+        <!-- Controls Bar -->
+        <div class="controls-bar">
+            <button class="control-btn active" id="toggleMicBtn" data-tooltip="Mute microphone">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                    <line x1="12" y1="19" x2="12" y2="23"/>
+                    <line x1="8" y1="23" x2="16" y2="23"/>
+                </svg>
+            </button>
+
+            <button class="control-btn active" id="toggleVideoBtn" data-tooltip="Turn off camera">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polygon points="23 7 16 12 23 17 23 7"/>
+                    <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+                </svg>
+            </button>
+
+            <button class="control-btn" id="switchCameraBtn" data-tooltip="Switch camera">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 2L8 6h8l-4-4z"/>
+                    <path d="M12 22l4-4H8l4 4z"/>
+                    <rect x="3" y="8" width="18" height="12" rx="2" ry="2"/>
+                    <circle cx="12" cy="14" r="2"/>
+                </svg>
+            </button>
+
+            <button class="control-btn" id="shareScreenBtn" data-tooltip="Share screen">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+                    <line x1="8" y1="21" x2="16" y2="21"/>
+                    <line x1="12" y1="17" x2="12" y2="21"/>
+                </svg>
+            </button>
+
+            <button class="control-btn" id="showParticipantsBtn" data-tooltip="Show participants">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                    <circle cx="9" cy="7" r="4"/>
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                </svg>
+            </button>
+
+            <button class="control-btn" id="toggleChatBtn" data-tooltip="Open chat">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                </svg>
+            </button>
+
+            <button class="control-btn danger" id="endCallBtn" data-tooltip="End call">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M23 1 L1 23 M1 1 L23 23" stroke-linecap="round"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Participants Sidebar -->
+        <div class="participants-sidebar" id="participantsSidebar">
+            <div class="header">
+                <h3>Participants</h3>
+                <button class="close-btn" id="closeSidebarBtn">×</button>
+            </div>
+            <div id="participantsList">
+                <!-- Participants will be listed here -->
+            </div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/video-call.js"></script>
+</body>
+</html>

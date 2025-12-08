@@ -6,771 +6,1065 @@
     <title>Video Call - Chat App</title>
     <link rel="stylesheet" href="style.css">
     <style>
-        body {
+        * {
             margin: 0;
             padding: 0;
-            background: linear-gradient(135deg, #1e1e1e 0%, #2d2d2d 100%);
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            overflow: hidden;
+            box-sizing: border-box;
         }
 
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #7c3aed 0%, #a855f7 50%, #c026d3 100%);
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Call Timer */
+        .call-timer {
+            position: absolute;
+            top: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.6);
+            color: white;
+            padding: 12px 28px;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            z-index: 50;
+            backdrop-filter: blur(10px);
+            display: none;
+        }
+
+        .call-timer.active {
+            display: block;
+        }
+
+        /* Main Video Container */
         .video-call-container {
             width: 100vw;
             height: 100vh;
             display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* Call Card - centered with gradient */
+        .call-card {
+            position: relative;
+            background: rgba(124, 58, 237, 0.95);
+            border-radius: 32px;
+            box-shadow: 
+                0 25px 50px rgba(0, 0, 0, 0.4),
+                0 0 0 1px rgba(255, 255, 255, 0.15);
+            padding: 60px 50px;
+            max-width: 460px;
+            width: 90%;
+            display: flex;
             flex-direction: column;
-            position: relative;
+            align-items: center;
+            gap: 30px;
+            backdrop-filter: blur(20px);
+            transition: all 0.4s ease;
         }
 
-        /* Video Grid */
-        .video-grid {
-            flex: 1;
-            display: grid;
-            gap: 10px;
-            padding: 10px;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            grid-auto-rows: minmax(200px, 1fr);
-            overflow-y: auto;
+        .call-card.video-mode {
+            max-width: 90%;
+            width: 90%;
+            height: 85vh;
+            padding: 20px;
         }
 
-        .video-grid.one-participant {
-            grid-template-columns: 1fr;
+        /* Status Badge */
+        .status-badge {
+            position: absolute;
+            top: 20px;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            backdrop-filter: blur(10px);
+            animation: pulse 2s infinite;
         }
 
-        .video-grid.two-participants {
-            grid-template-columns: repeat(2, 1fr);
+        .status-badge.connected {
+            display: none;
         }
 
-        .video-grid.three-to-four-participants {
-            grid-template-columns: repeat(2, 1fr);
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
         }
 
-        .video-grid.many-participants {
-            grid-template-columns: repeat(3, 1fr);
-        }
-
-        /* Video Container */
-        .video-container {
-            position: relative;
-            background: #000;
-            border-radius: 12px;
+        /* User Avatar */
+        .user-avatar {
+            width: 140px;
+            height: 140px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #ec4899 0%, #f43f5e 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 
+                0 8px 24px rgba(0, 0, 0, 0.3),
+                0 0 0 4px rgba(255, 255, 255, 0.2);
             overflow: hidden;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
-            transition: all 0.3s ease;
+            margin-top: 20px;
         }
 
-        .video-container:hover {
-            transform: scale(1.02);
-            box-shadow: 0 6px 20px rgba(0,0,0,0.4);
-        }
-
-        .video-container video {
+        .user-avatar img {
             width: 100%;
             height: 100%;
             object-fit: cover;
+        }
+
+        .user-avatar.placeholder {
+            font-size: 64px;
+        }
+
+        /* User Info */
+        .user-info-display {
+            text-align: center;
+            color: white;
+        }
+
+        .user-info-display .name {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+            letter-spacing: -0.5px;
+        }
+
+        .user-info-display .status {
+            font-size: 0.9rem;
+            opacity: 0.85;
+            font-weight: 500;
+        }
+
+        /* Video Element for video mode - FULLSCREEN */
+        .remote-video-wrapper {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            background: #000;
+        }
+
+        .call-card.video-mode .remote-video-wrapper {
             display: block;
         }
 
-        .video-container.local-video {
-            border: 3px solid #667eea;
+        .call-card.video-mode .user-avatar,
+        .call-card.video-mode .user-info-display {
+            display: none;
         }
 
-        /* User Info Overlay */
-        .user-info {
-            position: absolute;
-            bottom: 10px;
-            left: 10px;
-            background: rgba(0,0,0,0.7);
-            color: white;
-            padding: 8px 12px;
-            border-radius: 8px;
-            font-size: 0.9rem;
-            font-weight: 600;
-            display: flex;
-            align-items: center;
-            gap: 8px;
+        .call-card.video-mode {
+            position: fixed;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            max-width: auto;
+            width: auto;
+            height: auto;
+            background: transparent;
+            box-shadow: none;
+            padding: 0;
+            z-index: 10;
         }
 
-        .user-info .status-indicator {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: #34a853;
+        .call-card.video-mode .controls-grid,
+        .call-card.video-mode .action-buttons {
+            z-index: 20;
         }
 
-        .user-info.muted .status-indicator {
-            background: #ea4335;
-        }
-
-        /* Audio-only placeholder */
-        .audio-placeholder {
+        .remote-video {
             width: 100%;
             height: 100%;
+            object-fit: cover;
+        }
+
+        /* Local video PIP */
+        .local-video-pip {
+            position: fixed;
+            top: 30px;
+            right: 30px;
+            width: 200px;
+            height: 150px;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            z-index: 100;
+            display: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .local-video-pip:hover {
+            transform: scale(1.05);
+            border-color: rgba(13, 89, 242, 0.8);
+            box-shadow: 0 12px 32px rgba(13, 89, 242, 0.4);
+        }
+
+        .local-video-pip.active {
+            display: block;
+        }
+
+        .local-video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* Control Buttons Grid */
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            width: 100%;
+            max-width: 380px;
+        }
+
+        .control-card {
+            background: rgba(139, 92, 246, 0.4);
+            border-radius: 16px;
+            padding: 20px 16px;
             display: flex;
             flex-direction: column;
             align-items: center;
-            justify-content: center;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-        }
-
-        .audio-placeholder .avatar {
-            width: 120px;
-            height: 120px;
-            border-radius: 50%;
-            font-size: 48px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: rgba(255,255,255,0.2);
-            margin-bottom: 15px;
-        }
-
-        .audio-placeholder .name {
-            font-size: 1.5rem;
-            font-weight: 700;
-            margin-bottom: 10px;
-        }
-
-        .audio-placeholder .status {
-            font-size: 0.9rem;
-            opacity: 0.8;
-        }
-
-        /* Controls Bar */
-        .controls-bar {
-            position: fixed;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            background: rgba(30, 30, 30, 0.95);
-            padding: 20px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            gap: 12px;
-            border-top: 1px solid rgba(255,255,255,0.1);
-            backdrop-filter: blur(10px);
-            z-index: 100;
-            min-height: 96px;
-            flex-wrap: wrap;
-        }
-
-        .control-btn {
-            width: 54px;
-            height: 54px;
-            border-radius: 50%;
-            border: none;
-            background: rgba(255,255,255,0.1);
-            color: white;
+            gap: 8px;
             cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.2s ease;
-            position: relative;
-            flex-shrink: 0;
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
         }
 
-        .control-btn:hover {
-            background: rgba(255,255,255,0.2);
-            transform: scale(1.1);
+        .control-card:hover {
+            background: rgba(139, 92, 246, 0.6);
+            border-color: rgba(255, 255, 255, 0.2);
+            transform: translateY(-3px);
         }
 
-        .control-btn:active {
-            transform: scale(0.95);
+        .control-card:active {
+            transform: translateY(0);
         }
 
-        .control-btn svg {
-            width: 24px;
-            height: 24px;
+        .control-card.active {
+            background: rgba(99, 102, 241, 0.6);
+            border-color: rgba(255, 255, 255, 0.3);
         }
 
-        .control-btn.active {
-            background: #667eea;
-        }
-
-        .control-btn.danger {
-            background: #ea4335;
-        }
-
-        .control-btn.danger:hover {
-            background: #c62828;
-        }
-
-        /* Tooltip */
-        .control-btn::before {
-            content: attr(data-tooltip);
-            position: absolute;
-            bottom: 70px;
-            background: rgba(0,0,0,0.9);
+        .control-card svg {
+            width: 28px;
+            height: 28px;
             color: white;
-            padding: 8px 12px;
-            border-radius: 6px;
+        }
+
+        .control-card span {
+            color: white;
             font-size: 0.85rem;
-            white-space: nowrap;
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity 0.2s ease;
-        }
-
-        .control-btn:hover::before {
-            opacity: 1;
-        }
-
-        /* Header */
-        .call-header {
-            position: absolute;
-            top: 20px;
-            left: 20px;
-            right: 20px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            z-index: 10;
-            pointer-events: none;
-        }
-
-        .call-info {
-            background: rgba(0,0,0,0.7);
-            color: white;
-            padding: 12px 20px;
-            border-radius: 12px;
-            backdrop-filter: blur(10px);
-            pointer-events: auto;
-        }
-
-        .call-info .title {
-            font-size: 1.1rem;
-            font-weight: 700;
-            margin-bottom: 4px;
-        }
-
-        .call-info .participants {
-            font-size: 0.85rem;
-            opacity: 0.8;
-        }
-
-        .call-timer {
-            background: rgba(0,0,0,0.7);
-            color: white;
-            padding: 12px 20px;
-            border-radius: 12px;
-            backdrop-filter: blur(10px);
-            font-size: 1.1rem;
             font-weight: 600;
-            font-family: 'Courier New', monospace;
-            pointer-events: auto;
         }
 
-        /* Participants Sidebar */
-        .participants-sidebar {
+        /* Action Buttons */
+        .action-buttons {
+            display: flex;
+            gap: 16px;
+            margin-top: 10px;
+        }
+
+        .action-btn {
+            padding: 16px 32px;
+            border: none;
+            border-radius: 16px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+        }
+
+        .action-btn.add-call {
+            background: rgba(139, 92, 246, 0.5);
+            color: white;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .action-btn.add-call:hover {
+            background: rgba(139, 92, 246, 0.7);
+        }
+
+        .action-btn.end-call {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+        }
+
+        .action-btn.end-call:hover {
+            background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(239, 68, 68, 0.4);
+        }
+
+        .action-btn svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        /* In-Call Messaging Sidebar */
+        .messaging-sidebar {
             position: fixed;
-            right: -350px;
+            right: -400px;
             top: 0;
-            width: 350px;
+            width: 400px;
             height: 100vh;
             background: rgba(30, 30, 30, 0.98);
-            backdrop-filter: blur(10px);
+            backdrop-filter: blur(20px);
             transition: right 0.3s ease;
-            z-index: 100;
-            overflow-y: auto;
-            padding: 20px;
+            z-index: 150;
+            display: flex;
+            flex-direction: column;
+            box-shadow: -4px 0 24px rgba(0, 0, 0, 0.3);
         }
 
-        .participants-sidebar.open {
+        .messaging-sidebar.open {
             right: 0;
         }
 
-        .participants-sidebar .header {
+        .messaging-header {
+            padding: 24px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 20px;
-            padding-bottom: 15px;
-            border-bottom: 1px solid rgba(255,255,255,0.1);
         }
 
-        .participants-sidebar .header h3 {
+        .messaging-header h3 {
             color: white;
-            margin: 0;
             font-size: 1.2rem;
+            font-weight: 700;
         }
 
-        .participants-sidebar .close-btn {
+        .close-messaging {
             background: none;
             border: none;
             color: white;
             font-size: 1.5rem;
             cursor: pointer;
             padding: 5px;
-        }
-
-        .participant-item {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 12px;
-            background: rgba(255,255,255,0.05);
-            border-radius: 8px;
-            margin-bottom: 10px;
-            color: white;
-        }
-
-        .participant-item .avatar {
-            width: 40px;
-            height: 40px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 700;
-        }
-
-        .participant-item .info {
-            flex: 1;
-        }
-
-        .participant-item .name {
-            font-weight: 600;
-            margin-bottom: 2px;
-        }
-
-        .participant-item .status {
-            font-size: 0.8rem;
             opacity: 0.7;
+            transition: opacity 0.2s;
         }
 
-        .participant-item .icons {
-            display: flex;
-            gap: 8px;
-        }
-
-        .participant-item .icons svg {
-            width: 18px;
-            height: 18px;
-            opacity: 0.6;
-        }
-
-        .participant-item .icons svg.active {
+        .close-messaging:hover {
             opacity: 1;
-            color: #34a853;
         }
 
-        .participant-item .icons svg.muted {
-            color: #ea4335;
+        .messages-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
         }
 
-        /* Notifications */
-        .notification {
-            position: fixed;
-            top: 100px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: rgba(0,0,0,0.9);
-            color: white;
-            padding: 12px 24px;
-            border-radius: 8px;
-            backdrop-filter: blur(10px);
-            animation: slideDown 0.3s ease;
-            z-index: 1000;
+        .chat-message {
+            max-width: 80%;
+            padding: 10px 14px;
+            border-radius: 12px;
+            font-size: 0.9rem;
+            animation: slideIn 0.3s ease;
         }
 
-        @keyframes slideDown {
+        @keyframes slideIn {
             from {
                 opacity: 0;
-                transform: translate(-50%, -20px);
+                transform: translateY(10px);
             }
             to {
                 opacity: 1;
-                transform: translate(-50%, 0);
+                transform: translateY(0);
             }
         }
 
-        /* Loading State */
-        .loading-overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0,0,0,0.9);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            z-index: 9999;
+        .chat-message.sent {
+            align-self: flex-end;
+            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
             color: white;
+            border-bottom-right-radius: 4px;
         }
 
-        .loading-spinner {
-            width: 50px;
-            height: 50px;
-            border: 4px solid rgba(255,255,255,0.2);
-            border-top-color: #667eea;
-            border-radius: 50%;
-            animation: spin 1s linear infinite;
-            margin-bottom: 20px;
-        }
-
-        @keyframes spin {
-            to { transform: rotate(360deg); }
-        }
-
-        .loading-text {
-            font-size: 1.1rem;
-            margin-bottom: 10px;
-        }
-
-        .loading-subtext {
-            font-size: 0.9rem;
-            opacity: 0.7;
-        }
-
-        /* Incoming Call UI */
-        .incoming-call-overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: linear-gradient(135deg, #1e1e1e 0%, #2d2d2d 100%);
-            display: none;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            z-index: 10000;
-            animation: flashingBorder 2s infinite;
-        }
-
-        @keyframes flashingBorder {
-            0%, 100% { box-shadow: inset 0 0 0 4px rgba(102, 126, 234, 0.3); }
-            50% { box-shadow: inset 0 0 0 8px rgba(102, 126, 234, 0.8); }
-        }
-
-        .incoming-call-avatar {
-            width: 120px;
-            height: 120px;
-            border-radius: 50%;
-            background: #667eea;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 48px;
+        .chat-message.received {
+            align-self: flex-start;
+            background: rgba(255, 255, 255, 0.1);
             color: white;
-            margin-bottom: 20px;
-            animation: pulse 1.5s ease-in-out infinite;
+            border-bottom-left-radius: 4px;
         }
 
-        @keyframes pulse {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.05); }
+        .message-sender {
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-bottom: 3px;
+            opacity: 0.8;
         }
 
-        .incoming-call-name {
-            font-size: 1.8rem;
-            font-weight: 700;
-            color: white;
-            margin-bottom: 10px;
+        .message-time {
+            font-size: 0.7rem;
+            opacity: 0.6;
+            margin-top: 4px;
         }
 
-        .incoming-call-type {
-            font-size: 1.1rem;
-            color: #aaa;
-            margin-bottom: 40px;
+        .message-input-area {
+            padding: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
         }
 
-        .incoming-call-actions {
+        .message-input-wrapper {
             display: flex;
-            gap: 40px;
-        }
-
-        .call-action-btn {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
             gap: 10px;
-            cursor: pointer;
-        }
-
-        .call-action-btn .btn-circle {
-            width: 70px;
-            height: 70px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: transform 0.2s ease;
-        }
-
-        .call-action-btn:hover .btn-circle {
-            transform: scale(1.1);
-        }
-
-        .call-action-btn.accept .btn-circle {
-            background: #4caf50;
-        }
-
-        .call-action-btn.decline .btn-circle {
-            background: #ea4335;
-        }
-
-        .call-action-btn svg {
-            width: 32px;
-            height: 32px;
-            stroke: white;
-        }
-
-        .call-action-btn .btn-label {
-            color: white;
-            font-size: 0.9rem;
-        }
-
-        /* Connecting State */
-        .connecting-overlay {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            background: rgba(0, 0, 0, 0.8);
-            padding: 30px 50px;
+            background: rgba(255, 255, 255, 0.08);
             border-radius: 12px;
-            display: none;
-            align-items: center;
-            gap: 15px;
-            z-index: 200;
+            padding: 8px;
         }
 
-        .connecting-overlay .spinner {
-            width: 30px;
-            height: 30px;
-            border: 3px solid rgba(255,255,255,0.2);
-            border-top-color: #667eea;
-            border-radius: 50%;
-            animation: spin 1s linear infinite;
-        }
-
-        .connecting-overlay .text {
+        .message-input {
+            flex: 1;
+            background: none;
+            border: none;
             color: white;
-            font-size: 1.1rem;
+            padding: 8px 12px;
+            font-size: 0.95rem;
+            outline: none;
         }
 
-        /* PIP Button */
-        .pip-btn {
-            position: absolute;
-            top: 20px;
-            right: 20px;
-            width: 44px;
-            height: 44px;
-            border-radius: 50%;
-            background: rgba(0, 0, 0, 0.6);
-            border: 2px solid rgba(255, 255, 255, 0.3);
-            color: white;
-            cursor: pointer;
+        .message-input::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .send-message-btn {
+            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
             display: flex;
             align-items: center;
             justify-content: center;
-            transition: all 0.2s ease;
-            z-index: 150;
+            cursor: pointer;
+            transition: all 0.2s;
         }
 
-        .pip-btn:hover {
-            background: rgba(0, 0, 0, 0.8);
-            transform: scale(1.1);
+        .send-message-btn:hover {
+            transform: scale(1.05);
         }
 
-        .pip-btn svg {
+        .send-message-btn svg {
             width: 20px;
             height: 20px;
+            color: white;
         }
 
-        /* Video Swap/Toggle Button */
-        .video-swap-btn {
-            position: absolute;
-            bottom: 140px;
-            right: 20px;
-            width: 50px;
-            height: 50px;
+        /* Message Toggle Button */
+        .message-toggle-btn {
+            position: fixed;
+            right: 30px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(124, 58, 237, 0.95);
+            border: none;
+            width: 56px;
+            height: 56px;
             border-radius: 50%;
-            background: rgba(0, 0, 0, 0.6);
-            border: 2px solid rgba(255, 255, 255, 0.3);
-            color: white;
-            cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: center;
-            transition: all 0.2s ease;
-            z-index: 150;
+            cursor: pointer;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+            z-index: 140;
+            transition: all 0.3s ease;
         }
 
-        .video-swap-btn:hover {
-            background: rgba(0, 0, 0, 0.8);
-            transform: scale(1.1);
+        .message-toggle-btn:hover {
+            transform: translateY(-50%) scale(1.1);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
         }
 
-        .video-swap-btn svg {
+        .message-toggle-btn svg {
             width: 24px;
             height: 24px;
+            color: white;
         }
 
-        /* Adjust video grid for controls bar */
-        .video-grid {
-            padding-bottom: 120px;
+        .message-toggle-btn .badge {
+            position: absolute;
+            top: 0;
+            right: 0;
+            background: #ef4444;
+            color: white;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            font-size: 0.7rem;
+            font-weight: 700;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .message-toggle-btn .badge.show {
+            display: flex;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .call-card {
+                padding: 40px 30px;
+                max-width: 95%;
+            }
+
+            .controls-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 12px;
+            }
+
+            .control-card {
+                padding: 16px 12px;
+            }
+
+            .messaging-sidebar {
+                width: 100%;
+                right: -100%;
+            }
+
+            .local-video-pip {
+                width: 120px;
+                height: 90px;
+                top: 20px;
+                right: 20px;
+            }
         }
     </style>
 </head>
 <body>
-    <!-- Incoming Call Overlay -->
-    <div class="incoming-call-overlay" id="incomingCallOverlay">
-        <div class="incoming-call-avatar" id="incomingAvatar">👤</div>
-        <div class="incoming-call-name" id="incomingCallerName">Unknown</div>
-        <div class="incoming-call-type">📹 Incoming Video Call</div>
-        <div class="incoming-call-actions">
-            <div class="call-action-btn decline" id="declineCallBtn">
-                <div class="btn-circle">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M23 1 L1 23 M1 1 L23 23" stroke-linecap="round"/>
-                    </svg>
-                </div>
-                <div class="btn-label">Decline</div>
-            </div>
-            <div class="call-action-btn accept" id="acceptCallBtn">
-                <div class="btn-circle">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
-                    </svg>
-                </div>
-                <div class="btn-label">Accept</div>
-            </div>
-        </div>
-    </div>
+    <!-- Call Type Switcher - REMOVED -->
 
-    <!-- Loading Overlay -->
-    <div class="loading-overlay" id="loadingOverlay">
-        <div class="loading-spinner"></div>
-        <div class="loading-text">Connecting to video call...</div>
-        <div class="loading-subtext">Please wait</div>
-    </div>
+    <!-- Call Timer -->
+    <div class="call-timer" id="callTimer">00:00</div>
 
-    <!-- Connecting State -->
-    <div class="connecting-overlay" id="connectingOverlay">
-        <div class="spinner"></div>
-        <div class="text">Connecting...</div>
-    </div>
-
-    <!-- PIP Button -->
-    <button class="pip-btn" id="pipBtn" title="Picture in Picture">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
-            <rect x="13" y="11" width="8" height="6" rx="1" ry="1" fill="currentColor"/>
-        </svg>
-    </button>
-
-    <!-- Video Swap Button -->
-    <button class="video-swap-btn" id="videoSwapBtn" title="Toggle video view">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M4 12L1 9l3-3"/>
-            <path d="M1 9h11"/>
-            <path d="M20 12l3-3-3-3"/>
-            <path d="M23 9H12"/>
-            <path d="M4 21l-3-3 3-3"/>
-            <path d="M1 18h11"/>
-            <path d="M20 21l3-3-3-3"/>
-            <path d="M23 18H12"/>
-        </svg>
-    </button>
-
+    <!-- Main Video Call Container -->
     <div class="video-call-container">
-        <!-- Call Header -->
-        <div class="call-header">
-            <div class="call-info">
-                <div class="title" id="callTitle">Video Call</div>
-                <div class="participants" id="participantCount">1 participant</div>
+        <!-- Call Card -->
+        <div class="call-card" id="callCard">
+            <!-- Status Badge -->
+            <div class="status-badge" id="statusBadge">Connecting...</div>
+
+            <!-- Remote Video (hidden initially) -->
+            <div class="remote-video-wrapper">
+                <video id="remoteVideo" class="remote-video" autoplay playsinline></video>
+                <!-- User info overlay for video mode -->
+                <div style="position: absolute; bottom: 20px; left: 20px; background: rgba(0,0,0,0.7); padding: 10px 16px; border-radius: 12px; color: white; backdrop-filter: blur(10px);">
+                    <div style="font-weight: 700; font-size: 1.1rem;" id="remoteUserName">Sarah Johnson</div>
+                    <div style="font-size: 0.85rem; opacity: 0.8;" id="remoteUserStatus">Mobile</div>
+                </div>
             </div>
-            <div style="display:flex;gap:12px;align-items:center;">
-                <button id="copyLinkBtn" style="background:rgba(102,126,234,0.2);color:white;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-size:0.85rem;transition:all 0.2s;" onmouseover="this.style.background='rgba(102,126,234,0.4)'" onmouseout="this.style.background='rgba(102,126,234,0.2)'">
-                    📋 Copy Link
+
+            <!-- User Avatar (for voice mode) -->
+            <div class="user-avatar placeholder" id="userAvatar">
+                <img id="userAvatarImg" style="display: none;" />
+                <span id="userAvatarText">👤</span>
+            </div>
+
+            <!-- User Info -->
+            <div class="user-info-display">
+                <div class="name" id="userName">Sarah Johnson</div>
+                <div class="status" id="userStatus">Mobile</div>
+            </div>
+
+            <!-- Control Buttons Grid -->
+            <div class="controls-grid">
+                <div class="control-card" id="speakerBtn" onclick="window.toggleSpeaker && window.toggleSpeaker()" data-tooltip="Speaker">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+                    </svg>
+                    <span>Speaker</span>
+                </div>
+
+                <div class="control-card" id="muteBtn" onclick="window.toggleMute && window.toggleMute()" data-tooltip="Mute">
+                    <svg id="muteIcon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/>
+                    </svg>
+                    <span>Mute</span>
+                </div>
+
+                <div class="control-card" id="cameraBtn" onclick="window.toggleCamera && window.toggleCamera()" data-tooltip="Camera">
+                    <svg id="cameraIcon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/>
+                    </svg>
+                    <span>Camera</span>
+                </div>
+
+                <div class="control-card" id="messageBtn" onclick="window.toggleMessaging && window.toggleMessaging()" data-tooltip="Message">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 9h12v2H6V9zm8 5H6v-2h8v2zm4-6H6V6h12v2z"/>
+                    </svg>
+                    <span>Message</span>
+                </div>
+
+                <div class="control-card" id="screenShareBtn" onclick="window.toggleScreenShare && window.toggleScreenShare()" data-tooltip="Share Screen">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M20 18c1.1 0 1.99-.9 1.99-2L22 6c0-1.11-.9-2-2-2H4c-1.11 0-2 .89-2 2v10c0 1.1.89 2 2 2H0v2h24v-2h-4zM4 16V6h16v10.01L4 16zm9-6.87c-3.89.54-5.44 3.2-6 5.87 1.39-1.87 3.22-2.72 6-2.72v2.19l4-3.74L13 7v2.13z"/>
+                    </svg>
+                    <span>Share</span>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="action-buttons">
+                <button id="endCallBtn" class="action-btn end-call" onclick="window.endCall && window.endCall()">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08c-.18-.17-.29-.42-.29-.7 0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28-.79-.74-1.69-1.36-2.67-1.85-.33-.16-.56-.5-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/>
+                    </svg>
+                    End Call
                 </button>
-                <div class="call-timer" id="callTimer">00:00</div>
             </div>
         </div>
 
-        <!-- Video Grid -->
-        <div class="video-grid" id="videoGrid">
-            <!-- Videos will be dynamically added here -->
+        <!-- Local Video PIP -->
+        <div class="local-video-pip" id="localVideoPip">
+            <video id="localVideo" class="local-video" autoplay muted playsinline></video>
         </div>
 
-        <!-- Controls Bar -->
-        <div class="controls-bar">
-            <button class="control-btn active" id="toggleMicBtn" data-tooltip="Mute microphone">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
-                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-                    <line x1="12" y1="19" x2="12" y2="23"/>
-                    <line x1="8" y1="23" x2="16" y2="23"/>
-                </svg>
-            </button>
+        <!-- Message Toggle Button -->
+        <button class="message-toggle-btn" id="messageToggleBtn" onclick="toggleMessaging()">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+                <path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 9h12v2H6V9zm8 5H6v-2h8v2zm4-6H6V6h12v2z"/>
+            </svg>
+            <span class="badge" id="messageBadge">0</span>
+        </button>
+    </div>
 
-            <button class="control-btn active" id="toggleVideoBtn" data-tooltip="Turn off camera">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polygon points="23 7 16 12 23 17 23 7"/>
-                    <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
-                </svg>
-            </button>
-
-            <button class="control-btn" id="switchCameraBtn" data-tooltip="Switch camera">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M12 2L8 6h8l-4-4z"/>
-                    <path d="M12 22l4-4H8l4 4z"/>
-                    <rect x="3" y="8" width="18" height="12" rx="2" ry="2"/>
-                    <circle cx="12" cy="14" r="2"/>
-                </svg>
-            </button>
-
-            <button class="control-btn" id="shareScreenBtn" data-tooltip="Share screen">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
-                    <line x1="8" y1="21" x2="16" y2="21"/>
-                    <line x1="12" y1="17" x2="12" y2="21"/>
-                </svg>
-            </button>
-
-            <button class="control-btn" id="showParticipantsBtn" data-tooltip="Show participants">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-                    <circle cx="9" cy="7" r="4"/>
-                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-                    <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-                </svg>
-            </button>
-
-            <button class="control-btn" id="toggleChatBtn" data-tooltip="Open chat">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-                </svg>
-            </button>
-
-            <button class="control-btn danger" id="endCallBtn" data-tooltip="End call">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M23 1 L1 23 M1 1 L23 23" stroke-linecap="round"/>
-                </svg>
-            </button>
+    <!-- In-Call Messaging Sidebar -->
+    <div class="messaging-sidebar" id="messagingSidebar">
+        <div class="messaging-header">
+            <h3>Chat Messages</h3>
+            <button class="close-messaging" onclick="toggleMessaging()">&times;</button>
         </div>
-
-        <!-- Participants Sidebar -->
-        <div class="participants-sidebar" id="participantsSidebar">
-            <div class="header">
-                <h3>Participants</h3>
-                <button class="close-btn" id="closeSidebarBtn">×</button>
-            </div>
-            <div id="participantsList">
-                <!-- Participants will be listed here -->
+        <div class="messages-container" id="messagesContainer">
+            <!-- Messages will be added here dynamically -->
+        </div>
+        <div class="message-input-area">
+            <div class="message-input-wrapper">
+                <input type="text" class="message-input" id="messageInput" placeholder="Type a message..." onkeypress="handleMessageKeyPress(event)" />
+                <button class="send-message-btn" onclick="sendMessage()">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                    </svg>
+                </button>
             </div>
         </div>
     </div>
 
     <script src="/socket.io/socket.io.js"></script>
-    <script src="/video-call.js"></script>
+    <script src="/video-call-adapter.js"></script>
+    <script>
+        // In-call messaging state
+        let inCallMessages = [];
+        let unreadCount = 0;
+        let messagingSidebarOpen = false;
+
+        // Get URL parameters
+        const urlParams = new URLSearchParams(window.location.search);
+        const chatId = urlParams.get('chatId');
+        const caller = urlParams.get('caller');
+        const recipient = urlParams.get('recipient');
+        const isVideo = urlParams.get('type') !== 'voice';
+
+        // Set initial call type
+        if (!isVideo) {
+            switchToVoice();
+        }
+
+        // Call type switching
+        function switchToVoice() {
+            document.getElementById('voiceCallBtn').classList.add('active');
+            document.getElementById('videoCallBtn').classList.remove('active');
+            document.getElementById('callCard').classList.remove('video-mode');
+            document.getElementById('localVideoPip').classList.remove('active');
+            document.getElementById('cameraBtn').style.opacity = '0.5';
+            document.getElementById('cameraBtn').style.pointerEvents = 'none';
+        }
+
+        function switchToVideo() {
+            document.getElementById('voiceCallBtn').classList.remove('active');
+            document.getElementById('videoCallBtn').classList.add('active');
+            document.getElementById('callCard').classList.add('video-mode');
+            document.getElementById('localVideoPip').classList.add('active');
+            document.getElementById('cameraBtn').style.opacity = '1';
+            document.getElementById('cameraBtn').style.pointerEvents = 'auto';
+        }
+
+        // Control functions
+
+        function showKeypad() {
+            alert('Keypad feature coming soon!');
+        }
+
+        // PIP Switch functionality - swap remote and local videos
+        function switchVideos() {
+            const remoteVideo = document.getElementById('remoteVideo');
+            const localVideo = document.getElementById('localVideo');
+            const remoteStream = remoteVideo.srcObject;
+            const localStream = localVideo.srcObject;
+            
+            // Swap streams
+            if (remoteStream && localStream) {
+                remoteVideo.srcObject = localStream;
+                localVideo.srcObject = remoteStream;
+            }
+        }
+        
+        // Make PIP clickable
+        document.addEventListener('DOMContentLoaded', () => {
+            const pipElement = document.getElementById('localVideoPip');
+            if (pipElement) {
+                pipElement.addEventListener('click', switchVideos);
+            }
+        });
+
+        // Adapter implements mute/camera/speaker functions. Use those.
+
+        async function toggleScreenShare() {
+            const btn = document.getElementById('screenShareBtn');
+            const localVideo = document.getElementById('localVideo');
+            
+            if (btn.classList.contains('active')) {
+                // Stop screen sharing, return to camera
+                btn.classList.remove('active');
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                    if (localVideo) {
+                        localVideo.srcObject = stream;
+                    }
+                } catch (err) {
+                    console.error('Error returning to camera:', err);
+                }
+            } else {
+                // Start screen sharing
+                try {
+                    const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+                    if (localVideo) {
+                        localVideo.srcObject = screenStream;
+                    }
+                    btn.classList.add('active');
+                    
+                    // Listen for user stopping screen share via browser button
+                    screenStream.getVideoTracks()[0].onended = () => {
+                        btn.classList.remove('active');
+                        // Return to camera
+                        navigator.mediaDevices.getUserMedia({ video: true, audio: true })
+                            .then(stream => { if (localVideo) localVideo.srcObject = stream; })
+                            .catch(err => console.error('Error returning to camera:', err));
+                    };
+                } catch (err) {
+                    console.error('Error sharing screen:', err);
+                    alert('Screen sharing is not supported or was denied');
+                }
+            }
+        }
+
+        function addParticipant() {
+            alert('Add participant feature coming soon!');
+        }
+
+        function endCall() {
+            // Clear timer
+            if (callTimerInterval) {
+                clearInterval(callTimerInterval);
+            }
+            
+            // Stop all media streams
+            const localVideo = document.getElementById('localVideo');
+            const remoteVideo = document.getElementById('remoteVideo');
+            
+            if (localVideo && localVideo.srcObject) {
+                localVideo.srcObject.getTracks().forEach(track => track.stop());
+            }
+            if (remoteVideo && remoteVideo.srcObject) {
+                remoteVideo.srcObject.getTracks().forEach(track => track.stop());
+            }
+            
+            // Clear in-call messages (they're session-only)
+            inCallMessages = [];
+            
+            // Redirect to chat window
+            const chatId = localStorage.getItem('activeChatId');
+            if (chatId) {
+                window.location.href = 'chat.html';
+            } else {
+                window.location.href = 'chat-list.html';
+            }
+        }
+
+        // Messaging functions
+        function toggleMessaging() {
+            messagingSidebarOpen = !messagingSidebarOpen;
+            const sidebar = document.getElementById('messagingSidebar');
+            
+            if (messagingSidebarOpen) {
+                sidebar.classList.add('open');
+                unreadCount = 0;
+                updateMessageBadge();
+            } else {
+                sidebar.classList.remove('open');
+            }
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+            
+            if (message) {
+                addMessage(message, true);
+                input.value = '';
+                
+                // TODO: Send via socket.io to other participants
+                // socket.emit('inCallMessage', { chatId, message, sender: caller });
+            }
+        }
+
+        function handleMessageKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        function addMessage(text, isSent = false, sender = 'You') {
+            const container = document.getElementById('messagesContainer');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `chat-message ${isSent ? 'sent' : 'received'}`;
+            
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+            
+            messageDiv.innerHTML = `
+                ${!isSent ? `<div class="message-sender">${sender}</div>` : ''}
+                <div>${text}</div>
+                <div class="message-time">${timeStr}</div>
+            `;
+            
+            container.appendChild(messageDiv);
+            container.scrollTop = container.scrollHeight;
+            
+            // Add to session messages
+            inCallMessages.push({ text, isSent, sender, time: timeStr });
+            
+            // Update badge if sidebar closed
+            if (!messagingSidebarOpen && !isSent) {
+                unreadCount++;
+                updateMessageBadge();
+            }
+        }
+
+        function updateMessageBadge() {
+            const badge = document.getElementById('messageBadge');
+            if (unreadCount > 0) {
+                badge.textContent = unreadCount > 9 ? '9+' : unreadCount;
+                badge.classList.add('show');
+            } else {
+                badge.classList.remove('show');
+            }
+        }
+
+        // Simulate receiving a message (for demo)
+        setTimeout(() => {
+            addMessage('Hey! Can you hear me clearly?', false, 'Sarah');
+        }, 3000);
+
+        // Call timer
+        let callStartTime = null;
+        let callTimerInterval = null;
+        
+        function startCallTimer() {
+            callStartTime = Date.now();
+            const timerEl = document.getElementById('callTimer');
+            const statusBadge = document.getElementById('statusBadge');
+            
+            // Hide status badge and show timer
+            statusBadge.classList.add('connected');
+            timerEl.classList.add('active');
+            
+            callTimerInterval = setInterval(() => {
+                const elapsed = Math.floor((Date.now() - callStartTime) / 1000);
+                const minutes = Math.floor(elapsed / 60);
+                const seconds = elapsed % 60;
+                timerEl.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            }, 1000);
+        }
+        
+        // Call timer is managed by the adapter when the peer connection is established.
+
+        // Update user info
+        if (recipient) {
+            document.getElementById('userName').textContent = recipient;
+            document.getElementById('remoteUserName').textContent = recipient;
+        }
+        
+        // Initialize media streams when call is accepted
+        async function initializeMediaStreams() {
+            const statusBadge = document.getElementById('statusBadge');
+            const localVideo = document.getElementById('localVideo');
+            const localVideoPip = document.getElementById('localVideoPip');
+            
+            try {
+                // Permissions API check (if available) for clearer debugging
+                if (navigator.permissions && navigator.permissions.query) {
+                    try {
+                        const micPerm = await navigator.permissions.query({ name: 'microphone' });
+                        const camPerm = await navigator.permissions.query({ name: 'camera' });
+                        console.log('Permissions state - microphone:', micPerm.state, 'camera:', camPerm.state);
+                    } catch (permErr) {
+                        console.log('Permissions API query failed (not supported or denied):', permErr);
+                    }
+                }
+                statusBadge.textContent = 'Requesting permissions...';
+                statusBadge.className = 'status-badge';
+                
+                // Determine if we need video based on call type
+                const constraints = {
+                    audio: true,
+                    video: isVideo
+                };
+                
+                console.log('Requesting media with constraints:', constraints);
+                
+                // Request camera and microphone permissions
+                const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                
+                console.log('Got media stream:', stream);
+                
+                // Set local video stream if video call
+                if (isVideo && localVideo) {
+                    localVideo.srcObject = stream;
+                    localVideoPip.classList.add('active');
+                    document.getElementById('callCard').classList.add('video-mode');
+                }
+
+                // Inform adapter about the acquired local stream so it can reuse it
+                try {
+                    if (window.handleLocalStream) {
+                        window.handleLocalStream(stream);
+                    }
+                } catch (ex) {
+                    console.warn('handleLocalStream threw', ex);
+                }
+
+                statusBadge.textContent = 'Connected';
+                statusBadge.className = 'status-badge';
+                statusBadge.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+                
+                // Start call timer
+                startCallTimer();
+                
+                return stream;
+                
+            } catch (error) {
+                console.error('Error accessing camera/microphone:', error);
+                // Additional debug: show the query params and permissions state in console
+                const urlParamsDbg = new URLSearchParams(window.location.search);
+                console.warn('Video call page params:', Object.fromEntries(urlParamsDbg.entries()));
+                if (navigator.permissions && navigator.permissions.query) {
+                    try {
+                        navigator.permissions.query({ name: 'microphone' }).then(s => console.warn('microphone perm:', s.state)).catch(()=>{});
+                        navigator.permissions.query({ name: 'camera' }).then(s => console.warn('camera perm:', s.state)).catch(()=>{});
+                    } catch(e){}
+                }
+                statusBadge.textContent = 'Permission Denied';
+                statusBadge.className = 'status-badge';
+                statusBadge.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
+                
+                // Show user-friendly error message
+                alert('Failed to access camera/microphone. Please allow permissions in your browser settings and try again.');
+                throw error;
+            }
+        }
+        
+        // Auto-initialize media when page loads (for incoming call acceptance)
+        // Only for accepted calls - not on initial load
+        const urlParams = new URLSearchParams(window.location.search);
+        const autoStart = urlParams.get('autoStart');
+        if (autoStart === 'true') {
+            // We still avoid auto-requesting permissions in some browsers.
+            // Instead show a clear CTA so the user grants permissions using a user gesture.
+            window.addEventListener('load', () => {
+                setTimeout(() => {
+                    // Try a soft request first and fall back to CTA button on failure
+                    initializeMediaStreams().catch(err => {
+                        console.warn('Auto permission request failed, showing manual enable button', err);
+                        showEnableMediaUI();
+                    });
+                }, 500);
+            });
+        }
+
+        // Show a button prompting the user to enable camera/microphone
+        function showEnableMediaUI() {
+            // Don't create multiple buttons
+            if (document.getElementById('enableMediaBtn')) return;
+
+            const container = document.createElement('div');
+            container.style.position = 'fixed';
+            container.style.left = '0';
+            container.style.right = '0';
+            container.style.top = '0';
+            container.style.bottom = '0';
+            container.style.display = 'flex';
+            container.style.alignItems = 'center';
+            container.style.justifyContent = 'center';
+            container.style.zIndex = '999999';
+            container.style.background = 'rgba(0,0,0,0.55)';
+
+            const btn = document.createElement('button');
+            btn.id = 'enableMediaBtn';
+            btn.textContent = 'Enable Camera & Microphone';
+            btn.style.padding = '14px 20px';
+            btn.style.fontSize = '16px';
+            btn.style.borderRadius = '12px';
+            btn.style.border = 'none';
+            btn.style.background = '#0d59f2';
+            btn.style.color = 'white';
+            btn.style.cursor = 'pointer';
+            btn.onclick = async () => {
+                btn.disabled = true;
+                btn.textContent = 'Requesting permissions...';
+                try {
+                    const stream = await initializeMediaStreams();
+                    if (stream && window.handleLocalStream) {
+                        try { window.handleLocalStream(stream); } catch(e){console.warn('handleLocalStream error',e)}
+                    }
+                    container.remove();
+                } catch (err) {
+                    console.error('Manual permission request failed', err);
+                    btn.disabled = false;
+                    btn.textContent = 'Enable Camera & Microphone';
+                    alert('Could not access camera/microphone. Please allow permissions in your browser settings and refresh the page.');
+                }
+            };
+
+            container.appendChild(btn);
+            document.body.appendChild(container);
+        }
+    </script>
 </body>
 </html>

@@ -18,49 +18,62 @@
     
     // Initialize socket connection if not already connected
     let socket;
+    let socketIsShared = false; // Track if we're reusing an existing socket
+    
     if (typeof window.socket !== 'undefined') {
         socket = window.socket;
+        socketIsShared = true;
         console.log('📞 Incoming call handler: Using existing window.socket', socket.id);
     } else if (typeof window.chatSocket !== 'undefined') {
         socket = window.chatSocket;
         window.socket = socket;
+        socketIsShared = true;
         console.log('📞 Incoming call handler: Using existing window.chatSocket', socket.id);
     } else {
         console.log('📞 Incoming call handler: Creating NEW socket connection');
+        const token = localStorage.getItem('token');
         socket = io({
             transports: ["websocket", "polling"],
             reconnection: true,
             reconnectionDelay: 1000,
             reconnectionDelayMax: 5000,
-            reconnectionAttempts: 5
+            reconnectionAttempts: 5,
+            auth: {
+                token: token
+            }
         });
         window.socket = socket;
         window.chatSocket = socket;
     }
     
-    // Register user as online immediately if socket is already connected
-    if (socket.connected) {
-        console.log('📞 Socket already connected, registering user:', chatHandle, 'Socket ID:', socket.id);
-        socket.emit('online', chatHandle);
-        console.log('✅ Emitted "online" event for user:', chatHandle);
+    // Only register as online if this is a NEW socket we created
+    // If we're reusing an existing socket, chat.js already registered the user
+    if (!socketIsShared) {
+        if (socket.connected) {
+            console.log('📞 Socket already connected, registering user:', chatHandle, 'Socket ID:', socket.id);
+            socket.emit('online', chatHandle);
+            console.log('✅ Emitted "online" event for user:', chatHandle);
+        } else {
+            console.log('⏳ Socket not yet connected, waiting for connect event...');
+        }
+        
+        // Register user as online when socket connects
+        socket.on('connect', () => {
+            console.log('📞 Incoming call handler: Socket connected!', socket.id);
+            console.log('📡 Registering user as online:', chatHandle);
+            socket.emit('online', chatHandle);
+            console.log('✅ Emitted "online" event for user:', chatHandle);
+        });
+        
+        // Re-register on reconnection
+        socket.on('reconnect', () => {
+            console.log('🔄 Incoming call handler: Socket reconnected');
+            console.log('📡 Re-registering user:', chatHandle);
+            socket.emit('online', chatHandle);
+        });
     } else {
-        console.log('⏳ Socket not yet connected, waiting for connect event...');
+        console.log('📞 Incoming call handler: Skipping online registration (using shared socket already registered by chat.js)');
     }
-    
-    // Register user as online when socket connects
-    socket.on('connect', () => {
-        console.log('📞 Incoming call handler: Socket connected!', socket.id);
-        console.log('📡 Registering user as online:', chatHandle);
-        socket.emit('online', chatHandle);
-        console.log('✅ Emitted "online" event for user:', chatHandle);
-    });
-    
-    // Re-register on reconnection
-    socket.on('reconnect', () => {
-        console.log('🔄 Incoming call handler: Socket reconnected');
-        console.log('📡 Re-registering user:', chatHandle);
-        socket.emit('online', chatHandle);
-    });
     
     socket.on('connect_error', (error) => {
         console.error('❌ Incoming call handler: Socket connection error:', error);
@@ -203,7 +216,7 @@
         // Remove any existing call overlay
         removeCallOverlay();
         
-        // Create incoming call overlay
+        // Create incoming call overlay with modern Tailwind design
         const overlay = document.createElement('div');
         overlay.className = 'incoming-call-overlay';
         overlay.style.cssText = `
@@ -212,27 +225,31 @@
             left: 0;
             right: 0;
             bottom: 0;
-            background: rgba(0, 0, 0, 0.95);
+            background: linear-gradient(135deg, #101622 0%, #1a2332 100%);
             z-index: 999999;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            animation: flashingBorder 1s infinite;
+            font-family: 'Spline Sans', sans-serif;
         `;
         
         overlay.innerHTML = `
             <style>
-                @keyframes flashingBorder {
-                    0%, 100% { box-shadow: inset 0 0 0 0px rgba(74, 222, 128, 0.8); }
-                    50% { box-shadow: inset 0 0 0 8px rgba(74, 222, 128, 0.8); }
+                @keyframes pulseRing {
+                    0% { transform: scale(0.95); opacity: 1; }
+                    50% { transform: scale(1.05); opacity: 0.7; }
+                    100% { transform: scale(0.95); opacity: 1; }
                 }
-                @keyframes pulse {
-                    0%, 100% { transform: scale(1); }
-                    50% { transform: scale(1.05); }
+                @keyframes fadeInUp {
+                    from { opacity: 0; transform: translateY(20px); }
+                    to { opacity: 1; transform: translateY(0); }
                 }
-                .incoming-call-overlay .call-icon {
-                    animation: pulse 1.5s ease-in-out infinite;
+                .call-avatar {
+                    animation: pulseRing 2s ease-in-out infinite;
+                }
+                .call-content {
+                    animation: fadeInUp 0.5s ease-out;
                 }
                 .incoming-call-overlay button:hover {
                     transform: scale(1.1);
@@ -242,46 +259,68 @@
                     transform: scale(0.95);
                 }
             </style>
-            <div style="text-align: center; color: white;">
-                <div class="call-icon" style="font-size: 100px; margin-bottom: 30px;">${callType === 'voice' ? '📞' : '📹'}</div>
-                <div style="font-size: 32px; font-weight: bold; margin-bottom: 15px; color: #4ade80;">${caller}</div>
-                <div style="font-size: 22px; color: #9ca3af; margin-bottom: 50px;">Incoming ${callType} call...</div>
-                <div style="display: flex; gap: 40px; justify-content: center;">
+            <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+            <div class="call-content" style="text-align: center; color: white; max-width: 480px; padding: 40px;">
+                <div class="call-avatar" style="
+                    width: 140px;
+                    height: 140px;
+                    margin: 0 auto 30px;
+                    border-radius: 50%;
+                    background: linear-gradient(135deg, #0d59f2 0%, #667eea 100%);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    box-shadow: 0 20px 60px rgba(13, 89, 242, 0.4);
+                ">
+                    <span class="material-symbols-outlined" style="font-size: 72px; color: white;">${callType === 'voice' ? 'call' : 'videocam'}</span>
+                </div>
+                <h1 style="font-size: 36px; font-weight: 700; margin-bottom: 12px; color: white;">${caller}</h1>
+                <p style="font-size: 18px; color: #90a4cb; margin-bottom: 50px; font-weight: 500;">Incoming ${callType} call...</p>
+                <div style="display: flex; gap: 30px; justify-content: center; margin-bottom: 30px;">
                     <button id="declineIncomingCall" style="
-                        padding: 18px 45px;
-                        font-size: 18px;
+                        width: 80px;
+                        height: 80px;
                         background: #ef4444;
                         color: white;
                         border: none;
-                        border-radius: 50px;
+                        border-radius: 50%;
                         cursor: pointer;
-                        font-weight: bold;
-                        box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4);
-                        transition: all 0.2s;
-                    ">
-                        <span style="display: inline-flex; align-items: center; gap: 8px;">
-                            ✕ Decline
-                        </span>
+                        box-shadow: 0 8px 24px rgba(239, 68, 68, 0.4);
+                        transition: all 0.3s ease;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                    " onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">
+                        <span class="material-symbols-outlined" style="font-size: 36px;">call_end</span>
                     </button>
                     <button id="acceptIncomingCall" style="
-                        padding: 18px 45px;
-                        font-size: 18px;
+                        width: 80px;
+                        height: 80px;
                         background: #22c55e;
                         color: white;
                         border: none;
-                        border-radius: 50px;
+                        border-radius: 50%;
                         cursor: pointer;
-                        font-weight: bold;
-                        box-shadow: 0 4px 14px rgba(34, 197, 94, 0.4);
-                        transition: all 0.2s;
-                    ">
-                        <span style="display: inline-flex; align-items: center; gap: 8px;">
-                            ✓ Accept
-                        </span>
+                        box-shadow: 0 8px 24px rgba(34, 197, 94, 0.4);
+                        transition: all 0.3s ease;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                    " onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">
+                        <span class="material-symbols-outlined" style="font-size: 36px;">call</span>
                     </button>
                 </div>
-                <div style="margin-top: 30px; font-size: 14px; color: #6b7280;">
-                    Call will automatically end in <span id="callTimer">30</span> seconds
+                <div style="display: flex; justify-content: center; gap: 16px; margin-bottom: 30px;">
+                    <div style="text-align: center;">
+                        <div style="color: #90a4cb; font-size: 12px; margin-bottom: 4px;">Decline</div>
+                    </div>
+                    <div style="width: 100px;"></div>
+                    <div style="text-align: center;">
+                        <div style="color: #90a4cb; font-size: 12px; margin-bottom: 4px;">Accept</div>
+                    </div>
+                </div>
+                <div style="font-size: 14px; color: #6b7280; background: rgba(255,255,255,0.05); padding: 12px 20px; border-radius: 12px; backdrop-filter: blur(10px);">
+                    Auto-decline in <span id="callTimer" style="color: #0d59f2; font-weight: 600;">30</span>s
                 </div>
             </div>
         `;
@@ -349,27 +388,67 @@
             showToast(`📵 ${callType} call declined`, 'info');
         });
         
-        // Accept button handler
-        overlay.querySelector('#acceptIncomingCall').addEventListener('click', () => {
+        // Accept button handler with pre-permission request
+        overlay.querySelector('#acceptIncomingCall').addEventListener('click', async () => {
             clearTimeout(timeout);
             clearInterval(countdownInterval);
-            socket.emit('acceptCall', {
-                caller: caller,
-                recipient: chatHandle,
-                roomId: roomId,
-                callType: callType
-            });
-            removeCallOverlay();
             
-            // Open appropriate call window based on call type
-            // Note: Voice calls can use voice-room.html or create a dedicated voice-call.html
-            const callPage = callType === 'voice' ? 'video-call.html' : 'video-call.html';
-            const windowFeatures = callType === 'voice' 
-                ? 'width=600,height=700,menubar=no,toolbar=no,location=no,status=no'
-                : 'width=1200,height=800,menubar=no,toolbar=no,location=no,status=no';
+            // Request permissions in parent window BEFORE opening popup
+            // This satisfies browser user-gesture requirements
+            console.log('🎤 Requesting camera/microphone permissions before opening call window...');
             
-            window.open(`/${callPage}?room=${roomId}&with=${caller}&type=${callType}`, '_blank', windowFeatures);
-            showToast(`✓ Joined ${callType} call with ${caller}`, 'success');
+            try {
+                const constraints = {
+                    audio: true,
+                    video: callType === 'video'
+                };
+                
+                // Request permissions here (in parent with user gesture)
+                const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                console.log('✅ Permissions granted in parent window');
+                
+                // Stop the stream immediately - we just needed the permission
+                stream.getTracks().forEach(track => track.stop());
+                console.log('🛑 Stopped permission-test stream');
+                
+                // Now emit accept and open popup (popup will request media again but will succeed)
+                socket.emit('acceptCall', {
+                    caller: caller,
+                    recipient: chatHandle,
+                    roomId: roomId,
+                    callType: callType
+                });
+                removeCallOverlay();
+                
+                // Open call window
+                const callPage = callType === 'voice' ? 'video-call.html' : 'video-call.html';
+                const windowFeatures = callType === 'voice' 
+                    ? 'width=600,height=700,menubar=no,toolbar=no,location=no,status=no'
+                    : 'width=1200,height=800,menubar=no,toolbar=no,location=no,status=no';
+                
+                const callUrl = `/${callPage}?room=${encodeURIComponent(roomId)}&with=${encodeURIComponent(caller)}&type=${encodeURIComponent(callType)}&autoStart=true`;
+                console.log('Opening call window for recipient:', callUrl);
+                window.open(callUrl, '_blank', windowFeatures);
+                showToast(`✓ Joined ${callType} call with ${caller}`, 'success');
+                
+            } catch (error) {
+                console.error('❌ Permission denied:', error);
+                clearTimeout(timeout);
+                clearInterval(countdownInterval);
+                removeCallOverlay();
+                
+                // Show error to user
+                showToast('❌ Camera/microphone access denied. Please allow permissions and try again.', 'error');
+                
+                // Decline the call since we can't join without permissions
+                socket.emit('declineCall', {
+                    caller: caller,
+                    recipient: chatHandle,
+                    roomId: roomId,
+                    callType: callType,
+                    chatId: chatId
+                });
+            }
         });
     }
     
@@ -474,6 +553,138 @@
     console.log('🔌 Socket connected:', socket.connected);
     console.log('👂 Event listeners registered: incomingCall, callAccepted, callDeclined, callMissedNotification');
     
+    // Outgoing Call UI
+    let currentOutgoingCallOverlay = null;
+    let outgoingCallTimeout = null;
+    
+    window.showOutgoingCallUI = function(recipientHandle, callType, roomId) {
+        // Remove any existing outgoing call overlay
+        if (currentOutgoingCallOverlay) {
+            currentOutgoingCallOverlay.remove();
+            currentOutgoingCallOverlay = null;
+        }
+        
+        if (outgoingCallTimeout) {
+            clearTimeout(outgoingCallTimeout);
+        }
+        
+        // Create outgoing call overlay
+        const overlay = document.createElement('div');
+        overlay.style.cssText = `
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, rgba(13, 89, 242, 0.95) 0%, rgba(102, 126, 234, 0.95) 100%);
+            backdrop-filter: blur(20px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+            font-family: 'Spline Sans', sans-serif;
+        `;
+        
+        const callIcon = callType === 'video' ? 'videocam' : 'call';
+        const callLabel = callType === 'video' ? 'Video Call' : 'Voice Call';
+        
+        overlay.innerHTML = `
+            <div style="text-align: center; animation: fadeInUp 0.5s ease-out;">
+                <div style="width: 140px; height: 140px; margin: 0 auto 24px; border-radius: 50%; background: linear-gradient(135deg, rgba(255,255,255,0.2), rgba(255,255,255,0.1)); display: flex; align-items: center; justify-content: center; animation: pulseRing 2s infinite; border: 3px solid rgba(255,255,255,0.3);">
+                    <span class="material-symbols-outlined" style="font-size: 64px; color: white;">${callIcon}</span>
+                </div>
+                <div style="margin-bottom: 12px;">
+                    <h2 style="font-size: 36px; font-weight: 700; color: white; margin: 0;">Calling...</h2>
+                </div>
+                <div style="margin-bottom: 40px;">
+                    <p style="font-size: 20px; color: rgba(255,255,255,0.9); margin: 0;">${recipientHandle}</p>
+                    <p style="font-size: 14px; color: rgba(255,255,255,0.7); margin-top: 8px;">${callLabel}</p>
+                </div>
+                <div style="display: flex; justify-content: center; gap: 24px; margin-bottom: 24px;">
+                    <button id="endOutgoingCallBtn" style="
+                        width: 80px;
+                        height: 80px;
+                        background: rgba(239, 68, 68, 1);
+                        color: white;
+                        border: none;
+                        border-radius: 50%;
+                        cursor: pointer;
+                        box-shadow: 0 8px 24px rgba(239, 68, 68, 0.4);
+                        transition: all 0.3s ease;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                    " onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">
+                        <span class="material-symbols-outlined" style="font-size: 36px;">call_end</span>
+                    </button>
+                </div>
+                <div style="font-size: 14px; color: rgba(255,255,255,0.8); background: rgba(0,0,0,0.2); padding: 12px 20px; border-radius: 12px; backdrop-filter: blur(10px);">
+                    Waiting for ${recipientHandle} to answer...
+                </div>
+            </div>
+        `;
+        
+        document.body.appendChild(overlay);
+        currentOutgoingCallOverlay = overlay;
+        
+        // End call button handler
+        document.getElementById('endOutgoingCallBtn').onclick = () => {
+            console.log('User cancelled outgoing call');
+            
+            // Emit call cancellation to server
+            if (socket) {
+                socket.emit('cancelCall', {
+                    caller: chatHandle,
+                    recipient: recipientHandle,
+                    roomId: roomId
+                });
+            }
+            
+            // Close overlay
+            if (currentOutgoingCallOverlay) {
+                currentOutgoingCallOverlay.remove();
+                currentOutgoingCallOverlay = null;
+            }
+            
+            if (outgoingCallTimeout) {
+                clearTimeout(outgoingCallTimeout);
+            }
+            
+            showToast('Call cancelled');
+        };
+        
+        // Auto-cancel after 30 seconds
+        outgoingCallTimeout = setTimeout(() => {
+            if (currentOutgoingCallOverlay) {
+                currentOutgoingCallOverlay.remove();
+                currentOutgoingCallOverlay = null;
+                showToast('No answer', 'warning');
+            }
+        }, 30000);
+    };
+    
+    // Close outgoing call overlay when call is accepted
+    socket.on('callAccepted', (data) => {
+        if (currentOutgoingCallOverlay) {
+            currentOutgoingCallOverlay.remove();
+            currentOutgoingCallOverlay = null;
+        }
+        if (outgoingCallTimeout) {
+            clearTimeout(outgoingCallTimeout);
+        }
+    });
+    
+    // Close outgoing call overlay when call is declined
+    socket.on('callDeclined', (data) => {
+        if (currentOutgoingCallOverlay) {
+            currentOutgoingCallOverlay.remove();
+            currentOutgoingCallOverlay = null;
+        }
+        if (outgoingCallTimeout) {
+            clearTimeout(outgoingCallTimeout);
+        }
+    });
+    
     // Make socket globally accessible for debugging
     window._incomingCallSocket = socket;
     window._incomingCallHandler = {
@@ -486,7 +697,13 @@
                 callType: callType || 'video',
                 chatId: 'test-chat'
             });
+        },
+        testOutgoingCall: function(recipient, callType) {
+            console.log('🧪 Testing outgoing call UI...');
+            window.showOutgoingCallUI(recipient || 'TestRecipient', callType || 'video', 'test-room');
         }
     };
-    console.log('🧪 Test function available: window._incomingCallHandler.testIncomingCall("CallerName", "video")');
+    console.log('🧪 Test functions available:');
+    console.log('   window._incomingCallHandler.testIncomingCall("CallerName", "video")');
+    console.log('   window._incomingCallHandler.testOutgoingCall("RecipientName", "voice")');
 })();

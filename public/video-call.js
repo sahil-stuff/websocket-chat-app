@@ -1,3 +1,13 @@
+// Helper function for authenticated fetch
+function authFetch(url, options = {}) {
+    const token = localStorage.getItem('token');
+    if (token) {
+        options.headers = options.headers || {};
+        options.headers['Authorization'] = `Bearer ${token}`;
+    }
+    return fetch(url, options);
+}
+
 // video-call.js - Video Conferencing with WebRTC
 // Check if user is logged in
 const chatHandle = localStorage.getItem('chatHandle');
@@ -11,11 +21,15 @@ const roomId = urlParams.get('room') || 'default-room';
 const recipientHandle = urlParams.get('with');
 
 // Socket.io connection with reconnection options
+const token = localStorage.getItem('token');
 const socket = io({
     reconnection: true,
     reconnectionDelay: 1000,
     reconnectionDelayMax: 5000,
-    reconnectionAttempts: 5
+    reconnectionAttempts: 5,
+    auth: {
+        token: token
+    }
 });
 
 // WebRTC Configuration
@@ -855,4 +869,5 @@ window.addEventListener('beforeunload', () => {
 });
 
 // Initialize on page load
-init();
+// Disabled automatic init to avoid conflict with video-call-adapter.js
+// init();

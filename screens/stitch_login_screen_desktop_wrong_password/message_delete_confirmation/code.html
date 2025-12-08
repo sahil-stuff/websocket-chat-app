@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Message Delete Confirmation</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@300..700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script>tailwind.config = {darkMode: "class", theme: {extend: {colors: {primary: "#2C097F", "background-light": "#f6f6f8", "background-dark": "#151022"}, fontFamily: {display: "Spline Sans"}, borderRadius: {DEFAULT: "1rem", lg: "2rem", xl: "3rem", full: "9999px"}}}};</script>
+<style>
+    .dark .radio-custom-border {
+      --radio-dot-svg: url('data:image/svg+xml,%3csvg viewBox=%270 0 16 16%27 fill=%27rgb(242,32,13)%27 xmlns=%27http://www.w3.org/2000/svg%27%3e%3ccircle cx=%278%27 cy=%278%27 r=%273%27/%3e%3c/svg%3e');
+    }
+    .light .radio-custom-border {
+      --radio-dot-svg: url('data:image/svg+xml,%3csvg viewBox=%270 0 16 16%27 fill=%27rgb(242,32,13)%27 xmlns=%27http://www.w3.org/2000/svg%27%3e%3ccircle cx=%278%27 cy=%278%27 r=%273%27/%3e%3c/svg%3e');
+    }
+  </style>
+</head>
+<body class="font-display bg-background-light dark:bg-background-dark">
+<div class="relative flex h-screen w-full flex-col items-center justify-center bg-background-light/80 dark:bg-background-dark/80 p-4">
+<!-- Modal Container -->
+<div class="w-full max-w-lg rounded-lg bg-white dark:bg-[#231210] shadow-2xl dark:shadow-black/50">
+<div class="flex flex-col p-6 sm:p-8">
+<!-- Icon -->
+<div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
+<span class="material-symbols-outlined text-3xl text-primary" data-icon="delete">delete</span>
+</div>
+<!-- HeadlineText -->
+<h3 class="text-center text-2xl font-bold leading-tight tracking-light text-slate-800 dark:text-white">Delete message?</h3>
+<!-- BodyText -->
+<p class="pt-2 text-center text-base font-normal leading-normal text-slate-600 dark:text-[#cb9590]">This action cannot be undone. This will permanently delete the message.</p>
+<!-- RadioList -->
+<div class="flex flex-col gap-3 p-4 radio-custom-border">
+<label class="flex cursor-pointer items-center gap-4 rounded-xl border border-solid border-slate-200 dark:border-[#683631] p-[15px] transition-colors hover:bg-slate-50 dark:hover:bg-white/5 has-[:checked]:border-primary dark:has-[:checked]:border-primary has-[:checked]:bg-primary/5 dark:has-[:checked]:bg-primary/10">
+<input checked="" class="h-5 w-5 border-2 border-slate-300 dark:border-[#683631] bg-transparent text-transparent checked:border-primary checked:bg-[image:--radio-dot-svg] focus:outline-none focus:ring-0 focus:ring-offset-0 dark:checked:border-primary" name="delete_option" type="radio"/>
+<div class="flex grow flex-col">
+<p class="text-sm font-medium leading-normal text-slate-800 dark:text-white">Delete for me</p>
+<p class="text-sm font-normal leading-normal text-slate-500 dark:text-[#cb9590]">This message will be removed from your view. Other participants will still be able to see it.</p>
+</div>
+</label>
+<label class="flex cursor-pointer items-center gap-4 rounded-xl border border-solid border-slate-200 dark:border-[#683631] p-[15px] transition-colors hover:bg-slate-50 dark:hover:bg-white/5 has-[:checked]:border-primary dark:has-[:checked]:border-primary has-[:checked]:bg-primary/5 dark:has-[:checked]:bg-primary/10">
+<input class="h-5 w-5 border-2 border-slate-300 dark:border-[#683631] bg-transparent text-transparent checked:border-primary checked:bg-[image:--radio-dot-svg] focus:outline-none focus:ring-0 focus:ring-offset-0 dark:checked:border-primary" name="delete_option" type="radio"/>
+<div class="flex grow flex-col">
+<p class="text-sm font-medium leading-normal text-slate-800 dark:text-white">Delete for everyone</p>
+<p class="text-sm font-normal leading-normal text-slate-500 dark:text-[#cb9590]">This message will be permanently removed for all participants in this chat.</p>
+</div>
+</label>
+</div>
+<!-- ButtonGroup -->
+<div class="flex flex-col-reverse gap-3 pt-4 sm:flex-row sm:justify-end">
+<button class="flex min-w-[84px] max-w-[480px] flex-1 cursor-pointer items-center justify-center overflow-hidden rounded-full h-11 px-4 bg-slate-100 text-slate-700 dark:bg-[#492522] dark:text-white text-sm font-bold leading-normal tracking-[0.015em] transition-colors hover:bg-slate-200 dark:hover:bg-[#5a312d] sm:flex-none sm:w-auto">
+<span class="truncate">Cancel</span>
+</button>
+<button class="flex min-w-[84px] max-w-[480px] flex-1 cursor-pointer items-center justify-center overflow-hidden rounded-full h-11 px-4 bg-primary text-white text-sm font-bold leading-normal tracking-[0.015em] transition-colors hover:bg-opacity-90 sm:flex-none sm:w-auto">
+<span class="truncate">Delete</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</body></html>

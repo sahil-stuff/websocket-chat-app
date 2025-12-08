@@ -135,9 +135,12 @@ document.getElementById('registerForm').addEventListener('submit', async functio
         const data = await res.json();
         
         if (data.success) {
-            regMsg.textContent = '✅ Registration successful! Redirecting to login...';
+            regMsg.textContent = '✅ Registration successful! Auto-logging in...';
             regMsg.style.color = '#28a745';
-            setTimeout(() => { window.location.href = 'login.html'; }, 1500);
+            // Store JWT token and handle for auto-login
+            localStorage.setItem('token', data.token);
+            localStorage.setItem('chatHandle', data.handle);
+            setTimeout(() => { window.location.href = 'home.html'; }, 1500);
         } else {
             regMsg.textContent = '❌ ' + data.message;
             regMsg.style.color = '#dc3545';

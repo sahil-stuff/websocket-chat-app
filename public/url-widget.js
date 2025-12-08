@@ -86,7 +86,12 @@
 
     async function loadUrl() {
         try {
-            const response = await fetch('/api/tunnel-url');
+            const token = localStorage.getItem('token');
+            const response = await fetch('/api/tunnel-url', {
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
             const data = await response.json();
             
             if (data.success && data.url) {

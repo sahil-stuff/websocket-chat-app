@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>File Sharing - Drag &amp; Drop Zone</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@300..700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "primary": "#0d59f2",
+              "background-light": "#f5f6f8",
+              "background-dark": "#101622",
+            },
+            fontFamily: {
+              "display": ["Spline Sans", "sans-serif"]
+            },
+            borderRadius: {"DEFAULT": "1rem", "lg": "2rem", "xl": "3rem", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+<style>
+      .material-symbols-outlined {
+        font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      }
+    </style>
+</head>
+<body class="font-display bg-background-light dark:bg-background-dark">
+<div class="relative flex min-h-screen w-full flex-col items-center justify-center p-4 sm:p-6 lg:p-8">
+<div class="flex w-full max-w-3xl flex-col items-center gap-6 rounded-xl bg-[#192134] p-6 sm:p-8 shadow-2xl">
+<div class="flex w-full items-center justify-between">
+<h1 class="text-white text-2xl font-bold leading-tight tracking-tight">Upload Files</h1>
+<button class="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white">
+<span class="material-symbols-outlined text-2xl">close</span>
+</button>
+</div>
+<div class="w-full">
+<div class="flex flex-col items-center gap-6 rounded-lg border-2 border-dashed border-[#314368] px-6 py-10 transition-colors hover:border-primary">
+<div class="flex h-16 w-16 items-center justify-center rounded-full bg-[#222f49]">
+<span class="material-symbols-outlined text-4xl text-primary">cloud_upload</span>
+</div>
+<div class="flex max-w-sm flex-col items-center gap-2">
+<p class="text-white text-lg font-bold leading-tight tracking-tight text-center">Drag &amp; drop files here</p>
+<p class="text-[#90a4cb] text-sm font-normal leading-normal text-center">Maximum file size: 100MB. Supported formats: JPG, PNG, PDF.</p>
+</div>
+<button class="flex min-w-[84px] max-w-xs cursor-pointer items-center justify-center overflow-hidden rounded-full h-10 px-4 bg-[#222f49] text-white text-sm font-bold leading-normal tracking-[0.015em] transition-colors hover:bg-primary">
+<span class="truncate">Browse Files</span>
+</button>
+</div>
+</div>
+<div class="flex w-full flex-col gap-2">
+<div class="flex gap-4 bg-[#101623]/50 px-4 py-3 justify-between rounded-lg">
+<div class="flex items-center gap-4">
+<div class="text-white flex items-center justify-center rounded-lg bg-[#222f49] shrink-0 size-12">
+<span class="material-symbols-outlined text-2xl">draft</span>
+</div>
+<div class="flex flex-1 flex-col justify-center">
+<p class="text-white text-base font-medium leading-normal">project_brief.docx</p>
+<p class="text-[#90a4cb] text-sm font-normal leading-normal">832 KB</p>
+</div>
+</div>
+<div class="flex shrink-0 items-center gap-3">
+<div class="w-[88px] overflow-hidden rounded-full bg-[#314368] h-1.5"><div class="h-full rounded-full bg-primary" style="width: 100%;"></div></div>
+<p class="text-white text-sm font-medium leading-normal w-8 text-right">100%</p>
+<button class="flex h-8 w-8 items-center justify-center rounded-full text-white/50 transition-colors hover:bg-white/10 hover:text-white">
+<span class="material-symbols-outlined text-xl">delete</span>
+</button>
+</div>
+</div>
+<div class="flex gap-4 bg-[#101623]/50 px-4 py-3 justify-between rounded-lg">
+<div class="flex items-center gap-4">
+<div class="text-white flex items-center justify-center rounded-lg bg-[#222f49] shrink-0 size-12">
+<span class="material-symbols-outlined text-2xl">picture_as_pdf</span>
+</div>
+<div class="flex flex-1 flex-col justify-center">
+<p class="text-white text-base font-medium leading-normal">document_final.pdf</p>
+<p class="text-[#90a4cb] text-sm font-normal leading-normal">2.4 MB of 4.1 MB</p>
+</div>
+</div>
+<div class="flex shrink-0 items-center gap-3">
+<div class="w-[88px] overflow-hidden rounded-full bg-[#314368] h-1.5"><div class="h-full rounded-full bg-primary" style="width: 65%;"></div></div>
+<p class="text-white text-sm font-medium leading-normal w-8 text-right">65%</p>
+<button class="flex h-8 w-8 items-center justify-center rounded-full text-white/50 transition-colors hover:bg-white/10 hover:text-white">
+<span class="material-symbols-outlined text-xl">delete</span>
+</button>
+</div>
+</div>
+<div class="flex gap-4 bg-[#101623]/50 px-4 py-3 justify-between rounded-lg">
+<div class="flex items-center gap-4">
+<div class="text-white flex items-center justify-center rounded-lg bg-red-500/20 shrink-0 size-12">
+<span class="material-symbols-outlined text-2xl text-red-400">error</span>
+</div>
+<div class="flex flex-1 flex-col justify-center">
+<p class="text-white text-base font-medium leading-normal">large_video.mp4</p>
+<p class="text-red-400 text-sm font-normal leading-normal">Upload failed. File exceeds 100MB limit.</p>
+</div>
+</div>
+<div class="flex shrink-0 items-center gap-3">
+<button class="flex h-8 w-8 items-center justify-center rounded-full text-white/50 transition-colors hover:bg-white/10 hover:text-white">
+<span class="material-symbols-outlined text-xl">delete</span>
+</button>
+</div>
+</div>
+</div>
+<div class="flex w-full justify-end">
+<div class="flex w-full sm:w-auto flex-col sm:flex-row gap-3 px-0 py-3 sm:max-w-xs">
+<button class="flex min-w-[84px] cursor-pointer items-center justify-center overflow-hidden rounded-full h-12 px-5 bg-[#222f49] text-white text-base font-bold leading-normal tracking-[0.015em] grow transition-colors hover:bg-[#314368]">
+<span class="truncate">Cancel</span>
+</button>
+<button class="flex min-w-[84px] cursor-pointer items-center justify-center overflow-hidden rounded-full h-12 px-5 bg-primary text-white text-base font-bold leading-normal tracking-[0.015em] grow transition-opacity hover:opacity-90">
+<span class="truncate">Upload 2 Files</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</body></html>

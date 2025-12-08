@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Chat Window - Empty Chat State</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@300..700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#0d59f2",
+                        "background-light": "#f5f6f8",
+                        "background-dark": "#101622",
+                    },
+                    fontFamily: {
+                        "display": ["Spline Sans", "sans-serif"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "1rem",
+                        "lg": "2rem",
+                        "xl": "3rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display">
+<div class="relative flex h-screen w-full flex-col overflow-hidden">
+<div class="flex h-full w-full">
+<!-- SideNavBar -->
+<aside class="flex h-full w-full max-w-xs flex-col border-r border-gray-200/10 bg-[#101623] p-4">
+<div class="flex h-full flex-col justify-between">
+<div class="flex flex-col gap-4">
+<div class="flex items-center gap-3">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10" data-alt="User avatar of John Doe" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuBiZLjZSJN8BFLFVZOJYpZiRv9G-0N3ci1vbmSP6Et1SOA02LiWEInNe-paR6iVwpKAt88B6GqYV9iq8TDRtpu0b6Eb6GdND1D2dE6h-AwMDUNqZPlHG7S3czdK80D82ITFERPx_Qb-etIs1VxQvARTs-Hiqv0cW6PaLA7u27ojH4rHWyYCAdeI3USC1wH3GNoTNFR6c-cGrvHlQr-Hp74wDrj6iPJzzsqtz01ldnNMSZVXYIhLpbV2faV0v0M2N69pCBetkh2YL7wU");'></div>
+<div class="flex flex-col">
+<h1 class="text-white text-base font-medium leading-normal">John Doe</h1>
+<p class="text-green-400 text-sm font-normal leading-normal">Online</p>
+</div>
+</div>
+<div class="flex flex-col gap-2">
+<a class="flex items-center gap-3 px-3 py-2 rounded-full text-white/70 hover:bg-primary/20 hover:text-white transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">home</span>
+<p class="text-sm font-medium leading-normal">Home</p>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded-full bg-primary/20 text-white transition-colors duration-200" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">chat_bubble</span>
+<p class="text-sm font-medium leading-normal">Chats</p>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded-full text-white/70 hover:bg-primary/20 hover:text-white transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">group</span>
+<p class="text-sm font-medium leading-normal">Contacts</p>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded-full text-white/70 hover:bg-primary/20 hover:text-white transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">settings</span>
+<p class="text-sm font-medium leading-normal">Settings</p>
+</a>
+</div>
+</div>
+<button class="flex min-w-[84px] max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-full h-10 px-4 bg-primary text-white text-sm font-bold leading-normal tracking-[0.015em] hover:bg-primary/90 transition-colors">
+<span class="truncate">New Chat</span>
+</button>
+</div>
+</aside>
+<!-- Main Chat Panel -->
+<main class="flex h-full flex-1 flex-col">
+<!-- ToolBar (Chat Header) -->
+<header class="flex w-full items-center justify-between border-b border-gray-200/10 bg-[#101623] px-4 py-3">
+<div class="flex items-center gap-3">
+<div class="relative">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10" data-alt="User avatar of Jane Smith" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuBu4ZN_9Dd8zdyxa-R0kSr-c-kg_W2PzDa3XAeshnRTR7DcLZruEHRUxQOrdDbVfewMsge8B_BbRZyBZ81BIsGv_NL8Yt0uwLYuXI9KPG9w7Lg2te5dMprFqQzNA418cHe0HvGs6dmtcjGiqpzR_NyL-1AyZuGNsUAOn8KtEJEQpPaIE5GyT_6LgDRN31vOHtcu4K9gI2Wp99ltLAH_jd2-CLeV45-NCfc7M4YTYuIgQ6r-CdTM8eoa_ZRbLwiBwvyt6nGfX3pjpS-e");'></div>
+<span class="absolute bottom-0 right-0 block h-3 w-3 rounded-full bg-green-400 border-2 border-[#101623]"></span>
+</div>
+<div class="flex flex-col">
+<h2 class="text-white text-base font-medium leading-normal">Jane Smith</h2>
+<p class="text-gray-400 text-sm font-normal leading-normal">Active now</p>
+</div>
+</div>
+<div class="flex gap-2">
+<button class="p-2 text-white/70 hover:text-white transition-colors">
+<span class="material-symbols-outlined">call</span>
+</button>
+<button class="p-2 text-white/70 hover:text-white transition-colors">
+<span class="material-symbols-outlined">videocam</span>
+</button>
+<button class="p-2 text-white/70 hover:text-white transition-colors">
+<span class="material-symbols-outlined">info</span>
+</button>
+</div>
+</header>
+<!-- Empty State -->
+<div class="flex flex-1 flex-col items-center justify-center p-6 bg-background-light dark:bg-background-dark">
+<div class="flex flex-col items-center gap-6">
+<div class="text-primary">
+<svg class="lucide lucide-message-square-dashed" fill="none" height="96" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" viewbox="0 0 24 24" width="96" xmlns="http://www.w3.org/2000/svg"><path d="M4 7V5.72a2 2 0 0 1 2-2h12.28a2 2 0 0 1 2 2V17.8a2 2 0 0 1-2 2H17"></path><path d="M4.14 15.06a2 2 0 0 0-2.14 2.78l1.45 3.11A2 2 0 0 0 5.17 22H10"></path><path d="m5 12-1-1"></path><path d="m9 12-1-1"></path><path d="m13 12-1-1"></path><path d="m17 12-1-1"></path><path d="m5 8-1-1"></path><path d="m9 8-1-1"></path><path d="m13 8-1-1"></path></svg>
+</div>
+<div class="flex max-w-[480px] flex-col items-center gap-2">
+<p class="text-gray-900 dark:text-white text-lg font-bold leading-tight tracking-[-0.015em] text-center">Start a New Conversation</p>
+<p class="text-gray-600 dark:text-gray-400 text-sm font-normal leading-normal text-center">This is the beginning of your direct message history with Jane Smith. Send a message to get things going.</p>
+</div>
+</div>
+</div>
+<!-- Composer -->
+<footer class="w-full bg-[#101623] px-4 py-3">
+<div class="flex items-center gap-3 @container">
+<label class="flex flex-col min-w-40 h-12 flex-1">
+<div class="flex w-full flex-1 items-stretch rounded-xl h-full">
+<div class="flex items-center bg-[#222f49] pl-4 rounded-l-xl">
+<button class="flex items-center justify-center p-1.5 text-gray-400 hover:text-white">
+<span class="material-symbols-outlined text-xl">add_circle</span>
+</button>
+</div>
+<input class="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden text-white focus:outline-0 focus:ring-0 border-none bg-[#222f49] focus:border-none h-full placeholder:text-gray-400 px-2 text-base font-normal leading-normal" placeholder="Type a message..." value=""/>
+<div class="flex border-none bg-[#222f49] items-center justify-center pr-4 rounded-r-xl">
+<div class="flex items-center gap-1 justify-end">
+<button class="flex items-center justify-center p-1.5 text-gray-400 hover:text-white">
+<span class="material-symbols-outlined text-xl">mood</span>
+</button>
+<button class="flex items-center justify-center p-1.5 text-gray-400 hover:text-white">
+<span class="material-symbols-outlined text-xl">mic</span>
+</button>
+<button class="flex cursor-pointer items-center justify-center overflow-hidden rounded-full size-8 bg-primary text-white ml-2">
+<span class="material-symbols-outlined text-xl">send</span>
+</button>
+</div>
+</div>
+</div>
+</label>
+</div>
+</footer>
+</main>
+</div>
+</div>
+</body></html>

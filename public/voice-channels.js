@@ -1,10 +1,21 @@
+// Helper function for authenticated fetch
+function authFetch(url, options = {}) {
+    const token = localStorage.getItem('token');
+    if (token) {
+        options.headers = options.headers || {};
+        options.headers['Authorization'] = `Bearer ${token}`;
+    }
+    return fetch(url, options);
+}
+
 // Check if user is logged in
 const chatHandle = localStorage.getItem('chatHandle');
 if (!chatHandle) {
   window.location.href = 'login.html';
 }
 
-const socket = io();
+const token = localStorage.getItem('token');
+const socket = io({ auth: { token: token } });
 
 // Register user as online
 socket.on('connect', () => {
@@ -22,7 +33,7 @@ let channels = [];
 // Load all voice channels
 async function loadChannels() {
   try {
-    const res = await fetch('/api/voice-channels');
+    const res = await authFetch('/api/voice-channels');
     const data = await res.json();
     
     if (data.success) {
@@ -99,7 +110,7 @@ function renderChannels() {
 // Join a voice channel
 async function joinChannel(channelId) {
   try {
-    const res = await fetch(`/api/voice-channels/${channelId}/join`, {
+    const res = await authFetch(`/api/voice-channels/${channelId}/join`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ handle: chatHandle })
@@ -124,7 +135,7 @@ async function joinChannel(channelId) {
 // Leave a voice channel
 async function leaveChannel(channelId) {
   try {
-    const res = await fetch(`/api/voice-channels/${channelId}/leave`, {
+    const res = await authFetch(`/api/voice-channels/${channelId}/leave`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ handle: chatHandle })
@@ -149,7 +160,7 @@ async function deleteChannel(channelId) {
   }
   
   try {
-    const res = await fetch(`/api/voice-channels/${channelId}`, {
+    const res = await authFetch(`/api/voice-channels/${channelId}`, {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ handle: chatHandle })
@@ -205,7 +216,7 @@ createChannelForm.addEventListener('submit', async (e) => {
   }
   
   try {
-    const res = await fetch('/api/voice-channels', {
+    const res = await authFetch('/api/voice-channels', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

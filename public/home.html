@@ -1,260 +1,246 @@
 <!DOCTYPE html>
-<html lang="en">
+<html class="dark" lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Home - Chat App</title>
-    <link rel="stylesheet" href="style.css">
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>Home - ChatApp</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#0d59f2",
+                        "background-light": "#f5f6f8",
+                        "background-dark": "#101622",
+                    },
+                    fontFamily: {
+                        "display": ["Spline Sans", "sans-serif"]
+                    },
+                    borderRadius: {"DEFAULT": "1rem", "lg": "2rem", "xl": "3rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
     <style>
-        .dashboard-container {
-            max-width: 1200px;
-            width: 100%;
-            padding: 20px;
-            position: relative;
-            z-index: 1;
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
         }
-        
-        .dashboard-header {
-            text-align: center;
-            margin-bottom: 40px;
-            color: white;
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
         }
-        
-        .dashboard-header h1 {
-            font-size: 2.5rem;
-            font-weight: 800;
-            margin-bottom: 12px;
-            text-shadow: 0 2px 10px rgba(0,0,0,0.2);
-        }
-        
-        .dashboard-header p {
-            font-size: 1.2rem;
-            opacity: 0.95;
-        }
-        
-        .menu-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-            gap: 20px;
-            margin-bottom: 20px;
-        }
-        
-        .menu-card {
-            background: white;
-            border-radius: var(--border-radius-lg);
-            padding: 32px 24px;
-            text-align: center;
-            cursor: pointer;
-            transition: var(--transition);
-            box-shadow: var(--shadow-lg);
-            border: 2px solid transparent;
-            animation: scaleIn 0.4s ease-out;
-            position: relative;
-            z-index: 1;
-        }
-        
-        .menu-card:hover {
-            transform: translateY(-8px);
-            box-shadow: var(--shadow-xl);
-            border-color: var(--primary-color);
-        }
-        
-        .menu-card:active {
-            transform: translateY(-4px);
-        }
-        
-        .menu-card-icon {
-            font-size: 3.5rem;
-            margin-bottom: 16px;
-            display: block;
-            pointer-events: none;
-        }
-        
-        .menu-card-title {
-            font-size: 1.3rem;
-            font-weight: 700;
-            color: var(--text-primary);
-            margin-bottom: 8px;
-            pointer-events: none;
-        }
-        
-        .menu-card-desc {
-            font-size: 0.95rem;
-            color: var(--text-secondary);
-            pointer-events: none;
-        }
-        
-        .logout-section {
-            text-align: center;
-            margin-top: 30px;
-        }
-        
-        .logout-btn {
-            background: rgba(255, 255, 255, 0.2);
-            color: white;
-            border: 2px solid white;
-            padding: 14px 40px;
-            border-radius: var(--border-radius-sm);
-            font-size: 1rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: var(--transition);
-        }
-        
-        .logout-btn:hover {
-            background: white;
-            color: var(--primary-color);
-            transform: translateY(-2px);
-        }
-        
-        @media (max-width: 768px) {
-            .dashboard-header h1 {
-                font-size: 2rem;
-            }
-            
-            .menu-grid {
-                grid-template-columns: 1fr;
-            }
+        .card-animate {
+            animation: fadeInUp 0.6s ease-out;
         }
     </style>
 </head>
-<body>
-    <div class="custom-bg">
-        <div class="dashboard-container">
-            <div class="dashboard-header">
-                <h1>👋 Welcome, <span id="homeUser">User</span>!</h1>
-                <p>Connect, chat, and share in real time</p>
-            </div>
-            
-            <div class="menu-grid">
-                <div class="menu-card" onclick="window.location.href='chat-list.html'" style="position: relative;">
-                    <span class="menu-card-icon">💬</span>
-                    <div class="menu-card-title">Chats</div>
-                    <div class="menu-card-desc">View your conversations</div>
-                    <span id="missedCallBadge" style="
-                        position: absolute;
-                        top: 15px;
-                        right: 15px;
-                        background: #ef4444;
-                        color: white;
-                        border-radius: 50%;
-                        width: 28px;
-                        height: 28px;
-                        display: none;
-                        align-items: center;
-                        justify-content: center;
-                        font-size: 12px;
-                        font-weight: bold;
-                        box-shadow: 0 2px 8px rgba(239, 68, 68, 0.4);
-                    "></span>
+<body class="font-display bg-background-light dark:bg-background-dark min-h-screen">
+    <div class="relative flex min-h-screen w-full flex-col overflow-x-hidden">
+        <!-- Background Gradient -->
+        <div class="absolute inset-0 z-0">
+            <div class="absolute bottom-0 left-[-20%] right-0 top-[-10%] h-[500px] w-[500px] rounded-full bg-gradient-to-tr from-primary/30 to-primary/10 blur-3xl"></div>
+            <div class="absolute bottom-[-10%] right-[-20%] top-0 h-[500px] w-[500px] rounded-full bg-gradient-to-tr from-primary/10 to-primary/5 blur-3xl"></div>
+        </div>
+
+        <div class="layout-container relative z-10 flex h-full grow flex-col">
+            <!-- Header -->
+            <header class="flex h-20 shrink-0 items-center justify-between px-8">
+                <a class="flex items-center gap-2 text-xl font-bold text-slate-900 dark:text-white" href="#">
+                    <span class="material-symbols-outlined text-primary text-3xl">chat_bubble</span>
+                    <span class="font-display">ChatApp</span>
+                </a>
+                <div class="flex items-center gap-4">
+                    <div id="userInfo" class="flex items-center gap-3">
+                        <div class="text-right">
+                            <div id="userName" class="text-sm font-semibold text-slate-900 dark:text-white"></div>
+                        </div>
+                        <div id="userAvatar" class="w-10 h-10 rounded-full bg-primary/20 border-2 border-primary"></div>
+                    </div>
+                    <a href="settings.html" class="flex h-10 w-10 items-center justify-center rounded-full text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors">
+                        <span class="material-symbols-outlined text-2xl">settings</span>
+                    </a>
+                    <button onclick="handleLogout()" class="flex items-center gap-2 px-4 py-2 rounded-full bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 transition-colors">
+                        <span class="material-symbols-outlined text-lg">logout</span>
+                        <span class="text-sm font-medium">Logout</span>
+                    </button>
                 </div>
-                
-                <div class="menu-card" onclick="window.location.href='online-users.html'">
-                    <span class="menu-card-icon">👥</span>
-                    <div class="menu-card-title">Online Users</div>
-                    <div class="menu-card-desc">See who's online now</div>
+            </header>
+
+            <!-- Main Content -->
+            <main class="flex flex-1 items-center justify-center py-10 px-4">
+                <div class="w-full max-w-6xl">
+                    <!-- Welcome Section -->
+                    <div class="text-center mb-12">
+                        <h1 class="font-display text-4xl font-black leading-tight tracking-tight text-slate-900 dark:text-white mb-4">
+                            👋 Welcome, <span id="welcomeName">User</span>!
+                        </h1>
+                        <p class="font-display text-lg font-normal leading-normal text-slate-600 dark:text-slate-400">
+                            Connect, chat, and share in real-time with your team
+                        </p>
+                    </div>
+
+                    <!-- Feature Cards Grid -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <!-- Chats Card -->
+                        <a href="chat-list.html" class="card-animate group block" style="animation-delay: 0.1s;">
+                            <div class="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-8 border border-slate-200/50 dark:border-white/10 hover:border-primary/50 dark:hover:border-primary/50 transition-all hover:shadow-2xl hover:shadow-primary/10 hover:-translate-y-2">
+                                <div class="flex flex-col items-center text-center">
+                                    <div class="w-20 h-20 rounded-2xl bg-primary/10 dark:bg-primary/20 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                                        <span class="material-symbols-outlined text-primary text-4xl">chat</span>
+                                    </div>
+                                    <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Chats</h3>
+                                    <p class="text-sm text-slate-600 dark:text-slate-400">View your conversations</p>
+                                </div>
+                            </div>
+                        </a>
+
+                        <!-- Online Users Card -->
+                        <a href="online-users.html" class="card-animate group block" style="animation-delay: 0.2s;">
+                            <div class="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-8 border border-slate-200/50 dark:border-white/10 hover:border-green-500/50 dark:hover:border-green-500/50 transition-all hover:shadow-2xl hover:shadow-green-500/10 hover:-translate-y-2">
+                                <div class="flex flex-col items-center text-center">
+                                    <div class="w-20 h-20 rounded-2xl bg-green-500/10 dark:bg-green-500/20 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                                        <span class="material-symbols-outlined text-green-500 text-4xl">group</span>
+                                    </div>
+                                    <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Online Users</h3>
+                                    <p class="text-sm text-slate-600 dark:text-slate-400">See who's online now</p>
+                                </div>
+                            </div>
+                        </a>
+
+                        <!-- Groups Card -->
+                        <a href="groups.html" class="card-animate group block" style="animation-delay: 0.3s;">
+                            <div class="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-8 border border-slate-200/50 dark:border-white/10 hover:border-purple-500/50 dark:hover:border-purple-500/50 transition-all hover:shadow-2xl hover:shadow-purple-500/10 hover:-translate-y-2">
+                                <div class="flex flex-col items-center text-center">
+                                    <div class="w-20 h-20 rounded-2xl bg-purple-500/10 dark:bg-purple-500/20 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                                        <span class="material-symbols-outlined text-purple-500 text-4xl">groups</span>
+                                    </div>
+                                    <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Groups</h3>
+                                    <p class="text-sm text-slate-600 dark:text-slate-400">Create and manage groups</p>
+                                </div>
+                            </div>
+                        </a>
+
+                        <!-- Voice Channels Card -->
+                        <a href="voice-channels.html" class="card-animate group block" style="animation-delay: 0.4s;">
+                            <div class="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-8 border border-slate-200/50 dark:border-white/10 hover:border-blue-500/50 dark:hover:border-blue-500/50 transition-all hover:shadow-2xl hover:shadow-blue-500/10 hover:-translate-y-2">
+                                <div class="flex flex-col items-center text-center">
+                                    <div class="w-20 h-20 rounded-2xl bg-blue-500/10 dark:bg-blue-500/20 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                                        <span class="material-symbols-outlined text-blue-500 text-4xl">call</span>
+                                    </div>
+                                    <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Voice Channels</h3>
+                                    <p class="text-sm text-slate-600 dark:text-slate-400">Join voice conversations</p>
+                                </div>
+                            </div>
+                        </a>
+
+                        <!-- Profile Card -->
+                        <a href="profile.html" class="card-animate group block" style="animation-delay: 0.5s;">
+                            <div class="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-8 border border-slate-200/50 dark:border-white/10 hover:border-orange-500/50 dark:hover:border-orange-500/50 transition-all hover:shadow-2xl hover:shadow-orange-500/10 hover:-translate-y-2">
+                                <div class="flex flex-col items-center text-center">
+                                    <div class="w-20 h-20 rounded-2xl bg-orange-500/10 dark:bg-orange-500/20 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                                        <span class="material-symbols-outlined text-orange-500 text-4xl">person</span>
+                                    </div>
+                                    <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Profile</h3>
+                                    <p class="text-sm text-slate-600 dark:text-slate-400">View your profile</p>
+                                </div>
+                            </div>
+                        </a>
+
+                        <!-- Update Profile Card -->
+                        <a href="profile-update.html" class="card-animate group block" style="animation-delay: 0.6s;">
+                            <div class="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-8 border border-slate-200/50 dark:border-white/10 hover:border-yellow-500/50 dark:hover:border-yellow-500/50 transition-all hover:shadow-2xl hover:shadow-yellow-500/10 hover:-translate-y-2">
+                                <div class="flex flex-col items-center text-center">
+                                    <div class="w-20 h-20 rounded-2xl bg-yellow-500/10 dark:bg-yellow-500/20 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                                        <span class="material-symbols-outlined text-yellow-500 text-4xl">edit</span>
+                                    </div>
+                                    <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Update Profile</h3>
+                                    <p class="text-sm text-slate-600 dark:text-slate-400">Edit your information</p>
+                                </div>
+                            </div>
+                        </a>
+
+                        <!-- Settings Card -->
+                        <a href="settings.html" class="card-animate group block" style="animation-delay: 0.7s;">
+                            <div class="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-8 border border-slate-200/50 dark:border-white/10 hover:border-slate-500/50 dark:hover:border-slate-500/50 transition-all hover:shadow-2xl hover:shadow-slate-500/10 hover:-translate-y-2">
+                                <div class="flex flex-col items-center text-center">
+                                    <div class="w-20 h-20 rounded-2xl bg-slate-500/10 dark:bg-slate-500/20 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                                        <span class="material-symbols-outlined text-slate-500 text-4xl">settings</span>
+                                    </div>
+                                    <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Settings</h3>
+                                    <p class="text-sm text-slate-600 dark:text-slate-400">Manage your preferences</p>
+                                </div>
+                            </div>
+                        </a>
+                    </div>
                 </div>
-                
-                <div class="menu-card" onclick="window.location.href='groups.html'">
-                    <span class="menu-card-icon">👨‍👩‍👧‍👦</span>
-                    <div class="menu-card-title">Groups</div>
-                    <div class="menu-card-desc">Create and manage groups</div>
-                </div>
-                
-                <div class="menu-card" onclick="window.location.href='voice-channels.html'">
-                    <span class="menu-card-icon">🎙️</span>
-                    <div class="menu-card-title">Voice Channels</div>
-                    <div class="menu-card-desc">Join voice conversations</div>
-                </div>
-                
-                <div class="menu-card" onclick="window.location.href='profile.html'">
-                    <span class="menu-card-icon">👤</span>
-                    <div class="menu-card-title">Profile</div>
-                    <div class="menu-card-desc">View your profile</div>
-                </div>
-                
-                <div class="menu-card" onclick="window.location.href='profile-update.html'">
-                    <span class="menu-card-icon">✏️</span>
-                    <div class="menu-card-title">Update Profile</div>
-                    <div class="menu-card-desc">Edit your information</div>
-                </div>
-                
-                <div class="menu-card" onclick="window.location.href='settings.html'">
-                    <span class="menu-card-icon">⚙️</span>
-                    <div class="menu-card-title">Settings</div>
-                    <div class="menu-card-desc">Manage preferences</div>
-                </div>
-            </div>
-            
-            <div class="logout-section">
-                <button id="logoutBtn" class="logout-btn">Logout</button>
-            </div>
+            </main>
+
+            <!-- Footer -->
+            <footer class="flex flex-col gap-4 px-5 py-8 text-center">
+                <p class="font-display text-slate-500 dark:text-slate-400 text-sm font-normal">© 2024 ChatApp. All rights reserved.</p>
+            </footer>
         </div>
     </div>
-    
-    <script src="/socket.io/socket.io.js"></script>
-    <script src="/notification-helper.js"></script>
-    <script src="/incoming-call-handler.js"></script>
-    <script>
-        // Show username and handle logout
-        const chatHandle = localStorage.getItem('chatHandle');
-        if (chatHandle) {
-            document.getElementById('homeUser').textContent = chatHandle;
-        } else {
-            window.location.href = 'login.html';
-        }
-        
-        // Ensure socket is created and user is registered as online
-        if (!window.socket && typeof io !== 'undefined') {
-            window.socket = io();
-            console.log('Home: Created socket connection');
-        }
-        
-        document.getElementById('logoutBtn').onclick = function() {
-            localStorage.clear();
-            window.location.href = 'login.html';
-        };
-        
-        // Ensure menu cards are clickable (backup to inline onclick)
-        document.querySelectorAll('.menu-card').forEach(card => {
-            card.style.cursor = 'pointer';
-            card.addEventListener('click', function(e) {
-                // Get the onclick attribute and execute it
-                const onclickAttr = this.getAttribute('onclick');
-                if (onclickAttr) {
-                    eval(onclickAttr);
-                }
-            });
-        });
 
-        // Fetch and display missed calls count
-        async function fetchMissedCallsCount() {
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="config.js"></script>
+    <script src="auth-helper.js"></script>
+    <script>
+        // Check if user is logged in
+        const chatHandle = localStorage.getItem('chatHandle');
+        if (!chatHandle) {
+            window.location.href = 'login.html';
+        }
+
+        // Load user info
+        async function loadUserInfo() {
             try {
-                const response = await fetch(`/api/missed-calls/${chatHandle}`);
+                const token = localStorage.getItem('token');
+                const response = await fetch('/api/users/' + chatHandle, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
                 const data = await response.json();
                 
-                if (data.success && data.count > 0) {
-                    const badge = document.getElementById('missedCallBadge');
-                    badge.textContent = data.count > 99 ? '99+' : data.count;
-                    badge.style.display = 'flex';
+                if (data.success && data.user) {
+                    const user = data.user;
+                    document.getElementById('userName').textContent = user.name || user.handle;
+                    document.getElementById('welcomeName').textContent = user.name || user.handle;
+                    
+                    // Set avatar
+                    let photoUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name || user.handle)}`;
+                    if (user.photo) {
+                        const photoPath = user.photo;
+                        if (photoPath.startsWith('avatars/') || photoPath.startsWith('uploads/')) {
+                            photoUrl = `/${photoPath}`;
+                        } else {
+                            photoUrl = `/uploads/${photoPath}`;
+                        }
+                    }
+                    document.getElementById('userAvatar').style.backgroundImage = `url('${photoUrl}')`;
+                    document.getElementById('userAvatar').style.backgroundSize = 'cover';
+                    document.getElementById('userAvatar').style.backgroundPosition = 'center';
                 }
             } catch (error) {
-                console.error('Error fetching missed calls:', error);
+                console.error('Failed to load user info:', error);
             }
         }
 
-        // Call on page load
-        if (chatHandle) {
-            fetchMissedCallsCount();
-        }
+        loadUserInfo();
 
-        // Listen for new missed calls in real-time (reuse existing socket)
-        if (window.socket) {
-            window.socket.on('callMissedNotification', (data) => {
-                if (data.recipient === chatHandle || data.caller === chatHandle) {
-                    fetchMissedCallsCount();
-                }
-            });
+        function handleLogout() {
+            if (confirm('Are you sure you want to logout?')) {
+                localStorage.removeItem('token');
+                localStorage.removeItem('chatHandle');
+                localStorage.removeItem('activeChatId');
+                localStorage.removeItem('chatRecipientHandle');
+                window.location.href = 'login.html';
+            }
         }
     </script>
 </body>

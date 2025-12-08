@@ -1,52 +1,92 @@
 <!DOCTYPE html>
-<html lang="en">
+<html class="dark" lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chat - Chat App</title>
-    <link rel="stylesheet" href="style.css">
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>Welcome - ChatApp</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#0d59f2",
+                        "background-light": "#f5f6f8",
+                        "background-dark": "#101622",
+                    },
+                    fontFamily: {
+                        "display": ["Spline Sans", "sans-serif"]
+                    },
+                    borderRadius: {"DEFAULT": "1rem", "lg": "2rem", "xl": "3rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+    <style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
 </head>
-<body>
-    <div id="initial-room" class="custom-bg" style="padding: 0;">
-        <div class="custom-chat-window">
-            <div class="custom-chat-header">
-                <button id="backBtn" onclick="window.location.href='chat-list.html'" class="custom-btn custom-btn-icon" style="background: rgba(255,255,255,0.2); color: white;">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 24 24">
-                        <path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
-                    </svg>
-                </button>
-                <div class="custom-chat-header-info">
-                    <span id="chatRecipientName" class="custom-chat-header-name">Loading...</span>
-                    <span id="chatRecipientStatus" class="custom-chat-header-status"></span>
+<body class="font-display bg-background-light dark:bg-background-dark text-slate-800 dark:text-slate-200">
+    <div class="relative flex min-h-screen w-full flex-col overflow-x-hidden group/design-root">
+        <div class="layout-container flex h-full grow flex-col">
+            <header class="flex h-20 shrink-0 items-center justify-start px-8">
+                <a class="flex items-center gap-2 text-xl font-bold text-slate-900 dark:text-white" href="#">
+                    <span class="material-symbols-outlined text-primary text-3xl">chat_bubble</span>
+                    <span class="font-display">ChatApp</span>
+                </a>
+            </header>
+            <main class="flex flex-1 items-center justify-center py-10 lg:py-20">
+                <div class="flex max-w-6xl flex-col items-center gap-12 px-4 lg:flex-row lg:gap-16">
+                    <div class="flex flex-1 flex-col items-center gap-8 text-center lg:items-start lg:text-left">
+                        <div class="flex flex-col gap-4">
+                            <h1 class="font-display text-4xl font-black leading-tight tracking-tight text-slate-900 dark:text-white sm:text-5xl md:text-6xl">
+                                Your team's communication hub
+                            </h1>
+                            <h2 class="font-display text-lg font-normal leading-normal text-slate-600 dark:text-slate-400">
+                                Connect and collaborate in real-time with voice/video calling, file sharing, and full user management.
+                            </h2>
+                        </div>
+                        <div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+                            <button onclick="window.location.href='register.html'" class="font-display flex min-w-[84px] cursor-pointer items-center justify-center overflow-hidden rounded-full h-12 px-6 bg-primary text-white text-base font-bold leading-normal tracking-wide transition-transform hover:scale-105">
+                                <span class="truncate">Create Account</span>
+                            </button>
+                            <button onclick="window.location.href='login.html'" class="font-display flex min-w-[84px] cursor-pointer items-center justify-center overflow-hidden rounded-full h-12 px-6 bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-white text-base font-bold leading-normal tracking-wide transition-transform hover:scale-105">
+                                <span class="truncate">Login</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="w-full max-w-md flex-1 lg:max-w-none">
+                        <div class="flex items-center justify-center">
+                            <div class="flex h-64 w-64 items-center justify-center rounded-full bg-primary/10">
+                                <span class="material-symbols-outlined text-primary" style="font-size: 120px;">chat</span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-                <button onclick="showChatOptions()" class="custom-btn custom-btn-icon" style="background: rgba(255,255,255,0.2); color: white;">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 24 24">
-                        <path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/>
-                    </svg>
-                </button>
-            </div>
-            <div id="window" class="custom-chat-output">
-                <div id="output" class="custom-chat-messages"></div>
-                <div id="feedback" class="custom-chat-feedback"></div>
-            </div>
-            <form id="chatForm" class="custom-chat-input-bar" autocomplete="off">
-                <input type="text" id="message" placeholder="Type a message..." class="custom-input" />
-                <button id="send" type="submit" class="custom-btn custom-btn-primary custom-btn-icon">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
-                    </svg>
-                </button>
-            </form>
+            </main>
+            <footer class="flex flex-col gap-6 px-5 py-10 text-center">
+                <div class="flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
+                    <a class="font-display text-slate-500 dark:text-slate-400 text-base font-normal leading-normal hover:text-primary dark:hover:text-white" href="#">Terms of Service</a>
+                    <a class="font-display text-slate-500 dark:text-slate-400 text-base font-normal leading-normal hover:text-primary dark:hover:text-white" href="#">Privacy Policy</a>
+                    <a class="font-display text-slate-500 dark:text-slate-400 text-base font-normal leading-normal hover:text-primary dark:hover:text-white" href="#">Contact</a>
+                </div>
+                <p class="font-display text-slate-500 dark:text-slate-400 text-base font-normal leading-normal">© 2024 ChatApp. All rights reserved.</p>
+            </footer>
         </div>
     </div>
-
-    <script src="/socket.io/socket.io.js"></script>
-    <script src="/notification-helper.js"></script>
-    <script src="/incoming-call-handler.js"></script>
-    <script src="/config.js"></script>
-    <script src="/url-widget.js"></script>
-    <script src="/online-status.js"></script>
-    <script src="/chat.js"></script>
+    
+    <script>
+        // If user is already logged in, redirect to home
+        const chatHandle = localStorage.getItem('chatHandle');
+        const token = localStorage.getItem('token');
+        if (chatHandle && token) {
+            window.location.href = 'home.html';
+        }
+    </script>
 </body>
 </html>

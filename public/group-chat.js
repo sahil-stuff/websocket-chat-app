@@ -1,3 +1,13 @@
+// Helper function for authenticated fetch
+function authFetch(url, options = {}) {
+    const token = localStorage.getItem('token');
+    if (token) {
+        options.headers = options.headers || {};
+        options.headers['Authorization'] = `Bearer ${token}`;
+    }
+    return fetch(url, options);
+}
+
 // group-chat.js - Group chat UI and admin panel
 // Assumes user handle is stored in localStorage.chatHandle
 
@@ -73,6 +83,89 @@ document.addEventListener('DOMContentLoaded', function() {
     // Setup WebSocket for real-time updates (replaces polling)
     setupWebSocket();
     
+    // Setup message sending form
+    const sendMsgForm = document.getElementById('groupChatForm');
+    const msgInput = document.getElementById('groupChatInput');
+    if (sendMsgForm && msgInput && !sendMsgForm.dataset.listenerAttached) {
+        sendMsgForm.dataset.listenerAttached = 'true';
+        sendMsgForm.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const text = msgInput.value.trim();
+            
+            // Check if we have files or text
+            const hasFiles = window.groupFileHandler && window.groupFileHandler.hasFiles();
+            if (!text && !hasFiles) {
+                console.log('No text or files to send');
+                return;
+            }
+            
+            if (!groupId || groupId === 'null' || groupId === 'undefined') {
+                console.error('Invalid group ID at message send');
+                alert('Invalid group ID. Please refresh and try again.');
+                return;
+            }
+            
+            console.log('Sending message to group:', groupId);
+            console.log('Sender:', handle);
+            console.log('Text:', text);
+            console.log('Has files:', hasFiles);
+            
+            // Upload files if any
+            let attachments = [];
+            if (hasFiles) {
+                try {
+                    const uploadedFiles = await window.groupFileHandler.uploadFiles(groupId, handle, true);
+                    console.log('Files uploaded:', uploadedFiles);
+                    if (uploadedFiles && Array.isArray(uploadedFiles)) {
+                        attachments = uploadedFiles;
+                    }
+                } catch (err) {
+                    console.error('File upload failed:', err);
+                    alert('Failed to upload files: ' + err.message);
+                    return;
+                }
+            }
+            
+            try {
+                const response = await authFetch(`/api/groups/${groupId}/message`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        sender: handle, 
+                        text: text || (attachments.length > 0 ? '📎 Attachment' : ''),
+                        replyTo: replyTo, 
+                        attachments: attachments.length > 0 ? attachments : undefined
+                    })
+                });
+                
+                const data = await response.json();
+                console.log('Message send response:', data);
+                
+                if (data.success) {
+                    msgInput.value = '';
+                    replyTo = null;
+                    const replyPreview = document.getElementById('replyPreview');
+                    if (replyPreview) replyPreview.style.display = 'none';
+                    
+                    // Clear file handler after successful send
+                    if (window.groupFileHandler) {
+                        window.groupFileHandler.clearFiles();
+                    }
+                    
+                    // Refresh messages
+                    await fetchMessages();
+                } else {
+                    console.error('Failed to send message:', data.message);
+                    alert(data.message || 'Failed to send message.');
+                }
+            } catch (err) {
+                console.error('Error sending message:', err);
+                alert('Error sending message: ' + err.message);
+            }
+        });
+        console.log('Group chat form listener attached');
+    }
+    
     if (closeProfileModal) closeProfileModal.onclick = () => { profileModal.style.display = 'none'; };
     window.onclick = function(event) {
         if (event.target === profileModal) profileModal.style.display = 'none';
@@ -82,7 +175,8 @@ document.addEventListener('DOMContentLoaded', function() {
 // Setup WebSocket for real-time group messages
 function setupWebSocket() {
     const socketServer = (typeof TUNNEL_URL !== 'undefined' && TUNNEL_URL) ? TUNNEL_URL : 'http://localhost:4000';
-    const socket = io(socketServer);
+    const token = localStorage.getItem('token');
+    const socket = io(socketServer, { auth: { token: token } });
     
     // Register user as online
     socket.on('connect', () => {
@@ -116,7 +210,7 @@ function setupWebSocket() {
 }
 
 function fetchGroup() {
-    fetch(`/api/groups/${handle}`)
+    authFetch(`/api/groups/${handle}`)
         .then(res => res.json())
         .then(data => {
             group = (data.groups || []).find(g => g._id === groupId);
@@ -128,7 +222,7 @@ function fetchGroup() {
 }
 
 function fetchMessages() {
-    fetch(`/api/groups/${groupId}/messages?limit=50`)
+    authFetch(`/api/groups/${groupId}/messages?limit=50`)
         .then(res => res.json())
         .then(data => {
             renderChatWindow(data.messages || []);
@@ -218,72 +312,7 @@ function renderChatWindow(messages) {
         `</div>`;
     }).join('');
 
-    // Dynamically select form and input after rendering
-    const sendMsgForm = document.getElementById('groupChatForm');
-    const msgInput = document.getElementById('groupChatInput');
-    if (sendMsgForm && msgInput) {
-        sendMsgForm.addEventListener('submit', async function(e) {
-            e.preventDefault();
-            const text = msgInput.value.trim();
-            
-            // Check if we have files or text
-            const hasFiles = window.groupFileHandler && window.groupFileHandler.hasFiles();
-            if (!text && !hasFiles) return;
-            
-            if (!groupId || groupId === 'null' || groupId === 'undefined') {
-                console.error('Invalid group ID at message send');
-                alert('Invalid group ID. Please refresh and try again.');
-                return;
-            }
-            
-            console.log('Sending message to group:', groupId);
-            console.log('Sender:', handle);
-            console.log('Text:', text);
-            
-            // Upload files if any
-            let attachments = null;
-            if (hasFiles) {
-                try {
-                    attachments = await window.groupFileHandler.uploadFiles(groupId, handle, true);
-                    console.log('Files uploaded:', attachments);
-                } catch (err) {
-                    console.error('File upload failed:', err);
-                    alert('Failed to upload files. Please try again.');
-                    return;
-                }
-            }
-            
-            fetch(`/api/groups/${groupId}/message`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ sender: handle, text, replyTo, attachments })
-            })
-            .then(res => res.json())
-            .then(data => {
-                console.log('Message send response:', data);
-                if (data.success) {
-                    msgInput.value = '';
-                    replyTo = null;
-                    const replyPreview = document.getElementById('replyPreview');
-                    if (replyPreview) replyPreview.style.display = 'none';
-                    
-                    // Clear file handler after successful send
-                    if (window.groupFileHandler) {
-                        window.groupFileHandler.clearFiles();
-                    }
-                    
-                    fetchMessages();
-                } else {
-                    console.error('Failed to send message:', data.message);
-                    alert(data.message || 'Failed to send message.');
-                }
-            })
-            .catch(err => {
-                console.error('Error sending message:', err);
-                alert('Error sending message. Check console for details.');
-            });
-        });
-    }
+    // Message form is now handled separately - removed duplicate listener
 }
 
 // Reply logic
@@ -303,7 +332,7 @@ window.cancelReply = function() {
 window.showProfileModal = async function(userHandle) {
     profileModal.style.display = 'flex';
     profileModalContent.innerHTML = '<div style="padding:24px 0;">Loading...</div>';
-    const res = await fetch('/api/profile/' + userHandle);
+    const res = await authFetch('/api/profile/' + userHandle);
     const data = await res.json();
     if (data.success && data.user) {
         const user = data.user;
@@ -413,7 +442,7 @@ window.showMessageMenu = function(msgId, isSender) {
 
 function replyToMessageById(msgId) {
     // Find message in current messages
-    fetch(`/api/groups/${groupId}/messages`)
+    authFetch(`/api/groups/${groupId}/messages`)
         .then(res => res.json())
         .then(data => {
             const msg = data.messages.find(m => m._id === msgId);
@@ -434,7 +463,7 @@ function copyMessageText(msgId) {
 
 function deleteMessage(msgId) {
     if (confirm('Delete this message for everyone?')) {
-        fetch(`/api/groups/${groupId}/messages/${msgId}`, {
+        authFetch(`/api/groups/${groupId}/messages/${msgId}`, {
             method: 'DELETE',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ sender: handle })

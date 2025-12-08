@@ -171,9 +171,13 @@ async function uploadAudio(audioBlob, duration) {
         formData.append('audio', audioBlob, 'voice-message.webm');
         formData.append('duration', duration);
         
-        // Upload to server
+        // Upload to server with JWT auth
+        const token = localStorage.getItem('token');
         const uploadResponse = await fetch('/api/upload-audio', {
             method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`
+            },
             body: formData
         });
         
@@ -209,9 +213,13 @@ async function sendVoiceMessage(audioPath, duration) {
     try {
         console.log('Sending voice message:', { chatHandle, activeChatId, audioPath, duration });
         
+        const token = localStorage.getItem('token');
         const response = await fetch(`/api/messages/${activeChatId}`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
             body: JSON.stringify({
                 sender: chatHandle,
                 text: '🎤 Voice message',

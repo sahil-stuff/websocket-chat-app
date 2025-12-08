@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Voice Message Recording</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@300..700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script>tailwind.config = {darkMode: "class", theme: {extend: {colors: {primary: "#2C097F", "background-light": "#f6f6f8", "background-dark": "#151022"}, fontFamily: {display: "Spline Sans"}, borderRadius: {DEFAULT: "1rem", lg: "2rem", xl: "3rem", full: "9999px"}}}};</script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+</head>
+<body class="font-display bg-background-light dark:bg-background-dark">
+<div class="relative flex h-screen w-full flex-col overflow-hidden">
+<div class="flex h-full w-full">
+<!-- Side Navigation Panel -->
+<aside class="flex w-[280px] shrink-0 flex-col border-r border-white/10 bg-[#2b1614] p-4">
+<div class="flex h-full flex-col justify-between">
+<div class="flex flex-col gap-4">
+<div class="flex items-center gap-3 p-2">
+<div class="relative">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10" data-alt="User avatar of John Doe" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuAfX_Vki-uAZeU2vezhsVkcM0EAZUKr8g3T3U0EhIQuAxN6QlOWGrgeGiVHN3eboQZYP5QZMM-_ZQl7y4QoslNrzIHPuFTlymCpXMo3uEerEdisTRbTFpkS1XvAO5tJIJzCPVtRrQU2NdnPWet3jCWZQ5lbMbL-oe2imJx-6hdfiPVijDA3MipE4gBamLmDVivQdEmEAy0m6AP63d4_6Cwaa-9ZOFX5OCJaIhR9rdMFLfLe__8EK_lI8QhYeBaPQUZG8TvmIGR9g7gi");'></div>
+<div class="absolute bottom-0 right-0 size-3 rounded-full border-2 border-[#2b1614] bg-green-500"></div>
+</div>
+<div class="flex flex-col">
+<h1 class="text-white text-base font-medium leading-normal">John Doe</h1>
+<p class="text-white/60 text-sm font-normal leading-normal">Online</p>
+</div>
+</div>
+<nav class="flex flex-col gap-1 mt-4">
+<a class="flex items-center gap-3 px-3 py-2 rounded-full text-white/60 hover:bg-white/10 transition-colors" href="#">
+<span class="material-symbols-outlined text-2xl">home</span>
+<p class="text-sm font-medium leading-normal">Home</p>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded-full bg-primary/20 text-primary" href="#">
+<span class="material-symbols-outlined text-2xl" style="font-variation-settings: 'FILL' 1;">chat_bubble</span>
+<p class="text-sm font-medium leading-normal">Chats</p>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded-full text-white/60 hover:bg-white/10 transition-colors" href="#">
+<span class="material-symbols-outlined text-2xl">call</span>
+<p class="text-sm font-medium leading-normal">Calls</p>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded-full text-white/60 hover:bg-white/10 transition-colors" href="#">
+<span class="material-symbols-outlined text-2xl">folder</span>
+<p class="text-sm font-medium leading-normal">Files</p>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded-full text-white/60 hover:bg-white/10 transition-colors" href="#">
+<span class="material-symbols-outlined text-2xl">settings</span>
+<p class="text-sm font-medium leading-normal">Settings</p>
+</a>
+</nav>
+</div>
+<button class="flex min-w-[84px] cursor-pointer items-center justify-center overflow-hidden rounded-full h-10 px-4 bg-primary text-white text-sm font-bold leading-normal tracking-[0.015em] hover:bg-primary/90 transition-colors">
+<span class="truncate">New Chat</span>
+</button>
+</div>
+</aside>
+<!-- Chat List Panel -->
+<div class="flex w-[360px] shrink-0 flex-col border-r border-white/10 bg-[#261311]">
+<div class="p-6">
+<h2 class="text-2xl font-bold text-white">Chats</h2>
+</div>
+<div class="flex flex-col overflow-y-auto">
+<!-- Selected Chat Item -->
+<div class="flex items-center gap-4 px-6 min-h-[72px] py-2 justify-between bg-primary/20 border-r-2 border-primary">
+<div class="flex items-center gap-4">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full h-14 w-14" data-alt="Avatar of Alissa Smith" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuB5BtSeH6TFrZ5rSzH4Q9shxv_wa5lLleqrvxx0mJblelmLFLO6LXUKApg_m2RhCQ6bxtcG3-ofi8J3-sZMtJ5KcO2E9vDbg4Ke0GK5YT_ucCnMUEqkqydkktd4hbMJC5ymK3t32sBTPsmmE6Ey_8zH5hfqQ8Ij6M3Ve9_6dsQj2C6TBXxrzJTjPYMzdBdwE6fXCTx7yTusTPC9fFiYdFJz4n1JYAZpqUFp09QIJf2-AKluPYLQsfv5DIdFHsJR2GUsSw_KG902BJnk");'></div>
+<div class="flex flex-col justify-center">
+<p class="text-white text-base font-medium leading-normal line-clamp-1">Alissa Smith</p>
+<p class="text-primary text-sm font-normal leading-normal line-clamp-2">Voice message</p>
+</div>
+</div>
+<div class="shrink-0">
+<p class="text-white/60 text-xs font-normal leading-normal">9:41 AM</p>
+</div>
+</div>
+<!-- Other Chat Items -->
+<div class="flex items-center gap-4 px-6 min-h-[72px] py-2 justify-between hover:bg-white/5 transition-colors cursor-pointer">
+<div class="flex items-center gap-4">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full h-14 w-14" data-alt="Avatar for Design Team group" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuA1Bkuwg-St_jGkbbEra2m22F8YxWhwdVrrJdAEdR5oYCxPd7gMnqPcjE6nQaAZG0GOFuKKr0s9Fe-2A87_YFCq1vVHFXm36qDotzxHQHD2YKnnojOp1o2UDgf7OeVz25IjMaP8qZMKXXGdRBr2_xfqabSlaBjuuOWu3_afNCFUV3YC6tvTPrdx199p-Auazz9LVJi9YxD0T7irLTJSOXet781dEB06C7FFmNgS4L1lx0I8-ZiJrnQ1DO_uGo00OyJ3-PnlpZeqG5WJ");'></div>
+<div class="flex flex-col justify-center">
+<p class="text-white text-base font-medium leading-normal line-clamp-1">Design Team</p>
+<p class="text-white/60 text-sm font-normal leading-normal line-clamp-2">Alex: Sounds good, let's sync up...</p>
+</div>
+</div>
+<div class="shrink-0">
+<div class="flex size-7 items-center justify-center">
+<div class="size-2 rounded-full bg-green-400"></div>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-4 px-6 min-h-[72px] py-2 justify-between hover:bg-white/5 transition-colors cursor-pointer">
+<div class="flex items-center gap-4">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full h-14 w-14" data-alt="Avatar of Michael Johnson" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuCSKcZERbsHuk9MZcwz2YzanGZCLHIrddkKzHuCbpnVBm1gyRlFjn2UCpNzTHG3IWrBWi48eumuomwmZa_P-q2YbYTXz0MnCzTxi5VZx4Rwp5z77CtiXsT2Enw9hgWVScZVmPAf3MkCq1aiu6KcCNXBpLFgRl0qaSy7cSR0TsB_at8OgNUBtB_BwL59haFFvUZXX5U4qt1Rr2X5dBQI48y3yDNy2AKrZ1qwKZ-nwBucJ_ZFDmGNujmqP80Zh8JyMkyVVizHpiYZUq53");'></div>
+<div class="flex flex-col justify-center">
+<p class="text-white text-base font-medium leading-normal line-clamp-1">Michael Johnson</p>
+<p class="text-white/60 text-sm font-normal leading-normal line-clamp-2">Great, I'll send the files over.</p>
+</div>
+</div>
+<div class="shrink-0">
+<p class="text-white/60 text-xs font-normal leading-normal">Yesterday</p>
+</div>
+</div>
+</div>
+</div>
+<!-- Main Chat View -->
+<main class="flex flex-1 flex-col bg-background-dark">
+<!-- Top Nav Bar -->
+<header class="flex items-center justify-between whitespace-nowrap border-b border-solid border-white/10 px-6 py-3 shrink-0">
+<div class="flex items-center gap-4 text-white">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10" data-alt="Avatar of Alissa Smith in chat header" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuBcGC-EkMb7rLpYA51ansqLr0srnDBSEpGelEMAKdyCVh7QjTqHUoxmwfln4Xr5S-To6MPKXw4Edygun_0hmUnsLcKRA5XANarBCF31Kq773D5SS8RVlBIrOgNMmRJxj0H2WRV-JpgTK5WchoLKKRStJDIFkeC4XQJwvrybflj6i5Am7Xa_mXywzUqwbonBVHO2GmizEsFFFHpywxaHZZ793JiQsMg4DALefMBJqb1Fbj9HCMx5DZsd_VHvhFLofjvW_M5R1ryUz0fs");'></div>
+<h2 class="text-white text-lg font-bold leading-tight tracking-[-0.015em]">Alissa Smith</h2>
+</div>
+<div class="flex flex-1 justify-end gap-2">
+<button class="flex cursor-pointer items-center justify-center overflow-hidden rounded-full h-10 w-10 bg-[#3a1d1a] text-white/80 hover:bg-white/20 transition-colors">
+<span class="material-symbols-outlined text-2xl">call</span>
+</button>
+<button class="flex cursor-pointer items-center justify-center overflow-hidden rounded-full h-10 w-10 bg-[#3a1d1a] text-white/80 hover:bg-white/20 transition-colors">
+<span class="material-symbols-outlined text-2xl">videocam</span>
+</button>
+<button class="flex cursor-pointer items-center justify-center overflow-hidden rounded-full h-10 w-10 bg-[#3a1d1a] text-white/80 hover:bg-white/20 transition-colors">
+<span class="material-symbols-outlined text-2xl">more_vert</span>
+</button>
+</div>
+</header>
+<!-- Chat Messages Area -->
+<div class="flex flex-1 flex-col overflow-y-auto p-6">
+<div class="flex flex-col gap-4">
+<!-- Received Message -->
+<div class="flex items-end gap-3 self-start">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full w-10 shrink-0" data-alt="Avatar of Alissa Smith in chat message" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuCR5-aNGltud5JvACTq4CqxCW6DHLZisjBSH71mGltp4H9b98nNF8v3WM1xt8odqzCigUlg1TxUlzYhD6hyPalzqJcBeMJraGU0qrL0XDvkO4iQImNdG0OEFq-Gnasq1ErT63bhmj8SXGhFrftij3fWE5mY5M0MCPJNq8YutRWTzcUZad13zV4ywfQcqmzicaoSbUwQ-SCtWAURXWEWYH0VuYLfnRE7UvQjSFJHtp9olMs4ToRNmnBvLieTNADt_YGwKmTsR-L5Py-A");'></div>
+<div class="flex flex-1 flex-col gap-1 items-start">
+<p class="text-white/60 text-[13px] font-normal leading-normal max-w-[420px]">Alissa Smith</p>
+<p class="text-base font-normal leading-normal flex max-w-[420px] rounded-xl rounded-bl-sm px-4 py-3 bg-[#3a1d1a] text-white">Hey! Just checking in on the project status. Let me know if you have any updates.</p>
+</div>
+</div>
+<!-- Sent Message -->
+<div class="flex items-end gap-3 self-end">
+<div class="flex flex-1 flex-col gap-1 items-end">
+<p class="text-base font-normal leading-normal flex max-w-[420px] rounded-xl rounded-br-sm px-4 py-3 bg-primary text-white">Hi Alissa! Things are going well. I'm just about to push the latest updates to the staging server. I'll ping you once it's ready for review.</p>
+</div>
+</div>
+</div>
+</div>
+<!-- Chat Input Area with Voice Recording UI -->
+<div class="px-6 py-4 border-t border-white/10 bg-[#261311]">
+<div class="flex items-center gap-4 h-12">
+<button class="flex items-center justify-center h-10 w-10 shrink-0 rounded-full text-white/60 hover:bg-white/10 transition-colors">
+<span class="material-symbols-outlined">add_circle</span>
+</button>
+<!-- Voice Recording UI -->
+<div class="flex h-12 flex-1 items-center justify-between rounded-full bg-[#3a1d1a] px-2">
+<div class="flex items-center gap-3 w-full">
+<div class="flex items-center text-red-500 gap-2 pl-3">
+<div class="size-2 rounded-full bg-red-500 animate-pulse"></div>
+<p class="text-sm font-medium tabular-nums">0:07</p>
+</div>
+<div class="flex-1 flex items-center justify-start text-white/50 text-sm relative">
+<span class="material-symbols-outlined text-xl absolute left-0 -translate-x-1/2">chevron_left</span>
+<p>Slide to cancel</p>
+</div>
+</div>
+<div class="flex items-center gap-2">
+<div class="flex items-center justify-center text-white/60 pr-2">
+<span class="material-symbols-outlined">delete</span>
+</div>
+<button class="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-white">
+<span class="material-symbols-outlined">mic</span>
+</button>
+</div>
+</div>
+<button class="flex items-center justify-center h-10 w-10 shrink-0 rounded-full text-white/60 hover:bg-white/10 transition-colors">
+<span class="material-symbols-outlined">mood</span>
+</button>
+</div>
+</div>
+</main>
+</div>
+</div>
+</body></html>

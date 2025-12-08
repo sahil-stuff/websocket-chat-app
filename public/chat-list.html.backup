@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chats - Chat App</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/design.css">
+    <script src="/auth-helper.js"></script>
+</head>
+<body>
+        <div class="container-fluid py-4">
+            <div class="row justify-content-center">
+                <div class="col-11" style="max-width:1200px;">
+                    <div class="split-layout">
+                        <div class="left-panel" style="flex:0.45; padding:28px;">
+                            <div class="d-flex align-items-center justify-content-between mb-3">
+                                <div>
+                                    <h2 class="left-hero-title mb-0">💬 Messages</h2>
+                                    <div class="text-muted small">Stay connected with your friends</div>
+                                </div>
+                                <button onclick="window.location.href='home.html'" class="login-btn" style="width:48px; height:48px; padding:0; border-radius:12px; display:flex; align-items:center; justify-content:center;">🏠</button>
+                            </div>
+
+                            <div class="auth-card p-0">
+                                <div id="chatList" class="list-group list-group-flush"></div>
+                                <div id="groupChatsSection" class="list-group list-group-flush mt-3"></div>
+                            </div>
+
+                            <div id="emptyState" class="text-center mt-4" style="display:none;">
+                                <div class="custom-empty-state-icon">💭</div>
+                                <div class="custom-empty-state-title fw-semibold mt-2">No Chats Yet</div>
+                                <div class="custom-empty-state-text text-muted mt-1">Start a conversation with someone online!</div>
+                                <div class="mt-3"><button onclick="window.location.href='online-users.html'" class="login-btn" style="max-width:250px;">Find Users</button></div>
+                            </div>
+                        </div>
+
+                        <div class="right-panel" style="flex:0.55; padding:0;">
+                            <!-- Placeholder for selected chat preview (keeps existing chat window intact) -->
+                            <div id="chatPreview" class="p-4" style="height:100%; display:flex; align-items:center; justify-content:center;">
+                                <div class="text-center text-muted">Select a chat to start messaging</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/notification-helper.js"></script>
+    <script src="/incoming-call-handler.js"></script>
+    <script src="/url-widget.js"></script>
+    <script src="/online-status.js"></script>
+    <script src="/chat-list.js"></script>
+</body>
+</html>

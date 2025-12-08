@@ -1,3 +1,13 @@
+// Helper function for authenticated fetch
+function authFetch(url, options = {}) {
+    const token = localStorage.getItem('token');
+    if (token) {
+        options.headers = options.headers || {};
+        options.headers['Authorization'] = `Bearer ${token}`;
+    }
+    return fetch(url, options);
+}
+
 // chat-details.js - Group chat details and management page
 const urlParams = new URLSearchParams(window.location.search);
 const groupId = urlParams.get('groupId');
@@ -20,7 +30,7 @@ let addMemberSelected = new Set();
 
 // Fetch previous chats (people user has chatted with)
 async function fetchPreviousChats() {
-    const res = await fetch(`/api/chats/${handle}`);
+    const res = await authFetch(`/api/chats/${handle}`);
     const data = await res.json();
     if (data.success && Array.isArray(data.chats)) {
         // Flatten all participants except self
@@ -36,7 +46,7 @@ async function fetchPreviousChats() {
 
 // Fetch online users
 async function fetchOnlineUsers() {
-    const res = await fetch('/api/online-users');
+    const res = await authFetch('/api/online-users');
     const data = await res.json();
     if (data.success && Array.isArray(data.users)) {
         onlineUsers = data.users.filter(h => h !== handle);
@@ -99,7 +109,7 @@ document.getElementById('searchAddMember').oninput = function() {
 document.getElementById('addSelectedMembersBtn').onclick = async function() {
     if (!addMemberSelected.size) return alert('Select at least one user to add.');
     for (const h of addMemberSelected) {
-        await fetch(`/api/groups/${groupId}/add`, {
+        await authFetch(`/api/groups/${groupId}/add`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ handle: h, adminHandle: handle })
@@ -110,7 +120,7 @@ document.getElementById('addSelectedMembersBtn').onclick = async function() {
 };
 
 function fetchGroupDetails() {
-    fetch(`/api/groups/${handle}`)
+    authFetch(`/api/groups/${handle}`)
         .then(res => res.json())
         .then(data => {
             group = (data.groups || []).find(g => g._id === groupId);
@@ -161,7 +171,7 @@ function renderMembers() {
     }
 // Revoke admin role from a member
 window.revokeAdmin = function(memberHandle) {
-    fetch(`/api/groups/${groupId}/role`, {
+    authFetch(`/api/groups/${groupId}/role`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ handle: memberHandle, adminHandle: handle, role: 'member' })
@@ -215,7 +225,7 @@ function setupAdminEditing() {
         saveNameBtn.onclick = () => {
             const newName = nameEdit.value.trim();
             if (!newName) return;
-            fetch(`/api/groups/${groupId}/update`, {
+            authFetch(`/api/groups/${groupId}/update`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ adminHandle: handle, name: newName })
@@ -246,7 +256,7 @@ function setupAdminEditing() {
         };
         saveDescBtn.onclick = () => {
             const newDesc = descEdit.value.trim();
-            fetch(`/api/groups/${groupId}/update`, {
+            authFetch(`/api/groups/${groupId}/update`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ adminHandle: handle, description: newDesc })
@@ -276,7 +286,7 @@ function setupAdminEditing() {
             const formData = new FormData();
             formData.append('icon', file);
             formData.append('adminHandle', handle);
-            fetch(`/api/groups/${groupId}/icon`, {
+            authFetch(`/api/groups/${groupId}/icon`, {
                 method: 'POST',
                 body: formData
             })
@@ -293,7 +303,7 @@ function setupAdminEditing() {
 }
 
 window.removeMember = function(memberHandle) {
-    fetch(`/api/groups/${groupId}/remove`, {
+    authFetch(`/api/groups/${groupId}/remove`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ handle: memberHandle, adminHandle: handle })
@@ -309,7 +319,7 @@ window.removeMember = function(memberHandle) {
 }
 
 window.makeAdmin = function(memberHandle) {
-    fetch(`/api/groups/${groupId}/role`, {
+    authFetch(`/api/groups/${groupId}/role`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ handle: memberHandle, adminHandle: handle, role: 'admin' })
@@ -332,7 +342,7 @@ function setupAddMemberRow() {
         addMemberBtn.onclick = function() {
             const newHandle = addMemberInput.value.trim();
             if (!newHandle) return;
-            fetch(`/api/groups/${groupId}/add`, {
+            authFetch(`/api/groups/${groupId}/add`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ handle: newHandle, adminHandle: handle })
@@ -354,7 +364,7 @@ setupAddMemberRow();
 
 exitGroupBtn.onclick = function() {
     if (confirm('Are you sure you want to exit this group?')) {
-        fetch(`/api/groups/${groupId}/remove`, {
+        authFetch(`/api/groups/${groupId}/remove`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ handle: handle, adminHandle: handle })

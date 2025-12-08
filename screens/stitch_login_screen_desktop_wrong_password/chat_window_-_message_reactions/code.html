@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Chat Window - Message Reactions</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@300..700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings:
+            'FILL' 0,
+            'wght' 400,
+            'GRAD' 0,
+            'opsz' 24
+        }
+    </style>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "primary": "#0d59f2",
+              "background-light": "#f5f6f8",
+              "background-dark": "#101622",
+              "surface-dark": "#192132",
+              "surface-light": "#ffffff",
+              "border-dark": "#222f49",
+              "border-light": "#e5e7eb",
+              "text-primary-dark": "#ffffff",
+              "text-primary-light": "#1f2937",
+              "text-secondary-dark": "#90a4cb",
+              "text-secondary-light": "#6b7280",
+            },
+            fontFamily: {
+              "display": ["Spline Sans", "sans-serif"]
+            },
+            borderRadius: {"DEFAULT": "0.75rem", "lg": "1rem", "xl": "1.5rem", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-text-primary-light dark:text-text-primary-dark">
+<div class="flex h-screen w-full antialiased">
+<!-- Side Navigation Bar -->
+<nav class="flex h-full w-72 flex-col bg-surface-light dark:bg-surface-dark p-4 border-r border-border-light dark:border-border-dark">
+<div class="flex items-center gap-3 mb-6 px-3">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10" data-alt="User avatar for Alex Chen" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuB90IEyY7pFd7_1XyMtKRZV7a-hm5tCSa5T5FJHCXp7MllrswmS6wfRlFcK8ujUFW-WB-2NVJuhyhF1noGofZ-ndOwGK3rcl4RDwr8tqz4wNE1vS6PGBuYaMyC3nyfJSI3t8y9CZSLqiVVDLwVJL_2qEa1OO1vjbg3oCV9jRR6omvUDbbsUVbQknvERrCNQHr-MWre9izcvptwyulL-A0wmEzEhy98ntffMUrLqJhnolHZtNM9tD-MoYxyCG9LgJkb0f4gHiDTWkYWd");'></div>
+<div class="flex flex-col">
+<h1 class="text-text-primary-light dark:text-text-primary-dark text-base font-medium leading-normal">Alex Chen</h1>
+<p class="text-text-secondary-light dark:text-text-secondary-dark text-sm font-normal leading-normal">alex.chen@company.com</p>
+</div>
+</div>
+<div class="flex flex-col gap-2 flex-grow">
+<a class="flex items-center gap-3 px-3 py-2 rounded text-text-secondary-light dark:text-text-secondary-dark hover:bg-black/5 dark:hover:bg-white/5 transition-colors" href="#">
+<span class="material-symbols-outlined">home</span>
+<p class="text-sm font-medium leading-normal">Home</p>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded text-text-secondary-light dark:text-text-secondary-dark hover:bg-black/5 dark:hover:bg-white/5 transition-colors" href="#">
+<span class="material-symbols-outlined">campaign</span>
+<p class="text-sm font-medium leading-normal">Announcements</p>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded bg-primary/10 text-primary" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">folder</span>
+<p class="text-sm font-medium leading-normal">Team Projects</p>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded text-text-secondary-light dark:text-text-secondary-dark hover:bg-black/5 dark:hover:bg-white/5 transition-colors" href="#">
+<span class="material-symbols-outlined">palette</span>
+<p class="text-sm font-medium leading-normal">Design</p>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded text-text-secondary-light dark:text-text-secondary-dark hover:bg-black/5 dark:hover:bg-white/5 transition-colors" href="#">
+<span class="material-symbols-outlined">code</span>
+<p class="text-sm font-medium leading-normal">Development</p>
+</a>
+</div>
+<div class="flex flex-col gap-1">
+<a class="flex items-center gap-3 px-3 py-2 rounded text-text-secondary-light dark:text-text-secondary-dark hover:bg-black/5 dark:hover:bg-white/5 transition-colors" href="#">
+<span class="material-symbols-outlined">settings</span>
+<p class="text-sm font-medium leading-normal">Settings</p>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 rounded text-text-secondary-light dark:text-text-secondary-dark hover:bg-black/5 dark:hover:bg-white/5 transition-colors" href="#">
+<span class="material-symbols-outlined">help</span>
+<p class="text-sm font-medium leading-normal">Help</p>
+</a>
+</div>
+</nav>
+<!-- Main Content Area -->
+<main class="flex h-full flex-1 flex-col">
+<!-- Top Navigation Bar -->
+<header class="flex items-center justify-between whitespace-nowrap border-b border-solid border-border-light dark:border-border-dark px-6 py-3 bg-surface-light dark:bg-surface-dark">
+<div class="flex items-center gap-4">
+<h2 class="text-text-primary-light dark:text-text-primary-dark text-lg font-bold leading-tight tracking-[-0.015em]">#team-projects</h2>
+</div>
+<div class="flex flex-1 justify-end items-center gap-4">
+<label class="relative flex-col min-w-40 !h-10 max-w-64 hidden md:flex">
+<div class="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary-light dark:text-text-secondary-dark">
+<span class="material-symbols-outlined">search</span>
+</div>
+<input class="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded bg-background-light dark:bg-background-dark text-text-primary-light dark:text-text-primary-dark focus:outline-0 focus:ring-2 focus:ring-primary border-none h-full placeholder:text-text-secondary-light dark:placeholder:text-text-secondary-dark pl-10 pr-4 text-sm font-normal leading-normal" placeholder="Search" value=""/>
+</label>
+<div class="flex gap-2">
+<button class="flex max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-full h-10 bg-background-light dark:bg-background-dark text-text-secondary-light dark:text-text-secondary-dark hover:bg-black/5 dark:hover:bg-white/5 transition-colors gap-2 text-sm font-bold leading-normal tracking-[0.015em] min-w-0 px-2.5">
+<span class="material-symbols-outlined">call</span>
+</button>
+<button class="flex max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-full h-10 bg-background-light dark:bg-background-dark text-text-secondary-light dark:text-text-secondary-dark hover:bg-black/5 dark:hover:bg-white/5 transition-colors gap-2 text-sm font-bold leading-normal tracking-[0.015em] min-w-0 px-2.5">
+<span class="material-symbols-outlined">videocam</span>
+</button>
+<button class="flex max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-full h-10 bg-background-light dark:bg-background-dark text-text-secondary-light dark:text-text-secondary-dark hover:bg-black/5 dark:hover:bg-white/5 transition-colors gap-2 text-sm font-bold leading-normal tracking-[0.015em] min-w-0 px-2.5">
+<span class="material-symbols-outlined">info</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Chat Messages -->
+<div class="flex-1 overflow-y-auto p-6 space-y-6">
+<!-- Message with an image and reactions -->
+<div class="group relative flex gap-4">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10 flex-shrink-0" data-alt="Avatar for Sarah Lee" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuCW9D0na9r-zqnDFPTAXDKMKvPC921IDpgjewvdPvRoS4q69GUl91kL6azKDf3fWVH5OhqvugT_8nxBPR9iHtDi8XBorRtz49rs2GDNw251FAnlVOyYG6tE8biSC7T-jFvbI1Tkas5ao4ZHG3oy5BIXlM1Eg6J9ii_Z_lwIbQTsAY7_RTLnGItVZcnho6Z2zF0tkhTzxzksJMEpIgm6Hc5bqMyGBbYRmZuAyj3fQPlLNUFX3Rc7vS9tDbZD6MMbHdcSYtTo5j6ofQ75");'></div>
+<div class="flex flex-1 flex-col items-start gap-2">
+<div class="flex flex-col gap-1">
+<div class="flex flex-wrap items-center gap-3">
+<p class="text-text-primary-light dark:text-text-primary-dark text-base font-bold leading-tight">Sarah Lee</p>
+<p class="text-text-secondary-light dark:text-text-secondary-dark text-sm font-normal leading-normal">10:32 AM</p>
+</div>
+<p class="text-text-primary-light dark:text-text-primary-dark text-base font-normal leading-normal">Hey team, just wanted to share the latest mockups for the new feature. Let me know your thoughts!</p>
+</div>
+<div class="bg-center bg-no-repeat aspect-video bg-cover rounded-lg w-full max-w-[400px]" data-alt="UI mockup for a new feature" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuD7dQ7AHYorByWU4lx0UgTdkqKuhNnIVhUKf3IyXzeLu0uFyQJ7t8t1ZuBv9MyS201QOLvbQZRlxustn3ATtLwVLbvKOBwo4pmw8ZhhQcNs-NClBeA4fzBkSGVA0IVP0RfI5Tr3Sst_Pn0T_sRK-40EtxJssY6VNzzxKU2VmVCN4AUt3NEay0l6l1s9mtShqZS9gVn9-gecWReBbaeSwjaT3ROH8tXQpqPm11XAuO9GlK99kxc-f9SjqilwBNnVWrD9IXwRZRpVXHxY");'></div>
+<!-- Reaction Bar -->
+<div class="flex flex-wrap items-center gap-2 pt-1">
+<div class="flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-primary/20 px-2.5 py-1 text-primary transition-colors hover:bg-primary/30">
+<span class="text-lg">👍</span>
+<p class="text-xs font-bold leading-normal">5</p>
+</div>
+<div class="flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-background-light dark:bg-surface-dark border border-border-light dark:border-border-dark px-2.5 py-1 transition-colors hover:border-primary">
+<span class="text-lg">❤️</span>
+<p class="text-xs font-bold leading-normal">8</p>
+</div>
+<div class="flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-background-light dark:bg-surface-dark border border-border-light dark:border-border-dark px-2.5 py-1 transition-colors hover:border-primary">
+<span class="text-lg">💡</span>
+<p class="text-xs font-bold leading-normal">2</p>
+</div>
+<div class="flex cursor-pointer items-center justify-center rounded-full bg-background-light dark:bg-surface-dark border border-border-light dark:border-border-dark p-1.5 text-text-secondary-light dark:text-text-secondary-dark transition-colors hover:border-primary hover:text-primary">
+<span class="material-symbols-outlined text-base">add_reaction</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Message with hover state for adding reaction -->
+<div class="group relative flex gap-4">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10 flex-shrink-0" data-alt="Avatar for Michael B." style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDU3LWAA39uvtXRZ3Dcv1jTHU3X-YWhK6t-lQ47f2WJDQGW8B-q7z2W0i1JQTwrJRS_jEmkOEQ5pONIAaC2BkSmDLVsTyl2ClnXadapA6ERLOeD54afG9vx84-Taq-aClLjzBj5sUZRBVT3eqXT_Hied8vVgw6fYPOb4ZEZgvCyCAPJEB2uQkUKON4YwJfP1qI4ei1TZKrS130-0pGpbQ6K_1FsDg5bSBswiWNm6CKNmVUwG3V_zk-3Y6gqeumV3-BIc373naPtZnp-");'></div>
+<div class="flex flex-1 flex-col items-start gap-2">
+<div class="flex flex-col gap-1">
+<div class="flex flex-wrap items-center gap-3">
+<p class="text-text-primary-light dark:text-text-primary-dark text-base font-bold leading-tight">Michael B.</p>
+<p class="text-text-secondary-light dark:text-text-secondary-dark text-sm font-normal leading-normal">10:35 AM</p>
+</div>
+<p class="text-text-primary-light dark:text-text-primary-dark text-base font-normal leading-normal">Looks great, Sarah! I think the new layout is much more intuitive. I'm going to test the responsiveness now.</p>
+</div>
+</div>
+<!-- Emoji Picker Popover -->
+<div class="absolute -top-5 right-4 z-10 flex items-center gap-1 rounded-lg bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark p-1 shadow-lg">
+<button class="p-1.5 rounded-md hover:bg-black/5 dark:hover:bg-white/5 text-2xl transition-colors">👍</button>
+<button class="p-1.5 rounded-md hover:bg-black/5 dark:hover:bg-white/5 text-2xl transition-colors">😄</button>
+<button class="p-1.5 rounded-md hover:bg-black/5 dark:hover:bg-white/5 text-2xl transition-colors">🎉</button>
+<button class="p-1.5 rounded-md hover:bg-black/5 dark:hover:bg-white/5 text-2xl transition-colors">🚀</button>
+<button class="p-1.5 rounded-md hover:bg-black/5 dark:hover:bg-white/5 text-2xl transition-colors">❤️</button>
+<button class="p-1.5 rounded-md text-text-secondary-light dark:text-text-secondary-dark hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+<span class="material-symbols-outlined">add_reaction</span>
+</button>
+</div>
+</div>
+<!-- Another message -->
+<div class="group relative flex gap-4">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10 flex-shrink-0" data-alt="Avatar for Chloe Kim" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuC0pViZ7W5Xvk8m3-UQJT9r-1EhIZfAqwUQ_tC7j6iAJyMrQQQZZFZYYZekiI3Mr9jtVOYEnpKVpRH8q3bUpDzc4hVGmX2BJ6DRc5dApEwoYJBLV87iG-y9gmhjCPLjHJMF3CmLhwAKuq1yn3Ba4nbtfUP29nMeFhW_s-8D_txaC-u9atdqxImMYiiDIfxtyXDbrTpb3THHZsNTAz9XcgxUBveO7jfjaK_ybcV9F7LoazF8YhKvhOcIP2jKMQstLzURLqtaNV-_gtNf");'></div>
+<div class="flex flex-1 flex-col items-start gap-2">
+<div class="flex flex-col gap-1">
+<div class="flex flex-wrap items-center gap-3">
+<p class="text-text-primary-light dark:text-text-primary-dark text-base font-bold leading-tight">Chloe Kim</p>
+<p class="text-text-secondary-light dark:text-text-secondary-dark text-sm font-normal leading-normal">10:38 AM</p>
+</div>
+<p class="text-text-primary-light dark:text-text-primary-dark text-base font-normal leading-normal">Awesome work! The color palette feels really fresh. Excited to see this go live.</p>
+</div>
+</div>
+</div>
+</div>
+<!-- Message Input Area -->
+<div class="px-6 pb-4 pt-2 bg-surface-light dark:bg-surface-dark">
+<div class="relative rounded-lg bg-background-light dark:bg-background-dark border border-border-light dark:border-border-dark focus-within:ring-2 focus-within:ring-primary">
+<textarea class="form-textarea w-full resize-none border-0 bg-transparent p-4 pr-32 text-base text-text-primary-light dark:text-text-primary-dark placeholder:text-text-secondary-light dark:placeholder:text-text-secondary-dark focus:ring-0" placeholder="Type a message..." rows="1"></textarea>
+<div class="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1">
+<button class="flex h-9 w-9 items-center justify-center rounded-full text-text-secondary-light dark:text-text-secondary-dark hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+<span class="material-symbols-outlined">sentiment_satisfied</span>
+</button>
+<button class="flex h-9 w-9 items-center justify-center rounded-full text-text-secondary-light dark:text-text-secondary-dark hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+<span class="material-symbols-outlined">attach_file</span>
+</button>
+<button class="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-white transition-colors hover:bg-primary/90">
+<span class="material-symbols-outlined">send</span>
+</button>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body></html>

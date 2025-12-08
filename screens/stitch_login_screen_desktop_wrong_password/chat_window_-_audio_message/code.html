@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Chat Window - Audio Message</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@300..700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "primary": "#0d59f2",
+              "background-light": "#f5f6f8",
+              "background-dark": "#101622",
+            },
+            fontFamily: {
+              "display": ["Spline Sans", "sans-serif"]
+            },
+            borderRadius: {"DEFAULT": "1rem", "lg": "2rem", "xl": "3rem", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+</head>
+<body class="font-display">
+<div class="relative flex h-screen w-full flex-col bg-background-light dark:bg-background-dark group/design-root overflow-hidden">
+<div class="flex h-full grow">
+<!-- Sidebar -->
+<aside class="w-full max-w-[360px] flex-shrink-0 border-r border-slate-200/5 dark:border-slate-800 flex flex-col bg-slate-100/30 dark:bg-background-dark/50">
+<div class="flex h-full flex-col justify-between p-4">
+<div class="flex flex-col gap-6">
+<div class="flex items-center gap-3">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10" data-alt="User avatar" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuB2tsaF9GdRtjeb8dbTTm5svpAvyQ4-oBa2z4wSncKbnCCTUGgdMxZSUyhuLpEsFOWXEeT2AFn8C7fkKOE2MNI8s1JMWF_LlORFyY6JBonTLlIvPF48Jcg-pe1vc_T4i29Iq3t1XCigxH2BuowoW94LBglW99Doz8JgifGprWRekfZGGlrHx0TiEicTaEVMg9I34PtMD1yw27d2VxqW5vlEEUPoojF4g76FoXUsEATzhbMzUUtSj_TKloz1EGUHHuW9dQy3G022iclt");'></div>
+<div class="flex flex-col">
+<h1 class="text-slate-900 dark:text-white text-base font-medium leading-normal">My Profile</h1>
+<p class="text-slate-500 dark:text-[#90a4cb] text-sm font-normal leading-normal">Online</p>
+</div>
+</div>
+<!-- SearchBar -->
+<div class="px-0 py-0">
+<label class="flex flex-col min-w-40 h-12 w-full">
+<div class="flex w-full flex-1 items-stretch rounded-lg h-full">
+<div class="text-slate-400 dark:text-[#90a4cb] flex border-none bg-slate-200 dark:bg-[#222f49] items-center justify-center pl-4 rounded-l-lg border-r-0">
+<span class="material-symbols-outlined">search</span>
+</div>
+<input class="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-r-lg text-slate-900 dark:text-white focus:outline-0 focus:ring-0 border-none bg-slate-200 dark:bg-[#222f49] h-full placeholder:text-slate-400 dark:placeholder:text-[#90a4cb] px-4 text-base font-normal leading-normal" placeholder="Find users or conversations" value=""/>
+</div>
+</label>
+</div>
+<!-- Conversation List -->
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-4 bg-transparent dark:bg-transparent px-4 min-h-[72px] py-2 justify-between cursor-pointer hover:bg-slate-200/60 dark:hover:bg-primary/10 rounded-lg">
+<div class="flex items-center gap-4">
+<div class="relative">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full h-14" data-alt="Alina's avatar" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDYK6B1ucm94Try84QAIGu6fudW2OcCjMs6thT_E_LKJLtdDUPDCx7N63HyB4FP12ybAkdyvwTgAyIKelVfR4D8v_WG4fE0jOCmbFZKP4JzpHFWAG5Y34LcqDWzl31jmZcVcFltDKEHSkgE6Qitg_b6vFxUPBWtlo5J70ax_dpA1k2X-IPftSGj81A4u_7Xd0hSar2IjWZKIbCtDk8-b3c3Z3Rdj8QVdjrOvZ0sxLJqkT1egMl3yLCV_DdKr5ulG_Wqwr-g1yapMqbX");'></div>
+<div class="absolute bottom-0 right-0 size-4 bg-green-500 rounded-full border-2 border-slate-100 dark:border-background-dark"></div>
+</div>
+<div class="flex flex-col justify-center">
+<p class="text-slate-900 dark:text-white text-base font-medium leading-normal line-clamp-1">Alina</p>
+<p class="text-slate-500 dark:text-[#90a4cb] text-sm font-normal leading-normal line-clamp-1">Yeah, I'm working on it now.</p>
+</div>
+</div>
+<div class="shrink-0"><p class="text-slate-400 dark:text-[#90a4cb] text-sm font-normal leading-normal">11:21 AM</p></div>
+</div>
+<div class="flex items-center gap-4 bg-transparent dark:bg-transparent px-4 min-h-[72px] py-2 justify-between cursor-pointer hover:bg-slate-200/60 dark:hover:bg-primary/10 rounded-lg">
+<div class="flex items-center gap-4">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full h-14" data-alt="Project team avatar" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuCIXcX3vlxb1Nyr1ulQBOg4bLgl3ziH1Gc_JWmzxVD9vyXHD8xkbYuNm-z5Z3-7jdB7c2pqKr4OvosYhE5srhtTJGiWKhULZUiS7OSFkezPH_7dPlRwi9uolnz_DqUB0YsjHXJ9GJcL5DV7L8bCNYEnqx83qoaWIKU0CaQYOcnvJOLdRwCg8srnKXIEPp1itYLv5FeXshWyjyk7tBYHvKLSOKyLH79HggZ9KEWSn7awT7DMz9BzkocmidHtmy3VRjtQGIkDFqf6Nnya");'></div>
+<div class="flex flex-col justify-center">
+<p class="text-slate-900 dark:text-white text-base font-medium leading-normal line-clamp-1">Project Team</p>
+<p class="text-slate-500 dark:text-[#90a4cb] text-sm font-normal leading-normal line-clamp-1">Don't forget the meeting at 2 PM.</p>
+</div>
+</div>
+<div class="shrink-0"><p class="text-slate-400 dark:text-[#90a4cb] text-sm font-normal leading-normal">10:55 AM</p></div>
+</div>
+<div class="flex items-center gap-4 bg-primary/20 dark:bg-[#222f49] px-4 min-h-[72px] py-2 justify-between rounded-lg cursor-pointer">
+<div class="flex items-center gap-4">
+<div class="relative">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full h-14" data-alt="Jordan Lee's avatar" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuApoRR92OJW63onlnZ9ppMOPsskRZqYrTlp-SGDoXPRp6mEBRXUMQ71-5vln4oqEg72Xv-tOf3tw6oSsc7ScRRf6UzhaGvgv5WDp5Ps7SiKmgAR16jde7jb3Uln5DOcV6fwiqypUe4YxbfobNZ_KcCzs7yCZH0ChoPUlleve_Lu7xkN_OnVgeTN26m_6JAYZhT5SljrpPFIfDnsHjHDWXa42_AkidUGSkWva0lHVOo2JYSsythAjxMMuKdlH4nB232dDmwOaWU2xYr3");'></div>
+<div class="absolute bottom-0 right-0 size-4 bg-green-500 rounded-full border-2 border-slate-100 dark:border-background-dark"></div>
+</div>
+<div class="flex flex-col justify-center">
+<p class="text-slate-900 dark:text-white text-base font-medium leading-normal line-clamp-1">Jordan Lee</p>
+<p class="text-primary dark:text-[#90a4cb] text-sm font-medium leading-normal line-clamp-1">[Voice message]</p>
+</div>
+</div>
+<div class="shrink-0"><p class="text-slate-500 dark:text-[#90a4cb] text-sm font-normal leading-normal">10:42 AM</p></div>
+</div>
+<div class="flex items-center gap-4 bg-transparent dark:bg-transparent px-4 min-h-[72px] py-2 justify-between cursor-pointer hover:bg-slate-200/60 dark:hover:bg-primary/10 rounded-lg">
+<div class="flex items-center gap-4">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full h-14" data-alt="Leo's avatar" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuAApTPCx58CuJvlQZdeybca5tYO2LbPTWXKl_4iLuIv4FCqkQfKSZ0xj9zI-RhYHcqs0Fs486L5lEE7kAbyalI5itJAEroKAtKUps0nWw6XWVtGcAbeqfLKElYO8LNp81O3-NLgjJpwnG6pNzJ1MIwHf2dCmfZj7mu_20KQqHASN9eGF0BfF9nKjGkdcND_a7FhazQWDdb_K1HNj52Xi1kjvvHGav7q62G0MbGV4Sfj7z7CjnF-7oQ0kHZolxRhggosappZKuTAIcZ8");'></div>
+<div class="flex flex-col justify-center">
+<p class="text-slate-900 dark:text-white text-base font-medium leading-normal line-clamp-1">Leo</p>
+<p class="text-slate-500 dark:text-[#90a4cb] text-sm font-normal leading-normal line-clamp-1">Can you send me the file?</p>
+</div>
+</div>
+<div class="shrink-0"><p class="text-slate-400 dark:text-[#90a4cb] text-sm font-normal leading-normal">Yesterday</p></div>
+</div>
+</div>
+</div>
+</div>
+</aside>
+<!-- Main Chat Window -->
+<main class="flex-1 flex flex-col bg-background-light dark:bg-background-dark">
+<!-- Chat Header -->
+<header class="flex justify-between items-center p-4 border-b border-slate-200/5 dark:border-slate-800 flex-shrink-0">
+<div class="flex items-center gap-4">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full h-14 w-14" data-alt="Jordan Lee's avatar" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuD2I1Fmx4BfNWtmgBPUXTKK7U1MciDQTgVHkb1lMPQv8La7SRfeb5487wm4_6odA4THL0aP-dRxRQZCi0Jx-Z0IA_i9O-Y5W0DGrX5r11flp3J9ZwOodn9NH4U6GpRoLIJydtLBt2tHwZdvNUkpybvbqAAD1xaKsKWMl-4_26Or4alyzd_-3JE3VLmZeDmnjLP2OgNR-8v9CMOcaqavVjJnKAMCO0GDOsnUpethIx3ZZe_wJLqBS4Nxermy6e3UsZl4NEEdkj48SLV0");'></div>
+<div class="flex flex-col justify-center">
+<p class="text-slate-900 dark:text-white text-lg font-bold leading-tight">Jordan Lee</p>
+<p class="text-green-500 dark:text-green-400 text-sm font-normal leading-normal">Online</p>
+</div>
+</div>
+<!-- Toolbar -->
+<div class="flex gap-2">
+<button class="p-3 rounded-full text-slate-500 dark:text-white hover:bg-slate-200 dark:hover:bg-primary/20">
+<span class="material-symbols-outlined">call</span>
+</button>
+<button class="p-3 rounded-full text-slate-500 dark:text-white hover:bg-slate-200 dark:hover:bg-primary/20">
+<span class="material-symbols-outlined">videocam</span>
+</button>
+<button class="p-3 rounded-full text-slate-500 dark:text-white hover:bg-slate-200 dark:hover:bg-primary/20">
+<span class="material-symbols-outlined">info</span>
+</button>
+</div>
+</header>
+<!-- Message Feed -->
+<div class="flex-1 overflow-y-auto p-6 space-y-6">
+<!-- Date Separator -->
+<div class="text-center text-sm text-slate-400 dark:text-slate-500">Today</div>
+<!-- Incoming Message -->
+<div class="flex items-end gap-3 max-w-xl">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-8 flex-shrink-0" data-alt="Jordan Lee's avatar" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuBpa7EJvPiw9bF7gpGt-CBBSHT2p53ojIbxqAplX4VWRUesM1DCijm7JfEJUFQz-KBAaoZ4B0lzZF2KKFFZER6-thx39iXUQiFNpCWejW1lwclmjbsNFUNpFdLc8BWL4-STlZ1AAX4rjUQXCFFAV4aMZ3qisI_e9BAR1u9zmD87DKTr8Qt6S1kBpi_kC1FqKVOPExmPr4vI90Iaht6ZIL264doVfo46xEeFNSkBFW1iYh0RPoQ3K2R2EnR0i30KQB07LLeug3vakGPg");'></div>
+<div class="bg-slate-200 dark:bg-slate-800 p-3 rounded-lg rounded-bl-none">
+<p class="text-slate-800 dark:text-slate-200 text-base">Hey! I saw your message. I'm a bit busy to type right now, but here's a quick update.</p>
+<span class="text-xs text-slate-400 dark:text-slate-500 mt-1 block text-right">10:41 AM</span>
+</div>
+</div>
+<!-- Audio Message Bubble -->
+<div class="flex items-end gap-3 max-w-md">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-8 flex-shrink-0" data-alt="Jordan Lee's avatar" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDI6H-7A32OOc_kyTE-5Kl74EXx20Eu3RjWsONODVs_mr95IVaN_l_IiRrm85UBk_ljkGhbaucmDDAEOWk1ik5O7fZvqvhu0hFDD5kNqxMHHsn8n3oSjvCiKipkVCdFWcMtTLxRDD4KR_9ceSAZs_XvUQtj1h_IoQx3HibZ_olHbMNWHLYDNJj9NC-B_GkQZv4niW-8JkCqT1anDhcsKlKYqnSQ8-luFxbWHM957isaLbL2k7HLK2Ta2anGcjKyTUna9WPOh5ShMQNN");'></div>
+<div class="bg-slate-200 dark:bg-slate-800 p-3 rounded-lg rounded-bl-none w-full flex items-center gap-3">
+<button class="p-3 bg-primary text-white rounded-full flex-shrink-0">
+<span class="material-symbols-outlined">play_arrow</span>
+</button>
+<div class="flex-grow h-10 relative flex items-center">
+<!-- Waveform background -->
+<div class="absolute w-full h-full flex items-center gap-0.5">
+<div class="h-2/5 w-1 bg-slate-400/50 dark:bg-slate-600/50 rounded-full"></div>
+<div class="h-3/5 w-1 bg-slate-400/50 dark:bg-slate-600/50 rounded-full"></div>
+<div class="h-4/5 w-1 bg-slate-400/50 dark:bg-slate-600/50 rounded-full"></div>
+<div class="h-full w-1 bg-slate-400/50 dark:bg-slate-600/50 rounded-full"></div>
+<div class="h-4/5 w-1 bg-slate-400/50 dark:bg-slate-600/50 rounded-full"></div>
+<div class="h-full w-1 bg-slate-400/50 dark:bg-slate-600/50 rounded-full"></div>
+<div class="h-3/5 w-1 bg-slate-400/50 dark:bg-slate-600/50 rounded-full"></div>
+<div class="h-4/5 w-1 bg-slate-400/50 dark:bg-slate-600/50 rounded-full"></div>
+<div class="h-full w-1 bg-slate-400/50 dark:bg-slate-600/50 rounded-full"></div>
+<div class="h-2/5 w-1 bg-slate-400/50 dark:bg-slate-600/50 rounded-full"></div>
+<div class="h-3/5 w-1 bg-slate-400/50 dark:bg-slate-600/50 rounded-full"></div>
+<div class="h-full w-1 bg-slate-400/50 dark:bg-slate-600/50 rounded-full"></div>
+<div class="h-4/5 w-1 bg-slate-400/50 dark:bg-slate-600/50 rounded-full"></div>
+<div class="h-full w-1 bg-slate-400/50 dark:bg-slate-600/50 rounded-full"></div>
+<div class="h-3/5 w-1 bg-slate-400/50 dark:bg-slate-600/50 rounded-full"></div>
+<div class="h-2/5 w-1 bg-slate-400/50 dark:bg-slate-600/50 rounded-full"></div>
+<div class="h-3/5 w-1 bg-slate-400/50 dark:bg-slate-600/50 rounded-full"></div>
+<div class="h-4/5 w-1 bg-slate-400/50 dark:bg-slate-600/50 rounded-full"></div>
+<div class="h-full w-1 bg-slate-400/50 dark:bg-slate-600/50 rounded-full"></div>
+<div class="h-3/5 w-1 bg-slate-400/50 dark:bg-slate-600/50 rounded-full"></div>
+</div>
+<!-- Waveform progress -->
+<div class="absolute w-1/3 h-full flex items-center gap-0.5 overflow-hidden">
+<div class="h-2/5 w-1 bg-primary rounded-full"></div>
+<div class="h-3/5 w-1 bg-primary rounded-full"></div>
+<div class="h-4/5 w-1 bg-primary rounded-full"></div>
+<div class="h-full w-1 bg-primary rounded-full"></div>
+<div class="h-4/5 w-1 bg-primary rounded-full"></div>
+<div class="h-full w-1 bg-primary rounded-full"></div>
+<div class="h-3/5 w-1 bg-primary rounded-full"></div>
+<div class="h-4/5 w-1 bg-primary rounded-full"></div>
+<div class="h-full w-1 bg-primary rounded-full"></div>
+<div class="h-2/5 w-1 bg-primary rounded-full"></div>
+</div>
+<div class="w-1/3 h-1 bg-primary absolute left-0 top-1/2 -translate-y-1/2"></div>
+<div class="size-3 bg-primary rounded-full absolute left-1/3 top-1/2 -translate-x-1/2 -translate-y-1/2"></div>
+</div>
+<span class="text-sm text-slate-500 dark:text-slate-400 flex-shrink-0">0:42</span>
+</div>
+</div>
+<!-- Outgoing Message -->
+<div class="flex items-end gap-3 justify-end">
+<div class="bg-primary p-3 rounded-lg rounded-br-none">
+<p class="text-white text-base">Sounds good! Thanks for the update.</p>
+<span class="text-xs text-primary/60 dark:text-blue-200/60 mt-1 block text-right">10:43 AM</span>
+</div>
+</div>
+</div>
+<!-- Message Input Bar -->
+<footer class="p-4 border-t border-slate-200/5 dark:border-slate-800 flex-shrink-0">
+<div class="flex items-center gap-4 bg-slate-100 dark:bg-[#222f49] rounded-lg px-2">
+<button class="p-3 text-slate-500 dark:text-[#90a4cb] hover:text-primary dark:hover:text-white rounded-full">
+<span class="material-symbols-outlined">add_reaction</span>
+</button>
+<button class="p-3 text-slate-500 dark:text-[#90a4cb] hover:text-primary dark:hover:text-white rounded-full">
+<span class="material-symbols-outlined">attach_file</span>
+</button>
+<input class="flex-1 bg-transparent text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-[#90a4cb] border-none focus:ring-0 text-base" placeholder="Type a message..." type="text"/>
+<button class="p-3 text-white bg-primary rounded-full hover:bg-primary/90">
+<span class="material-symbols-outlined">mic</span>
+</button>
+</div>
+</footer>
+</main>
+</div>
+</div>
+</body></html>

@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat Details - Chat App</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .details-container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+        
+        .details-header {
+            background: white;
+            border-radius: 24px;
+            padding: 48px 56px;
+            text-align: center;
+            margin-bottom: 24px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+            transition: var(--transition);
+        }
+        
+        .details-header:hover {
+            box-shadow: 0 12px 48px rgba(0, 0, 0, 0.12);
+        }
+        
+        .details-avatar-container {
+            width: 140px;
+            height: 140px;
+            margin: 0 auto 24px;
+            position: relative;
+        }
+        
+        .details-avatar {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 5px solid transparent;
+            background-image: var(--primary-gradient);
+            background-origin: border-box;
+            background-clip: padding-box, border-box;
+            box-shadow: 0 8px 24px rgba(102, 126, 234, 0.3);
+        }
+        
+        .details-title {
+            font-size: 2.2rem;
+            font-weight: 800;
+            background: var(--primary-gradient);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+            letter-spacing: -0.5px;
+        }
+        
+        .details-subtitle {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+            font-weight: 500;
+        }
+
+        .online-status {
+            display: inline-block;
+            padding: 8px 20px;
+            border-radius: 24px;
+            font-size: 1rem;
+            font-weight: 600;
+            margin-top: 12px;
+            letter-spacing: 0.5px;
+        }
+
+        .online-status.online {
+            background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%);
+            color: #155724;
+            box-shadow: 0 4px 12px rgba(21, 87, 36, 0.2);
+        }
+
+        .online-status.offline {
+            background: linear-gradient(135deg, #f8d7da 0%, #f5c6cb 100%);
+            color: #721c24;
+            box-shadow: 0 4px 12px rgba(114, 28, 36, 0.2);
+        }
+        
+        .details-section {
+            background: white;
+            border-radius: var(--border-radius-lg);
+            padding: 32px;
+            margin-bottom: 24px;
+            box-shadow: var(--shadow-xl);
+            transition: var(--transition);
+        }
+        
+        .details-section:hover {
+            box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.12);
+        }
+        
+        .section-header {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 24px;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid var(--border-color);
+        }
+        
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 0;
+            border-bottom: 1px solid var(--border-color);
+            transition: background 0.2s;
+        }
+        
+        .info-row:hover {
+            background: rgba(102, 126, 234, 0.03);
+            margin: 0 -16px;
+            padding: 20px 16px;
+            border-radius: 8px;
+        }
+        
+        .info-row:last-child {
+            border-bottom: none;
+        }
+        
+        .info-label {
+            color: var(--text-secondary);
+            font-weight: 600;
+            font-size: 1rem;
+        }
+        
+        .info-value {
+            color: var(--text-primary);
+            font-weight: 600;
+            font-size: 1.05rem;
+        }
+        
+        .action-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        
+        .action-btn {
+            width: 100%;
+            padding: 18px 24px;
+            border: none;
+            border-radius: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            transition: var(--transition);
+            font-size: 1.05rem;
+            letter-spacing: 0.3px;
+        }
+        
+        .action-btn-primary {
+            background: var(--primary-gradient);
+            color: white;
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.3);
+        }
+        
+        .action-btn-primary:hover {
+            box-shadow: 0 8px 28px rgba(102, 126, 234, 0.4);
+        }
+        
+        .action-btn-danger {
+            background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+            color: white;
+            box-shadow: 0 6px 20px rgba(220, 53, 69, 0.3);
+        }
+        
+        .action-btn-danger:hover {
+            box-shadow: 0 8px 28px rgba(220, 53, 69, 0.4);
+        }
+        
+        .action-btn-secondary {
+            background: white;
+            color: var(--text-primary);
+            border: 2px solid var(--border-color);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+        
+        .action-btn-secondary:hover {
+            border-color: var(--primary-color);
+            background: rgba(102, 126, 234, 0.05);
+        }
+        
+        .action-btn:hover {
+            transform: translateY(-3px);
+        }
+        
+        .action-btn:active {
+            transform: translateY(-1px);
+        }
+    </style>
+</head>
+<body>
+    <div class="custom-bg">
+        <div class="details-container">
+            <!-- Back Button -->
+            <div style="margin-bottom: 20px;">
+                <button onclick="history.back()" class="custom-btn custom-btn-secondary" style="max-width: 120px;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M15 18l-6-6 6-6"/>
+                    </svg>
+                    <span>Back</span>
+                </button>
+            </div>
+            
+            <!-- Single Card with All Information -->
+            <div class="details-header">
+                <!-- Avatar and Basic Info -->
+                <div class="details-avatar-container">
+                    <img id="userAvatar" src="avatars/default.png" alt="User" class="details-avatar">
+                </div>
+                <h1 class="details-title" id="userName">@username</h1>
+                <p class="details-subtitle" id="userEmail"></p>
+                <span class="online-status" id="onlineStatus">Loading...</span>
+                
+                <!-- Divider -->
+                <div style="width: 100%; height: 1px; background: var(--border-color); margin: 32px 0;"></div>
+                
+                <!-- User Info Section -->
+                <div style="text-align: left; width: 100%;">
+                    <div class="section-header" style="border: none; padding-bottom: 12px;">
+                        <span>📋 User Info</span>
+                    </div>
+                    
+                    <div class="info-row">
+                        <span class="info-label">Username</span>
+                        <span class="info-value" id="usernameValue">-</span>
+                    </div>
+                    
+                    <div class="info-row">
+                        <span class="info-label">Email</span>
+                        <span class="info-value" id="emailValue">-</span>
+                    </div>
+                    
+                    <div class="info-row" style="border: none;">
+                        <span class="info-label">Chatting since</span>
+                        <span class="info-value" id="chattingSince">-</span>
+                    </div>
+                </div>
+                
+                <!-- Divider -->
+                <div style="width: 100%; height: 1px; background: var(--border-color); margin: 32px 0;"></div>
+                
+                <!-- Actions Section -->
+                <div style="text-align: left; width: 100%;">
+                    <div class="section-header" style="border: none; padding-bottom: 12px;">
+                        <span>⚙️ Actions</span>
+                    </div>
+                    <div class="action-buttons">
+                        <button onclick="clearConversation()" class="action-btn action-btn-secondary">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="3 6 5 6 21 6"/>
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                            </svg>
+                            <span>Clear Conversation</span>
+                        </button>
+                        <button onclick="blockUser()" class="action-btn action-btn-danger">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="10"/>
+                                <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
+                            </svg>
+                            <span>Block User</span>
+                        </button>
+                        <button onclick="deleteChat()" class="action-btn action-btn-danger">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="3 6 5 6 21 6"/>
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                            </svg>
+                            <span>Delete Chat</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Get URL parameters and user info
+        const urlParams = new URLSearchParams(window.location.search);
+        const recipientHandle = urlParams.get('recipient');
+        const chatHandle = localStorage.getItem('chatHandle');
+        let activeChatId = localStorage.getItem('activeChatId');
+
+        console.log('Script loaded, recipientHandle:', recipientHandle);
+        console.log('chatHandle:', chatHandle);
+        console.log('activeChatId:', activeChatId);
+
+        // Function to get or create chat ID
+        async function ensureChatId() {
+            if (activeChatId) {
+                return activeChatId;
+            }
+            
+            // Create or get chat between current user and recipient
+            try {
+                const res = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ participants: [chatHandle, recipientHandle] })
+                });
+                const data = await res.json();
+                if (data.success && data.chatId) {
+                    activeChatId = data.chatId;
+                    localStorage.setItem('activeChatId', activeChatId);
+                    return activeChatId;
+                }
+            } catch (err) {
+                console.error('Error getting chat ID:', err);
+            }
+            return null;
+        }
+
+        async function loadUserDetails() {
+            if (!recipientHandle) {
+                alert('No recipient specified');
+                history.back();
+                return;
+            }
+            
+            // Ensure we have a chat ID before proceeding
+            await ensureChatId();
+
+            try {
+                // Fetch user profile
+                const res = await fetch(`/api/profile/${recipientHandle}`);
+                const data = await res.json();
+                
+                if (data.success && data.user) {
+                    const user = data.user;
+                    const photoPath = user.photo ? (user.photo.startsWith('avatars/') ? user.photo : 'uploads/' + user.photo) : 'avatars/default.png';
+                    
+                    document.getElementById('userAvatar').src = photoPath;
+                    document.getElementById('userName').textContent = '@' + user.handle;
+                    document.getElementById('userEmail').textContent = user.email || '';
+                    document.getElementById('usernameValue').textContent = '@' + user.handle;
+                    document.getElementById('emailValue').textContent = user.email || 'Not provided';
+                    
+                    // Get chat creation date
+                    if (activeChatId) {
+                        const chatRes = await fetch(`/api/messages/${activeChatId}`);
+                        const chatData = await chatRes.json();
+                        if (chatData.success && chatData.messages && chatData.messages.length > 0) {
+                            const firstMsg = chatData.messages[0];
+                            const date = new Date(firstMsg.timestamp || firstMsg.createdAt);
+                            document.getElementById('chattingSince').textContent = date.toLocaleDateString('en-US', { 
+                                year: 'numeric', 
+                                month: 'long', 
+                                day: 'numeric' 
+                            });
+                        }
+                    }
+                }
+                
+                // Check online status
+                updateOnlineStatus();
+                setInterval(updateOnlineStatus, 5000);
+                
+            } catch (err) {
+                console.error('Failed to load user details:', err);
+                alert('Failed to load user details');
+            }
+        }
+
+        async function updateOnlineStatus() {
+            try {
+                const res = await fetch('/api/online-users');
+                const data = await res.json();
+                if (data.success) {
+                    const isOnline = data.users.includes(recipientHandle);
+                    const statusEl = document.getElementById('onlineStatus');
+                    statusEl.textContent = isOnline ? 'Online' : 'Offline';
+                    statusEl.className = 'online-status ' + (isOnline ? 'online' : 'offline');
+                }
+            } catch (err) {
+                console.error('Failed to check online status:', err);
+            }
+        }
+
+        // Modern confirmation modal
+        function showConfirmModal(title, message, onConfirm, isDanger = false) {
+            const modal = document.createElement('div');
+            modal.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:10000;';
+            
+            modal.innerHTML = `
+                <div style="background:white;border-radius:20px;padding:32px;max-width:420px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,0.3);">
+                    <h2 style="margin:0 0 16px 0;font-size:1.5rem;color:${isDanger ? '#dc3545' : '#667eea'};">${title}</h2>
+                    <p style="margin:0 0 24px 0;color:#666;line-height:1.6;">${message}</p>
+                    <div style="display:flex;gap:12px;justify-content:flex-end;">
+                        <button id="cancelBtn" style="padding:12px 24px;border:2px solid #ddd;background:white;color:#333;border-radius:10px;cursor:pointer;font-weight:600;">Cancel</button>
+                        <button id="confirmBtn" style="padding:12px 24px;border:none;background:${isDanger ? 'linear-gradient(135deg, #dc3545 0%, #c82333 100%)' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'};color:white;border-radius:10px;cursor:pointer;font-weight:600;">${isDanger ? 'Delete' : 'Confirm'}</button>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(modal);
+            
+            modal.querySelector('#cancelBtn').onclick = () => modal.remove();
+            modal.querySelector('#confirmBtn').onclick = () => {
+                modal.remove();
+                onConfirm();
+            };
+            modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+        }
+
+        function showToast(message, isError = false) {
+            const toast = document.createElement('div');
+            toast.style.cssText = `position:fixed;bottom:32px;left:50%;transform:translateX(-50%);background:${isError ? 'linear-gradient(135deg, #dc3545 0%, #c82333 100%)' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'};color:white;padding:16px 32px;border-radius:12px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,0.2);z-index:10001;`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        async function clearConversation() {
+            console.log('clearConversation called');
+            
+            // Ensure we have a chat ID
+            const chatId = await ensureChatId();
+            if (!chatId) {
+                showToast('Cannot clear conversation - chat not found', true);
+                return;
+            }
+            
+            showConfirmModal(
+                'Clear Conversation',
+                'Clear all messages from this chat? This will remove all messages for you only.',
+                () => {
+                    fetch(`/api/chats/${chatId}/clear`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ handle: chatHandle })
+                    })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success) {
+                            showToast('Conversation cleared successfully!');
+                            setTimeout(() => history.back(), 1500);
+                        } else {
+                            showToast('Failed to clear conversation', true);
+                        }
+                    })
+                    .catch(err => {
+                        console.error('Error:', err);
+                        showToast('Error clearing conversation', true);
+                    });
+                }
+            );
+        }
+
+        function blockUser() {
+            console.log('blockUser called');
+            // Show block duration modal
+            showBlockModal();
+        }
+
+        function showBlockModal() {
+            const modalHTML = `
+                <div id="blockModal" style="
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    width: 100%;
+                    height: 100%;
+                    background: rgba(0, 0, 0, 0.7);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    z-index: 10000;
+                    backdrop-filter: blur(4px);
+                ">
+                    <div style="
+                        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                        padding: 2px;
+                        border-radius: 16px;
+                        max-width: 450px;
+                        width: 90%;
+                        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+                    ">
+                        <div style="
+                            background: white;
+                            border-radius: 14px;
+                            padding: 28px;
+                        ">
+                            <h3 style="
+                                margin: 0 0 8px 0;
+                                font-size: 1.5rem;
+                                font-weight: 700;
+                                background: linear-gradient(135deg, #667eea, #764ba2);
+                                -webkit-background-clip: text;
+                                -webkit-text-fill-color: transparent;
+                            ">🚫 Block User</h3>
+                            <p style="
+                                margin: 0 0 24px 0;
+                                color: #666;
+                                font-size: 0.95rem;
+                                line-height: 1.5;
+                            ">Block @${recipientHandle}? They won't be able to send you messages or see your online status.</p>
+                            
+                            <div style="margin-bottom: 20px;">
+                                <label style="
+                                    display: block;
+                                    font-size: 0.9rem;
+                                    font-weight: 600;
+                                    color: #333;
+                                    margin-bottom: 8px;
+                                ">Block Duration:</label>
+                                <select id="blockDuration" style="
+                                    width: 100%;
+                                    padding: 12px 16px;
+                                    border: 2px solid #e0e0e0;
+                                    border-radius: 10px;
+                                    font-size: 0.95rem;
+                                    color: #333;
+                                    background: white;
+                                    cursor: pointer;
+                                    transition: all 0.2s;
+                                " onfocus="this.style.borderColor='#667eea'" onblur="this.style.borderColor='#e0e0e0'">
+                                    <option value="permanent">Permanently</option>
+                                    <option value="day">For a day</option>
+                                    <option value="week">For a week</option>
+                                    <option value="month">For a month</option>
+                                    <option value="until_unrestricted">Until unrestricted</option>
+                                </select>
+                            </div>
+                            
+                            <div style="
+                                display: flex;
+                                gap: 12px;
+                                margin-top: 24px;
+                            ">
+                                <button onclick="closeBlockModal()" style="
+                                    flex: 1;
+                                    padding: 12px 24px;
+                                    border: 2px solid #e0e0e0;
+                                    border-radius: 10px;
+                                    background: white;
+                                    color: #666;
+                                    font-size: 0.95rem;
+                                    font-weight: 600;
+                                    cursor: pointer;
+                                    transition: all 0.2s;
+                                " onmouseover="this.style.background='#f5f5f5'" onmouseout="this.style.background='white'">
+                                    Cancel
+                                </button>
+                                <button onclick="confirmBlock()" style="
+                                    flex: 1;
+                                    padding: 12px 24px;
+                                    border: none;
+                                    border-radius: 10px;
+                                    background: linear-gradient(135deg, #667eea, #764ba2);
+                                    color: white;
+                                    font-size: 0.95rem;
+                                    font-weight: 600;
+                                    cursor: pointer;
+                                    transition: all 0.2s;
+                                    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+                                " onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 6px 20px rgba(102, 126, 234, 0.4)'" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 12px rgba(102, 126, 234, 0.3)'">
+                                    Block User
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            document.body.insertAdjacentHTML('beforeend', modalHTML);
+        }
+
+        function closeBlockModal() {
+            const modal = document.getElementById('blockModal');
+            if (modal) modal.remove();
+        }
+
+        function confirmBlock() {
+            const duration = document.getElementById('blockDuration').value;
+            const currentUser = localStorage.getItem('chatHandle');
+            
+            console.log('Blocking user:', recipientHandle, 'by:', currentUser, 'for:', duration);
+            
+            closeBlockModal();
+            
+            fetch('/api/restrict', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    handle: recipientHandle, 
+                    type: duration,
+                    currentUser: currentUser
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                console.log('Block response:', data);
+                if (data.success) {
+                    showToast('User blocked successfully!');
+                    setTimeout(() => window.location.href = 'chat-list.html', 1500);
+                } else {
+                    showToast(data.error || 'Failed to block user', true);
+                }
+            })
+            .catch(err => {
+                console.error('Error blocking user:', err);
+                showToast('Error blocking user', true);
+            });
+        }
+
+        async function deleteChat() {
+            console.log('deleteChat called');
+            
+            // Ensure we have a chat ID
+            const chatId = await ensureChatId();
+            if (!chatId) {
+                showToast('Cannot delete chat - chat not found', true);
+                return;
+            }
+            
+            showConfirmModal(
+                'Delete Chat',
+                'Delete this entire chat? This action cannot be undone and will remove the chat from your list.',
+                () => {
+                    fetch(`/api/chats/${chatId}/delete`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ handle: chatHandle })
+                    })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success) {
+                            showToast('Chat deleted successfully!');
+                            setTimeout(() => window.location.href = 'chat-list.html', 1500);
+                        } else {
+                            showToast('Failed to delete chat', true);
+                        }
+                    })
+                    .catch(err => {
+                        console.error('Error:', err);
+                        showToast('Error deleting chat', true);
+                    });
+                },
+                true
+            );
+        }
+
+        // Make functions globally accessible for onclick handlers
+        window.clearConversation = clearConversation;
+        window.blockUser = blockUser;
+        window.deleteChat = deleteChat;
+        window.showBlockModal = showBlockModal;
+        window.closeBlockModal = closeBlockModal;
+        window.confirmBlock = confirmBlock;
+
+        // Load details on page load
+        document.addEventListener('DOMContentLoaded', loadUserDetails);
+        
+        console.log('Functions registered:', {
+            clearConversation: typeof window.clearConversation,
+            blockUser: typeof window.blockUser,
+            deleteChat: typeof window.deleteChat
+        });
+    </script>
+</body>
+</html>

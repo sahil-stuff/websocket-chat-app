@@ -1,3 +1,13 @@
+// Helper function for authenticated fetch
+function authFetch(url, options = {}) {
+    const token = localStorage.getItem('token');
+    if (token) {
+        options.headers = options.headers || {};
+        options.headers['Authorization'] = `Bearer ${token}`;
+    }
+    return fetch(url, options);
+}
+
 // Check if user is logged in
 const chatHandle = localStorage.getItem('chatHandle');
 if (!chatHandle) {
@@ -118,7 +128,7 @@ function setupAudioVisualizer() {
 async function joinVoiceRoom() {
   try {
     // Load channel info
-    const res = await fetch(`/api/voice-channels/${channelId}`);
+    const res = await authFetch(`/api/voice-channels/${channelId}`);
     const data = await res.json();
     
     if (data.success) {
@@ -192,7 +202,7 @@ async function leaveVoiceRoom() {
   
   // Leave via API
   try {
-    await fetch(`/api/voice-channels/${channelId}/leave`, {
+    await authFetch(`/api/voice-channels/${channelId}/leave`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ handle: chatHandle })

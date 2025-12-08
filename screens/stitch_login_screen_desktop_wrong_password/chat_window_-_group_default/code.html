@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Chat Window - Group Default</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "primary": "#0d59f2",
+              "background-light": "#f5f6f8",
+              "background-dark": "#101622",
+            },
+            fontFamily: {
+              "display": ["Spline Sans", "sans-serif"]
+            },
+            borderRadius: {"DEFAULT": "1rem", "lg": "2rem", "xl": "3rem", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display">
+<div class="relative flex h-screen min-h-screen w-full flex-col items-center justify-center p-4 md:p-8">
+<main class="flex h-full w-full max-w-5xl flex-col overflow-hidden rounded-lg bg-[#101623] shadow-2xl">
+<!-- Header Bar -->
+<header class="flex shrink-0 items-center justify-between whitespace-nowrap border-b border-solid border-b-[#222f49] px-6 py-4">
+<div class="flex items-center gap-4 text-white">
+<div class="relative shrink-0">
+<div class="size-12 rounded-full bg-cover bg-center" data-alt="Abstract gradient of blue and purple" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDv4S3HO_sCkZe-f_--fAJEfsGqpCUF7Jxt2Ut6-eGnkGoQ_L46Hn9wR5ioAi9QKFTtTyTgrW5pbzPP-BCFnjH3GSCrWX1f7jZ9jglGk2ys1jzLwvG3koinMlAdAKZUNEZyr8qRZOxbcHVUrPxfXtfypWn5UdyuFoyIC5NMNiTjV71cm9En4sl3ck4GzJ3zU7IFS1xGhUE-67a-g3VQmElelhLb8XKlMfzLFVSysA0oJncrsgyI8eRHMBB_Upkctd5p3XYwpCJYj76V");'></div>
+<div class="absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-[#101623] bg-[#50E3C2]"></div>
+</div>
+<div>
+<h2 class="text-white text-lg font-bold leading-tight tracking-[-0.015em]">Design Team</h2>
+<p class="text-sm text-[#90a4cb]">5 members</p>
+</div>
+</div>
+<div class="flex items-center justify-end gap-2">
+<button class="flex h-10 w-10 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-[#222f49] text-white transition-colors hover:bg-primary/80">
+<span class="material-symbols-outlined text-xl">call</span>
+</button>
+<button class="flex h-10 w-10 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-[#222f49] text-white transition-colors hover:bg-primary/80">
+<span class="material-symbols-outlined text-xl">videocam</span>
+</button>
+<button class="flex h-10 w-10 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-[#222f49] text-white transition-colors hover:bg-primary/80">
+<span class="material-symbols-outlined text-xl">search</span>
+</button>
+<button class="flex h-10 w-10 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-[#222f49] text-white transition-colors hover:bg-primary/80">
+<span class="material-symbols-outlined text-xl">more_vert</span>
+</button>
+</div>
+</header>
+<!-- Chat History Panel -->
+<div class="flex flex-1 flex-col overflow-y-auto px-6 pt-6">
+<div class="flex w-full justify-center">
+<div class="mb-4 rounded-full bg-[#222f49] px-3 py-1 text-xs font-semibold text-[#90a4cb]">Today</div>
+</div>
+<!-- Message from Laura -->
+<div class="flex gap-3 p-4">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10 shrink-0" data-alt="Avatar for Laura" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDEOnhvFjhYaYpukbH17hfuWe23-UjGQfOSz7ZwtHq_QeKm1fyMQUu_Mid_-HGg-785pOsciz2o-nJKs_HGn-plynA5VQRp7hH5eW-4K1RpdSqdJVYL2hgcULityVO4uu2_axhvkhRBSCdzXBP4YAvNZVM4ED8kNAH93wWpI2nKrt-RQho5BmWPCNWyZKgCpM_jOteRzEDYOlhKBO9OsOXetS4IwNGZOFJn8Uxv_yqNa-k564iEf8ZHmWn86ZNOJeK_b28EXFDfTtrC");'></div>
+<div class="flex flex-1 flex-col items-start gap-2">
+<div class="flex flex-col gap-1">
+<div class="flex flex-wrap items-center gap-3">
+<p class="text-white text-base font-bold leading-tight" style="color: #4A90E2;">Laura</p>
+<p class="text-[#90a4cb] text-sm font-normal leading-normal">10:30 AM</p>
+</div>
+<p class="text-white text-base font-normal leading-normal">Hey everyone, I've just pushed the latest designs for the new dashboard. Let me know what you think!</p>
+</div>
+</div>
+</div>
+<!-- Message from David -->
+<div class="flex gap-3 p-4">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10 shrink-0" data-alt="Avatar for David" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuCtxqsDA4X64ffsJxJNF_5Ufpwyg3pWt9-8moKEpQhTUwx-l5mOjHwdy4B56DUpIElL7K-MWnVB7PzXZPWTc183smhZqbN_aVEbcp-z13s7s9cMeV3_47Zooj1zKZ8xBqqjER9nrRwwnJs2U2tMO9_mwOSrIMDBdjE0ey7MDadiX2DarVqAKskyQk7LBs55WGiuufPCLSB1qsLcYGJSxTflNnZw2YqJq9OAMKiinTSvLEtX_P0MSw9Lj7xAsJMUw8C168alVS5rcaEz");'></div>
+<div class="flex flex-1 flex-col items-start gap-2">
+<div class="flex flex-col gap-1">
+<div class="flex flex-wrap items-center gap-3">
+<p class="text-white text-base font-bold leading-tight" style="color: #50E3C2;">David</p>
+<p class="text-[#90a4cb] text-sm font-normal leading-normal">10:32 AM</p>
+</div>
+<p class="text-white text-base font-normal leading-normal">Looks great! I especially like the new color palette. Here's that asset you asked for.</p>
+</div>
+<div class="bg-center bg-no-repeat aspect-video bg-cover rounded-xl w-full max-w-[360px]" data-alt="Dashboard component asset" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDoTIdpFzreMAdiwMo5Kaqq18U8Y3A-HgOtH7dMcrcU2nWmKoYsssRX1yRqy4lC1oUss9-Oko6YLhRfUPnLyU0HewkyFzoisTBOEnnZqP38ewJ1xxkjdoYIqdUCs7cZyqRfHQRYqOmywNFbgWsCgZdq1gLqLJrKxdJdEUti9jypXBO1BHRGshkvvv0zPqZ3hMnZOg31_TMBiBsD55GJfhVNDuRJ_FOgc3ZklxM18wOk24aXCdVHTP-x6-zTuqkiBHB3mq5DHAR1YUx8");'></div>
+</div>
+</div>
+<!-- Message from You -->
+<div class="flex items-end gap-3 p-4 justify-end">
+<div class="flex flex-1 flex-col gap-1 items-end">
+<p class="text-base font-normal leading-normal flex max-w-[360px] rounded-xl px-4 py-3 bg-primary text-white">Thanks, David! This is perfect. I'll integrate it now.</p>
+</div>
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full w-10 shrink-0" data-alt="Your avatar" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDBT41C-oqSlPzixPx9ae8uCfY-VhEp47H-ZEJ1MTSwQAy5dNtBgTpHoHGfkFUHDoeXcLc1kkOMbDlxJIHcMEgUgmJr7KoUWjIY6zNA0tGxjjnfEpQkHJldY3HtJf-Ae8rCWmUBJjLf3cgheWB9t-ZpPePnq5RDeyhxUSX4VQ-FmDPsX0EKfjvl7SLS6JyvdUYoPC3UI67-qsUhxDWu7OE36X-It5lNpDEGcLnRzKouJnSIYPb2PLxGAqnWXrjtvw17zYwxaseP33KG");'></div>
+</div>
+<!-- Message from Laura with File -->
+<div class="flex gap-3 p-4">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10 shrink-0" data-alt="Avatar for Laura" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuCab2c2GKrnIJs5T-XcBSm51aqLbN1MCLjw_tETmvN_9lCmpoS1otWEiRX8byKnqBiGGOK7dQSXxGpGbzWAFNZIaP_bSefwQgx5cCTcmN4Ys1YkCt-Eh5x0gYAjBInTj7A9-Mj8jwMfxGmYb6wVweHKBdLIE7EwAKAW5N-FaR7G8KaqH0mS66PBK6E9eH42KZDmPkVes_KtgxLT37f_C2rPQ2E6v7jgahcTOGLBu2K620lPZQiBhuG391NFA6ZoVEYK9jQjuyIoXUVV");'></div>
+<div class="flex flex-1 flex-col items-start gap-2">
+<div class="flex flex-col gap-1">
+<div class="flex flex-wrap items-center gap-3">
+<p class="text-white text-base font-bold leading-tight" style="color: #4A90E2;">Laura</p>
+<p class="text-[#90a4cb] text-sm font-normal leading-normal">10:35 AM</p>
+</div>
+<p class="text-white text-base font-normal leading-normal">Also, here is the project brief document.</p>
+</div>
+<div class="flex w-full max-w-[360px] cursor-pointer items-center gap-3 rounded-lg bg-[#222f49] p-3 transition-colors hover:bg-[#2d3d5f]">
+<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary">
+<span class="material-symbols-outlined text-white text-2xl">description</span>
+</div>
+<p class="text-white text-sm font-medium leading-normal line-clamp-2 flex-1">Project Brief - Q3.pdf</p>
+</div>
+</div>
+</div>
+</div>
+<!-- Typing Indicator -->
+<div class="px-10 pb-2 h-6">
+<p class="text-sm text-[#90a4cb]">Alice is typing...</p>
+</div>
+<!-- Message Input Footer -->
+<div class="flex w-full items-center gap-4 border-t border-solid border-t-[#222f49] bg-[#101623] px-6 py-4">
+<button class="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#90a4cb] transition-colors hover:bg-[#222f49] hover:text-white">
+<span class="material-symbols-outlined text-2xl">add_circle</span>
+</button>
+<input class="flex-1 rounded-full border-none bg-[#222f49] px-5 py-2.5 text-white placeholder:text-[#90a4cb] focus:ring-2 focus:ring-primary" placeholder="Type a message..." type="text"/>
+<button class="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#90a4cb] transition-colors hover:bg-[#222f49] hover:text-white">
+<span class="material-symbols-outlined text-2xl">mood</span>
+</button>
+<button class="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-white transition-colors hover:bg-primary/80">
+<span class="material-symbols-outlined text-2xl">send</span>
+</button>
+</div>
+</main>
+</div>
+</body></html>

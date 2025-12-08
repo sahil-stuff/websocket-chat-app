@@ -10,8 +10,46 @@ const mongoose = require('mongoose');
 const multer = require('multer');
 const path = require('path');
 const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
 const dns = require('dns').promises;
 // Email packages removed - no longer needed (email service not available)
+
+// JWT Configuration
+const JWT_SECRET = process.env.JWT_SECRET || 'your-super-secret-jwt-key-change-in-production-2024';
+const JWT_EXPIRES_IN = '7d'; // Token expires in 7 days
+
+// JWT Middleware - Verify token for protected routes
+const authenticateToken = (req, res, next) => {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1]; // Bearer TOKEN
+
+  if (!token) {
+    return res.status(401).json({ success: false, message: 'Access token required' });
+  }
+
+  jwt.verify(token, JWT_SECRET, (err, user) => {
+    if (err) {
+      return res.status(403).json({ success: false, message: 'Invalid or expired token' });
+    }
+    req.user = user;
+    next();
+  });
+};
+
+// Optional JWT Middleware - For routes that can work with or without auth
+const optionalAuth = (req, res, next) => {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1];
+
+  if (token) {
+    jwt.verify(token, JWT_SECRET, (err, user) => {
+      if (!err) {
+        req.user = user;
+      }
+    });
+  }
+  next();
+};
 
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
@@ -109,7 +147,7 @@ db.once('open', () => {
 
 
 // Add reaction to a message
-app.post('/api/messages/:messageId/react', async (req, res) => {
+app.post('/api/messages/:messageId/react', authenticateToken, async (req, res) => {
   const { messageId } = req.params;
   const { emoji, by, action } = req.body;
   try {
@@ -131,7 +169,7 @@ app.post('/api/messages/:messageId/react', async (req, res) => {
 
 
 // Profile update endpoint (now after multer upload is defined)
-app.post('/api/profile-update', upload.single('photo'), async (req, res) => {
+app.post('/api/profile-update', authenticateToken, upload.single('photo'), async (req, res) => {
   const { name, email, handle, dob, gender, avatar } = req.body;
   if (!handle) {
     return res.status(400).json({ success: false, message: 'Handle required.' });
@@ -159,7 +197,7 @@ app.post('/api/profile-update', upload.single('photo'), async (req, res) => {
 });
 
 // API to get a single message by ID
-app.get('/api/messages/single/:messageId', async (req, res) => {
+app.get('/api/messages/single/:messageId', authenticateToken, async (req, res) => {
   try {
     const message = await Message.findById(req.params.messageId);
     if (!message) {
@@ -172,7 +210,7 @@ app.get('/api/messages/single/:messageId', async (req, res) => {
 });
 
 // API to delete a message by its ID
-app.delete('/api/messages/:messageId', async (req, res) => {
+app.delete('/api/messages/:messageId', authenticateToken, async (req, res) => {
   try {
     await Message.deleteOne({ _id: req.params.messageId });
     res.json({ success: true });
@@ -182,7 +220,7 @@ app.delete('/api/messages/:messageId', async (req, res) => {
 });
 
 // API to get all messages for a chat
-app.get('/api/messages/:chatId', async (req, res) => {
+app.get('/api/messages/:chatId', authenticateToken, async (req, res) => {
   try {
     const limit = parseInt(req.query.limit) || 50;
     const skip = parseInt(req.query.skip) || 0;
@@ -231,7 +269,7 @@ app.get('/api/messages/:chatId', async (req, res) => {
 });
 
 // API to get all chat threads for a user
-app.get('/api/chats/:handle', async (req, res) => {
+app.get('/api/chats/:handle', authenticateToken, async (req, res) => {
   try {
     const chats = await Chat.find({ participants: req.params.handle }).lean();
     res.json({ success: true, chats });
@@ -241,7 +279,7 @@ app.get('/api/chats/:handle', async (req, res) => {
 });
 
 // Bulk endpoint for chat list - PERFORMANCE BOOST (reduces 20+ requests to 1)
-app.get('/api/chats-with-details/:handle', async (req, res) => {
+app.get('/api/chats-with-details/:handle', authenticateToken, async (req, res) => {
   try {
     const handle = req.params.handle;
     
@@ -359,7 +397,7 @@ function getExpiry(type) {
 }
 
 // API to restrict/block a user
-app.post('/api/restrict', async (req, res) => {
+app.post('/api/restrict', authenticateToken, async (req, res) => {
   try {
     const { handle, type, currentUser } = req.body;
     if (!handle || !type || !currentUser) {
@@ -406,7 +444,7 @@ app.post('/api/restrict', async (req, res) => {
 });
 
 // API to unrestrict/unblock a user
-app.post('/api/unrestrict', async (req, res) => {
+app.post('/api/unrestrict', authenticateToken, async (req, res) => {
   try {
     const { handle, currentUser } = req.body;
     if (!handle || !currentUser) {
@@ -442,7 +480,7 @@ app.post('/api/unrestrict', async (req, res) => {
 });
 
 // API to get all restricted users for current user
-app.get('/api/restricted', async (req, res) => {
+app.get('/api/restricted', authenticateToken, async (req, res) => {
   try {
     const currentUser = req.query.handle;
     if (!currentUser) {
@@ -461,7 +499,7 @@ app.get('/api/restricted', async (req, res) => {
 });
 
 // API to check if current user is blocked by another user
-app.get('/api/blocking-status', async (req, res) => {
+app.get('/api/blocking-status', authenticateToken, async (req, res) => {
   try {
     const { currentUser, otherUser } = req.query;
     console.log('[DEBUG] Blocking status check:', { currentUser, otherUser });
@@ -544,7 +582,7 @@ app.get('/api/blocking-status', async (req, res) => {
 });
 
 // API to delete account
-app.post('/api/delete-account', async (req, res) => {
+app.post('/api/delete-account', authenticateToken, async (req, res) => {
   try {
     const { password } = req.body;
     
@@ -717,7 +755,7 @@ missedCallSchema.index({ chatId: 1, timestamp: -1 });
 const MissedCall = mongoose.model('MissedCall', missedCallSchema);
 
 // API to send a message to a chat (with reply support and forwarding)
-app.post('/api/messages/:chatId', async (req, res) => {
+app.post('/api/messages/:chatId', authenticateToken, async (req, res) => {
   try {
     console.log('[DEBUG] POST /api/messages/:chatId', req.params.chatId, req.body);
     console.log('[DEBUG] attachments type:', typeof req.body.attachments);
@@ -803,7 +841,7 @@ app.post('/api/messages/:chatId', async (req, res) => {
 });
 
 // API to upload audio file for voice messages
-app.post('/api/upload-audio', uploadAudio.single('audio'), async (req, res) => {
+app.post('/api/upload-audio', authenticateToken, uploadAudio.single('audio'), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ success: false, message: 'No audio file uploaded' });
@@ -824,7 +862,7 @@ app.post('/api/upload-audio', uploadAudio.single('audio'), async (req, res) => {
 });
 
 // API to upload file attachments for private chat
-app.post('/api/upload-chat-files', uploadFiles.array('files', 10), async (req, res) => {
+app.post('/api/upload-chat-files', authenticateToken, uploadFiles.array('files', 10), async (req, res) => {
   try {
     if (!req.files || req.files.length === 0) {
       return res.status(400).json({ success: false, message: 'No files uploaded' });
@@ -849,7 +887,7 @@ app.post('/api/upload-chat-files', uploadFiles.array('files', 10), async (req, r
 });
 
 // API to upload file attachments for group chat
-app.post('/api/upload-group-files', uploadFiles.array('files', 10), async (req, res) => {
+app.post('/api/upload-group-files', authenticateToken, uploadFiles.array('files', 10), async (req, res) => {
   try {
     if (!req.files || req.files.length === 0) {
       return res.status(400).json({ success: false, message: 'No files uploaded' });
@@ -874,7 +912,7 @@ app.post('/api/upload-group-files', uploadFiles.array('files', 10), async (req, 
 });
 
 // API to mark messages as delivered
-app.post('/api/messages/:chatId/mark-delivered', async (req, res) => {
+app.post('/api/messages/:chatId/mark-delivered', authenticateToken, async (req, res) => {
   try {
     const { chatId } = req.params;
     const { recipient } = req.body;
@@ -904,7 +942,7 @@ app.post('/api/messages/:chatId/mark-delivered', async (req, res) => {
 });
 
 // Delete message for me (hide from my view)
-app.post('/api/messages/:messageId/delete-for-me', async (req, res) => {
+app.post('/api/messages/:messageId/delete-for-me', authenticateToken, async (req, res) => {
   try {
     const { messageId } = req.params;
     const { handle } = req.body;
@@ -919,7 +957,7 @@ app.post('/api/messages/:messageId/delete-for-me', async (req, res) => {
 });
 
 // Delete message for everyone
-app.post('/api/messages/:messageId/delete-for-all', async (req, res) => {
+app.post('/api/messages/:messageId/delete-for-all', authenticateToken, async (req, res) => {
   try {
     const { messageId } = req.params;
     const { handle } = req.body;
@@ -954,7 +992,7 @@ app.post('/api/messages/:messageId/delete-for-all', async (req, res) => {
 });
 
 // Clear conversation (delete all messages from a chat for a user)
-app.post('/api/chats/:chatId/clear', async (req, res) => {
+app.post('/api/chats/:chatId/clear', authenticateToken, async (req, res) => {
   try {
     const { chatId } = req.params;
     const { handle } = req.body;
@@ -975,7 +1013,7 @@ app.post('/api/chats/:chatId/clear', async (req, res) => {
 });
 
 // Delete chat (remove chat and all messages)
-app.post('/api/chats/:chatId/delete', async (req, res) => {
+app.post('/api/chats/:chatId/delete', authenticateToken, async (req, res) => {
   try {
     const { chatId } = req.params;
     const { handle } = req.body;
@@ -995,7 +1033,7 @@ app.post('/api/chats/:chatId/delete', async (req, res) => {
 
 // GROUP CHAT ENDPOINTS
 // Improved error handling for group message send
-app.post('/api/groups/:groupId/message', async (req, res) => {
+app.post('/api/groups/:groupId/message', authenticateToken, async (req, res) => {
   try {
     const { groupId } = req.params;
     const { sender, text, photo, audio, audioDuration, replyTo, isForwarded, originalSender, attachments } = req.body;
@@ -1058,7 +1096,7 @@ app.post('/api/groups/:groupId/message', async (req, res) => {
   }
 });
 // Create a group
-app.post('/api/groups', async (req, res) => {
+app.post('/api/groups', authenticateToken, async (req, res) => {
   const { name, description, members, createdBy } = req.body;
   if (!name || !createdBy) return res.status(400).json({ success: false, message: 'Name and creator required.' });
   // Creator is always admin
@@ -1073,13 +1111,13 @@ app.post('/api/groups', async (req, res) => {
 });
 
 // Get all groups for a user
-app.get('/api/groups/:handle', async (req, res) => {
+app.get('/api/groups/:handle', authenticateToken, async (req, res) => {
   const groups = await Group.find({ 'members.handle': req.params.handle });
   res.json({ success: true, groups });
 });
 
 // Add member to group (admin only)
-app.post('/api/groups/:groupId/add', async (req, res) => {
+app.post('/api/groups/:groupId/add', authenticateToken, async (req, res) => {
   const { handle, adminHandle } = req.body;
   const group = await Group.findById(req.params.groupId);
   if (!group) return res.status(404).json({ success: false, message: 'Group not found.' });
@@ -1092,7 +1130,7 @@ app.post('/api/groups/:groupId/add', async (req, res) => {
 });
 
 // Remove member from group (admin only)
-app.post('/api/groups/:groupId/remove', async (req, res) => {
+app.post('/api/groups/:groupId/remove', authenticateToken, async (req, res) => {
   const { handle, adminHandle } = req.body;
   const group = await Group.findById(req.params.groupId);
   if (!group) return res.status(404).json({ success: false, message: 'Group not found.' });
@@ -1104,7 +1142,7 @@ app.post('/api/groups/:groupId/remove', async (req, res) => {
 });
 
 // Change member role (admin only)
-app.post('/api/groups/:groupId/role', async (req, res) => {
+app.post('/api/groups/:groupId/role', authenticateToken, async (req, res) => {
   const { handle, adminHandle, role } = req.body;
   const group = await Group.findById(req.params.groupId);
   if (!group) return res.status(404).json({ success: false, message: 'Group not found.' });
@@ -1121,7 +1159,7 @@ app.post('/api/groups/:groupId/role', async (req, res) => {
 // Duplicate endpoint removed - see line 998 for the primary group message endpoint
 
 // Get all messages for a group
-app.get('/api/groups/:groupId/messages', async (req, res) => {
+app.get('/api/groups/:groupId/messages', authenticateToken, async (req, res) => {
   try {
     const limit = parseInt(req.query.limit) || 50;
     const skip = parseInt(req.query.skip) || 0;
@@ -1147,7 +1185,7 @@ app.get('/api/groups/:groupId/messages', async (req, res) => {
 // ==================== VOICE CHANNELS API ====================
 
 // Create a voice channel
-app.post('/api/voice-channels', async (req, res) => {
+app.post('/api/voice-channels', authenticateToken, async (req, res) => {
   try {
     const { name, description, maxParticipants, isPublic, creator } = req.body;
     
@@ -1172,7 +1210,7 @@ app.post('/api/voice-channels', async (req, res) => {
 });
 
 // Get all active voice channels
-app.get('/api/voice-channels', async (req, res) => {
+app.get('/api/voice-channels', authenticateToken, async (req, res) => {
   try {
     const channels = await VoiceChannel.find({ isActive: true })
       .select('name description creator participants maxParticipants isPublic createdAt')
@@ -1187,7 +1225,7 @@ app.get('/api/voice-channels', async (req, res) => {
 });
 
 // Get a specific voice channel
-app.get('/api/voice-channels/:channelId', async (req, res) => {
+app.get('/api/voice-channels/:channelId', authenticateToken, async (req, res) => {
   try {
     const channel = await VoiceChannel.findById(req.params.channelId).lean();
     
@@ -1203,7 +1241,7 @@ app.get('/api/voice-channels/:channelId', async (req, res) => {
 });
 
 // Join a voice channel
-app.post('/api/voice-channels/:channelId/join', async (req, res) => {
+app.post('/api/voice-channels/:channelId/join', authenticateToken, async (req, res) => {
   try {
     const { handle } = req.body;
     const channel = await VoiceChannel.findById(req.params.channelId);
@@ -1246,7 +1284,7 @@ app.post('/api/voice-channels/:channelId/join', async (req, res) => {
 });
 
 // Leave a voice channel
-app.post('/api/voice-channels/:channelId/leave', async (req, res) => {
+app.post('/api/voice-channels/:channelId/leave', authenticateToken, async (req, res) => {
   try {
     const { handle } = req.body;
     const channel = await VoiceChannel.findById(req.params.channelId);
@@ -1280,7 +1318,7 @@ app.post('/api/voice-channels/:channelId/leave', async (req, res) => {
 });
 
 // Delete/close a voice channel (creator only)
-app.delete('/api/voice-channels/:channelId', async (req, res) => {
+app.delete('/api/voice-channels/:channelId', authenticateToken, async (req, res) => {
   try {
     const { handle } = req.body;
     const channel = await VoiceChannel.findById(req.params.channelId);
@@ -1314,7 +1352,7 @@ app.delete('/api/voice-channels/:channelId', async (req, res) => {
 let onlineUsers = {};
 
 // API to get all chat threads for a user
-app.get('/api/chats/:handle', async (req, res) => {
+app.get('/api/chats/:handle', authenticateToken, async (req, res) => {
   try {
     const chats = await Chat.find({ participants: req.params.handle });
     res.json({ success: true, chats });
@@ -1324,7 +1362,7 @@ app.get('/api/chats/:handle', async (req, res) => {
 });
 
 // API to create or resume a chat between two users
-app.post('/api/chat', async (req, res) => {
+app.post('/api/chat', authenticateToken, async (req, res) => {
   const { participants } = req.body;
   if (!participants || !Array.isArray(participants) || participants.length !== 2) {
     return res.status(400).json({ success: false, message: 'Invalid participants.' });
@@ -1342,7 +1380,7 @@ app.post('/api/chat', async (req, res) => {
 });
 
 // API to create or resume a chat between two users
-app.post('/api/chat', async (req, res) => {
+app.post('/api/chat', authenticateToken, async (req, res) => {
   const { participants } = req.body;
   if (!participants || !Array.isArray(participants) || participants.length !== 2) {
     return res.status(400).json({ success: false, message: 'Invalid participants.' });
@@ -1360,7 +1398,7 @@ app.post('/api/chat', async (req, res) => {
 });
 
 // API to get user profile by handle
-app.get('/api/profile/:handle', async (req, res) => {
+app.get('/api/profile/:handle', authenticateToken, async (req, res) => {
   try {
     const user = await User.findOne({ handle: req.params.handle });
     if (!user) return res.json({ success: false, message: 'User not found.' });
@@ -1374,7 +1412,7 @@ app.get('/api/profile/:handle', async (req, res) => {
 let onlineUsersCache = { users: [], timestamp: 0 };
 const CACHE_DURATION = 2000; // 2 seconds cache for faster updates
 
-app.get('/api/online-users', (req, res) => {
+app.get('/api/online-users', authenticateToken, (req, res) => {
   const now = Date.now();
   
   // Return cached data if still valid
@@ -1392,7 +1430,7 @@ app.get('/api/online-users', (req, res) => {
 });
 
 // Debug endpoint to check online users with socket IDs
-app.get('/api/debug/online-users', (req, res) => {
+app.get('/api/debug/online-users', authenticateToken, (req, res) => {
   res.json({ 
     success: true, 
     onlineUsers: onlineUsers,
@@ -1639,8 +1677,31 @@ app.post('/api/register', upload.single('photo'), async (req, res) => {
     });
     
     await user.save();
+    
+    // Generate JWT token for auto-login after registration
+    const tokenPayload = {
+      userId: user._id.toString(),
+      handle: user.handle,
+      email: user.email,
+      name: user.name
+    };
+    
+    const token = jwt.sign(tokenPayload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+    
     console.log(`✅ New user registered: ${handle} (${email}) with security questions`);
-    return res.json({ success: true, message: 'Registration successful! You can now login.' });
+    
+    return res.json({ 
+      success: true, 
+      handle: user.handle,
+      token: token,
+      user: {
+        handle: user.handle,
+        name: user.name,
+        email: user.email,
+        photo: user.photo
+      },
+      message: 'Registration successful!' 
+    });
   } catch (err) {
     console.error('Registration error:', err);
     return res.status(500).json({ success: false, message: 'Error registering user.' });
@@ -1683,8 +1744,32 @@ app.post('/api/login', async (req, res) => {
       return res.status(401).json({ success: false, message: 'Invalid credentials.' });
     }
     
-    return res.json({ success: true, handle: user.handle, message: 'Login successful.' });
+    // Generate JWT token
+    const tokenPayload = {
+      userId: user._id.toString(),
+      handle: user.handle,
+      email: user.email,
+      name: user.name
+    };
+    
+    const token = jwt.sign(tokenPayload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+    
+    console.log(`✅ User logged in: ${user.handle} (${user.email})`);
+    
+    return res.json({ 
+      success: true, 
+      handle: user.handle,
+      token: token,
+      user: {
+        handle: user.handle,
+        name: user.name,
+        email: user.email,
+        photo: user.photo
+      },
+      message: 'Login successful.' 
+    });
   } catch (err) {
+    console.error('❌ Login error:', err);
     return res.status(500).json({ success: false, message: 'Error logging in.' });
   }
 });
@@ -1701,7 +1786,7 @@ console.log('ℹ️  Password reset available via security questions only');
 // ==================================================
 
 // Set up security questions (during registration or in settings)
-app.post('/api/set-security-questions', async (req, res) => {
+app.post('/api/set-security-questions', authenticateToken, async (req, res) => {
   try {
     const { handle, questions } = req.body;
     
@@ -1844,7 +1929,7 @@ app.post('/api/reset-password-security', async (req, res) => {
 });
 
 // Update security questions - requires password verification
-app.post('/api/update-security-questions', async (req, res) => {
+app.post('/api/update-security-questions', authenticateToken, async (req, res) => {
   try {
     const { email, currentPassword, securityQuestions } = req.body;
     
@@ -1937,7 +2022,7 @@ app.get('/video-call', (req, res) => {
 });
 
 // Get missed calls for a user
-app.get('/api/missed-calls/:handle', async (req, res) => {
+app.get('/api/missed-calls/:handle', authenticateToken, async (req, res) => {
   try {
     const { handle } = req.params;
     const missedCalls = await MissedCall.find({ recipient: handle, seen: false })
@@ -1952,7 +2037,7 @@ app.get('/api/missed-calls/:handle', async (req, res) => {
 });
 
 // Mark missed calls as seen
-app.post('/api/missed-calls/mark-seen', async (req, res) => {
+app.post('/api/missed-calls/mark-seen', authenticateToken, async (req, res) => {
   try {
     const { handle, callIds } = req.body;
     
@@ -1997,7 +2082,7 @@ app.get('/profile', (req, res) => {
 });
 
 // API endpoint to get current tunnel URL
-app.get('/api/tunnel-url', (req, res) => {
+app.get('/api/tunnel-url', authenticateToken, (req, res) => {
   const fs = require('fs');
   const configPath = path.join(__dirname, 'public', 'config.js');
   
@@ -2048,16 +2133,38 @@ var io = require('socket.io')(server, {
   }
 });
 
+// Socket.IO JWT Authentication Middleware
+io.use((socket, next) => {
+  const token = socket.handshake.auth.token || socket.handshake.headers.authorization?.replace('Bearer ', '');
+  
+  if (!token) {
+    console.log('❌ Socket connection rejected: No token provided');
+    return next(new Error('Authentication required'));
+  }
+  
+  jwt.verify(token, JWT_SECRET, (err, decoded) => {
+    if (err) {
+      console.log('❌ Socket connection rejected: Invalid token');
+      return next(new Error('Invalid token'));
+    }
+    
+    // Attach user info to socket
+    socket.userId = decoded.userId;
+    socket.userHandle = decoded.handle;
+    console.log('✅ Socket authenticated:', decoded.handle);
+    next();
+  });
+});
 
 // Make io globally available for REST API routes
 global.io = io;
 
 // Log all socket connections
 io.on('connection', (socket) => {
-  console.log('🔌 NEW SOCKET CONNECTION:', socket.id);
+  console.log('🔌 NEW SOCKET CONNECTION:', socket.id, '| User:', socket.userHandle);
   
   socket.on('disconnect', () => {
-    console.log('🔌 SOCKET DISCONNECTED:', socket.id);
+    console.log('🔌 SOCKET DISCONNECTED:', socket.id, '| User:', socket.userHandle);
   });
 });
 
@@ -2513,6 +2620,47 @@ io.on('connection', (socket) => {
         candidate
       });
     }
+  });
+
+  // WebRTC signaling with new client naming
+  socket.on('webrtc-offer', (data) => {
+    const { roomId, offer, to } = data;
+    io.to(to).emit('webrtc-offer', {
+      offer,
+      from: socket.id
+    });
+    console.log(`WebRTC offer forwarded to ${to}`);
+  });
+
+  socket.on('webrtc-answer', (data) => {
+    const { roomId, answer, to } = data;
+    io.to(to).emit('webrtc-answer', {
+      answer,
+      from: socket.id
+    });
+    console.log(`WebRTC answer forwarded to ${to}`);
+  });
+
+  socket.on('ice-candidate', (data) => {
+    const { roomId, candidate, to } = data;
+    io.to(to).emit('ice-candidate', {
+      candidate,
+      from: socket.id
+    });
+  });
+
+  // In-call messaging
+  socket.on('inCallMessage', (data) => {
+    const { roomId, message, sender } = data;
+    
+    console.log(`[IN-CALL MESSAGE] ${sender} in room ${roomId}: ${message}`);
+    
+    // Broadcast to all in the room except sender
+    socket.to(roomId).emit('inCallMessage', {
+      message,
+      sender,
+      timestamp: new Date().toISOString()
+    });
   });
 
   // Toggle video/audio track

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Forward Message Modal</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@300..700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">tailwind.config = {darkMode: "class", theme: {extend: {colors: {primary: "#2C097F", "background-light": "#f6f6f8", "background-dark": "#151022"}, fontFamily: {display: "Spline Sans"}, borderRadius: {DEFAULT: "1rem", lg: "2rem", xl: "3rem", full: "9999px"}}}};</script>
+<style>
+        body {
+            --checkbox-tick-svg: url('data:image/svg+xml,%3csvg viewBox=%270 0 16 16%27 fill=%27rgb(255,255,255)%27 xmlns=%27http://www.w3.org/2000/svg%27%3e%3cpath d=%27M12.207 4.793a1 1 0 010 1.414l-5 5a1 1 0 01-1.414 0l-2-2a1 1 0 011.414-1.414L6.5 9.086l4.293-4.293a1 1 0 011.414 0z%27/%3e%3c/svg%3e');
+        }
+    </style>
+</head>
+<body class="font-display bg-background-light dark:bg-background-dark">
+<div class="relative flex min-h-screen w-full flex-col items-center justify-center p-4" style="background-color: rgba(23, 18, 16, 0.8);">
+<div class="flex w-full max-w-lg flex-col overflow-hidden rounded-lg bg-[#231210]">
+<div class="flex flex-wrap items-center justify-between gap-3 p-4 border-b border-[#492522]">
+<p class="text-white tracking-light text-xl font-bold leading-tight">Forward Message to...</p>
+<button class="flex h-8 w-8 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-[#492522] text-white">
+<span class="material-symbols-outlined text-xl">close</span>
+</button>
+</div>
+<div class="p-4">
+<label class="flex flex-col h-12 w-full">
+<div class="flex w-full flex-1 items-stretch rounded-full h-full">
+<div class="text-[#cb9590] flex border-none bg-[#492522] items-center justify-center pl-4 rounded-l-full border-r-0">
+<span class="material-symbols-outlined">search</span>
+</div>
+<input class="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-full text-white focus:outline-0 focus:ring-0 border-none bg-[#492522] focus:border-none h-full placeholder:text-[#cb9590] px-4 rounded-l-none border-l-0 pl-2 text-base font-normal leading-normal" placeholder="Search for people or groups" value=""/>
+</div>
+</label>
+</div>
+<div class="flex flex-wrap gap-2 px-4 pb-2">
+<div class="flex h-8 shrink-0 items-center justify-center gap-x-2 rounded-full bg-[#492522] pl-4 pr-3">
+<p class="text-white text-sm font-medium leading-normal">Elena Rodriguez</p>
+<button class="flex items-center justify-center text-white/70 hover:text-white">
+<span class="material-symbols-outlined text-base">cancel</span>
+</button>
+</div>
+<div class="flex h-8 shrink-0 items-center justify-center gap-x-2 rounded-full bg-[#492522] pl-4 pr-3">
+<p class="text-white text-sm font-medium leading-normal">Project Phoenix</p>
+<button class="flex items-center justify-center text-white/70 hover:text-white">
+<span class="material-symbols-outlined text-base">cancel</span>
+</button>
+</div>
+</div>
+<div class="flex-1 overflow-y-auto px-2" style="max-height: 300px;">
+<h3 class="text-white text-lg font-bold leading-tight tracking-[-0.015em] px-2 pb-2 pt-4">Recent Chats</h3>
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-4 rounded-lg bg-[#231210] hover:bg-[#492522]/50 px-2 min-h-14 justify-between transition-colors">
+<div class="flex items-center gap-4">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full h-10 w-10" data-alt="Avatar for Elena Rodriguez" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuAz_9tiJTGQijJMP10YRfE4kumaEl4L1vsCXrh47PPyfD7A1Vl3FHUH0UoYOa5fnpLJnopE3RYibGP6GZ5y3ndPO-rEWjgOPSC8gsodbD-jbBq-pmLKRBciUW0cxXf4eUf_rXFRS3JlTdRjBJNGofGxPPpc7RedOuv86Gd0KXwPYOhzWQ7ql76FY_cDE5JkarmGeyGTGZ2-x3qTZmaW90fj0cvjcwL0ssfEYh_N79RnLyASjUoac9CKGKUQpRdRlqPB0PE8kIWagr1F");'></div>
+<p class="text-white text-base font-normal leading-normal flex-1 truncate">Elena Rodriguez</p>
+</div>
+<div class="shrink-0">
+<div class="flex size-7 items-center justify-center">
+<input checked="" class="h-5 w-5 rounded border-[#683631] border-2 bg-transparent text-primary checked:bg-primary checked:border-primary checked:bg-[image:--checkbox-tick-svg] focus:ring-0 focus:ring-offset-0 focus:border-[#683631] focus:outline-none" type="checkbox"/>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-4 rounded-lg bg-[#231210] hover:bg-[#492522]/50 px-2 min-h-14 justify-between transition-colors">
+<div class="flex items-center gap-4">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full h-10 w-10" data-alt="Avatar for Liam Chen" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuD7sejAtCyI8FbOqpg7tVzv578znVti4dCeCtJLTmGJaMSFkXDjlEKfIXwYUmk17FIimuNDYZYIK2jYHEJsoD5VJHNuZa9BiIgfsLjLV-tatmeDfWok0H5ZU0lQvVuBjwVx_ZcTa4sy37f2_81DDEhaB56qRx-cnvLv58xnVdCJpBdl58IQCA2BD-yKLLklIfh7UUODt73UizcBFtQFmE_XbI71xi4BzzyZJBtLMMQCrRCJFUZLlHgmkd5Gc_nk25ykDr9CupabVtMH");'></div>
+<p class="text-white text-base font-normal leading-normal flex-1 truncate">Liam Chen</p>
+</div>
+<div class="shrink-0">
+<div class="flex size-7 items-center justify-center">
+<input class="h-5 w-5 rounded border-[#683631] border-2 bg-transparent text-primary checked:bg-primary checked:border-primary checked:bg-[image:--checkbox-tick-svg] focus:ring-0 focus:ring-offset-0 focus:border-[#683631] focus:outline-none" type="checkbox"/>
+</div>
+</div>
+</div>
+<h3 class="text-white text-lg font-bold leading-tight tracking-[-0.015em] px-2 pb-2 pt-4">Groups</h3>
+<div class="flex items-center gap-4 rounded-lg bg-[#231210] hover:bg-[#492522]/50 px-2 min-h-14 justify-between transition-colors">
+<div class="flex items-center gap-4">
+<div class="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-purple-500 to-indigo-600">
+<span class="material-symbols-outlined text-white">groups</span>
+</div>
+<p class="text-white text-base font-normal leading-normal flex-1 truncate">Project Phoenix</p>
+</div>
+<div class="shrink-0">
+<div class="flex size-7 items-center justify-center">
+<input checked="" class="h-5 w-5 rounded border-[#683631] border-2 bg-transparent text-primary checked:bg-primary checked:border-primary checked:bg-[image:--checkbox-tick-svg] focus:ring-0 focus:ring-offset-0 focus:border-[#683631] focus:outline-none" type="checkbox"/>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-4 rounded-lg bg-[#231210] hover:bg-[#492522]/50 px-2 min-h-14 justify-between transition-colors">
+<div class="flex items-center gap-4">
+<div class="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-teal-400 to-cyan-500">
+<span class="material-symbols-outlined text-white">groups</span>
+</div>
+<p class="text-white text-base font-normal leading-normal flex-1 truncate">Marketing Team</p>
+</div>
+<div class="shrink-0">
+<div class="flex size-7 items-center justify-center">
+<input class="h-5 w-5 rounded border-[#683631] border-2 bg-transparent text-primary checked:bg-primary checked:border-primary checked:bg-[image:--checkbox-tick-svg] focus:ring-0 focus:ring-offset-0 focus:border-[#683631] focus:outline-none" type="checkbox"/>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-4 rounded-lg bg-[#231210] hover:bg-[#492522]/50 px-2 min-h-14 justify-between transition-colors">
+<div class="flex items-center gap-4">
+<div class="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-rose-400 to-orange-500">
+<span class="material-symbols-outlined text-white">groups</span>
+</div>
+<p class="text-white text-base font-normal leading-normal flex-1 truncate">Design Crew</p>
+</div>
+<div class="shrink-0">
+<div class="flex size-7 items-center justify-center">
+<input class="h-5 w-5 rounded border-[#683631] border-2 bg-transparent text-primary checked:bg-primary checked:border-primary checked:bg-[image:--checkbox-tick-svg] focus:ring-0 focus:ring-offset-0 focus:border-[#683631] focus:outline-none" type="checkbox"/>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="flex items-center justify-end gap-3 p-4 border-t border-[#492522]">
+<button class="flex min-w-[84px] max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-full h-10 px-6 bg-[#492522] text-white text-sm font-medium leading-normal transition-colors hover:bg-white/10">
+<span class="truncate">Cancel</span>
+</button>
+<button class="flex min-w-[84px] max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-full h-10 px-6 bg-primary text-white text-sm font-medium leading-normal transition-opacity hover:opacity-90">
+<span class="truncate">Forward to 2</span>
+</button>
+</div>
+</div>
+</div>
+</body></html>

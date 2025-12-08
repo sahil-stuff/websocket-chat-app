@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat - Chat App</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="initial-room" class="custom-bg" style="padding: 0;">
+        <div class="custom-chat-window">
+            <div class="custom-chat-header">
+                <button id="backBtn" onclick="window.location.href='chat-list.html'" class="custom-btn custom-btn-icon" style="background: rgba(255,255,255,0.2); color: white;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
+                    </svg>
+                </button>
+                <div class="custom-chat-header-info">
+                    <span id="chatRecipientName" class="custom-chat-header-name">Loading...</span>
+                    <span id="chatRecipientStatus" class="custom-chat-header-status"></span>
+                </div>
+                <button onclick="showChatOptions()" class="custom-btn custom-btn-icon" style="background: rgba(255,255,255,0.2); color: white;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/>
+                    </svg>
+                </button>
+            </div>
+            <div id="window" class="custom-chat-output">
+                <div id="output" class="custom-chat-messages"></div>
+                <div id="feedback" class="custom-chat-feedback"></div>
+            </div>
+            <form id="chatForm" class="custom-chat-input-bar" autocomplete="off">
+                <input type="text" id="message" placeholder="Type a message..." class="custom-input" />
+                <button id="send" type="submit" class="custom-btn custom-btn-primary custom-btn-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                    </svg>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/notification-helper.js"></script>
+    <script src="/incoming-call-handler.js"></script>
+    <script src="/config.js"></script>
+    <script src="/url-widget.js"></script>
+    <script src="/online-status.js"></script>
+    <script src="/chat.js"></script>
+</body>
+</html>

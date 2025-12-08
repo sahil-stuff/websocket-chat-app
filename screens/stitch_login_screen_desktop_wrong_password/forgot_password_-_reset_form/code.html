@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Forgot Password - Reset Form</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@300..700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#0d59f2",
+            "background-light": "#f5f6f8",
+            "background-dark": "#101622",
+          },
+          fontFamily: {
+            "display": ["Spline Sans"]
+          },
+          borderRadius: {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings:
+        'FILL' 0,
+        'wght' 400,
+        'GRAD' 0,
+        'opsz' 24
+    }
+
+    body {
+      background:
+        radial-gradient(at 20% 80%, hsla(212, 85%, 53%, 0.15) 0px, transparent 50%),
+        radial-gradient(at 80% 20%, hsla(283, 85%, 53%, 0.15) 0px, transparent 50%),
+        radial-gradient(at 80% 80%, hsla(190, 85%, 53%, 0.15) 0px, transparent 50%);
+    }
+  </style>
+</head>
+<body class="font-display bg-background-light dark:bg-background-dark text-gray-800 dark:text-gray-200 antialiased">
+<div class="relative flex min-h-screen w-full flex-col items-center justify-center p-4">
+<div class="absolute top-8 flex items-center gap-2">
+<svg class="text-primary" fill="none" height="24" viewbox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM12 20C7.59 20 4 16.41 4 12C4 7.59 7.59 4 12 4C16.41 4 20 7.59 20 12C20 16.41 16.41 20 12 20Z" fill="currentColor"></path>
+<path d="M12 11C10.9 11 10 11.9 10 13C10 14.1 10.9 15 12 15C13.1 15 14 14.1 14 13C14 11.9 13.1 11 12 11Z" fill="currentColor"></path>
+</svg>
+<span class="text-lg font-bold text-gray-900 dark:text-white">ChatApp</span>
+</div>
+<div class="w-full max-w-md space-y-8 rounded-lg border border-gray-200/50 bg-white/50 p-8 shadow-2xl shadow-slate-900/10 backdrop-blur-sm dark:border-gray-800/50 dark:bg-gray-900/50 dark:shadow-black/20">
+<div class="space-y-2 text-center">
+<h1 class="text-3xl font-bold tracking-tighter text-gray-900 dark:text-white">Set a New Password</h1>
+<p class="text-gray-500 dark:text-gray-400">Your new password must be different from previously used passwords.</p>
+</div>
+<div class="space-y-6">
+<div class="space-y-2">
+<label class="block text-sm font-medium text-gray-700 dark:text-gray-300" for="new-password">New Password</label>
+<div class="relative flex w-full items-center">
+<input class="block h-12 w-full rounded-md border border-gray-300 bg-gray-100 px-4 text-sm text-gray-900 placeholder-gray-500 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary dark:border-gray-700 dark:bg-gray-800 dark:text-gray-50 dark:placeholder-gray-400" id="new-password" placeholder="Enter your new password" type="password"/>
+<button aria-label="Toggle password visibility" class="absolute right-3 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+<span class="material-symbols-outlined text-xl">visibility_off</span>
+</button>
+</div>
+<p class="px-1 pt-1 text-xs text-gray-500 dark:text-gray-400">Minimum 8 characters, one uppercase, one number.</p>
+</div>
+<div class="space-y-2">
+<label class="block text-sm font-medium text-gray-700 dark:text-gray-300" for="confirm-password">Confirm New Password</label>
+<div class="relative flex w-full items-center">
+<input class="block h-12 w-full rounded-md border border-gray-300 bg-gray-100 px-4 text-sm text-gray-900 placeholder-gray-500 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary dark:border-gray-700 dark:bg-gray-800 dark:text-gray-50 dark:placeholder-gray-400" id="confirm-password" placeholder="Confirm your new password" type="password"/>
+<button aria-label="Toggle password visibility" class="absolute right-3 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+<span class="material-symbols-outlined text-xl">visibility_off</span>
+</button>
+</div>
+</div>
+<button class="flex w-full cursor-pointer items-center justify-center rounded-md bg-primary h-12 px-5 text-base font-bold text-white transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background-light dark:focus-visible:ring-offset-background-dark disabled:pointer-events-none disabled:opacity-50">
+<span class="truncate">Reset Password</span>
+</button>
+</div>
+<div class="text-center">
+<a class="text-sm text-primary hover:underline" href="#">
+          Back to Login
+        </a>
+</div>
+</div>
+</div>
+</body></html>

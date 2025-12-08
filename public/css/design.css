@@ -1,0 +1,108 @@
+:root{
+  --primary-color: #0d59f2;
+  --bg-light: #f5f6f8;
+  --bg-dark: #101622;
+  --text-primary: #0f1724;
+  --text-secondary: #6b7280;
+  --card-bg: rgba(255,255,255,0.85);
+  --glass-border: rgba(13,89,242,0.08);
+}
+
+html,body{
+  height:100%;
+  font-family: 'Spline Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+  background: radial-gradient(1000px 400px at 10% 10%, rgba(13,89,242,0.12), transparent), radial-gradient(800px 300px at 90% 90%, rgba(118,75,162,0.08), transparent), var(--bg-light);
+  color:var(--text-primary);
+}
+
+.app-shell{
+  padding: 32px;
+}
+
+.design-card{
+  max-width:420px;
+  width:92%;
+  background: linear-gradient(180deg, rgba(255,255,255,0.9), rgba(255,255,255,0.7));
+  border-radius:18px;
+  border:1px solid var(--glass-border);
+}
+
+.brand-icon{
+  width:72px; height:72px; display:flex; align-items:center; justify-content:center; margin:0 auto; font-size:34px; background:linear-gradient(135deg,var(--primary-color), #764ba2); color:white; border-radius:16px; box-shadow: 0 8px 30px rgba(13,89,242,0.12);
+}
+
+.input-icon{ position:absolute; left:14px; top:50%; transform:translateY(-50%); color:rgba(15,23,36,0.45); }
+
+.form-control{ border-radius:12px; border:1px solid rgba(255,255,255,0.06); background: transparent; color: #e6eefc; height:52px; }
+.form-control:focus{ box-shadow: 0 10px 30px rgba(13,89,242,0.06); border-color: rgba(255,255,255,0.12); outline: none; }
+
+.btn-primary{ background: linear-gradient(90deg,var(--primary-color), #764ba2); border:none; border-radius:12px; padding:12px 18px; }
+.btn-primary:focus, .btn-primary:hover{ filter:brightness(0.98); }
+
+#loginMsg{ min-height:24px; }
+
+/* small responsive tweaks */
+@media (max-width: 480px){
+  .design-card{ padding:20px; }
+}
+
+/* Dark split-screen layout */
+.split-layout{
+  display:flex;
+  min-height:80vh;
+  max-width:1100px;
+  margin:40px auto;
+  border-radius:14px;
+  overflow:hidden;
+  box-shadow: 0 20px 60px rgba(2,6,23,0.35);
+}
+.left-panel{
+  flex:1.2;
+  background: linear-gradient(180deg, #0b1020 0%, #121428 60%);
+  color: #e6eefc;
+  padding:64px 48px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  position:relative;
+}
+.right-panel{
+  flex:0.9;
+  background: #0f1724;
+  color:#e6eefc;
+  padding:56px 40px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.left-hero-icon{ width:96px; height:96px; border-radius:18px; background:linear-gradient(135deg,var(--primary-color), #764ba2); display:flex; align-items:center; justify-content:center; font-size:34px; box-shadow: 0 12px 40px rgba(118,75,162,0.18); margin-bottom:24px; }
+.left-hero-title{ font-size:30px; font-weight:700; margin-bottom:12px; }
+.left-hero-sub{ color:rgba(230,238,252,0.8); max-width:420px; line-height:1.6; }
+
+/* decorative circles on left */
+.decor-circle{ position:absolute; border-radius:50%; opacity:0.06; }
+.decor-circle.c1{ width:260px; height:260px; right:-60px; bottom:-60px; background: #2b2e5c; }
+.decor-circle.c2{ width:180px; height:180px; left:-60px; bottom:-40px; background: #1e1f3a; }
+
+/* Right panel form */
+.auth-card{ width:100%; max-width:360px; }
+.auth-title{ font-size:22px; font-weight:700; color:#fff; margin-bottom:8px; }
+.auth-sub{ color:rgba(230,238,252,0.7); margin-bottom:20px; }
+
+/* Inputs - inset style */
+.inset-input{ background: rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.06); border-radius:12px; color:#e6eefc; padding-right:48px; }
+.inset-input::placeholder{ color: rgba(230,238,252,0.45); }
+.input-group .pw-toggle{ position:absolute; right:12px; top:50%; transform:translateY(-50%); cursor:pointer; color:rgba(230,238,252,0.6); user-select:none; font-size:18px; }
+
+.login-btn{
+  background: linear-gradient(90deg,var(--primary-color), #764ba2);
+  border-radius:28px; color:white; padding:14px 18px; font-weight:700; border:none; width:100%; box-shadow: 0 12px 36px rgba(13,89,242,0.18); height:52px; display:flex; align-items:center; justify-content:center;
+}
+.login-btn[disabled]{ opacity:0.85; }
+.btn-spinner{ display:inline-block; width:16px; height:16px; border:2px solid rgba(255,255,255,0.45); border-top-color:white; border-radius:50%; animation:spin 0.9s linear infinite; vertical-align:middle; margin-left:10px; }
+@keyframes spin{ to { transform: rotate(360deg); } }
+
+@media (max-width: 880px){
+  .split-layout{ flex-direction:column; margin:20px; }
+  .left-panel, .right-panel{ padding:28px; }
+}

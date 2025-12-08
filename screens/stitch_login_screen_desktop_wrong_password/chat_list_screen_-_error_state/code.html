@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Chat List Screen - Error State</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "primary": "#0d59f2",
+              "background-light": "#f5f6f8",
+              "background-dark": "#101622",
+            },
+            fontFamily: {
+              "display": ["Spline Sans", "sans-serif"]
+            },
+            borderRadius: {"DEFAULT": "1rem", "lg": "2rem", "xl": "3rem", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings:
+            'FILL' 0,
+            'wght' 400,
+            'GRAD' 0,
+            'opsz' 24
+        }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display">
+<div class="flex h-screen w-full">
+<!-- SideNavBar -->
+<aside class="flex h-full w-24 flex-col items-center gap-8 border-r border-slate-200/10 bg-white/5 p-4 dark:bg-background-dark/50">
+<div class="flex flex-col items-center gap-1.5">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-12" data-alt="John Doe's profile picture" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuBHvWsjsqNw6mQWeW9ARGenbydSuktS3be_lV751pcSAsthJw4x1-dFmPEEGLREUHP9in8QbS-0GmCA9WloSdM3Nwbsh4XrGHWRUDF8-qSqmDhlv3A4Xrb7_5W4Lz6__RO6UQoyPwzNlMmHtpnchVfmK2sChOMJ4qaN9yqniDHXw5F_XWzj2IbubogVE4-0QQusqUnaO-qLjCZPDBOpvNHHkPiLzsdSJD2ATRrlPgTxR4MEE8O96pz_Guk57adW_rztczXRm4kKxLKh");'></div>
+<div class="flex flex-col items-center">
+<h1 class="text-slate-900 dark:text-white text-sm font-medium leading-normal">John Doe</h1>
+<p class="text-green-500 text-xs font-normal leading-normal">Online</p>
+</div>
+</div>
+<nav class="flex flex-col items-center gap-4">
+<a class="flex flex-col items-center gap-1.5 p-2 rounded-lg bg-primary/20 text-primary w-20" href="#">
+<span class="material-symbols-outlined !text-2xl" style="font-variation-settings: 'FILL' 1;">chat_bubble</span>
+<span class="text-xs font-medium">Chats</span>
+</a>
+<a class="flex flex-col items-center gap-1.5 p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10 w-20" href="#">
+<span class="material-symbols-outlined !text-2xl">group</span>
+<span class="text-xs font-medium">Contacts</span>
+</a>
+<a class="flex flex-col items-center gap-1.5 p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10 w-20" href="#">
+<span class="material-symbols-outlined !text-2xl">settings</span>
+<span class="text-xs font-medium">Settings</span>
+</a>
+</nav>
+<div class="mt-auto">
+<button class="flex items-center justify-center p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10">
+<span class="material-symbols-outlined !text-2xl">logout</span>
+</button>
+</div>
+</aside>
+<!-- Chat List / Error State Panel -->
+<main class="flex h-full w-[380px] flex-col border-r border-slate-200/10 bg-background-light dark:bg-background-dark">
+<div class="p-4">
+<h2 class="text-2xl font-bold text-slate-900 dark:text-white mb-4">Messages</h2>
+<!-- SearchBar -->
+<div class="relative">
+<label class="flex flex-col w-full">
+<div class="flex w-full flex-1 items-stretch rounded-full h-12">
+<div class="text-slate-500 dark:text-slate-400 flex items-center justify-center pl-4">
+<span class="material-symbols-outlined !text-2xl">search</span>
+</div>
+<input class="form-input flex w-full min-w-0 flex-1 resize-none overflow-hidden rounded-full text-slate-900 dark:text-white focus:outline-0 focus:ring-0 border-none bg-transparent h-full placeholder:text-slate-500 dark:placeholder:text-slate-400 px-2 text-base font-normal leading-normal disabled:opacity-50" disabled="" placeholder="Search chats" value=""/>
+</div>
+</label>
+</div>
+</div>
+<div class="flex-1 overflow-y-auto">
+<!-- No chat items will be displayed here in the error state -->
+</div>
+</main>
+<!-- Main Content Area / EmptyState -->
+<section class="flex flex-1 items-center justify-center bg-slate-100 dark:bg-background-dark/50 p-6">
+<div class="flex flex-col items-center justify-center gap-6 text-center max-w-md w-full">
+<div class="text-red-500/80">
+<span class="material-symbols-outlined !text-8xl">wifi_off</span>
+</div>
+<div class="flex flex-col items-center gap-2">
+<h3 class="text-slate-900 dark:text-white text-xl font-bold leading-tight tracking-[-0.015em]">Oops! Unable to load chats.</h3>
+<p class="text-slate-600 dark:text-slate-400 text-sm font-normal leading-normal max-w-xs">We're having trouble connecting to the server. Please check your internet connection and try again.</p>
+</div>
+<button class="flex min-w-[84px] max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-full h-10 px-6 bg-primary text-white text-sm font-bold leading-normal tracking-[0.015em] hover:bg-primary/90 transition-colors">
+<span class="truncate">Retry</span>
+</button>
+</div>
+</section>
+</div>
+</body></html>

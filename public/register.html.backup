@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register - Chat App</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="custom-bg">
+        <div class="custom-card">
+            <div style="text-align: center; margin-bottom: 36px;">
+                <div style="font-size: 4rem; margin-bottom: 16px; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.1)); animation: fadeIn 0.6s ease-out;">🚀</div>
+                <h2 class="custom-title" style="margin-bottom: 8px;">Join the Community</h2>
+                <p style="color: var(--text-secondary); font-size: 1rem; font-weight: 500;">Create your account and start connecting</p>
+            </div>
+            
+            <form id="registerForm" enctype="multipart/form-data" class="custom-form">
+                <div>
+                    <input type="text" id="regName" name="name" placeholder="Full Name" required class="custom-input" />
+                </div>
+                <div>
+                    <input type="email" id="regEmail" name="email" placeholder="Email Address" required class="custom-input" />
+                </div>
+                <div>
+                    <input type="text" id="regHandle" name="handle" placeholder="Username" required class="custom-input" />
+                </div>
+                <div>
+                    <input type="password" id="regPassword" name="password" placeholder="Password" required class="custom-input" />
+                </div>
+                <div>
+                    <input type="date" id="regDOB" name="dob" required class="custom-input" style="color: var(--text-secondary);" />
+                </div>
+                <div>
+                    <select id="regGender" name="gender" required class="custom-input">
+                        <option value="">Select Gender</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 8px; font-weight: 600;">
+                        Upload Profile Photo
+                    </label>
+                    <input type="file" id="regPhoto" name="photo" accept="image/*" class="custom-input" style="padding: 10px;" />
+                </div>
+                <div style="text-align: center; margin: 20px 0;">
+                    <div style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 12px; font-weight: 600;">
+                        Or choose an avatar:
+                    </div>
+                    <div id="avatarOptions" style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; padding: 10px;"></div>
+                </div>
+                
+                <!-- Security Questions Section -->
+                <div style="margin: 30px 0; padding: 20px; background: linear-gradient(135deg, #667eea15, #764ba215); border-radius: 12px; border: 2px solid var(--border-color);">
+                    <div style="text-align: center; margin-bottom: 20px;">
+                        <div style="font-size: 2rem; margin-bottom: 8px;">🔐</div>
+                        <h3 style="margin: 0; color: var(--text-primary); font-size: 1.1rem;">Security Questions</h3>
+                        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 5px;">Required for password recovery</p>
+                    </div>
+                    
+                    <div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 12px; margin-bottom: 20px; border-radius: 4px;">
+                        <div style="display: flex; align-items: start; gap: 10px;">
+                            <span style="font-size: 1.2rem;">⚠️</span>
+                            <div style="font-size: 0.85rem; color: #856404;">
+                                <strong>Important:</strong> Remember these answers! You'll need them to reset your password if forgotten.
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Security Question 1 -->
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; font-size: 0.9rem; color: var(--text-primary); margin-bottom: 8px; font-weight: 600;">
+                            Security Question 1 <span style="color: #e74c3c;">*</span>
+                        </label>
+                        <select id="securityQuestion1" name="securityQuestion1" required class="custom-input">
+                            <option value="">Choose a question...</option>
+                            <option value="What was the name of your first pet?">What was the name of your first pet?</option>
+                            <option value="In what city were you born?">In what city were you born?</option>
+                            <option value="What is your mother's maiden name?">What is your mother's maiden name?</option>
+                            <option value="What was the name of your first school?">What was the name of your first school?</option>
+                            <option value="What is your favorite book?">What is your favorite book?</option>
+                            <option value="What was your childhood nickname?">What was your childhood nickname?</option>
+                            <option value="What is the name of your favorite childhood friend?">What is the name of your favorite childhood friend?</option>
+                        </select>
+                        <input type="text" id="securityAnswer1" name="securityAnswer1" placeholder="Your answer" required class="custom-input" style="margin-top: 8px;" />
+                    </div>
+                    
+                    <!-- Security Question 2 -->
+                    <div>
+                        <label style="display: block; font-size: 0.9rem; color: var(--text-primary); margin-bottom: 8px; font-weight: 600;">
+                            Security Question 2 <span style="color: #e74c3c;">*</span>
+                        </label>
+                        <select id="securityQuestion2" name="securityQuestion2" required class="custom-input">
+                            <option value="">Choose a question...</option>
+                            <option value="What is your favorite movie?">What is your favorite movie?</option>
+                            <option value="What was the make of your first car?">What was the make of your first car?</option>
+                            <option value="What is your favorite food?">What is your favorite food?</option>
+                            <option value="What is the name of the street you grew up on?">What is the name of the street you grew up on?</option>
+                            <option value="What is your favorite sport?">What is your favorite sport?</option>
+                            <option value="What was the name of your first teacher?">What was the name of your first teacher?</option>
+                            <option value="What is your dream vacation destination?">What is your dream vacation destination?</option>
+                        </select>
+                        <input type="text" id="securityAnswer2" name="securityAnswer2" placeholder="Your answer" required class="custom-input" style="margin-top: 8px;" />
+                    </div>
+                </div>
+                
+                <button type="submit" class="custom-btn custom-btn-primary">
+                    <span>Create Account</span>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M5 12h14M12 5l7 7-7 7"/>
+                    </svg>
+                </button>
+            </form>
+            
+            <div class="custom-link-group">
+                <span>Already have an account?</span><br>
+                <a href="login.html" class="custom-link">Sign in instead</a>
+            </div>
+            
+            <div id="regMsg" class="custom-msg"></div>
+        </div>
+    </div>
+    <script src="/register.js"></script>
+</body>
+</html>
