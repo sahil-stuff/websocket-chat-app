@@ -2356,6 +2356,13 @@ io.on('connection', (socket) => {
   
   // Store active call requests: { recipientHandle: { caller, roomId, callType, timestamp } }
   const activeCallRequests = new Map();
+  // Suppression timers to debounce near-simultaneous declines after notify
+  const pendingDeclineSuppression = new Map();
+  
+  // Track accepted calls to prevent race where a late decline is processed after accept
+  const acceptedCallRecipients = new Map();
+  // Also track accepted rooms by roomId for stricter matching
+  const acceptedCallRooms = new Set();
 
   // Initiate video/voice call
   socket.on('initiateCall', async (data) => {
@@ -2389,6 +2396,18 @@ io.on('connection', (socket) => {
         callType,
         chatId
       });
+      // Add a short suppression window to avoid immediate race declines
+      try {
+        if (roomId) {
+          if (pendingDeclineSuppression.has(roomId)) clearTimeout(pendingDeclineSuppression.get(roomId));
+          const t = setTimeout(() => {
+            try { pendingDeclineSuppression.delete(roomId); } catch(e){}
+          }, 1000);
+          pendingDeclineSuppression.set(roomId, t);
+        }
+      } catch (e) {
+        console.warn('Could not set decline suppression timer', e);
+      }
       console.log(`✅ Sent incoming call notification to ${recipient} (${recipientSocketId})`);
       console.log(`📤 Event data:`, { caller, roomId, callType, chatId });
     } else {
@@ -2404,19 +2423,31 @@ io.on('connection', (socket) => {
   socket.on('acceptCall', async (data) => {
     const { caller, recipient, roomId, callType } = data;
     
-    console.log(`${recipient} accepted ${callType} call from ${caller}`);
+    console.log(new Date().toISOString(), `📥 acceptCall received`, { caller, recipient, roomId, callType });
+    console.log('Active call requests before accept:', Array.from(activeCallRequests.entries()));
+    console.log('Current acceptedCallRecipients before accept:', Array.from(acceptedCallRecipients.entries()));
     
     // Remove from pending requests
     activeCallRequests.delete(recipient);
+    // Mark as accepted so a late decline is ignored
+    try {
+      acceptedCallRecipients.set(recipient, { caller, roomId, callType, timestamp: Date.now() });
+      acceptedCallRooms.add(roomId);
+    } catch (e) {
+      console.warn('Could not set acceptedCallRecipients entry', e);
+    }
     
     // Notify caller that call was accepted
     const callerSocketId = onlineUsers[caller];
     if (callerSocketId) {
+      console.log(new Date().toISOString(), `⤴️ Emitting callAccepted to caller ${caller} (socket ${callerSocketId})`, { recipient, roomId, callType });
       io.to(callerSocketId).emit('callAccepted', {
         recipient,
         roomId,
         callType
       });
+    } else {
+      console.log('Caller socket not found for', caller);
     }
   });
   
@@ -2424,8 +2455,44 @@ io.on('connection', (socket) => {
   socket.on('declineCall', async (data) => {
     const { caller, recipient, roomId, callType, chatId } = data;
     
-    console.log(`${recipient} declined ${callType} call from ${caller}`);
+    console.log(new Date().toISOString(), '📥 declineCall received', { caller, recipient, roomId, callType, chatId });
+    console.log('Active call requests before decline:', Array.from(activeCallRequests.entries()));
+    console.log('Current acceptedCallRecipients:', Array.from(acceptedCallRecipients.entries()));
     
+
+    // If a suppression window exists for this room (we just notified), debounce processing
+    if (roomId && pendingDeclineSuppression.has(roomId)) {
+      console.log(new Date().toISOString(), '⤴️ Decline received during suppression window; delaying processing slightly', { roomId, recipient });
+      // Delay and then re-evaluate
+      setTimeout(async () => {
+        console.log(new Date().toISOString(), '⤴️ Re-evaluating decline after suppression delay', { roomId, recipient });
+        if (acceptedCallRooms.has(roomId) || acceptedCallRecipients.has(recipient)) {
+          console.log(new Date().toISOString(), '⤴️ Suppression: decline ignored because acceptCall processed meanwhile', { roomId, recipient });
+          try { if (pendingDeclineSuppression.has(roomId)) { clearTimeout(pendingDeclineSuppression.get(roomId)); pendingDeclineSuppression.delete(roomId); } } catch(e){}
+          return;
+        }
+        // Proceed with decline processing (same as below)
+        try {
+          activeCallRequests.delete(recipient);
+          await MissedCall.create({ caller, recipient, chatId, callType, status: 'declined' });
+        } catch (err) {
+          console.error('Error saving declined call (suppressed path):', err);
+        }
+        const callerSocketId2 = onlineUsers[caller];
+        if (callerSocketId2) {
+          io.to(callerSocketId2).emit('callDeclined', { recipient, roomId, callType });
+        }
+        try { if (pendingDeclineSuppression.has(roomId)) { clearTimeout(pendingDeclineSuppression.get(roomId)); pendingDeclineSuppression.delete(roomId); } } catch(e){}
+      }, 700);
+      return;
+    }
+
+    // If this room or recipient's call was already accepted, ignore the decline
+    if (acceptedCallRooms.has(roomId) || acceptedCallRecipients.has(recipient)) {
+      console.log(new Date().toISOString(), '⤴️ Ignoring declineCall because acceptCall already processed for room/recipient:', { roomId, recipient });
+      return;
+    }
+
     // Remove from pending requests
     activeCallRequests.delete(recipient);
     

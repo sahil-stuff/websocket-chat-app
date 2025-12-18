@@ -5,6 +5,49 @@ let chatHandle = localStorage.getItem('chatHandle');
 let chatRecipientHandle = localStorage.getItem('chatRecipientHandle');
 let chatRecipient = chatRecipientHandle || '';
 let chatRecipientAvatar = '';
+// Pending decline timers keyed by roomId to debounce decline notifications
+const pendingDeclineTimers = new Map();
+// Shared pending media streams cache (used by both caller and recipient flows)
+const pendingCallStreams = (() => {
+    try {
+        window._pendingCallStreams = window._pendingCallStreams || {};
+        return window._pendingCallStreams;
+    } catch (e) {
+        console.warn('Unable to access global pending call streams store', e);
+        return {};
+    }
+})();
+const pendingCallStreamCleanup = (() => {
+    try {
+        window._pendingCallStreamCleanup = window._pendingCallStreamCleanup || {};
+        return window._pendingCallStreamCleanup;
+    } catch (e) {
+        console.warn('Unable to access global pending call stream cleanup store', e);
+        return {};
+    }
+})();
+function cachePendingStream(roomId, stream) {
+    if (!roomId || !stream) return;
+    try {
+        pendingCallStreams[roomId] = stream;
+        if (pendingCallStreamCleanup[roomId]) {
+            clearTimeout(pendingCallStreamCleanup[roomId]);
+        }
+        pendingCallStreamCleanup[roomId] = setTimeout(() => {
+            try {
+                if (pendingCallStreams[roomId]) {
+                    pendingCallStreams[roomId].getTracks().forEach(track => track.stop());
+                }
+            } catch (e) {
+                console.warn('Error stopping stale pending stream', e);
+            }
+            delete pendingCallStreams[roomId];
+            delete pendingCallStreamCleanup[roomId];
+        }, 30000);
+    } catch (e) {
+        console.warn('Failed to cache pending stream', e);
+    }
+}
 
 // Debug logging for initial state
 console.log('[CHAT.JS INIT] Global state initialized:', {
@@ -1869,52 +1912,137 @@ window.forceRegisterOnline = function() {
 
 // Listen for call accepted (caller receives this)
 socket.on('callAccepted', async (data) => {
-    console.log('✅ Call accepted by recipient:', data);
+    console.log(new Date().toISOString(), '✅ callAccepted event received (caller side):', data);
     const { recipient, roomId, callType } = data;
+
+    // Track accepted rooms so late decline events are ignored
+    try {
+        window._acceptedCallRooms = window._acceptedCallRooms || new Set();
+        if (roomId) window._acceptedCallRooms.add(roomId);
+        // Clear any pending decline notification for this room (debounce)
+        try {
+            if (roomId && pendingDeclineTimers.has(roomId)) {
+                clearTimeout(pendingDeclineTimers.get(roomId));
+                pendingDeclineTimers.delete(roomId);
+                console.log(new Date().toISOString(), '⤴️ Cleared pending decline timer for room due to accept', { roomId });
+            }
+        } catch (e) { console.warn('Error clearing pending decline timer', e); }
+    } catch (e) { console.warn('Could not set acceptedCallRooms', e); }
     
     // Request permissions BEFORE opening popup window
     console.log('🎤 Requesting camera/microphone permissions for caller...');
-    try {
-        const constraints = {
-            audio: true,
-            video: callType === 'video'
-        };
-        
-        // Request permissions in parent window (where we have user gesture context)
-        const stream = await navigator.mediaDevices.getUserMedia(constraints);
-        console.log('✅ Caller permissions granted');
-        
-        // Stop the stream - we just needed the permission
-        stream.getTracks().forEach(track => track.stop());
-        console.log('🛑 Stopped caller permission-test stream');
-        
-        // Now open call window (will succeed since permissions already granted)
-        const windowSize = callType === 'voice' ? 'width=600,height=700' : 'width=1200,height=800';
-        const callUrl = `/video-call.html?room=${encodeURIComponent(roomId)}&with=${encodeURIComponent(recipient)}&type=${encodeURIComponent(callType)}&autoStart=true`;
-        console.log('Opening call window for caller:', callUrl);
-        window.open(callUrl, '_blank', windowSize);
-        
-        showToast(`✅ ${recipient} accepted your call!`);
-        
-    } catch (error) {
-        console.error('❌ Caller permission denied:', error);
-        showToast('❌ Camera/microphone access denied. Please allow permissions and try again.');
-        
-        // Notify recipient that we couldn't join
+
+    const constraints = {
+        audio: true,
+        video: callType === 'video'
+    };
+
+    const windowSize = callType === 'voice' ? 'width=600,height=700' : 'width=1200,height=800';
+    const popup = window.open('', '_blank', windowSize);
+    if (!popup) {
+        console.error('Popup blocked by browser');
+        showToast('Popup blocked. Please allow popups for this site.', 'error');
         socket.emit('callFailed', {
             recipient: recipient,
             roomId: roomId,
             callType: callType,
-            reason: 'Permission denied by caller'
+            reason: 'popup_blocked'
         });
+        return;
     }
+
+    let effectiveCallType = callType;
+    let fallbackUsed = false;
+    let permissionBlocked = false;
+    let acquiredStream = null;
+
+    try {
+        acquiredStream = await navigator.mediaDevices.getUserMedia(constraints);
+        console.log(new Date().toISOString(), '✅ Caller permissions granted (caller-side stream cached)');
+    } catch (error) {
+        console.error('❌ Caller primary permission request failed:', error);
+        if (callType === 'video') {
+            console.log('Attempting audio-only fallback for caller...');
+            try {
+                acquiredStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                effectiveCallType = 'voice';
+                fallbackUsed = true;
+                console.log(new Date().toISOString(), '✅ Caller audio-only fallback granted');
+            } catch (audioErr) {
+                console.error('Audio fallback failed for caller:', audioErr);
+                permissionBlocked = true;
+            }
+        } else {
+            permissionBlocked = true;
+        }
+    }
+
+    if (acquiredStream) {
+        cachePendingStream(roomId, acquiredStream);
+        try { popup._pendingCallRoomId = roomId; } catch (e) {}
+    }
+
+    const urlParams = new URLSearchParams({
+        room: roomId,
+        with: recipient,
+        type: effectiveCallType,
+        autoStart: acquiredStream ? 'true' : 'false'
+    });
+    if (fallbackUsed) urlParams.append('fallback', 'true');
+    if (permissionBlocked) urlParams.append('permissionError', '1');
+
+    const callUrl = `/video-call.html?${urlParams.toString()}`;
+
+    if (permissionBlocked) {
+        showToast('✅ Call accepted. Enable camera/microphone in the call window.', 'warning');
+    } else if (fallbackUsed) {
+        showToast(`✅ ${recipient} accepted your call (audio-only)`, 'success');
+    } else {
+        showToast(`✅ ${recipient} accepted your call!`);
+    }
+
+    try {
+        popup.location = callUrl;
+    } catch (navErr) {
+        console.error('Failed to navigate popup to call URL', navErr);
+    }
+
+    try { window._acceptedCallRooms = window._acceptedCallRooms || new Set(); if (roomId) window._acceptedCallRooms.add(roomId); } catch(e){}
+    console.log(new Date().toISOString(), '⤴️ Caller navigated popup to call URL', { callUrl, roomId, recipient, callType: effectiveCallType, fallbackUsed, permissionBlocked });
 });
 
 // Listen for call declined (caller receives this)
 socket.on('callDeclined', (data) => {
-    console.log('❌ Call declined by recipient:', data);
-    const { recipient, callType } = data;
-    showToast(`📵 ${recipient} declined your ${callType} call`);
+    console.log(new Date().toISOString(), '❌ callDeclined event received (caller side):', data);
+    const { recipient, callType, roomId } = data;
+    // Debounce decline display briefly to allow a nearly-simultaneous accept to arrive
+    try {
+        // If already accepted, ignore immediately
+        if (window._acceptedCallRooms && roomId && window._acceptedCallRooms.has(roomId)) {
+            console.log(new Date().toISOString(), '⤴️ Ignoring callDeclined because room was already accepted locally', { roomId });
+            return;
+        }
+
+        // Clear any previous timer for this room
+        if (roomId && pendingDeclineTimers.has(roomId)) {
+            clearTimeout(pendingDeclineTimers.get(roomId));
+            pendingDeclineTimers.delete(roomId);
+        }
+
+        const delayMs = 700; // wait briefly for a possible callAccepted
+        const t = setTimeout(() => {
+            // If an accept arrived meanwhile, skip showing decline
+            if (window._acceptedCallRooms && roomId && window._acceptedCallRooms.has(roomId)) {
+                console.log(new Date().toISOString(), '⤴️ Suppressing declined toast because accept arrived shortly after', { roomId });
+                return;
+            }
+            showToast(`📵 ${recipient} declined your ${callType} call`);
+        }, delayMs);
+        if (roomId) pendingDeclineTimers.set(roomId, t);
+    } catch (e) {
+        console.error('Error handling callDeclined debounce:', e);
+        showToast(`📵 ${recipient} declined your ${callType} call`);
+    }
 });
 
 // ===== Message Context Menu Functions =====

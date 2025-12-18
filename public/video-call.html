@@ -15,11 +15,9 @@
         body {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             background: linear-gradient(135deg, #7c3aed 0%, #a855f7 50%, #c026d3 100%);
+            min-height: 100vh;
             overflow: hidden;
-            height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            display: block;
         }
 
         /* Call Timer */
@@ -45,17 +43,24 @@
 
         /* Main Video Container */
         .video-call-container {
+            position: relative;
             width: 100vw;
             height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
-            position: relative;
+            padding: 40px 20px;
+            overflow: hidden;
+        }
+
+        .video-call-container.video-mode {
+            padding: 0;
         }
 
         /* Call Card - centered with gradient */
         .call-card {
             position: relative;
+            z-index: 2;
             background: rgba(124, 58, 237, 0.95);
             border-radius: 32px;
             box-shadow: 
@@ -63,7 +68,7 @@
                 0 0 0 1px rgba(255, 255, 255, 0.15);
             padding: 60px 50px;
             max-width: 460px;
-            width: 90%;
+            width: min(90%, 460px);
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -73,10 +78,20 @@
         }
 
         .call-card.video-mode {
-            max-width: 90%;
-            width: 90%;
-            height: 85vh;
-            padding: 20px;
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(680px, calc(100% - 80px));
+            max-width: none;
+            height: auto;
+            padding: 28px 32px;
+            background: rgba(18, 18, 24, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 20px 48px rgba(5, 5, 5, 0.45);
+            backdrop-filter: blur(18px);
+            gap: 24px;
+            align-items: stretch;
         }
 
         /* Status Badge */
@@ -147,50 +162,88 @@
             font-weight: 500;
         }
 
-        /* Video Element for video mode - FULLSCREEN */
-        .remote-video-wrapper {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            z-index: 1;
-            background: #000;
+
+        .call-card.video-mode .controls-grid {
+            width: 100%;
         }
 
-        .call-card.video-mode .remote-video-wrapper {
-            display: block;
+        .call-card.video-mode .action-buttons {
+            justify-content: center;
+            width: 100%;
         }
 
-        .call-card.video-mode .user-avatar,
-        .call-card.video-mode .user-info-display {
-            display: none;
-        }
-
-        .call-card.video-mode {
-            position: fixed;
-            bottom: 40px;
+        .call-card.video-mode .status-badge {
+            top: -56px;
             left: 50%;
             transform: translateX(-50%);
-            max-width: auto;
-            width: auto;
-            height: auto;
-            background: transparent;
-            box-shadow: none;
-            padding: 0;
-            z-index: 10;
-        }
-
-        .call-card.video-mode .controls-grid,
-        .call-card.video-mode .action-buttons {
-            z-index: 20;
+            background: rgba(0, 0, 0, 0.65);
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
         }
 
         .remote-video {
             width: 100%;
             height: 100%;
             object-fit: cover;
+        }
+        
+        /* Remote video background layer */
+        .remote-video-layer {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            display: none;
+            background: radial-gradient(circle at top, rgba(124, 58, 237, 0.55), rgba(17, 24, 39, 0.85));
+            overflow: hidden;
+        }
+
+        .remote-video-layer.active {
+            display: block;
+        }
+
+        .remote-video-layer::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(12, 10, 22, 0.1) 30%, rgba(12, 10, 22, 0.6) 100%);
+            pointer-events: none;
+        }
+
+        .remote-video-layer video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            background: #050505;
+        }
+
+        .remote-user-overlay {
+            position: absolute;
+            bottom: 28px;
+            left: 28px;
+            z-index: 2;
+            background: rgba(0, 0, 0, 0.55);
+            padding: 12px 18px;
+            border-radius: 16px;
+            color: white;
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .remote-user-overlay .remote-name {
+            font-weight: 700;
+            font-size: 1.1rem;
+        }
+
+        .remote-user-overlay .remote-status {
+            font-size: 0.85rem;
+            opacity: 0.8;
+        }
+
+        .call-card.video-mode .user-avatar,
+        .call-card.video-mode .user-info-display {
+            display: none;
         }
 
         /* Local video PIP */
@@ -534,6 +587,23 @@
                 max-width: 95%;
             }
 
+            .call-card.video-mode {
+                width: calc(100% - 32px);
+                padding: 20px;
+                bottom: 20px;
+            }
+
+            .remote-user-overlay {
+                left: 16px;
+                bottom: 16px;
+                padding: 10px 14px;
+                border-radius: 14px;
+            }
+
+            .remote-user-overlay .remote-name {
+                font-size: 1rem;
+            }
+
             .controls-grid {
                 grid-template-columns: repeat(3, 1fr);
                 gap: 12px;
@@ -564,21 +634,20 @@
     <div class="call-timer" id="callTimer">00:00</div>
 
     <!-- Main Video Call Container -->
-    <div class="video-call-container">
+    <div class="video-call-container" id="videoCallContainer">
+        <!-- Remote Video Layer -->
+        <div class="remote-video-layer" id="remoteVideoLayer">
+            <video id="remoteVideo" class="remote-video" autoplay playsinline></video>
+            <div class="remote-user-overlay" id="remoteUserOverlay">
+                <div class="remote-name" id="remoteUserName">Sarah Johnson</div>
+                <div class="remote-status" id="remoteUserStatus">Mobile</div>
+            </div>
+        </div>
+
         <!-- Call Card -->
         <div class="call-card" id="callCard">
             <!-- Status Badge -->
             <div class="status-badge" id="statusBadge">Connecting...</div>
-
-            <!-- Remote Video (hidden initially) -->
-            <div class="remote-video-wrapper">
-                <video id="remoteVideo" class="remote-video" autoplay playsinline></video>
-                <!-- User info overlay for video mode -->
-                <div style="position: absolute; bottom: 20px; left: 20px; background: rgba(0,0,0,0.7); padding: 10px 16px; border-radius: 12px; color: white; backdrop-filter: blur(10px);">
-                    <div style="font-weight: 700; font-size: 1.1rem;" id="remoteUserName">Sarah Johnson</div>
-                    <div style="font-size: 0.85rem; opacity: 0.8;" id="remoteUserStatus">Mobile</div>
-                </div>
-            </div>
 
             <!-- User Avatar (for voice mode) -->
             <div class="user-avatar placeholder" id="userAvatar">
@@ -647,7 +716,7 @@
         </div>
 
         <!-- Message Toggle Button -->
-        <button class="message-toggle-btn" id="messageToggleBtn" onclick="toggleMessaging()">
+        <button class="message-toggle-btn" id="messageToggleBtn" onclick="window.toggleMessaging && window.toggleMessaging()">
             <svg viewBox="0 0 24 24" fill="currentColor">
                 <path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 9h12v2H6V9zm8 5H6v-2h8v2zm4-6H6V6h12v2z"/>
             </svg>
@@ -659,15 +728,15 @@
     <div class="messaging-sidebar" id="messagingSidebar">
         <div class="messaging-header">
             <h3>Chat Messages</h3>
-            <button class="close-messaging" onclick="toggleMessaging()">&times;</button>
+            <button class="close-messaging" onclick="window.toggleMessaging && window.toggleMessaging()">&times;</button>
         </div>
         <div class="messages-container" id="messagesContainer">
             <!-- Messages will be added here dynamically -->
         </div>
         <div class="message-input-area">
             <div class="message-input-wrapper">
-                <input type="text" class="message-input" id="messageInput" placeholder="Type a message..." onkeypress="handleMessageKeyPress(event)" />
-                <button class="send-message-btn" onclick="sendMessage()">
+                <input type="text" class="message-input" id="messageInput" placeholder="Type a message..." onkeypress="window.handleMessageKeyPress && window.handleMessageKeyPress(event)" />
+                <button class="send-message-btn" onclick="window.sendMessage && window.sendMessage()">
                     <svg viewBox="0 0 24 24" fill="currentColor">
                         <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
                     </svg>
@@ -678,393 +747,5 @@
 
     <script src="/socket.io/socket.io.js"></script>
     <script src="/video-call-adapter.js"></script>
-    <script>
-        // In-call messaging state
-        let inCallMessages = [];
-        let unreadCount = 0;
-        let messagingSidebarOpen = false;
-
-        // Get URL parameters
-        const urlParams = new URLSearchParams(window.location.search);
-        const chatId = urlParams.get('chatId');
-        const caller = urlParams.get('caller');
-        const recipient = urlParams.get('recipient');
-        const isVideo = urlParams.get('type') !== 'voice';
-
-        // Set initial call type
-        if (!isVideo) {
-            switchToVoice();
-        }
-
-        // Call type switching
-        function switchToVoice() {
-            document.getElementById('voiceCallBtn').classList.add('active');
-            document.getElementById('videoCallBtn').classList.remove('active');
-            document.getElementById('callCard').classList.remove('video-mode');
-            document.getElementById('localVideoPip').classList.remove('active');
-            document.getElementById('cameraBtn').style.opacity = '0.5';
-            document.getElementById('cameraBtn').style.pointerEvents = 'none';
-        }
-
-        function switchToVideo() {
-            document.getElementById('voiceCallBtn').classList.remove('active');
-            document.getElementById('videoCallBtn').classList.add('active');
-            document.getElementById('callCard').classList.add('video-mode');
-            document.getElementById('localVideoPip').classList.add('active');
-            document.getElementById('cameraBtn').style.opacity = '1';
-            document.getElementById('cameraBtn').style.pointerEvents = 'auto';
-        }
-
-        // Control functions
-
-        function showKeypad() {
-            alert('Keypad feature coming soon!');
-        }
-
-        // PIP Switch functionality - swap remote and local videos
-        function switchVideos() {
-            const remoteVideo = document.getElementById('remoteVideo');
-            const localVideo = document.getElementById('localVideo');
-            const remoteStream = remoteVideo.srcObject;
-            const localStream = localVideo.srcObject;
-            
-            // Swap streams
-            if (remoteStream && localStream) {
-                remoteVideo.srcObject = localStream;
-                localVideo.srcObject = remoteStream;
-            }
-        }
-        
-        // Make PIP clickable
-        document.addEventListener('DOMContentLoaded', () => {
-            const pipElement = document.getElementById('localVideoPip');
-            if (pipElement) {
-                pipElement.addEventListener('click', switchVideos);
-            }
-        });
-
-        // Adapter implements mute/camera/speaker functions. Use those.
-
-        async function toggleScreenShare() {
-            const btn = document.getElementById('screenShareBtn');
-            const localVideo = document.getElementById('localVideo');
-            
-            if (btn.classList.contains('active')) {
-                // Stop screen sharing, return to camera
-                btn.classList.remove('active');
-                try {
-                    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-                    if (localVideo) {
-                        localVideo.srcObject = stream;
-                    }
-                } catch (err) {
-                    console.error('Error returning to camera:', err);
-                }
-            } else {
-                // Start screen sharing
-                try {
-                    const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
-                    if (localVideo) {
-                        localVideo.srcObject = screenStream;
-                    }
-                    btn.classList.add('active');
-                    
-                    // Listen for user stopping screen share via browser button
-                    screenStream.getVideoTracks()[0].onended = () => {
-                        btn.classList.remove('active');
-                        // Return to camera
-                        navigator.mediaDevices.getUserMedia({ video: true, audio: true })
-                            .then(stream => { if (localVideo) localVideo.srcObject = stream; })
-                            .catch(err => console.error('Error returning to camera:', err));
-                    };
-                } catch (err) {
-                    console.error('Error sharing screen:', err);
-                    alert('Screen sharing is not supported or was denied');
-                }
-            }
-        }
-
-        function addParticipant() {
-            alert('Add participant feature coming soon!');
-        }
-
-        function endCall() {
-            // Clear timer
-            if (callTimerInterval) {
-                clearInterval(callTimerInterval);
-            }
-            
-            // Stop all media streams
-            const localVideo = document.getElementById('localVideo');
-            const remoteVideo = document.getElementById('remoteVideo');
-            
-            if (localVideo && localVideo.srcObject) {
-                localVideo.srcObject.getTracks().forEach(track => track.stop());
-            }
-            if (remoteVideo && remoteVideo.srcObject) {
-                remoteVideo.srcObject.getTracks().forEach(track => track.stop());
-            }
-            
-            // Clear in-call messages (they're session-only)
-            inCallMessages = [];
-            
-            // Redirect to chat window
-            const chatId = localStorage.getItem('activeChatId');
-            if (chatId) {
-                window.location.href = 'chat.html';
-            } else {
-                window.location.href = 'chat-list.html';
-            }
-        }
-
-        // Messaging functions
-        function toggleMessaging() {
-            messagingSidebarOpen = !messagingSidebarOpen;
-            const sidebar = document.getElementById('messagingSidebar');
-            
-            if (messagingSidebarOpen) {
-                sidebar.classList.add('open');
-                unreadCount = 0;
-                updateMessageBadge();
-            } else {
-                sidebar.classList.remove('open');
-            }
-        }
-
-        function sendMessage() {
-            const input = document.getElementById('messageInput');
-            const message = input.value.trim();
-            
-            if (message) {
-                addMessage(message, true);
-                input.value = '';
-                
-                // TODO: Send via socket.io to other participants
-                // socket.emit('inCallMessage', { chatId, message, sender: caller });
-            }
-        }
-
-        function handleMessageKeyPress(event) {
-            if (event.key === 'Enter') {
-                sendMessage();
-            }
-        }
-
-        function addMessage(text, isSent = false, sender = 'You') {
-            const container = document.getElementById('messagesContainer');
-            const messageDiv = document.createElement('div');
-            messageDiv.className = `chat-message ${isSent ? 'sent' : 'received'}`;
-            
-            const now = new Date();
-            const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-            
-            messageDiv.innerHTML = `
-                ${!isSent ? `<div class="message-sender">${sender}</div>` : ''}
-                <div>${text}</div>
-                <div class="message-time">${timeStr}</div>
-            `;
-            
-            container.appendChild(messageDiv);
-            container.scrollTop = container.scrollHeight;
-            
-            // Add to session messages
-            inCallMessages.push({ text, isSent, sender, time: timeStr });
-            
-            // Update badge if sidebar closed
-            if (!messagingSidebarOpen && !isSent) {
-                unreadCount++;
-                updateMessageBadge();
-            }
-        }
-
-        function updateMessageBadge() {
-            const badge = document.getElementById('messageBadge');
-            if (unreadCount > 0) {
-                badge.textContent = unreadCount > 9 ? '9+' : unreadCount;
-                badge.classList.add('show');
-            } else {
-                badge.classList.remove('show');
-            }
-        }
-
-        // Simulate receiving a message (for demo)
-        setTimeout(() => {
-            addMessage('Hey! Can you hear me clearly?', false, 'Sarah');
-        }, 3000);
-
-        // Call timer
-        let callStartTime = null;
-        let callTimerInterval = null;
-        
-        function startCallTimer() {
-            callStartTime = Date.now();
-            const timerEl = document.getElementById('callTimer');
-            const statusBadge = document.getElementById('statusBadge');
-            
-            // Hide status badge and show timer
-            statusBadge.classList.add('connected');
-            timerEl.classList.add('active');
-            
-            callTimerInterval = setInterval(() => {
-                const elapsed = Math.floor((Date.now() - callStartTime) / 1000);
-                const minutes = Math.floor(elapsed / 60);
-                const seconds = elapsed % 60;
-                timerEl.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-            }, 1000);
-        }
-        
-        // Call timer is managed by the adapter when the peer connection is established.
-
-        // Update user info
-        if (recipient) {
-            document.getElementById('userName').textContent = recipient;
-            document.getElementById('remoteUserName').textContent = recipient;
-        }
-        
-        // Initialize media streams when call is accepted
-        async function initializeMediaStreams() {
-            const statusBadge = document.getElementById('statusBadge');
-            const localVideo = document.getElementById('localVideo');
-            const localVideoPip = document.getElementById('localVideoPip');
-            
-            try {
-                // Permissions API check (if available) for clearer debugging
-                if (navigator.permissions && navigator.permissions.query) {
-                    try {
-                        const micPerm = await navigator.permissions.query({ name: 'microphone' });
-                        const camPerm = await navigator.permissions.query({ name: 'camera' });
-                        console.log('Permissions state - microphone:', micPerm.state, 'camera:', camPerm.state);
-                    } catch (permErr) {
-                        console.log('Permissions API query failed (not supported or denied):', permErr);
-                    }
-                }
-                statusBadge.textContent = 'Requesting permissions...';
-                statusBadge.className = 'status-badge';
-                
-                // Determine if we need video based on call type
-                const constraints = {
-                    audio: true,
-                    video: isVideo
-                };
-                
-                console.log('Requesting media with constraints:', constraints);
-                
-                // Request camera and microphone permissions
-                const stream = await navigator.mediaDevices.getUserMedia(constraints);
-                
-                console.log('Got media stream:', stream);
-                
-                // Set local video stream if video call
-                if (isVideo && localVideo) {
-                    localVideo.srcObject = stream;
-                    localVideoPip.classList.add('active');
-                    document.getElementById('callCard').classList.add('video-mode');
-                }
-
-                // Inform adapter about the acquired local stream so it can reuse it
-                try {
-                    if (window.handleLocalStream) {
-                        window.handleLocalStream(stream);
-                    }
-                } catch (ex) {
-                    console.warn('handleLocalStream threw', ex);
-                }
-
-                statusBadge.textContent = 'Connected';
-                statusBadge.className = 'status-badge';
-                statusBadge.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
-                
-                // Start call timer
-                startCallTimer();
-                
-                return stream;
-                
-            } catch (error) {
-                console.error('Error accessing camera/microphone:', error);
-                // Additional debug: show the query params and permissions state in console
-                const urlParamsDbg = new URLSearchParams(window.location.search);
-                console.warn('Video call page params:', Object.fromEntries(urlParamsDbg.entries()));
-                if (navigator.permissions && navigator.permissions.query) {
-                    try {
-                        navigator.permissions.query({ name: 'microphone' }).then(s => console.warn('microphone perm:', s.state)).catch(()=>{});
-                        navigator.permissions.query({ name: 'camera' }).then(s => console.warn('camera perm:', s.state)).catch(()=>{});
-                    } catch(e){}
-                }
-                statusBadge.textContent = 'Permission Denied';
-                statusBadge.className = 'status-badge';
-                statusBadge.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
-                
-                // Show user-friendly error message
-                alert('Failed to access camera/microphone. Please allow permissions in your browser settings and try again.');
-                throw error;
-            }
-        }
-        
-        // Auto-initialize media when page loads (for incoming call acceptance)
-        // Only for accepted calls - not on initial load
-        const urlParams = new URLSearchParams(window.location.search);
-        const autoStart = urlParams.get('autoStart');
-        if (autoStart === 'true') {
-            // We still avoid auto-requesting permissions in some browsers.
-            // Instead show a clear CTA so the user grants permissions using a user gesture.
-            window.addEventListener('load', () => {
-                setTimeout(() => {
-                    // Try a soft request first and fall back to CTA button on failure
-                    initializeMediaStreams().catch(err => {
-                        console.warn('Auto permission request failed, showing manual enable button', err);
-                        showEnableMediaUI();
-                    });
-                }, 500);
-            });
-        }
-
-        // Show a button prompting the user to enable camera/microphone
-        function showEnableMediaUI() {
-            // Don't create multiple buttons
-            if (document.getElementById('enableMediaBtn')) return;
-
-            const container = document.createElement('div');
-            container.style.position = 'fixed';
-            container.style.left = '0';
-            container.style.right = '0';
-            container.style.top = '0';
-            container.style.bottom = '0';
-            container.style.display = 'flex';
-            container.style.alignItems = 'center';
-            container.style.justifyContent = 'center';
-            container.style.zIndex = '999999';
-            container.style.background = 'rgba(0,0,0,0.55)';
-
-            const btn = document.createElement('button');
-            btn.id = 'enableMediaBtn';
-            btn.textContent = 'Enable Camera & Microphone';
-            btn.style.padding = '14px 20px';
-            btn.style.fontSize = '16px';
-            btn.style.borderRadius = '12px';
-            btn.style.border = 'none';
-            btn.style.background = '#0d59f2';
-            btn.style.color = 'white';
-            btn.style.cursor = 'pointer';
-            btn.onclick = async () => {
-                btn.disabled = true;
-                btn.textContent = 'Requesting permissions...';
-                try {
-                    const stream = await initializeMediaStreams();
-                    if (stream && window.handleLocalStream) {
-                        try { window.handleLocalStream(stream); } catch(e){console.warn('handleLocalStream error',e)}
-                    }
-                    container.remove();
-                } catch (err) {
-                    console.error('Manual permission request failed', err);
-                    btn.disabled = false;
-                    btn.textContent = 'Enable Camera & Microphone';
-                    alert('Could not access camera/microphone. Please allow permissions in your browser settings and refresh the page.');
-                }
-            };
-
-            container.appendChild(btn);
-            document.body.appendChild(container);
-        }
-    </script>
 </body>
 </html>

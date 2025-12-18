@@ -20,7 +20,14 @@ if (!chatHandle) {
 const urlParams = new URLSearchParams(window.location.search);
 const roomId = urlParams.get('room') || 'default-room';
 const recipientHandle = urlParams.get('with');
-const callType = urlParams.get('type') || 'video';
+let callType = urlParams.get('type') || 'video';
+const autoStartFlag = urlParams.get('autoStart') !== 'false';
+const permissionBlockedFlag = urlParams.get('permissionError') === '1';
+const fallbackFlag = urlParams.get('fallback') === 'true';
+if (fallbackFlag && callType === 'video') {
+    // If server told us to fallback, prefer voice mode
+    callType = 'voice';
+}
 
 // Socket connection
 const token = localStorage.getItem('token');
@@ -49,6 +56,7 @@ let isAudioEnabled = true;
 let callStartTime = null;
 let timerInterval = null;
 let isCallConnected = false;
+let hasJoinedRoom = false;
 
 // DOM Elements
 const statusBadge = document.getElementById('statusBadge');
@@ -56,9 +64,71 @@ const remoteVideo = document.getElementById('remoteVideo');
 const localVideoPip = document.getElementById('localVideoPip');
 const remoteUserName = document.getElementById('remoteUserName');
 const callCard = document.getElementById('callCard');
+const videoCallContainer = document.getElementById('videoCallContainer');
+const remoteVideoLayer = document.getElementById('remoteVideoLayer');
 const muteBtn = document.getElementById('muteBtn');
 const cameraBtn = document.getElementById('cameraBtn');
 const endCallBtn = document.getElementById('endCallBtn');
+
+function joinVideoRoom() {
+    if (hasJoinedRoom) {
+        return;
+    }
+
+    socket.emit('joinVideoCall', {
+        roomId,
+        handle: chatHandle,
+        recipientHandle
+    });
+
+    hasJoinedRoom = true;
+
+    if (statusBadge) {
+        statusBadge.textContent = 'Connecting...';
+        statusBadge.className = 'status-badge';
+    }
+}
+
+function activateVideoLayout() {
+    if (callCard && !callCard.classList.contains('video-mode')) {
+        callCard.classList.add('video-mode');
+    }
+    if (videoCallContainer) {
+        videoCallContainer.classList.add('video-mode');
+    }
+    if (remoteVideoLayer) {
+        remoteVideoLayer.classList.add('active');
+    }
+}
+
+function deactivateVideoLayout() {
+    if (callCard) {
+        callCard.classList.remove('video-mode');
+    }
+    if (videoCallContainer) {
+        videoCallContainer.classList.remove('video-mode');
+    }
+    if (remoteVideoLayer) {
+        remoteVideoLayer.classList.remove('active');
+    }
+}
+
+function swapVideoFeeds() {
+    if (!localVideoPip || !remoteVideo) return;
+    const pipVideo = localVideoPip.querySelector('video');
+    if (!pipVideo) return;
+
+    const remoteStream = remoteVideo.srcObject;
+    const pipStream = pipVideo.srcObject;
+    if (!remoteStream || !pipStream) return;
+
+    remoteVideo.srcObject = pipStream;
+    pipVideo.srcObject = remoteStream;
+}
+
+if (localVideoPip) {
+    localVideoPip.addEventListener('click', swapVideoFeeds);
+}
 
 // Initialize
 async function init() {
@@ -67,48 +137,98 @@ async function init() {
     try {
         // Update UI with recipient info
         if (recipientHandle) {
-            remoteUserName.textContent = recipientHandle;
-            document.getElementById('userName').textContent = recipientHandle;
+            if (remoteUserName) remoteUserName.textContent = recipientHandle;
+            const userNameEl = document.getElementById('userName');
+            if (userNameEl) userNameEl.textContent = recipientHandle;
+        }
+
+        // Set call type UI with guards for missing elements
+        const voiceBtnEl = document.getElementById('voiceCallBtn');
+        const videoBtnEl = document.getElementById('videoCallBtn');
+        if (callType === 'voice') {
+            if (voiceBtnEl && voiceBtnEl.classList) voiceBtnEl.classList.add('active');
+            if (videoBtnEl && videoBtnEl.classList) videoBtnEl.classList.remove('active');
+            deactivateVideoLayout();
+            hideVideoControls();
+        } else {
+            if (videoBtnEl && videoBtnEl.classList) videoBtnEl.classList.add('active');
+            if (voiceBtnEl && voiceBtnEl.classList) voiceBtnEl.classList.remove('active');
+            activateVideoLayout();
+            showVideoControls();
         }
         
-        // Set call type UI
-        if (callType === 'voice') {
-            document.getElementById('voiceCallBtn').classList.add('active');
-            document.getElementById('videoCallBtn').classList.remove('active');
-            callCard.classList.remove('video-mode');
-        } else {
-            document.getElementById('videoCallBtn').classList.add('active');
-            document.getElementById('voiceCallBtn').classList.remove('active');
-            callCard.classList.add('video-mode');
+        // Check for cached stream from opener window (caller side)
+        if (!localStream && window.opener && window.opener._pendingCallStreams && window.opener._pendingCallStreams[roomId]) {
+            localStream = window.opener._pendingCallStreams[roomId];
+            console.log('[VIDEO CALL] Using cached stream from opener window');
+            // Remove from opener's cache to avoid cleanup
+            delete window.opener._pendingCallStreams[roomId];
+            if (window.opener._pendingCallStreamCleanup && window.opener._pendingCallStreamCleanup[roomId]) {
+                clearTimeout(window.opener._pendingCallStreamCleanup[roomId]);
+                delete window.opener._pendingCallStreamCleanup[roomId];
+            }
         }
         
         // Get local media. Wait a short time to allow the page to provide an external stream
-        // via window.handleLocalStream to avoid duplicate permission prompts.
+        // via window.handleLocalStream or via opener._pendingCallStreams to avoid duplicate permission prompts.
         if (!localStream) {
             // give the page a chance to call window.handleLocalStream
-            await new Promise(resolve => setTimeout(resolve, 700));
+            await new Promise(resolve => setTimeout(resolve, 400));
+        }
+
+        // If opener provided a cached stream but arrived slightly later, poll briefly for it
+        if (!localStream && window.opener) {
+            const maxWait = 1500; // ms
+            const interval = 100; // ms
+            let waited = 0;
+            while (!localStream && waited < maxWait) {
+                try {
+                            if (window.opener && window.opener._pendingCallStreams && window.opener._pendingCallStreams[roomId]) {
+                                localStream = window.opener._pendingCallStreams[roomId];
+                                try { localStream._claimed = true; } catch(e){}
+                                console.log('[VIDEO CALL] Found pending stream from opener (poll)');
+                                // Remove cleanup timer in opener if present
+                                try { delete window.opener._pendingCallStreams[roomId]; } catch(e){}
+                                break;
+                            }
+                } catch (e) {
+                    console.warn('[VIDEO CALL] Error checking opener for pending stream', e);
+                }
+                await new Promise(r => setTimeout(r, interval));
+                waited += interval;
+            }
         }
 
         if (!localStream) {
+            if (!autoStartFlag || permissionBlockedFlag) {
+                console.log('[VIDEO CALL] Skipping automatic media start (awaiting user permission).');
+                if (statusBadge) {
+                    statusBadge.textContent = 'Enable camera/microphone to join';
+                    statusBadge.className = 'status-badge';
+                    statusBadge.style.background = 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)';
+                }
+                if (typeof window.showEnableMediaUI === 'function') {
+                    window.showEnableMediaUI();
+                }
+                return; // Wait until user manually enables media
+            }
             await startLocalStream();
         } else {
             console.log('[VIDEO CALL] Using externally provided localStream');
         }
         
         // Join the room
-        socket.emit('joinVideoCall', {
-            roomId,
-            handle: chatHandle,
-            recipientHandle
-        });
-        
-        statusBadge.textContent = 'Connecting...';
+        joinVideoRoom();
         
     } catch (error) {
         console.error('[VIDEO CALL] Init error:', error);
-        statusBadge.textContent = 'Error';
-        statusBadge.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
-        alert('Failed to access camera/microphone. Please check permissions.');
+        if (statusBadge) {
+            statusBadge.textContent = 'Error';
+            try { statusBadge.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)'; } catch(e){}
+        }
+        const msg = (error && error.message) ? error.message : String(error);
+        // Use a user-friendly message and log full error to console
+        alert('Failed to access camera/microphone. Please check permissions. ' + msg);
     }
 }
 
@@ -142,11 +262,54 @@ async function startLocalStream() {
             localVideo.style.borderRadius = '12px';
             localVideoPip.innerHTML = '';
             localVideoPip.appendChild(localVideo);
+            localVideoPip.classList.add('active');
+            localVideoPip.style.display = 'block';
+            activateVideoLayout();
+            showVideoControls();
         }
         
         console.log('[VIDEO CALL] Local stream started');
     } catch (error) {
         console.error('[VIDEO CALL] Error accessing media:', error);
+        // If permission denied for video, try audio-only fallback automatically
+        try {
+            const name = error && error.name ? error.name : '';
+            if ((name === 'NotAllowedError' || name === 'SecurityError' || /Permission/.test(error && error.message)) && callType === 'video') {
+                console.log('[VIDEO CALL] Permission denied for video, attempting audio-only fallback');
+                try {
+                    const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    localStream = audioStream;
+                    callType = 'voice';
+                    console.log('[VIDEO CALL] Audio-only fallback succeeded');
+
+                    deactivateVideoLayout();
+                    hideVideoControls();
+
+                    if (localVideoPip) {
+                        localVideoPip.innerHTML = '';
+                        localVideoPip.style.display = 'none';
+                        localVideoPip.classList.remove('active');
+                    }
+
+                    // Continue without throwing
+                    return;
+                } catch (audioErr) {
+                    console.error('[VIDEO CALL] Audio fallback failed:', audioErr);
+                }
+            }
+        } catch (e) {
+            console.warn('Fallback handling error', e);
+        }
+
+        // If we reach here, no fallback available — show UI guidance instead of alert
+        if (statusBadge) {
+            statusBadge.textContent = 'Camera/microphone blocked';
+            statusBadge.className = 'status-badge';
+            statusBadge.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
+        }
+        if (typeof window.showEnableMediaUI === 'function') {
+            window.showEnableMediaUI();
+        }
         throw error;
     }
 }
@@ -170,18 +333,16 @@ window.handleLocalStream = function(stream) {
             localVideo.style.borderRadius = '12px';
             localVideoPip.innerHTML = '';
             localVideoPip.appendChild(localVideo);
+            localVideoPip.classList.add('active');
             localVideoPip.style.display = 'block';
+            activateVideoLayout();
+            showVideoControls();
         }
 
         console.log('[VIDEO CALL] Local stream attached via external handler');
 
         // Join the room now that we have a local stream
-        socket.emit('joinVideoCall', {
-            roomId,
-            handle: chatHandle,
-            recipientHandle
-        });
-        statusBadge.textContent = 'Connecting...';
+        joinVideoRoom();
     } catch (err) {
         console.error('[VIDEO CALL] handleLocalStream error:', err);
     }
@@ -202,8 +363,11 @@ function createPeerConnection(socketId) {
     pc.ontrack = (event) => {
         console.log('[VIDEO CALL] Received remote track');
         remoteStream = event.streams[0];
-        remoteVideo.srcObject = remoteStream;
-        remoteVideo.style.display = 'block';
+        if (event.track && event.track.kind === 'video') {
+            remoteVideo.srcObject = remoteStream;
+            remoteVideo.style.display = 'block';
+            activateVideoLayout();
+        }
         
         if (!isCallConnected) {
             isCallConnected = true;
@@ -281,13 +445,20 @@ window.toggleCamera = async function() {
         document.getElementById('cameraIcon').style.opacity = isVideoEnabled ? '1' : '0.5';
         
         if (localVideoPip) {
-            localVideoPip.style.display = isVideoEnabled ? 'block' : 'none';
+            if (isVideoEnabled) {
+                localVideoPip.style.display = 'block';
+                localVideoPip.classList.add('active');
+                activateVideoLayout();
+                showVideoControls();
+            } else {
+                localVideoPip.style.display = 'none';
+                localVideoPip.classList.remove('active');
+            }
         }
         
         // Show video UI if camera is enabled
         if (isVideoEnabled) {
-            callCard.classList.add('video-mode');
-            showVideoControls();
+            activateVideoLayout();
         }
     } else {
         // No video track, need to add one (voice call -> video upgrade)
@@ -301,6 +472,7 @@ window.toggleCamera = async function() {
             
             const videoTrack = newStream.getVideoTracks()[0];
             localStream.addTrack(videoTrack);
+            callType = 'video';
             
             // Add track to peer connection
             if (peerConnection) {
@@ -322,12 +494,13 @@ window.toggleCamera = async function() {
                 localVideoPip.innerHTML = '';
                 localVideoPip.appendChild(localVideo);
                 localVideoPip.style.display = 'block';
+                localVideoPip.classList.add('active');
             }
             
             isVideoEnabled = true;
             cameraBtn.style.background = 'linear-gradient(135deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.1) 100%)';
             document.getElementById('cameraIcon').style.opacity = '1';
-            callCard.classList.add('video-mode');
+            activateVideoLayout();
             showVideoControls();
             
         } catch (error) {
@@ -487,6 +660,11 @@ window.toggleMessaging = function() {
             if (messageBtn) {
                 messageBtn.style.background = 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)';
             }
+            const badge = document.getElementById('messageBadge');
+            if (badge) {
+                badge.textContent = '0';
+                badge.classList.remove('show');
+            }
         } else {
             sidebar.classList.remove('open');
             if (messageBtn) {
@@ -501,7 +679,7 @@ let isScreenSharing = false;
 let screenTrack = null;
 window.toggleScreenShare = async function() {
     const screenShareBtn = document.getElementById('screenShareBtn');
-    
+
     if (!isScreenSharing) {
         try {
             const screenStream = await navigator.mediaDevices.getDisplayMedia({
@@ -518,6 +696,25 @@ window.toggleScreenShare = async function() {
                 if (sender) {
                     sender.replaceTrack(screenTrack);
                 }
+            }
+            
+            if (localVideoPip) {
+                let preview = localVideoPip.querySelector('video');
+                if (!preview) {
+                    preview = document.createElement('video');
+                    preview.autoplay = true;
+                    preview.muted = true;
+                    preview.playsInline = true;
+                    preview.style.width = '100%';
+                    preview.style.height = '100%';
+                    preview.style.objectFit = 'cover';
+                    preview.style.borderRadius = '12px';
+                    localVideoPip.innerHTML = '';
+                    localVideoPip.appendChild(preview);
+                }
+                preview.srcObject = screenStream;
+                localVideoPip.style.display = 'block';
+                localVideoPip.classList.add('active');
             }
             
             // Handle screen share stop
@@ -557,6 +754,22 @@ function stopScreenShare() {
         }
     }
     
+    if (localVideoPip) {
+        const preview = localVideoPip.querySelector('video');
+        const cameraTrack = localStream && localStream.getVideoTracks()[0];
+        if (preview) {
+            if (cameraTrack) {
+                preview.srcObject = localStream;
+                localVideoPip.classList.add('active');
+                localVideoPip.style.display = 'block';
+            } else {
+                preview.srcObject = null;
+                localVideoPip.classList.remove('active');
+                localVideoPip.style.display = 'none';
+            }
+        }
+    }
+    
     isScreenSharing = false;
     const screenShareBtn = document.getElementById('screenShareBtn');
     if (screenShareBtn) {
@@ -565,6 +778,62 @@ function stopScreenShare() {
     
     console.log('[VIDEO CALL] Screen sharing stopped');
 }
+
+window.showEnableMediaUI = function() {
+    if (document.getElementById('enableMediaOverlay')) {
+        return;
+    }
+
+    const overlay = document.createElement('div');
+    overlay.id = 'enableMediaOverlay';
+    overlay.style.position = 'fixed';
+    overlay.style.left = '0';
+    overlay.style.top = '0';
+    overlay.style.right = '0';
+    overlay.style.bottom = '0';
+    overlay.style.display = 'flex';
+    overlay.style.alignItems = 'center';
+    overlay.style.justifyContent = 'center';
+    overlay.style.background = 'rgba(9, 9, 15, 0.72)';
+    overlay.style.backdropFilter = 'blur(12px)';
+    overlay.style.zIndex = '9999';
+
+    const button = document.createElement('button');
+    button.id = 'enableMediaBtn';
+    button.textContent = 'Enable Camera & Microphone';
+    button.style.padding = '14px 28px';
+    button.style.fontSize = '16px';
+    button.style.fontWeight = '600';
+    button.style.borderRadius = '12px';
+    button.style.border = 'none';
+    button.style.cursor = 'pointer';
+    button.style.background = 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)';
+    button.style.color = '#fff';
+    button.style.boxShadow = '0 18px 40px rgba(99, 102, 241, 0.35)';
+
+    button.addEventListener('click', async () => {
+        button.disabled = true;
+        button.textContent = 'Requesting permissions...';
+
+        try {
+            await startLocalStream();
+            if (callType === 'video') {
+                activateVideoLayout();
+                showVideoControls();
+            }
+            joinVideoRoom();
+            overlay.remove();
+        } catch (error) {
+            console.error('[VIDEO CALL] Manual permission request failed', error);
+            button.disabled = false;
+            button.textContent = 'Enable Camera & Microphone';
+            alert('We could not access the camera or microphone. Please allow permissions and try again.');
+        }
+    });
+
+    overlay.appendChild(button);
+    document.body.appendChild(overlay);
+};
 
 // Add participant to call
 window.addCall = function() {
