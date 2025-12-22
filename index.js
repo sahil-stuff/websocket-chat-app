@@ -231,24 +231,33 @@ app.get('/api/messages/:chatId', authenticateToken, async (req, res) => {
       .limit(limit)
       .skip(skip);
     
-    // Fetch missed calls for this chat
-    const missedCalls = await MissedCall.find({ chatId: req.params.chatId })
-      .sort({ timestamp: -1 })
-      .limit(20); // Last 20 missed calls
+    let missedCallMessages = [];
     
-    // Convert missed calls to message format
-    const missedCallMessages = missedCalls.map(call => ({
-      _id: call._id,
-      chatId: call.chatId,
-      handle: 'system',
-      message: call.status === 'missed' 
-        ? `📵 Missed ${call.callType} call ${call.caller === req.query.currentUser ? 'to' : 'from'} ${call.caller === req.query.currentUser ? call.recipient : call.caller}`
-        : `📵 ${call.callType.charAt(0).toUpperCase() + call.callType.slice(1)} call ${call.status}`,
-      timestamp: call.timestamp,
-      isMissedCall: true,
-      callType: call.callType,
-      callStatus: call.status
-    }));
+    // Fetch missed calls for this chat (safely handle if model not yet defined)
+    try {
+      if (mongoose.models.MissedCall) {
+        const MissedCallModel = mongoose.model('MissedCall');
+        const missedCalls = await MissedCallModel.find({ chatId: req.params.chatId })
+          .sort({ timestamp: -1 })
+          .limit(20); // Last 20 missed calls
+        
+        // Convert missed calls to message format
+        missedCallMessages = missedCalls.map(call => ({
+          _id: call._id,
+          chatId: call.chatId,
+          handle: 'system',
+          message: call.status === 'missed' 
+            ? `📵 Missed ${call.callType} call ${call.caller === req.query.currentUser ? 'to' : 'from'} ${call.caller === req.query.currentUser ? call.recipient : call.caller}`
+            : `📵 ${call.callType.charAt(0).toUpperCase() + call.callType.slice(1)} call ${call.status}`,
+          timestamp: call.timestamp,
+          isMissedCall: true,
+          callType: call.callType,
+          callStatus: call.status
+        }));
+      }
+    } catch (missedCallErr) {
+      console.warn('Could not fetch missed calls:', missedCallErr.message);
+    }
     
     // Merge and sort by timestamp
     const allMessages = [...messages, ...missedCallMessages]
@@ -264,7 +273,7 @@ app.get('/api/messages/:chatId', authenticateToken, async (req, res) => {
     });
   } catch (err) {
     console.error('Error fetching messages:', err);
-    res.status(500).json({ success: false, message: 'Error fetching messages.' });
+    res.status(500).json({ success: false, message: 'Error fetching messages.', error: err.message });
   }
 });
 
@@ -732,9 +741,9 @@ messageSchema.index({ groupId: 1, timestamp: -1 });
 messageSchema.index({ sender: 1 });
 
 // Clear cached model and recreate with updated schema
-if (mongoose.models.Message) {
-  delete mongoose.models.Message;
-}
+delete mongoose.connection.models['Message'];
+delete mongoose.models.Message;
+
 const Message = mongoose.model('Message', messageSchema);
 
 // Missed Call Schema
@@ -757,10 +766,23 @@ const MissedCall = mongoose.model('MissedCall', missedCallSchema);
 // API to send a message to a chat (with reply support and forwarding)
 app.post('/api/messages/:chatId', authenticateToken, async (req, res) => {
   try {
-    console.log('[DEBUG] POST /api/messages/:chatId', req.params.chatId, req.body);
-    console.log('[DEBUG] attachments type:', typeof req.body.attachments);
-    console.log('[DEBUG] attachments value:', JSON.stringify(req.body.attachments));
     const { sender, text, photo, audio, audioDuration, replyTo, isForwarded, originalSender } = req.body;
+    
+    // Parse attachments if they come as a string
+    let attachments = req.body.attachments || [];
+    if (typeof attachments === 'string') {
+      try {
+        attachments = JSON.parse(attachments);
+      } catch (e) {
+        console.error('Failed to parse attachments:', e);
+        attachments = [];
+      }
+    }
+    
+    // Ensure attachments is always an array
+    if (!Array.isArray(attachments)) {
+      attachments = [];
+    }
     
     // Get chat to find participants
     const chat = await Chat.findById(req.params.chatId);
@@ -794,7 +816,7 @@ app.post('/api/messages/:chatId', authenticateToken, async (req, res) => {
       photo,
       audio,
       audioDuration,
-      attachments: req.body.attachments || [],
+      attachments: attachments,
       replyTo,
       isForwarded: isForwarded || false,
       originalSender: originalSender || null,
@@ -2437,6 +2459,51 @@ io.on('connection', (socket) => {
       console.warn('Could not set acceptedCallRecipients entry', e);
     }
     
+    // Save accepted call notification in database
+    try {
+      const Message = require('./models/Message');
+      const systemMessage = new Message({
+        sender: 'system',
+        recipient: caller,
+        content: `📞 ${callType === 'video' ? 'Video' : 'Voice'} call accepted by ${recipient}`,
+        messageType: 'call-accepted',
+        metadata: {
+          caller,
+          recipient,
+          callType,
+          timestamp: new Date()
+        },
+        timestamp: new Date()
+      });
+      await systemMessage.save();
+      
+      // Send notification to both users
+      const callerSocket = onlineUsers[caller];
+      const recipientSocket = onlineUsers[recipient];
+      if (callerSocket) {
+        io.to(callerSocket).emit('callNotification', {
+          type: 'accepted',
+          caller,
+          recipient,
+          callType,
+          timestamp: new Date()
+        });
+      }
+      if (recipientSocket) {
+        io.to(recipientSocket).emit('callNotification', {
+          type: 'accepted',
+          caller,
+          recipient,
+          callType,
+          timestamp: new Date()
+        });
+      }
+      
+      console.log(`Call accepted notification saved: ${caller} ↔ ${recipient}`);
+    } catch (err) {
+      console.error('Error saving call accepted notification:', err);
+    }
+    
     // Notify caller that call was accepted
     const callerSocketId = onlineUsers[caller];
     if (callerSocketId) {
@@ -2598,6 +2665,62 @@ io.on('connection', (socket) => {
     });
     
     console.log(`Video room ${roomId} now has ${room.length} participants`);
+  });
+
+  // End call (notify all participants)
+  socket.on('endCall', async (data) => {
+    const { roomId, handle, recipientHandle } = data;
+    
+    // Notify all participants in the room
+    socket.to(roomId).emit('callEnded', {
+      handle,
+      roomId
+    });
+    
+    // Log call end in database for notifications
+    if (recipientHandle) {
+      try {
+        const Call = require('./models/Call');
+        const newCall = new Call({
+          caller: handle,
+          recipient: recipientHandle,
+          type: 'ended',
+          timestamp: new Date(),
+          status: 'completed'
+        });
+        await newCall.save();
+        console.log(`Call ended notification saved: ${handle} to ${recipientHandle}`);
+      } catch (err) {
+        console.error('Error saving call end notification:', err);
+      }
+    }
+    
+    console.log(`${handle} ended call in room ${roomId}`);
+  });
+
+  // Screen share status broadcast
+  socket.on('screenShareStatus', (data) => {
+    const { roomId, handle, sharing } = data;
+    console.log(`${handle} ${sharing ? 'started' : 'stopped'} screen sharing in room ${roomId}`);
+    
+    // Broadcast to all other participants in the room
+    socket.to(roomId).emit('screenShareStatus', {
+      handle,
+      sharing
+    });
+  });
+
+  // Media state broadcast (mute/camera)
+  socket.on('mediaState', (data) => {
+    const { roomId, handle, audioEnabled, videoEnabled } = data;
+    console.log(`${handle} media state in room ${roomId}:`, { audioEnabled, videoEnabled });
+    
+    // Broadcast to all other participants in the room
+    socket.to(roomId).emit('mediaState', {
+      handle,
+      audioEnabled,
+      videoEnabled
+    });
   });
 
   // Leave video call

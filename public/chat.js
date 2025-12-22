@@ -904,8 +904,10 @@ function initializeEventListeners() {
                 // Upload files first if any
                 let attachments = [];
                 if (hasFiles) {
+                    console.log('[CHAT] Uploading files...', fileHandler.getSelectedFiles());
                     const uploadedFiles = await fileHandler.uploadFiles(activeChatId, chatHandle, false);
-                    if (!uploadedFiles) {
+                    console.log('[CHAT] Files uploaded:', uploadedFiles);
+                    if (!uploadedFiles || uploadedFiles.length === 0) {
                         showToast('Failed to upload files');
                         return;
                     }
@@ -942,6 +944,12 @@ function initializeEventListeners() {
                 
                 await window.loadMessages();
                 message.value = '';
+                
+                // Clear file attachments after successful send
+                if (fileHandler && hasFiles) {
+                    fileHandler.clearAllFiles();
+                }
+                
                 window.replyTo = null;
                 replyPreview.style.display = 'none';
                 socket.emit('typing', { chatId: activeChatId, handle: chatHandle, typing: false });

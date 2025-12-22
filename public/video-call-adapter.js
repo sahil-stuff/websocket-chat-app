@@ -424,6 +424,15 @@ window.toggleMute = function() {
                 'linear-gradient(135deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.1) 100%)' :
                 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
             document.getElementById('muteIcon').style.opacity = isAudioEnabled ? '1' : '0.5';
+            
+            // Notify peer of mute status
+            socket.emit('mediaState', {
+                roomId,
+                handle: chatHandle,
+                audioEnabled: isAudioEnabled
+            });
+            
+            console.log('[VIDEO CALL] Microphone', isAudioEnabled ? 'enabled' : 'muted');
         }
     }
 };
@@ -460,6 +469,15 @@ window.toggleCamera = async function() {
         if (isVideoEnabled) {
             activateVideoLayout();
         }
+        
+        // Notify peer of camera status
+        socket.emit('mediaState', {
+            roomId,
+            handle: chatHandle,
+            videoEnabled: isVideoEnabled
+        });
+        
+        console.log('[VIDEO CALL] Camera', isVideoEnabled ? 'enabled' : 'disabled');
     } else {
         // No video track, need to add one (voice call -> video upgrade)
         try {
@@ -510,12 +528,29 @@ window.toggleCamera = async function() {
     }
 };
 
+// Check if screen share is supported
+function isScreenShareSupported() {
+    // Check if getDisplayMedia is available
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        return false;
+    }
+    
+    // Detect mobile devices (screen share not supported on mobile)
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+    return !isMobile;
+}
+
 // Show video-specific controls
 function showVideoControls() {
-    // Show screen share button
+    // Show screen share button only if supported
     const screenShareBtn = document.getElementById('screenShareBtn');
     if (screenShareBtn) {
-        screenShareBtn.style.display = 'flex';
+        if (isScreenShareSupported()) {
+            screenShareBtn.style.display = 'flex';
+        } else {
+            screenShareBtn.style.display = 'none';
+            console.log('[VIDEO CALL] Screen sharing not supported on this device');
+        }
     }
 }
 
@@ -545,6 +580,9 @@ window.endCall = function() {
     if (peerConnection) {
         peerConnection.close();
     }
+    
+    // Notify others that call is ending
+    socket.emit('endCall', { roomId, handle: chatHandle, recipientHandle });
     
     // Leave room
     socket.emit('leaveVideoCall', { roomId, handle: chatHandle });
@@ -613,6 +651,25 @@ socket.on('user-left', (data) => {
     if (remoteVideo) {
         remoteVideo.srcObject = null;
     }
+    
+    // Close this window after a brief delay
+    setTimeout(() => {
+        window.endCall();
+    }, 1500);
+});
+
+socket.on('callEnded', (data) => {
+    console.log('[VIDEO CALL] Call ended by peer:', data.handle);
+    statusBadge.textContent = 'Call Ended';
+    statusBadge.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
+    
+    // Close immediately
+    setTimeout(() => {
+        window.close();
+        setTimeout(() => {
+            window.location.href = '/chat-list.html';
+        }, 100);
+    }, 1000);
 });
 
 // Voice/Video mode switch
@@ -677,27 +734,44 @@ window.toggleMessaging = function() {
 // Screen sharing
 let isScreenSharing = false;
 let screenTrack = null;
+let originalVideoTrack = null;
+
 window.toggleScreenShare = async function() {
     const screenShareBtn = document.getElementById('screenShareBtn');
+    
+    // Check support first
+    if (!isScreenShareSupported()) {
+        alert('Screen sharing is not supported on this device. Please use a desktop browser.');
+        return;
+    }
 
     if (!isScreenSharing) {
         try {
             const screenStream = await navigator.mediaDevices.getDisplayMedia({
                 video: {
-                    cursor: 'always'
-                }
+                    cursor: 'always',
+                    displaySurface: 'monitor'
+                },
+                audio: false
             });
             
             screenTrack = screenStream.getVideoTracks()[0];
+            
+            // Save original video track
+            if (localStream) {
+                originalVideoTrack = localStream.getVideoTracks()[0];
+            }
             
             // Replace video track in peer connection
             if (peerConnection) {
                 const sender = peerConnection.getSenders().find(s => s.track && s.track.kind === 'video');
                 if (sender) {
-                    sender.replaceTrack(screenTrack);
+                    await sender.replaceTrack(screenTrack);
+                    console.log('[VIDEO CALL] Replaced peer connection track with screen share');
                 }
             }
             
+            // Show screen in local PIP (small preview)
             if (localVideoPip) {
                 let preview = localVideoPip.querySelector('video');
                 if (!preview) {
@@ -707,15 +781,24 @@ window.toggleScreenShare = async function() {
                     preview.playsInline = true;
                     preview.style.width = '100%';
                     preview.style.height = '100%';
-                    preview.style.objectFit = 'cover';
+                    preview.style.objectFit = 'contain';
                     preview.style.borderRadius = '12px';
+                    preview.style.background = '#000';
                     localVideoPip.innerHTML = '';
                     localVideoPip.appendChild(preview);
                 }
                 preview.srcObject = screenStream;
+                preview.style.objectFit = 'contain';
                 localVideoPip.style.display = 'block';
                 localVideoPip.classList.add('active');
             }
+            
+            // Notify peer that screen sharing started
+            socket.emit('screenShareStatus', {
+                roomId,
+                handle: chatHandle,
+                sharing: true
+            });
             
             // Handle screen share stop
             screenTrack.onended = () => {
@@ -731,8 +814,8 @@ window.toggleScreenShare = async function() {
             
         } catch (error) {
             console.error('[VIDEO CALL] Screen share error:', error);
-            if (error.name !== 'NotAllowedError') {
-                alert('Failed to share screen');
+            if (error.name !== 'NotAllowedError' && error.name !== 'NotSupportedError') {
+                alert('Failed to share screen: ' + error.message);
             }
         }
     } else {
@@ -746,20 +829,24 @@ function stopScreenShare() {
     }
     
     // Restore camera track
-    if (localStream && peerConnection) {
-        const videoTrack = localStream.getVideoTracks()[0];
+    if (peerConnection) {
         const sender = peerConnection.getSenders().find(s => s.track && s.track.kind === 'video');
-        if (sender && videoTrack) {
-            sender.replaceTrack(videoTrack);
+        if (sender && originalVideoTrack) {
+            sender.replaceTrack(originalVideoTrack).then(() => {
+                console.log('[VIDEO CALL] Restored camera track');
+            }).catch(err => {
+                console.error('[VIDEO CALL] Error restoring camera:', err);
+            });
         }
     }
     
+    // Restore camera in PIP
     if (localVideoPip) {
         const preview = localVideoPip.querySelector('video');
-        const cameraTrack = localStream && localStream.getVideoTracks()[0];
         if (preview) {
-            if (cameraTrack) {
+            if (originalVideoTrack && localStream) {
                 preview.srcObject = localStream;
+                preview.style.objectFit = 'cover';
                 localVideoPip.classList.add('active');
                 localVideoPip.style.display = 'block';
             } else {
@@ -770,13 +857,15 @@ function stopScreenShare() {
         }
     }
     
+    // Notify peer that screen sharing stopped
+    socket.emit('screenShareStatus', {
+        roomId,
+        handle: chatHandle,
+        sharing: false
+    });
+
     isScreenSharing = false;
-    const screenShareBtn = document.getElementById('screenShareBtn');
-    if (screenShareBtn) {
-        screenShareBtn.style.background = 'linear-gradient(135deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.1) 100%)';
-    }
-    
-    console.log('[VIDEO CALL] Screen sharing stopped');
+    originalVideoTrack = null;
 }
 
 window.showEnableMediaUI = function() {
@@ -918,6 +1007,86 @@ socket.on('inCallMessage', (data) => {
     console.log('[VIDEO CALL] Received in-call message:', data);
     if (data.sender !== chatHandle) {
         addMessage(data.message, false, data.sender);
+    }
+});
+
+// Handle peer screen share status
+socket.on('screenShareStatus', (data) => {
+    console.log('[VIDEO CALL] Peer screen share status:', data);
+    const { handle, sharing } = data;
+    
+    if (handle !== chatHandle) {
+        if (sharing) {
+            // Peer started sharing - adjust remote video to contain mode for better visibility
+            if (remoteVideo) {
+                remoteVideo.style.objectFit = 'contain';
+                remoteVideo.style.background = '#000';
+            }
+            const statusEl = document.getElementById('remoteUserStatus');
+            if (statusEl) {
+                statusEl.textContent = '🖥️ Sharing screen';
+            }
+            console.log('[VIDEO CALL] Peer is now sharing screen');
+        } else {
+            // Peer stopped sharing - restore normal video display
+            if (remoteVideo) {
+                remoteVideo.style.objectFit = 'cover';
+                remoteVideo.style.background = '';
+            }
+            const statusEl = document.getElementById('remoteUserStatus');
+            if (statusEl) {
+                statusEl.textContent = 'In call';
+            }
+            console.log('[VIDEO CALL] Peer stopped sharing screen');
+        }
+    }
+});
+
+// Handle peer media state changes (mute/camera)
+socket.on('mediaState', (data) => {
+    console.log('[VIDEO CALL] Peer media state:', data);
+    const { handle, audioEnabled, videoEnabled } = data;
+    
+    if (handle !== chatHandle) {
+        // Create or update media state indicator on remote video
+        let indicator = document.getElementById('peerMediaStateIndicator');
+        if (!indicator) {
+            indicator = document.createElement('div');
+            indicator.id = 'peerMediaStateIndicator';
+            indicator.style.position = 'absolute';
+            indicator.style.top = '20px';
+            indicator.style.right = '20px';
+            indicator.style.zIndex = '10';
+            indicator.style.display = 'flex';
+            indicator.style.gap = '8px';
+            indicator.style.padding = '8px 12px';
+            indicator.style.borderRadius = '12px';
+            indicator.style.background = 'rgba(0, 0, 0, 0.7)';
+            indicator.style.backdropFilter = 'blur(10px)';
+            indicator.style.fontSize = '1.2rem';
+            
+            const overlay = document.getElementById('remoteVideoLayer');
+            if (overlay) {
+                overlay.appendChild(indicator);
+            }
+        }
+        
+        let icons = [];
+        if (audioEnabled === false) {
+            icons.push('🔇');
+        }
+        if (videoEnabled === false) {
+            icons.push('📹❌');
+        }
+        
+        if (icons.length > 0) {
+            indicator.textContent = icons.join(' ');
+            indicator.style.display = 'flex';
+        } else {
+            indicator.style.display = 'none';
+        }
+        
+        console.log('[VIDEO CALL] Peer audio:', audioEnabled, 'video:', videoEnabled);
     }
 });
 
