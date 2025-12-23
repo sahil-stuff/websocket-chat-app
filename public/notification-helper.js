@@ -205,11 +205,13 @@
         requestPermission,
         config
     };
-    
-    // Auto-request permission on first load
-    if ('Notification' in window && Notification.permission === 'default') {
-        setTimeout(requestPermission, 2000);
-    }
+
+    // NOTE: Automatic permission requests have been removed.
+    // Browsers and Google Search Console can mark sites that prompt for
+    // permissions immediately on page load as suspicious or deceptive.
+    // Request permission only in response to an explicit user action:
+    // e.g. a settings toggle or an "Enable notifications" button that
+    // calls `NotificationHelper.requestPermission()`.
     
     // Enable audio on first user interaction (required by browsers)
     let audioEnabled = false;

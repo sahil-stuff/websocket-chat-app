@@ -614,16 +614,11 @@ if (!window.chatInitialized) {
             return;
         }
         
-        // Request notification permission
-        if ('Notification' in window && Notification.permission === 'default') {
-            Notification.requestPermission().then(permission => {
-                if (permission === 'granted') {
-                    console.log('✅ Notification permission granted');
-                } else {
-                    console.log('⚠️ Notification permission denied');
-                }
-            });
-        }
+        // NOTE: Removed automatic notification permission request.
+        // Prompting users for notification permission on page load can
+        // appear deceptive to crawlers and browsers. Use an explicit
+        // user action (settings toggle / button) to call
+        // `NotificationHelper.requestPermission()` instead.
         
         // Set chatRecipient from chatRecipientHandle
         if (chatRecipientHandle) {
