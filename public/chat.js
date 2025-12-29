@@ -99,8 +99,9 @@ const socketServer = (typeof TUNNEL_URL !== 'undefined' && TUNNEL_URL)
     : `${window.location.protocol}//${window.location.hostname}:4000`;
 
 // Wait for socket.io to load
-let socket;
-if (!window.chatSocket) {
+let socket = window.socket || window.chatSocket; // Try to reuse existing socket first
+
+if (!socket) {
     if (typeof io !== 'undefined') {
         console.log('🔌 Connecting to socket server:', socketServer);
         const token = localStorage.getItem('token');
@@ -114,7 +115,9 @@ if (!window.chatSocket) {
             }
         });
         window.chatSocket = socket;
-        window.socket = socket; // Also set as window.socket for other scripts
+        window.socket = socket; // CRITICAL: Make globally accessible immediately
+        
+        console.log('✅ Socket created and stored globally:', socket.id);
         
         // CRITICAL: Register user as online when socket connects
         socket.on('connect', () => {
@@ -168,10 +171,13 @@ if (!window.chatSocket) {
         });
     } else {
         console.error('❌ Socket.io failed to load');
+        window.socket = null;
     }
 } else {
-    socket = window.chatSocket;
     console.log('♻️ Reusing existing socket connection', socket.id);
+    // CRITICAL: Ensure window.socket is set even when reusing
+    window.socket = socket;
+    window.chatSocket = socket;
     
     // IMPORTANT: Re-register as online when reusing socket
     if (chatHandle && socket.connected) {
@@ -252,6 +258,13 @@ let fileHandler;
         banner.style.display = 'flex';
     }
     
+    function hideUnblockBanner() {
+        const banner = document.getElementById('unblockBanner');
+        if (banner) {
+            banner.style.display = 'none';
+        }
+    }
+    
     function showBlockedMessageBanner(blockedByUsername, blockedAt) {
         const banner = document.getElementById('blockedMessageBanner');
         const usernameEl = document.getElementById('blockedByUsername');
@@ -264,7 +277,8 @@ let fileHandler;
             onlineStatusEl.style.display = 'none';
         }
         if (feedback) {
-            feedback.style.display = 'none';
+            // Don't hide the element, just clear its content
+            feedback.innerHTML = '';
         }
         
         if (banner && usernameEl && timeEl) {
@@ -318,7 +332,8 @@ let fileHandler;
             onlineStatusEl.style.display = 'flex';
         }
         if (feedback) {
-            feedback.style.display = 'block';
+            // Element is always visible, just ensure it's empty
+            feedback.innerHTML = '';
         }
     }
     
@@ -505,11 +520,19 @@ let fileHandler;
                     nameEl.textContent = user.name || user.handle;
                 }
                 
-                // Check online status
+                // Check online status using existing helper
                 try {
-                    const statusRes = await authFetch(`/api/user-status/${user.handle}`);
-                    const statusData = await statusRes.json();
-                    const isOnline = statusData.isOnline;
+                    let isOnline = false;
+                    
+                    // Use window.isUserOnline if available (from online-status.js)
+                    if (window.isUserOnline) {
+                        isOnline = window.isUserOnline(user.handle);
+                    } else {
+                        // Fallback: check online-users API
+                        const onlineRes = await authFetch('/api/online-users');
+                        const onlineData = await onlineRes.json();
+                        isOnline = onlineData.users && onlineData.users.includes(user.handle);
+                    }
                     
                     if (statusEl) {
                         statusEl.textContent = isOnline ? 'Online' : 'Offline';
@@ -520,13 +543,14 @@ let fileHandler;
                         if (isOnline) {
                             indicatorEl.className = 'absolute bottom-0 right-0 block h-3 w-3 rounded-full bg-green-500 border-2 border-background-dark';
                         } else {
-                            indicatorEl.className = 'absolute bottom-0 right-0 block h-3 w-3 rounded-full bg-gray-500 border-2 border-background-dark';
+                            indicatorEl.className = 'absolute bottom-0 right-0 block h-3 w-3 rounded-full bg-gray-500 border-2 border-background-dark hidden';
                         }
                     }
                 } catch (err) {
                     console.error('Failed to check online status:', err);
                     if (statusEl) {
                         statusEl.textContent = 'Offline';
+                        statusEl.className = 'text-[#90a4cb] text-sm font-normal leading-normal';
                     }
                 }
                 
@@ -549,6 +573,13 @@ if (!window.chatInitialized) {
         output = document.getElementById('output');
         feedback = document.getElementById('feedback');
         form = document.getElementById('chatForm');
+        
+        // Verify feedback element is accessible
+        if (feedback) {
+            console.log('✅ Feedback element found and ready:', feedback);
+        } else {
+            console.error('❌ CRITICAL: Feedback element not found on page load!');
+        }
         
         // Initialize file attachment handler
         if (typeof FileAttachmentHandler !== 'undefined') {
@@ -650,10 +681,13 @@ if (!window.chatInitialized) {
                     const others = c.participants.filter(h => h !== chatHandle);
                     const name = others[0] || 'Unknown';
                     const el = document.createElement('button');
-                    el.className = 'list-group-item list-group-item-action';
-                    el.style.borderRadius = '12px';
-                    el.style.marginBottom = '8px';
-                    el.textContent = name;
+                    el.className = 'flex items-center gap-3 px-3 py-2 rounded-full hover:bg-white/10 transition-colors w-full text-left';
+                    el.innerHTML = `
+                        <div class="size-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center flex-shrink-0">
+                            <span class="text-white text-sm font-semibold">${name.charAt(0).toUpperCase()}</span>
+                        </div>
+                        <span class="text-white text-sm font-medium truncate">${name}</span>
+                    `;
                     el.onclick = () => { localStorage.setItem('activeChatId', c._id); window.location.href='chat.html'; };
                     miniList.appendChild(el);
                 }
@@ -661,9 +695,16 @@ if (!window.chatInitialized) {
         } catch (err) { console.warn('miniChatList populate failed', err); }
         
         // Join the chat room for real-time updates
-        if (activeChatId && socket) {
-            console.log('📡 Joining chat room:', activeChatId);
+        const socket = window.socket;
+        if (activeChatId && socket && socket.connected) {
+            console.log('📡 Joining chat room:', activeChatId, '| Socket ID:', socket.id);
             socket.emit('joinChat', activeChatId);
+        } else {
+            console.error('❌ Cannot join chat room - socket not available or not connected', {
+                activeChatId,
+                hasSocket: !!socket,
+                isConnected: socket ? socket.connected : false
+            });
         }
         
         window.loadMessages();
@@ -678,12 +719,110 @@ if (!window.chatInitialized) {
                 checkBlockingStatus();
             }
         }, 500);
-    });
-}
+        
+        // Initialize call button handlers here (not in separate DOMContentLoaded)
+        const videoCallBtn = document.getElementById('videoCallBtn');
+        if (videoCallBtn) {
+            console.log('✅ Video call button found, attaching handler');
+            videoCallBtn.addEventListener('click', () => {
+                console.log('📹 Video call button clicked!');
+                const socket = window.socket; // Use global socket
+                
+                if (!chatRecipientHandle) {
+                    showToast('⚠️ Unable to start video call - no recipient selected');
+                    return;
+                }
+                
+                if (!socket || !socket.connected) {
+                    showToast('⚠️ Not connected to server. Please refresh the page.');
+                    return;
+                }
+                
+                // Generate unique room ID for this 1-on-1 call
+                const roomId = [chatHandle, chatRecipientHandle].sort().join('-');
+                
+                console.log('[VIDEO CALL] Initiating call:', {
+                    caller: chatHandle,
+                    recipient: chatRecipientHandle,
+                    roomId: roomId,
+                    callType: 'video',
+                    chatId: activeChatId
+                });
+                
+                // Emit call initiation to server
+                socket.emit('initiateCall', {
+                    caller: chatHandle,
+                    recipient: chatRecipientHandle,
+                    roomId: roomId,
+                    callType: 'video',
+                    chatId: activeChatId
+                });
+                
+                // Show outgoing call UI
+                if (typeof window.showOutgoingCallUI === 'function') {
+                    window.showOutgoingCallUI(chatRecipientHandle, 'video', roomId);
+                } else {
+                    showToast(`📹 Calling ${chatRecipientHandle}... Waiting for answer...`);
+                }
+            });
+        } else {
+            console.warn('❌ Video call button not found in DOM');
+        }
+        
+        // Voice Call Button Handler
+        const voiceCallBtn = document.getElementById('voiceCallBtn');
+        if (voiceCallBtn) {
+            console.log('✅ Voice call button found, attaching handler');
+            voiceCallBtn.addEventListener('click', () => {
+                console.log('📞 Voice call button clicked!');
+                const socket = window.socket; // Use global socket
+                
+                if (!chatRecipientHandle) {
+                    showToast('⚠️ Unable to start voice call - no recipient selected');
+                    return;
+                }
+                
+                if (!socket || !socket.connected) {
+                    showToast('⚠️ Not connected to server. Please refresh the page.');
+                    return;
+                }
+                
+                // Generate unique room ID for this 1-on-1 call
+                const roomId = [chatHandle, chatRecipientHandle].sort().join('-');
+                
+                console.log('[VOICE CALL] Initiating call:', {
+                    caller: chatHandle,
+                    recipient: chatRecipientHandle,
+                    roomId: roomId,
+                    callType: 'voice',
+                    chatId: activeChatId
+                });
+                
+                // Emit call initiation to server
+                socket.emit('initiateCall', {
+                    caller: chatHandle,
+                    recipient: chatRecipientHandle,
+                    roomId: roomId,
+                    callType: 'voice',
+                    chatId: activeChatId
+                });
+                
+                // Show outgoing call UI
+                if (typeof window.showOutgoingCallUI === 'function') {
+                    window.showOutgoingCallUI(chatRecipientHandle, 'voice', roomId);
+                } else {
+                    showToast(`📞 Calling ${chatRecipientHandle}... Waiting for answer...`);
+                }
+            });
+        } else {
+            console.warn('❌ Voice call button not found in DOM');
+        }
+    }); // Close DOMContentLoaded
+} // Close if (!window.chatInitialized)
 
-    // --- Message Loading ---
-    // --- Enhanced Message Rendering ---
-    window.loadMessages = async function() {
+// --- Message Loading ---
+// --- Enhanced Message Rendering ---
+window.loadMessages = async function() {
         const activeChatId = localStorage.getItem('activeChatId');
         const chatHandle = localStorage.getItem('chatHandle');
         if (!activeChatId || !chatHandle) {
@@ -897,6 +1036,13 @@ if (!window.chatInitialized) {
 
 // Initialize all event listeners
 function initializeEventListeners() {
+    const socket = window.socket; // Use global socket
+    
+    if (!socket) {
+        console.error('❌ Socket not available in initializeEventListeners');
+        return;
+    }
+    
     // --- Message Sending ---
     if (btn && form && !form.dataset.listenerAttached) {
         form.dataset.listenerAttached = 'true';
@@ -1244,26 +1390,35 @@ function initializeEventListeners() {
     // Reduce interval to 3 seconds for faster updates
     setInterval(updateRecipientStatus, 3000);
     
-    // Update immediately when socket broadcasts online status changes
-    socket.on('updateOnline', () => {
-        console.log('📡 Online users updated, refreshing status...');
-        // Small delay to ensure cache is updated
-        setTimeout(updateRecipientStatus, 100);
-    });
-
-    // --- Socket Events ---
-    // Remove existing listeners to prevent duplicates
-    if (!socket) {
-        console.error('❌ Socket not initialized! Cannot set up listeners.');
-    } else {
-        console.log('✅ Setting up socket event listeners...');
+    // --- Socket Events Setup ---
+    // CRITICAL: Setup socket listeners FIRST before any other initialization
+    // Moved to global scope to ensure it's available when needed
+    window.setupSocketListeners = function() {
+        const socket = window.socket;
+        if (!socket || !socket.connected) {
+            console.warn('⚠️ Socket not ready, delaying listener setup...');
+            setTimeout(window.setupSocketListeners, 500);
+            return;
+        }
         
+        console.log('✅ Setting up socket event listeners... Socket ID:', socket.id);
+        
+        // Remove existing listeners to prevent duplicates
         socket.off('messageDeleted');
         socket.off('messageReacted');
         socket.off('chat');
         socket.off('messagesDelivered');
         socket.off('typing');
+        socket.off('stopTyping');
         socket.off('updateOnline');
+        socket.off('callMissedNotification');
+        
+        // Update immediately when socket broadcasts online status changes
+        socket.on('updateOnline', () => {
+            console.log('📡 Online users updated, refreshing status...');
+            // Small delay to ensure cache is updated
+            setTimeout(updateRecipientStatus, 100);
+        });
     
     socket.on('messageDeleted', (data) => {
         console.log('🗑️ Message deleted event received:', data);
@@ -1278,14 +1433,27 @@ function initializeEventListeners() {
         }
     });
     socket.on('chat', (data) => {
-        console.log('💬 CHAT EVENT RECEIVED:', data);
-        if (data.chatId === activeChatId) {
-            console.log('📨 New message received in real-time:', data);
-            window.loadMessages();
+        console.log('💬 CHAT EVENT RECEIVED:', JSON.stringify(data));
+        const currentActiveChatId = localStorage.getItem('activeChatId');
+        const currentChatHandle = localStorage.getItem('chatHandle');
+        console.log('🔍 Chat comparison - Event chatId:', data.chatId, '| Active chatId:', currentActiveChatId, '| Match:', data.chatId === currentActiveChatId);
+        
+        if (data.chatId === currentActiveChatId) {
+            console.log('✅ Message is for active chat! Loading messages...');
+            // CRITICAL: Call loadMessages immediately to update UI
+            if (window.loadMessages) {
+                window.loadMessages().then(() => {
+                    console.log('✅ Messages reloaded successfully');
+                }).catch(err => {
+                    console.error('❌ Error reloading messages:', err);
+                });
+            } else {
+                console.error('❌ window.loadMessages not defined!');
+            }
             
             // Only play sound and show notification if message is from someone else
-            console.log('🔍 Message sender:', data.sender, '| Current user:', chatHandle, '| Show notification:', data.sender !== chatHandle);
-            if (data.sender !== chatHandle) {
+            console.log('🔍 Message sender:', data.sender, '| Current user:', currentChatHandle, '| Show notification:', data.sender !== currentChatHandle);
+            if (data.sender !== currentChatHandle) {
                 // Use notification helper if available
                 if (window.NotificationHelper) {
                     window.NotificationHelper.notify({
@@ -1299,12 +1467,14 @@ function initializeEventListeners() {
                     });
                 } else {
                     // Fallback to basic notification
-                    playNotificationSound();
-                    showToast(`💬 ${data.sender}: ${data.message ? data.message.substring(0, 50) : 'New message'}...`);
+                    if (typeof playNotificationSound === 'function') playNotificationSound();
+                    if (typeof showToast === 'function') showToast(`💬 ${data.sender}: ${data.message ? data.message.substring(0, 50) : 'New message'}...`);
                 }
             } else {
                 console.log('✅ Your message sent successfully');
             }
+        } else {
+            console.log('ℹ️ Message for different chat, ignoring');
         }
     });
     socket.on('messagesDelivered', (data) => {
@@ -1314,17 +1484,58 @@ function initializeEventListeners() {
         }
     });
     let typingTimeout;
-    socket.on('typing', (handle) => {
+    socket.on('typing', (data) => {
+        console.log('👀 Typing event received:', data);
+        const handle = typeof data === 'string' ? data : data.handle;
+        console.log('📝 Processing typing from:', handle, '| Current recipient:', chatRecipient, '| Current user:', chatHandle);
+        
         if (handle === chatRecipient && handle !== chatHandle) {
-            feedback.innerHTML = `<p><em>@${handle} is typing...</em></p>`;
+            const feedbackEl = document.getElementById('feedback');
+            console.log('🔍 Feedback element:', feedbackEl ? 'FOUND' : 'NOT FOUND');
+            
+            if (feedbackEl) {
+                feedbackEl.innerHTML = `
+                    <span class="text-green-400 font-medium flex items-center gap-2">
+                        <span>@${handle} is typing</span>
+                        <span class="flex gap-1">
+                            <span class="w-1.5 h-1.5 bg-green-400 rounded-full animate-bounce" style="animation-delay: 0ms"></span>
+                            <span class="w-1.5 h-1.5 bg-green-400 rounded-full animate-bounce" style="animation-delay: 150ms"></span>
+                            <span class="w-1.5 h-1.5 bg-green-400 rounded-full animate-bounce" style="animation-delay: 300ms"></span>
+                        </span>
+                    </span>
+                `;
+                console.log('✅ Typing indicator displayed for', handle);
+            } else {
+                console.error('❌ Feedback element not found!');
+            }
             
             // Clear existing timeout
             if (typingTimeout) clearTimeout(typingTimeout);
             
             // Auto-clear after 3 seconds
             typingTimeout = setTimeout(() => {
-                feedback.innerHTML = '';
+                if (feedbackEl) {
+                    feedbackEl.innerHTML = '';
+                    console.log('🧹 Cleared typing indicator (timeout)');
+                }
             }, 3000);
+        } else {
+            console.log('ℹ️ Ignoring typing event - not from current chat recipient or from self');
+        }
+    });
+    
+    socket.on('stopTyping', (data) => {
+        console.log('✋ Stop typing event received:', data);
+        const handle = typeof data === 'string' ? data : data.handle;
+        console.log('🛑 Processing stopTyping from:', handle);
+        
+        if (handle === chatRecipient && handle !== chatHandle) {
+            if (typingTimeout) clearTimeout(typingTimeout);
+            const feedbackEl = document.getElementById('feedback');
+            if (feedbackEl) {
+                feedbackEl.innerHTML = '';
+                console.log('🧹 Cleared typing indicator (stopTyping event)');
+            }
         }
     });
 
@@ -1362,29 +1573,62 @@ function initializeEventListeners() {
             window.loadMessages();
         }
     });
+    }; // End of setupSocketListeners function
     
-    } // Close the socket check if statement
+    // Call setup function IMMEDIATELY (will retry if socket not ready)
+    console.log('🚀 About to call setupSocketListeners...');
+    window.setupSocketListeners();
+    console.log('✅ setupSocketListeners() called');
 
     // --- Typing Feedback ---
     if (message && !message.dataset.typingListenerAttached) {
         message.dataset.typingListenerAttached = 'true';
         let typingActive = false;
         let typingTimer;
-        message.addEventListener('focus', () => { typingActive = true; });
+        message.addEventListener('focus', () => { 
+            typingActive = true;
+            console.log('📝 Message input focused');
+        });
         message.addEventListener('blur', () => {
             typingActive = false;
-            feedback.innerHTML = '';
+            const feedbackEl = document.getElementById('feedback');
+            if (feedbackEl) {
+                feedbackEl.innerHTML = '';
+                console.log('📝 Message input blurred, cleared typing indicator');
+            }
+            // Send stopTyping when unfocused
+            const socket = window.socket;
+            if (socket && socket.connected) {
+                const currentActiveChatId = localStorage.getItem('activeChatId');
+                const currentChatHandle = localStorage.getItem('chatHandle');
+                socket.emit('stopTyping', { chatId: currentActiveChatId, handle: currentChatHandle });
+            }
         });
         message.addEventListener('input', () => {
+            // Get fresh values from localStorage
+            const currentActiveChatId = localStorage.getItem('activeChatId');
+            const currentChatHandle = localStorage.getItem('chatHandle');
+            const socket = window.socket;
+            
             // Throttle typing events - only emit every 500ms
             if (typingTimer) clearTimeout(typingTimer);
             
-            socket.emit('typing', { chatId: activeChatId, handle: chatHandle });
-            
-            typingTimer = setTimeout(() => {
-                // Stop typing indicator after 1 second of no input
-                socket.emit('stopTyping', { chatId: activeChatId, handle: chatHandle });
-            }, 1000);
+            if (socket && socket.connected && currentActiveChatId && currentChatHandle) {
+                console.log('📝 Emitting typing event:', { chatId: currentActiveChatId, handle: currentChatHandle });
+                socket.emit('typing', { chatId: currentActiveChatId, handle: currentChatHandle });
+                
+                typingTimer = setTimeout(() => {
+                    // Stop typing indicator after 1 second of no input
+                    console.log('🛑 Emitting stopTyping event (timeout)');
+                    socket.emit('stopTyping', { chatId: currentActiveChatId, handle: currentChatHandle });
+                }, 1000);
+            } else {
+                console.warn('⚠️ Socket not connected or missing chat info, cannot emit typing event', {
+                    connected: socket?.connected,
+                    chatId: currentActiveChatId,
+                    handle: currentChatHandle
+                });
+            }
         });
     }
 }
@@ -1808,89 +2052,7 @@ window.deleteChat = async function() {
     }
 };
 
-// Video Call Button Handler
-document.addEventListener('DOMContentLoaded', () => {
-    const videoCallBtn = document.getElementById('videoCallBtn');
-    if (videoCallBtn) {
-        videoCallBtn.addEventListener('click', () => {
-            if (!chatRecipientHandle) {
-                showToast('⚠️ Unable to start video call');
-                return;
-            }
-            
-            // Generate unique room ID for this 1-on-1 call
-            const roomId = [chatHandle, chatRecipientHandle].sort().join('-');
-            
-            console.log('[VIDEO CALL] Initiating call:', {
-                caller: chatHandle,
-                recipient: chatRecipientHandle,
-                roomId: roomId,
-                callType: 'video',
-                chatId: activeChatId
-            });
-            
-            // Emit call initiation to server
-            socket.emit('initiateCall', {
-                caller: chatHandle,
-                recipient: chatRecipientHandle,
-                roomId: roomId,
-                callType: 'video',
-                chatId: activeChatId
-            });
-            
-            // DON'T open video window yet - wait for recipient to accept!
-            // Window will open when 'callAccepted' event is received
-            
-            // Show outgoing call UI
-            if (typeof window.showOutgoingCallUI === 'function') {
-                window.showOutgoingCallUI(chatRecipientHandle, 'video', roomId);
-            } else {
-                showToast(`📹 Calling ${chatRecipientHandle}... Waiting for answer...`);
-            }
-        });
-    }
-    
-    // Voice Call Button Handler
-    const voiceCallBtn = document.getElementById('voiceCallBtn');
-    if (voiceCallBtn) {
-        voiceCallBtn.addEventListener('click', () => {
-            if (!chatRecipientHandle) {
-                showToast('⚠️ Unable to start voice call');
-                return;
-            }
-            
-            // Generate unique room ID for this 1-on-1 call
-            const roomId = [chatHandle, chatRecipientHandle].sort().join('-');
-            
-            console.log('[VOICE CALL] Initiating call:', {
-                caller: chatHandle,
-                recipient: chatRecipientHandle,
-                roomId: roomId,
-                callType: 'voice',
-                chatId: activeChatId
-            });
-            
-            // Emit call initiation to server
-            socket.emit('initiateCall', {
-                caller: chatHandle,
-                recipient: chatRecipientHandle,
-                roomId: roomId,
-                callType: 'voice',
-                chatId: activeChatId
-            });
-            
-            // DON'T open call window yet - wait for recipient to accept!
-            // Window will open when 'callAccepted' event is received
-            
-            // Show outgoing call UI
-            if (typeof window.showOutgoingCallUI === 'function') {
-                window.showOutgoingCallUI(chatRecipientHandle, 'voice', roomId);
-            } else {
-                showToast(`📞 Calling ${chatRecipientHandle}... Waiting for answer...`);
-            }
-        });
-    }
-});
+// Call button handlers moved to main DOMContentLoaded block above to prevent race conditions
 
 // Force register as online (manual button)
 window.forceRegisterOnline = function() {
@@ -2080,15 +2242,47 @@ window.showMessageMenu = function(messageId, isSender) {
         deleteBtn.classList.add('hidden');
     }
     
-    // Position menu at cursor
+    // Position menu at cursor with viewport bounds checking
     const messageEl = document.getElementById(`msg-${messageId}`);
     if (messageEl) {
         const rect = messageEl.getBoundingClientRect();
-        menu.style.top = `${rect.top + window.scrollY}px`;
-        menu.style.left = isSender ? `${rect.left - 220}px` : `${rect.right + 10}px`;
+        
+        // Get viewport dimensions
+        const viewportWidth = window.innerWidth;
+        const viewportHeight = window.innerHeight;
+        
+        // Menu dimensions
+        const menuWidth = 220;
+        const menuHeight = menu.offsetHeight || 300;
+        
+        // Calculate initial position
+        let top = rect.top + window.scrollY;
+        let left = isSender ? rect.left - menuWidth : rect.right + 10;
+        
+        // Prevent horizontal overflow
+        if (left + menuWidth > viewportWidth) {
+            left = viewportWidth - menuWidth - 16;
+        }
+        if (left < 16) {
+            left = 16;
+        }
+        
+        // Prevent vertical overflow
+        if (top + menuHeight > viewportHeight + window.scrollY) {
+            top = viewportHeight + window.scrollY - menuHeight - 16;
+        }
+        if (top < window.scrollY + 16) {
+            top = window.scrollY + 16;
+        }
+        
+        menu.style.top = `${top}px`;
+        menu.style.left = `${left}px`;
     }
     
     menu.classList.remove('hidden');
+    menu.style.display = 'block';
+    
+    console.log('📋 Context menu shown at:', { top, left, messageId, isSender });
     
     // Close menu when clicking outside
     setTimeout(() => {
@@ -2099,6 +2293,8 @@ window.showMessageMenu = function(messageId, isSender) {
 function closeMessageMenu() {
     const menu = document.getElementById('messageContextMenu');
     menu.classList.add('hidden');
+    menu.style.display = 'none';
+    console.log('✅ Context menu closed');
     document.removeEventListener('click', closeMessageMenu);
 }
 

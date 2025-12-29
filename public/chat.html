@@ -40,12 +40,154 @@
           'GRAD' 0,
           'opsz' 24
       }
+      
+      /* Mobile-First Responsive Styles */
+      @media (max-width: 768px) {
+        /* Hide sidebar by default on mobile */
+        #mobileSidebar {
+          position: fixed;
+          top: 0;
+          left: -100%;
+          width: 280px;
+          height: 100vh;
+          z-index: 1001;
+          transition: left 0.3s ease;
+          box-shadow: 2px 0 12px rgba(0,0,0,0.3);
+          overflow-y: auto;
+        }
+        
+        #mobileSidebar.open {
+          left: 0;
+        }
+        
+        /* Mobile overlay when sidebar is open */
+        #mobileOverlay {
+          position: fixed;
+          inset: 0;
+          background: rgba(0,0,0,0.5);
+          z-index: 999;
+          display: none;
+        }
+        
+        #mobileOverlay.active {
+          display: block;
+        }
+        
+        /* Hamburger menu button */
+        #hamburgerBtn {
+          display: flex;
+          position: relative;
+          z-index: 10;
+        }
+        
+        /* Optimize header for mobile */
+        header {
+          padding: 12px 8px !important;
+        }
+        
+        header .flex.items-center.gap-4 {
+          gap: 8px !important;
+        }
+        
+        header .flex.items-center.gap-2 {
+          gap: 4px !important;
+        }
+        
+        header button {
+          padding: 6px !important;
+        }
+        
+        /* Smaller avatar on mobile */
+        #chatRecipientAvatar {
+          width: 36px !important;
+          height: 36px !important;
+        }
+        
+        /* Optimize chat name/status */
+        #chatRecipientName {
+          font-size: 14px !important;
+        }
+        
+        #chatRecipientStatus {
+          font-size: 12px !important;
+        }
+        
+        /* Message area padding */
+        #window {
+          padding: 12px 8px !important;
+        }
+        
+        /* Ensure feedback is visible on mobile */
+        #feedback {
+          padding: 8px 12px !important;
+          font-size: 13px !important;
+          min-height: 28px !important;
+          flex-shrink: 0 !important;
+        }
+        
+        /* Input bar optimization */
+        #chatForm {
+          padding: 8px 8px 12px 8px !important;
+          gap: 6px !important;
+        }
+        
+        #message {
+          font-size: 14px !important;
+          padding: 10px 14px !important;
+        }
+        
+        #chatForm button {
+          padding: 8px !important;
+        }
+        
+        /* Context menu mobile optimization */
+        #messageContextMenu {
+          max-width: calc(100vw - 32px) !important;
+          max-height: calc(100vh - 100px) !important;
+          overflow-y: auto;
+        }
+        
+        /* Mini chat list smaller text */
+        #miniChatList {
+          font-size: 13px;
+        }
+        
+        /* Touch-friendly buttons - minimum 44x44px */
+        button, a {
+          min-width: 44px;
+          min-height: 44px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+        }
+      }
+      
+      /* Desktop: hide hamburger */
+      @media (min-width: 769px) {
+        #hamburgerBtn {
+          display: none;
+        }
+        
+        #mobileSidebar {
+          position: relative !important;
+          left: 0 !important;
+        }
+      }
+      
+      /* Animation for pulse effect */
+      @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.5; }
+      }
     </style>
 </head>
 <body class="font-display bg-background-light dark:bg-background-dark">
+<!-- Mobile Overlay -->
+<div id="mobileOverlay" onclick="closeMobileSidebar()"></div>
+
 <div class="flex h-screen w-full">
-    <!-- Left Sidebar -->
-    <aside class="w-80 flex-shrink-0 bg-white/5 dark:bg-white/[0.02] flex flex-col p-4 border-r border-white/10 dark:border-white/5">
+    <!-- Left Sidebar - Hidden on mobile, shown with hamburger -->
+    <aside id="mobileSidebar" class="w-80 md:flex-shrink-0 bg-white/5 dark:bg-white/[0.02] flex flex-col p-4 border-r border-white/10 dark:border-white/5">
         <div class="flex flex-col gap-4">
             <div class="flex items-center gap-3 px-2">
                 <div id="sidebarUserAvatar" class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10" style='background-image: url("https://ui-avatars.com/api/?name=User");'></div>
@@ -81,10 +223,14 @@
     </aside>
 
     <!-- Main Chat Panel -->
-    <main id="initial-room" class="flex-1 flex flex-col bg-background-dark">
+    <main id="initial-room" class="flex-1 flex flex-col bg-background-dark min-h-0">
         <!-- Header Bar -->
         <header class="flex-shrink-0 flex items-center justify-between p-4 border-b border-white/10 dark:border-white/5">
             <div class="flex items-center gap-4">
+                <!-- Hamburger menu for mobile -->
+                <button id="hamburgerBtn" onclick="toggleMobileSidebar()" class="p-2 rounded-full text-white hover:bg-white/10 transition-colors hidden">
+                    <span class="material-symbols-outlined">menu</span>
+                </button>
                 <button onclick="window.location.href='chat-list.html'" class="p-2 rounded-full text-white hover:bg-white/10 transition-colors">
                     <span class="material-symbols-outlined">arrow_back</span>
                 </button>
@@ -127,8 +273,10 @@
             <div id="output" class="space-y-6">
                 <!-- Messages populated by JS -->
             </div>
-            <div id="feedback" class="text-[#90a4cb] text-sm italic mt-2"></div>
         </div>
+        
+        <!-- Typing Indicator - Always visible area -->
+        <div id="feedback" class="flex-shrink-0 px-6 py-2 min-h-[32px] flex items-center text-green-400 text-sm italic font-medium border-t border-white/5 bg-background-dark" style="display: block !important; visibility: visible !important; transition: all 0.2s ease;"></div>
 
         <!-- Recording Indicator -->
         <div id="recordingIndicator" style="display:none;padding:12px;background:#f8f9fa;border-top:2px solid #667eea;">
@@ -202,6 +350,41 @@
         <span>Delete Chat</span>
     </button>
 </div>
+
+<script>
+// Mobile sidebar toggle functions
+function toggleMobileSidebar() {
+    const sidebar = document.getElementById('mobileSidebar');
+    const overlay = document.getElementById('mobileOverlay');
+    
+    if (sidebar.classList.contains('open')) {
+        closeMobileSidebar();
+    } else {
+        sidebar.classList.add('open');
+        overlay.classList.add('active');
+    }
+}
+
+function closeMobileSidebar() {
+    const sidebar = document.getElementById('mobileSidebar');
+    const overlay = document.getElementById('mobileOverlay');
+    
+    sidebar.classList.remove('open');
+    overlay.classList.remove('active');
+}
+
+// Close sidebar when navigation link is clicked on mobile
+document.addEventListener('DOMContentLoaded', function() {
+    const sidebarLinks = document.querySelectorAll('#mobileSidebar a');
+    sidebarLinks.forEach(link => {
+        link.addEventListener('click', function() {
+            if (window.innerWidth <= 768) {
+                closeMobileSidebar();
+            }
+        });
+    });
+});
+</script>
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/config.js"></script>

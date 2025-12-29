@@ -2287,7 +2287,15 @@ io.on('connection', (socket) => {
   socket.on('typing', (data) => {
     // data should be { chatId, handle }
     if (data && data.chatId) {
-      socket.to(data.chatId).emit('typing', data.handle);
+      // Emit the full data object, not just the handle
+      socket.to(data.chatId).emit('typing', data);
+    }
+  });
+  
+  socket.on('stopTyping', (data) => {
+    // data should be { chatId, handle }
+    if (data && data.chatId) {
+      socket.to(data.chatId).emit('stopTyping', data);
     }
   });
 

@@ -60,8 +60,9 @@ let hasJoinedRoom = false;
 
 // DOM Elements
 const statusBadge = document.getElementById('statusBadge');
-const remoteVideo = document.getElementById('remoteVideo');
-const localVideoPip = document.getElementById('localVideoPip');
+const videoGrid = document.getElementById('videoGrid'); // NEW: Use video grid
+const remoteVideo = document.getElementById('remoteVideo'); // Legacy fallback
+const localVideoPip = document.getElementById('localVideoPip'); // Legacy fallback
 const remoteUserName = document.getElementById('remoteUserName');
 const callCard = document.getElementById('callCard');
 const videoCallContainer = document.getElementById('videoCallContainer');
@@ -232,6 +233,97 @@ async function init() {
     }
 }
 
+// Add video element to grid (matching video-call.js implementation)
+function addVideoElement(id, handle, stream, isLocal = false) {
+    if (!videoGrid) {
+        console.warn('[VIDEO CALL] videoGrid not found, using fallback');
+        return;
+    }
+    
+    // Remove existing video if any
+    const existing = document.getElementById(`video-${id}`);
+    if (existing) {
+        existing.remove();
+    }
+
+    const container = document.createElement('div');
+    container.className = 'video-container' + (isLocal ? ' local-video' : '');
+    container.id = `video-${id}`;
+
+    // Create avatar fallback (shown when video is off)
+    const avatarFallback = document.createElement('div');
+    avatarFallback.className = 'avatar-fallback';
+    avatarFallback.innerHTML = `
+        <div class="avatar-circle">${handle.charAt(0).toUpperCase()}</div>
+        <div class="avatar-name">${handle}${isLocal ? ' (You)' : ''}</div>
+        <div class="avatar-status">Camera off</div>
+    `;
+    avatarFallback.style.display = 'none'; // Hidden by default when video is on
+
+    const video = document.createElement('video');
+    video.srcObject = stream;
+    video.autoplay = true;
+    video.playsInline = true;
+    video.muted = isLocal; // Mute local video to prevent feedback
+    
+    // Mirror front camera for local video
+    if (isLocal) {
+        video.style.transform = 'scaleX(-1)';
+    }
+    
+    // Monitor video track status to show/hide avatar
+    const updateVideoVisibility = () => {
+        const videoTrack = stream.getVideoTracks()[0];
+        if (videoTrack && videoTrack.enabled && videoTrack.readyState === 'live') {
+            video.style.display = 'block';
+            avatarFallback.style.display = 'none';
+        } else {
+            video.style.display = 'none';
+            avatarFallback.style.display = 'flex';
+        }
+    };
+    
+    // Force play on metadata load
+    video.onloadedmetadata = () => {
+        console.log(`[VIDEO CALL] Video metadata loaded for ${handle}`);
+        updateVideoVisibility();
+        video.play().then(() => {
+            console.log(`[VIDEO CALL] ✅ Video playing for ${handle}`);
+        }).catch(e => {
+            console.error(`[VIDEO CALL] ❌ Autoplay failed for ${handle}:`, e);
+            video.style.display = 'none';
+            avatarFallback.style.display = 'flex';
+        });
+    };
+    
+    // Monitor track status
+    stream.getTracks().forEach(track => {
+        console.log(`[VIDEO CALL] Stream ${id} - ${track.kind}: ${track.enabled ? 'enabled' : 'disabled'}, readyState: ${track.readyState}`);
+        
+        track.onended = () => {
+            console.log(`[VIDEO CALL] Track ended for ${handle}:`, track.kind);
+            updateVideoVisibility();
+        };
+    });
+
+    const userInfo = document.createElement('div');
+    userInfo.className = 'user-info';
+    userInfo.innerHTML = `
+        <span class="status-indicator"></span>
+        <span>${handle}${isLocal ? ' (You)' : ''}</span>
+    `;
+
+    container.appendChild(avatarFallback);
+    container.appendChild(video);
+    container.appendChild(userInfo);
+    videoGrid.appendChild(container);
+    
+    // Initial visibility check
+    setTimeout(updateVideoVisibility, 100);
+    
+    console.log(`[VIDEO CALL] Added video element for ${handle} (${isLocal ? 'local' : 'remote'})`);
+}
+
 // Start local media stream
 async function startLocalStream() {
     try {
@@ -251,9 +343,13 @@ async function startLocalStream() {
         
         localStream = await navigator.mediaDevices.getUserMedia(constraints);
         
-        // Show local video in PIP using existing element when possible
-        if (callType === 'video' && localVideoPip) {
-            // Prefer existing #localVideo element if present
+        // Show local video using new videoGrid system
+        if (callType === 'video' && videoGrid) {
+            addVideoElement('local', chatHandle, localStream, true);
+            activateVideoLayout();
+            showVideoControls();
+        } else if (callType === 'video' && localVideoPip) {
+            // Fallback to legacy pip if videoGrid not available
             const existing = document.getElementById('localVideo');
             if (existing) {
                 try {
@@ -388,13 +484,23 @@ function createPeerConnection(socketId) {
     
     // Handle incoming stream
     pc.ontrack = (event) => {
-        console.log('[VIDEO CALL] Received remote track');
+        console.log('[VIDEO CALL] Received remote track:', event.track.kind);
         remoteStream = event.streams[0];
+        
         if (event.track && event.track.kind === 'video') {
-            remoteVideo.srcObject = remoteStream;
-            remoteVideo.style.display = 'block';
-            activateVideoLayout();
+            // Use new videoGrid system
+            if (videoGrid) {
+                const remoteName = recipientHandle || 'Remote User';
+                addVideoElement('remote', remoteName, remoteStream, false);
+                activateVideoLayout();
+            } else if (remoteVideo) {
+                // Legacy fallback
+                remoteVideo.srcObject = remoteStream;
+                remoteVideo.style.display = 'block';
+                activateVideoLayout();
+            }
         }
+        
         // Also attach audio to hidden audio element to improve autoplay behavior
         try {
             const remoteAudioEl = document.getElementById('remoteAudio');

@@ -37,8 +37,22 @@ const rtcConfig = {
     iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun2.l.google.com:19302' }
-    ]
+        { urls: 'stun:stun2.l.google.com:19302' },
+        // Free TURN server for better connectivity (fallback)
+        {
+            urls: 'turn:openrelay.metered.ca:80',
+            username: 'openrelayproject',
+            credential: 'openrelayproject'
+        },
+        {
+            urls: 'turn:openrelay.metered.ca:443',
+            username: 'openrelayproject',
+            credential: 'openrelayproject'
+        }
+    ],
+    iceCandidatePoolSize: 10,
+    bundlePolicy: 'max-bundle',
+    rtcpMuxPolicy: 'require'
 };
 
 // State
@@ -102,6 +116,11 @@ async function init() {
             loadingOverlay.style.display = 'none';
             connectingOverlay.style.display = 'flex';
         }, 1000);
+        
+        // Start network quality monitoring after connections are established
+        setTimeout(() => {
+            startNetworkMonitoring();
+        }, 3000);
 
     } catch (error) {
         console.error('Init error:', error);
@@ -144,16 +163,24 @@ async function startLocalStream() {
     try {
         localStream = await navigator.mediaDevices.getUserMedia({
             video: {
-                width: { ideal: 1280 },
-                height: { ideal: 720 },
+                width: { min: 640, ideal: 1280, max: 1920 },
+                height: { min: 480, ideal: 720, max: 1080 },
+                frameRate: { ideal: 30, max: 30 },
                 facingMode: currentFacingMode
             },
             audio: {
                 echoCancellation: true,
                 noiseSuppression: true,
-                autoGainControl: true
+                autoGainControl: true,
+                sampleRate: 48000
             }
         });
+
+        console.log('✅ Local stream obtained');
+        console.log('Video tracks:', localStream.getVideoTracks().map(t => ({
+            label: t.label,
+            settings: t.getSettings()
+        })));
 
         // Add local video to grid
         addVideoElement('local', chatHandle, localStream, true);
@@ -176,13 +203,52 @@ function addVideoElement(id, handle, stream, isLocal = false) {
     container.className = 'video-container' + (isLocal ? ' local-video' : '');
     container.id = `video-${id}`;
 
+    // Create avatar fallback (shown when video is off)
+    const avatarFallback = document.createElement('div');
+    avatarFallback.className = 'avatar-fallback';
+    avatarFallback.innerHTML = `
+        <div class="avatar-circle">${handle.charAt(0).toUpperCase()}</div>
+        <div class="avatar-name">${handle}${isLocal ? ' (You)' : ''}</div>
+        <div class="avatar-status">Camera off</div>
+    `;
+    avatarFallback.style.display = 'none'; // Hidden by default when video is on
+
     const video = document.createElement('video');
     video.srcObject = stream;
     video.autoplay = true;
     video.playsInline = true;
-    if (isLocal) {
-        video.muted = true; // Mute local video to prevent feedback
+    video.muted = isLocal; // Mute local video to prevent feedback
+    
+    // Mirror front camera (user-facing) for local video
+    if (isLocal && currentFacingMode === 'user') {
+        video.style.transform = 'scaleX(-1)';
     }
+    
+    // Force play on metadata load (critical for Safari/iOS)
+    video.onloadedmetadata = () => {
+        console.log(`Video metadata loaded for ${handle}`);
+        video.play().then(() => {
+            console.log(`✅ Video playing for ${handle}`);
+        }).catch(e => {
+            console.error(`❌ Autoplay failed for ${handle}:`, e);
+            // Show play button overlay if autoplay fails
+            const playOverlay = document.createElement('div');
+            playOverlay.className = 'play-overlay';
+            playOverlay.innerHTML = '<button onclick="this.parentElement.previousElementSibling.play(); this.parentElement.remove();">▶ Tap to Play</button>';
+            playOverlay.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.7);z-index:10;cursor:pointer;';
+            container.appendChild(playOverlay);
+        });
+    };
+    
+    // Monitor track status
+    stream.getTracks().forEach(track => {
+        console.log(`Stream ${id} - ${track.kind}: ${track.enabled ? 'enabled' : 'disabled'}, readyState: ${track.readyState}`);
+        
+        // Listen for track ended event
+        track.onended = () => {
+            console.log(`Track ended for ${handle}:`, track.kind);
+        };
+    });
 
     const userInfo = document.createElement('div');
     userInfo.className = 'user-info';
@@ -191,6 +257,7 @@ function addVideoElement(id, handle, stream, isLocal = false) {
         <span>${handle}${isLocal ? ' (You)' : ''}</span>
     `;
 
+    container.appendChild(avatarFallback);
     container.appendChild(video);
     container.appendChild(userInfo);
     videoGrid.appendChild(container);
@@ -261,17 +328,50 @@ function removeVideoElement(id) {
 function createPeerConnection(socketId, handle) {
     const pc = new RTCPeerConnection(rtcConfig);
 
-    // Add local stream tracks
+    // Add local stream tracks with logging
     if (localStream) {
         localStream.getTracks().forEach(track => {
-            pc.addTrack(track, localStream);
+            const sender = pc.addTrack(track, localStream);
+            console.log(`✅ Added ${track.kind} track to peer ${handle}:`, track.id, 'enabled:', track.enabled);
         });
     }
 
-    // Handle incoming tracks
+    // Apply bandwidth constraints and codec preferences after adding tracks
+    setTimeout(() => {
+        pc.getTransceivers().forEach(transceiver => {
+            if (transceiver.sender && transceiver.sender.track) {
+                const params = transceiver.sender.getParameters();
+                if (!params.encodings) params.encodings = [{}];
+                
+                if (transceiver.sender.track.kind === 'video') {
+                    // Set video bandwidth limit (2.5 Mbps max)
+                    params.encodings[0].maxBitrate = 2500000;
+                    params.encodings[0].maxFramerate = 30;
+                    console.log('✅ Set video bandwidth constraints');
+                } else if (transceiver.sender.track.kind === 'audio') {
+                    // Set audio bandwidth limit (128 kbps max)
+                    params.encodings[0].maxBitrate = 128000;
+                }
+                
+                transceiver.sender.setParameters(params).catch(e => 
+                    console.error('Failed to set bandwidth params:', e)
+                );
+            }
+        });
+    }, 100);
+
+    // Handle incoming tracks with validation
     pc.ontrack = (event) => {
-        console.log('Received remote track from', handle);
+        console.log('✅ RECEIVED TRACK from', handle, '- Kind:', event.track.kind, 'ID:', event.track.id);
         const remoteStream = event.streams[0];
+        
+        // Validate stream has tracks
+        if (!remoteStream || remoteStream.getTracks().length === 0) {
+            console.error('❌ Empty stream received from', handle);
+            return;
+        }
+        
+        console.log('Stream tracks:', remoteStream.getTracks().map(t => `${t.kind}:${t.enabled}`));
         addVideoElement(socketId, handle, remoteStream);
     };
 
@@ -286,13 +386,60 @@ function createPeerConnection(socketId, handle) {
         }
     };
 
-    // Handle connection state changes
-    pc.onconnectionstatechange = () => {
+    // Enhanced connection state monitoring with ICE restart
+    pc.onconnectionstatechange = async () => {
         console.log(`Connection state with ${handle}:`, pc.connectionState);
-        if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
-            removeVideoElement(socketId);
-            delete peerConnections[socketId];
+        
+        if (pc.connectionState === 'connected') {
+            console.log('✅ Connected to', handle);
+            // Hide connecting overlay when first connection established
+            if (connectingOverlay && connectingOverlay.style.display !== 'none') {
+                connectingOverlay.style.display = 'none';
+                if (!callStartTime) {
+                    startCallTimer();
+                }
+            }
+            showNotification(`✅ Connected to ${handle}`);
+        } else if (pc.connectionState === 'failed') {
+            console.error('❌ Connection failed with', handle, '- Attempting ICE restart...');
+            showNotification(`⚠️ Connection issue with ${handle}, reconnecting...`);
+            
+            // Attempt ICE restart
+            try {
+                const offer = await pc.createOffer({ iceRestart: true });
+                await pc.setLocalDescription(offer);
+                
+                socket.emit('videoOffer', {
+                    to: socketId,
+                    offer: pc.localDescription,
+                    roomId,
+                    isRestart: true
+                });
+                
+                console.log('🔄 ICE restart initiated for', handle);
+            } catch (error) {
+                console.error('❌ ICE restart failed:', error);
+                removeVideoElement(socketId);
+                delete peerConnections[socketId];
+                showNotification(`❌ Lost connection to ${handle}`);
+            }
+        } else if (pc.connectionState === 'disconnected') {
+            console.warn('⚠️ Disconnected from', handle, '- waiting for reconnection...');
+            showNotification(`⚠️ Connection unstable with ${handle}`);
+            
+            // Wait 5 seconds before attempting restart
+            setTimeout(() => {
+                if (pc.connectionState === 'disconnected') {
+                    console.log('Still disconnected after 5s, attempting restart');
+                    pc.onconnectionstatechange(); // Trigger failed state handling
+                }
+            }, 5000);
         }
+    };
+
+    // Monitor ICE connection state
+    pc.oniceconnectionstatechange = () => {
+        console.log(`ICE state with ${handle}:`, pc.iceConnectionState);
     };
 
     peerConnections[socketId] = pc;
@@ -329,6 +476,32 @@ socket.on('videoUserJoined', ({ socketId, handle }) => {
 
     // Create offer for new user
     const pc = createPeerConnection(socketId, handle);
+    
+    // Set codec preferences before creating offer (prefer H.264 for hardware acceleration)
+    try {
+        const transceivers = pc.getTransceivers();
+        transceivers.forEach(transceiver => {
+            if (transceiver.sender && transceiver.sender.track && transceiver.sender.track.kind === 'video') {
+                const capabilities = RTCRtpReceiver.getCapabilities('video');
+                if (capabilities && capabilities.codecs) {
+                    const codecs = capabilities.codecs;
+                    // Prefer H.264 (hardware accelerated) > VP9 > VP8
+                    const h264 = codecs.filter(c => c.mimeType.includes('H264'));
+                    const vp9 = codecs.filter(c => c.mimeType.includes('VP9'));
+                    const vp8 = codecs.filter(c => c.mimeType.includes('VP8'));
+                    const preferredCodecs = [...h264, ...vp9, ...vp8];
+                    
+                    if (preferredCodecs.length > 0) {
+                        transceiver.setCodecPreferences(preferredCodecs);
+                        console.log('✅ Set codec preferences (H.264 preferred)');
+                    }
+                }
+            }
+        });
+    } catch (error) {
+        console.warn('Could not set codec preferences:', error);
+    }
+    
     pc.createOffer()
         .then(offer => pc.setLocalDescription(offer))
         .then(() => {
@@ -863,9 +1036,151 @@ function showNotification(message) {
     }, 3000);
 }
 
-// Handle page unload
-window.addEventListener('beforeunload', () => {
-    endCall();
+// Handle page unload and cleanup
+let networkMonitoringInterval = null;
+let lastQualityWarning = 0;
+
+// Network quality monitoring
+function startNetworkMonitoring() {
+    if (networkMonitoringInterval) {
+        clearInterval(networkMonitoringInterval);
+    }
+    
+    console.log('📊 Starting network quality monitoring...');
+    
+    networkMonitoringInterval = setInterval(async () => {
+        for (const [socketId, pc] of Object.entries(peerConnections)) {
+            try {
+                const stats = await pc.getStats();
+                
+                stats.forEach(report => {
+                    // Monitor inbound video quality
+                    if (report.type === 'inbound-rtp' && report.kind === 'video') {
+                        const packetsLost = report.packetsLost || 0;
+                        const packetsReceived = report.packetsReceived || 0;
+                        const totalPackets = packetsLost + packetsReceived;
+                        
+                        if (totalPackets > 0) {
+                            const lossRate = packetsLost / totalPackets;
+                            const bytesReceived = report.bytesReceived || 0;
+                            const jitter = report.jitter || 0;
+                            
+                            // Log quality metrics (debug)
+                            if (totalPackets % 100 === 0) { // Log periodically
+                                console.log(`📊 Quality metrics for ${socketId}:`, {
+                                    lossRate: (lossRate * 100).toFixed(2) + '%',
+                                    jitter: jitter.toFixed(3) + 's',
+                                    bytesReceived
+                                });
+                            }
+                            
+                            // Adapt to poor quality
+                            const now = Date.now();
+                            if (lossRate > 0.1 && (now - lastQualityWarning) > 10000) { // 10%+ loss
+                                console.warn('⚠️ High packet loss detected:', (lossRate * 100).toFixed(1) + '%');
+                                adjustBitrate(pc, 800000); // Reduce to 800kbps
+                                showNotification('⚠️ Poor connection - reducing quality');
+                                lastQualityWarning = now;
+                            } else if (lossRate > 0.05 && (now - lastQualityWarning) > 10000) { // 5%+ loss
+                                console.warn('⚠️ Moderate packet loss:', (lossRate * 100).toFixed(1) + '%');
+                                adjustBitrate(pc, 1500000); // Reduce to 1.5Mbps
+                                lastQualityWarning = now;
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                console.error('Error getting stats:', error);
+            }
+        }
+    }, 3000); // Check every 3 seconds
+}
+
+// Adjust bitrate based on network conditions
+function adjustBitrate(pc, maxBitrate) {
+    try {
+        pc.getSenders().forEach(sender => {
+            if (sender.track && sender.track.kind === 'video') {
+                const params = sender.getParameters();
+                if (!params.encodings) params.encodings = [{}];
+                
+                const currentBitrate = params.encodings[0].maxBitrate || 2500000;
+                if (currentBitrate > maxBitrate) {
+                    params.encodings[0].maxBitrate = maxBitrate;
+                    sender.setParameters(params).then(() => {
+                        console.log(`✅ Reduced bitrate to ${maxBitrate / 1000}kbps`);
+                    }).catch(e => {
+                        console.error('Failed to adjust bitrate:', e);
+                    });
+                }
+            }
+        });
+    } catch (error) {
+        console.error('Error adjusting bitrate:', error);
+    }
+}
+
+window.addEventListener('beforeunload', (e) => {
+    cleanup();
+});
+
+// Comprehensive cleanup function
+function cleanup() {
+    console.log('🧹 Cleaning up video call resources...');
+    
+    // Stop network monitoring
+    if (networkMonitoringInterval) {
+        clearInterval(networkMonitoringInterval);
+        networkMonitoringInterval = null;
+    }
+    
+    // Stop all local stream tracks
+    if (localStream) {
+        localStream.getTracks().forEach(track => {
+            track.stop();
+            console.log('Stopped local track:', track.kind);
+        });
+        localStream = null;
+    }
+    
+    // Stop screen sharing stream
+    if (screenStream) {
+        screenStream.getTracks().forEach(track => track.stop());
+        screenStream = null;
+    }
+    
+    // Close all peer connections
+    Object.entries(peerConnections).forEach(([socketId, pc]) => {
+        if (pc) {
+            pc.close();
+            console.log('Closed peer connection:', socketId);
+        }
+    });
+    peerConnections = {};
+    
+    // Stop timer
+    if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+    }
+    
+    // Leave room via socket
+    if (socket && socket.connected) {
+        socket.emit('leaveVideoCall', { roomId });
+    }
+    
+    console.log('✅ Cleanup complete');
+}
+
+// Handle visibility change (mobile background/tab switch)
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+        console.log('📱 App backgrounded');
+        // Could show notification or pause video here
+    } else {
+        console.log('📱 App foregrounded');
+        // Resume or check connection status
+    }
 });
 
 // Initialize on page load
