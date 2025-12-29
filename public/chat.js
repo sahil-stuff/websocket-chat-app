@@ -67,6 +67,28 @@ function authFetch(url, options = {}) {
     return fetch(url, options);
 }
 
+// Escape text to prevent HTML injection in message content
+function escapeHtml(unsafe) {
+    if (unsafe === null || unsafe === undefined) return '';
+    return String(unsafe)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/`/g, '&#96;');
+}
+
+// Escape value for use inside HTML attribute double-quotes
+function escapeAttr(unsafe) {
+    if (unsafe === null || unsafe === undefined) return '';
+    return String(unsafe)
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
 // --- Chat App Main Logic ---
 
 // Dynamic URL configuration - automatically set by start-app.js
@@ -223,25 +245,17 @@ let fileHandler;
     function showUnblockBanner() {
         const banner = document.getElementById('unblockBanner');
         console.log('[DEBUG] showUnblockBanner called, banner element:', banner);
-        if (banner) {
-            banner.style.display = 'block';
-            console.log('[DEBUG] Unblock banner should now be visible');
-        } else {
-            console.error('[DEBUG] Unblock banner element not found!');
+        if (!banner) {
+            console.log('[DEBUG] Banner element not found');
+            return;
         }
-    }
-    
-    function hideUnblockBanner() {
-        const banner = document.getElementById('unblockBanner');
-        if (banner) {
-            banner.style.display = 'none';
-        }
+        banner.style.display = 'flex';
     }
     
     function showBlockedMessageBanner(blockedByUsername, blockedAt) {
         const banner = document.getElementById('blockedMessageBanner');
         const usernameEl = document.getElementById('blockedByUsername');
-        const timeEl = document.getElementById('blockedSinceTime');
+        const timeEl = document.getElementById('blockedTime');
         const onlineStatusEl = document.getElementById('onlineStatus');
         const feedback = document.getElementById('feedback');
         
@@ -825,10 +839,10 @@ if (!window.chatInitialized) {
                                                 <span class="material-symbols-outlined">description</span>
                                             </div>
                                             <div class="flex-1 min-w-0">
-                                                <p class="text-sm font-medium truncate">${file.name}</p>
-                                                <p class="text-xs opacity-70">${(file.size / 1024).toFixed(1)} KB</p>
+                                                    <p class="text-sm font-medium truncate">${escapeHtml(file.name)}</p>
+                                                    <p class="text-xs opacity-70">${(file.size / 1024).toFixed(1)} KB</p>
                                             </div>
-                                            <a href="/${file.path}" download="${file.name}" class="flex-shrink-0">
+                                            <a href="/${escapeAttr(file.path)}" download="${escapeAttr(file.name)}" class="flex-shrink-0">
                                                 <span class="material-symbols-outlined">download</span>
                                             </a>
                                         </div>
@@ -838,9 +852,9 @@ if (!window.chatInitialized) {
                             ${msg.text && msg.text !== '📎 Attachment' ? `
                                 <div class="relative group">
                                     <p class="text-base font-normal ${bubbleClasses}" onmouseenter="showQuickReactions('${msg._id}')" onmouseleave="hideQuickReactions('${msg._id}')">
-                                        ${msg.isForwarded && msg.text.includes('📩 Forwarded from @') 
+                                        ${escapeHtml(msg.isForwarded && msg.text && msg.text.includes('📩 Forwarded from @') 
                                             ? msg.text.replace(/^📩 Forwarded from @[\w_]+\s*\n*\s*/i, '').trim()
-                                            : msg.text}
+                                            : (msg.text || ''))}
                                     </p>
                                     <button class="absolute -top-8 ${isSender ? '-left-8' : '-right-8'} p-1 rounded-full hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity" onclick="event.stopPropagation(); window.showMessageMenu('${msg._id}', ${isSender})">
                                         <span class="material-symbols-outlined text-lg">more_vert</span>

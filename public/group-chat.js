@@ -414,19 +414,21 @@ window.showMessageMenu = function(msgId, isSender) {
         setTimeout(() => {
             const menuHeight = menu.offsetHeight;
             const menuWidth = menu.offsetWidth;
-            let top = msgRect.top;
-            let left = msgRect.right + 10;
-            
-            if (top + menuHeight > window.innerHeight) {
-                top = window.innerHeight - menuHeight - 10;
+
+            let top = msgRect.top + window.scrollY;
+            let left = msgRect.right + 10 + window.scrollX;
+
+            if (top + menuHeight > window.scrollY + window.innerHeight) {
+                top = Math.min(msgRect.bottom - menuHeight, window.scrollY + window.innerHeight - menuHeight - 10);
             }
-            if (left + menuWidth > window.innerWidth) {
-                left = msgRect.left - menuWidth - 10;
+
+            if (left + menuWidth > window.scrollX + window.innerWidth) {
+                left = msgRect.left - menuWidth - 10 + window.scrollX;
             }
-            
-            top = Math.max(10, top);
-            left = Math.max(10, left);
-            
+
+            top = Math.max(window.scrollY + 8, Math.min(top, window.scrollY + window.innerHeight - menuHeight - 8));
+            left = Math.max(window.scrollX + 8, Math.min(left, window.scrollX + window.innerWidth - menuWidth - 8));
+
             menu.style.top = top + 'px';
             menu.style.left = left + 'px';
         }, 0);

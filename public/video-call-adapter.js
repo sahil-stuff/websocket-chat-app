@@ -235,6 +235,7 @@ async function init() {
 // Start local media stream
 async function startLocalStream() {
     try {
+        // Lower default resolution to reduce bandwidth and latency
         const constraints = {
             audio: {
                 echoCancellation: true,
@@ -242,26 +243,40 @@ async function startLocalStream() {
                 autoGainControl: true
             },
             video: callType === 'video' ? {
-                width: { ideal: 1280 },
-                height: { ideal: 720 }
+                width: { ideal: 640 },
+                height: { ideal: 360 },
+                frameRate: { ideal: 15, max: 24 }
             } : false
         };
         
         localStream = await navigator.mediaDevices.getUserMedia(constraints);
         
-        // Show local video in PIP
+        // Show local video in PIP using existing element when possible
         if (callType === 'video' && localVideoPip) {
-            const localVideo = document.createElement('video');
-            localVideo.srcObject = localStream;
-            localVideo.autoplay = true;
-            localVideo.muted = true;
-            localVideo.playsInline = true;
-            localVideo.style.width = '100%';
-            localVideo.style.height = '100%';
-            localVideo.style.objectFit = 'cover';
-            localVideo.style.borderRadius = '12px';
-            localVideoPip.innerHTML = '';
-            localVideoPip.appendChild(localVideo);
+            // Prefer existing #localVideo element if present
+            const existing = document.getElementById('localVideo');
+            if (existing) {
+                try {
+                    existing.srcObject = localStream;
+                    existing.autoplay = true;
+                    existing.muted = true;
+                    existing.playsInline = true;
+                } catch (e) {
+                    console.warn('[VIDEO CALL] Failed to attach stream to existing local video', e);
+                }
+            } else {
+                const localVideo = document.createElement('video');
+                localVideo.srcObject = localStream;
+                localVideo.autoplay = true;
+                localVideo.muted = true;
+                localVideo.playsInline = true;
+                localVideo.style.width = '100%';
+                localVideo.style.height = '100%';
+                localVideo.style.objectFit = 'cover';
+                localVideo.style.borderRadius = '12px';
+                localVideoPip.innerHTML = '';
+                localVideoPip.appendChild(localVideo);
+            }
             localVideoPip.classList.add('active');
             localVideoPip.style.display = 'block';
             activateVideoLayout();
@@ -320,19 +335,31 @@ window.handleLocalStream = function(stream) {
         if (!stream) return;
         localStream = stream;
 
-        // Show local video in PIP if video
+        // Attach to existing local video element if available
         if (callType === 'video' && localVideoPip) {
-            const localVideo = document.createElement('video');
-            localVideo.srcObject = localStream;
-            localVideo.autoplay = true;
-            localVideo.muted = true;
-            localVideo.playsInline = true;
-            localVideo.style.width = '100%';
-            localVideo.style.height = '100%';
-            localVideo.style.objectFit = 'cover';
-            localVideo.style.borderRadius = '12px';
-            localVideoPip.innerHTML = '';
-            localVideoPip.appendChild(localVideo);
+            const existing = document.getElementById('localVideo');
+            if (existing) {
+                try {
+                    existing.srcObject = localStream;
+                    existing.autoplay = true;
+                    existing.muted = true;
+                    existing.playsInline = true;
+                } catch (e) {
+                    console.warn('[VIDEO CALL] Failed to attach provided stream to local video element', e);
+                }
+            } else {
+                const localVideo = document.createElement('video');
+                localVideo.srcObject = localStream;
+                localVideo.autoplay = true;
+                localVideo.muted = true;
+                localVideo.playsInline = true;
+                localVideo.style.width = '100%';
+                localVideo.style.height = '100%';
+                localVideo.style.objectFit = 'cover';
+                localVideo.style.borderRadius = '12px';
+                localVideoPip.innerHTML = '';
+                localVideoPip.appendChild(localVideo);
+            }
             localVideoPip.classList.add('active');
             localVideoPip.style.display = 'block';
             activateVideoLayout();
@@ -368,6 +395,17 @@ function createPeerConnection(socketId) {
             remoteVideo.style.display = 'block';
             activateVideoLayout();
         }
+        // Also attach audio to hidden audio element to improve autoplay behavior
+        try {
+            const remoteAudioEl = document.getElementById('remoteAudio');
+            if (remoteAudioEl && remoteStream.getAudioTracks().length > 0) {
+                remoteAudioEl.srcObject = remoteStream;
+                // attempt to play (may be blocked until user gesture)
+                remoteAudioEl.play().catch(e => console.warn('[VIDEO CALL] remoteAudio play blocked', e));
+            }
+        } catch (e) {
+            console.warn('[VIDEO CALL] Error attaching remote audio', e);
+        }
         
         if (!isCallConnected) {
             isCallConnected = true;
@@ -392,6 +430,23 @@ function createPeerConnection(socketId) {
         console.log('[VIDEO CALL] Connection state:', pc.connectionState);
         if (pc.connectionState === 'connected') {
             console.log('[VIDEO CALL] Peer connected!');
+            // Try to set sender encodings to limit bandwidth
+            try {
+                const senders = pc.getSenders();
+                for (const sender of senders) {
+                    if (sender.track && sender.track.kind === 'video' && sender.getParameters) {
+                        const params = sender.getParameters();
+                        if (!params.encodings || params.encodings.length === 0) {
+                            params.encodings = [{ maxBitrate: 400000 }]; // ~400kbps
+                        } else {
+                            params.encodings = params.encodings.map(e => ({ ...e, maxBitrate: e.maxBitrate || 400000 }));
+                        }
+                        sender.setParameters(params).catch(e => console.warn('[VIDEO CALL] setParameters failed', e));
+                    }
+                }
+            } catch (e) {
+                console.warn('[VIDEO CALL] Error setting sender parameters', e);
+            }
         } else if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
             console.log('[VIDEO CALL] Peer disconnected');
             statusBadge.textContent = 'Disconnected';

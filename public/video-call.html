@@ -728,6 +728,9 @@
             <video id="localVideo" class="local-video" autoplay muted playsinline></video>
         </div>
 
+        <!-- Remote audio for voice-only calls (kept hidden) -->
+        <audio id="remoteAudio" autoplay playsinline style="display:none"></audio>
+
         <!-- Message Toggle Button -->
         <button class="message-toggle-btn" id="messageToggleBtn" onclick="window.toggleMessaging && window.toggleMessaging()">
             <svg viewBox="0 0 24 24" fill="currentColor">
