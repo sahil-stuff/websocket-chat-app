@@ -763,6 +763,589 @@ missedCallSchema.index({ chatId: 1, timestamp: -1 });
 
 const MissedCall = mongoose.model('MissedCall', missedCallSchema);
 
+// Community Schema
+const communitySchema = new mongoose.Schema({
+  name: { type: String, required: true },
+  description: { type: String, required: true },
+  category: { type: String, required: true },
+  privacy: { type: String, enum: ['public', 'private'], default: 'public' },
+  tags: [String],
+  rules: [String],
+  createdBy: { type: String, required: true },
+  members: [{
+    handle: String,
+    role: { type: String, enum: ['admin', 'moderator', 'member'], default: 'member' },
+    joinedAt: { type: Date, default: Date.now }
+  }],
+  memberCount: { type: Number, default: 0 },
+  postCount: { type: Number, default: 0 },
+  featured: { type: Boolean, default: false },
+  createdAt: { type: Date, default: Date.now }
+});
+communitySchema.index({ name: 1, category: 1, tags: 1 });
+const Community = mongoose.model('Community', communitySchema);
+
+// Vlog Schema
+const vlogSchema = new mongoose.Schema({
+  title: { type: String, required: true },
+  description: String,
+  category: { type: String, required: true },
+  privacy: { type: String, enum: ['public', 'unlisted', 'private'], default: 'public' },
+  hashtags: [String],
+  creator: { type: String, required: true },
+  videoPath: { type: String, required: true },
+  thumbnail: String,
+  duration: Number,
+  views: { type: Number, default: 0 },
+  likes: { type: Number, default: 0 },
+  likedBy: [String],
+  createdAt: { type: Date, default: Date.now }
+});
+vlogSchema.index({ creator: 1, category: 1, hashtags: 1, createdAt: -1 });
+const Vlog = mongoose.model('Vlog', vlogSchema);
+
+// Location Schema
+const locationSchema = new mongoose.Schema({
+  handle: { type: String, required: true },
+  latitude: { type: Number, required: true },
+  longitude: { type: Number, required: true },
+  accuracy: Number,
+  isSharing: { type: Boolean, default: true },
+  expiresAt: Date,
+  createdAt: { type: Date, default: Date.now }
+});
+locationSchema.index({ handle: 1, createdAt: -1 });
+locationSchema.index({ latitude: 1, longitude: 1 });
+const Location = mongoose.model('Location', locationSchema);
+
+// Local Event Schema
+const localEventSchema = new mongoose.Schema({
+  title: { type: String, required: true },
+  description: String,
+  category: { type: String, required: true },
+  date: { type: Date, required: true },
+  location: { type: String, required: true },
+  creator: { type: String, required: true },
+  creatorLocation: {
+    latitude: Number,
+    longitude: Number
+  },
+  maxAttendees: Number,
+  fee: { type: String, default: 'Free' },
+  attendees: [String],
+  createdAt: { type: Date, default: Date.now }
+});
+localEventSchema.index({ creator: 1, date: 1, createdAt: -1 });
+const LocalEvent = mongoose.model('LocalEvent', localEventSchema);
+
+// Video/Vlog file storage configuration
+const vlogStorage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    if (file.fieldname === 'video') {
+      cb(null, 'public/uploads/vlogs');
+    } else if (file.fieldname === 'thumbnail') {
+      cb(null, 'public/uploads/thumbnails');
+    }
+  },
+  filename: function (req, file, cb) {
+    const uniqueName = file.fieldname + '-' + Date.now() + '-' + Math.random().toString(36).substring(7) + path.extname(file.originalname);
+    cb(null, uniqueName);
+  }
+});
+
+const uploadVlog = multer({
+  storage: vlogStorage,
+  limits: { 
+    fileSize: 100 * 1024 * 1024 // 100MB for videos
+  },
+  fileFilter: function (req, file, cb) {
+    if (file.fieldname === 'video' && file.mimetype.startsWith('video/')) {
+      cb(null, true);
+    } else if (file.fieldname === 'thumbnail' && file.mimetype.startsWith('image/')) {
+      cb(null, true);
+    } else {
+      cb(new Error('Invalid file type'));
+    }
+  }
+});
+
+// COMMUNITIES API ENDPOINTS
+
+// Create a community
+app.post('/api/communities', authenticateToken, async (req, res) => {
+  try {
+    const { name, description, category, privacy, tags, rules, createdBy } = req.body;
+    
+    const community = new Community({
+      name,
+      description,
+      category,
+      privacy,
+      tags,
+      rules,
+      createdBy,
+      members: [{ handle: createdBy, role: 'admin' }],
+      memberCount: 1
+    });
+    
+    await community.save();
+    res.json({ success: true, community });
+  } catch (error) {
+    console.error('Error creating community:', error);
+    res.status(500).json({ success: false, message: 'Failed to create community' });
+  }
+});
+
+// Get user's communities
+app.get('/api/communities/my/:handle', authenticateToken, async (req, res) => {
+  try {
+    const communities = await Community.find({ 'members.handle': req.params.handle });
+    res.json({ success: true, communities });
+  } catch (error) {
+    console.error('Error fetching user communities:', error);
+    res.status(500).json({ success: false, message: 'Failed to fetch communities' });
+  }
+});
+
+// Discover communities
+app.get('/api/communities/discover', authenticateToken, async (req, res) => {
+  try {
+    const communities = await Community.find({ privacy: 'public' })
+      .sort({ memberCount: -1, createdAt: -1 })
+      .limit(50);
+    res.json({ success: true, communities });
+  } catch (error) {
+    console.error('Error discovering communities:', error);
+    res.status(500).json({ success: false, message: 'Failed to discover communities' });
+  }
+});
+
+// Get community details
+app.get('/api/communities/:communityId/details', authenticateToken, async (req, res) => {
+  try {
+    const community = await Community.findById(req.params.communityId);
+    if (!community) {
+      return res.status(404).json({ success: false, message: 'Community not found' });
+    }
+    res.json({ success: true, community });
+  } catch (error) {
+    console.error('Error fetching community details:', error);
+    res.status(500).json({ success: false, message: 'Failed to fetch community details' });
+  }
+});
+
+// Join a community
+app.post('/api/communities/:communityId/join', authenticateToken, async (req, res) => {
+  try {
+    const { handle } = req.body;
+    const community = await Community.findById(req.params.communityId);
+    
+    if (!community) {
+      return res.status(404).json({ success: false, message: 'Community not found' });
+    }
+    
+    const isMember = community.members.some(member => member.handle === handle);
+    if (isMember) {
+      return res.status(400).json({ success: false, message: 'Already a member' });
+    }
+    
+    community.members.push({ handle, role: 'member' });
+    community.memberCount = community.members.length;
+    await community.save();
+    
+    res.json({ success: true, message: 'Successfully joined community' });
+  } catch (error) {
+    console.error('Error joining community:', error);
+    res.status(500).json({ success: false, message: 'Failed to join community' });
+  }
+});
+
+// Leave a community
+app.post('/api/communities/:communityId/leave', authenticateToken, async (req, res) => {
+  try {
+    const { handle } = req.body;
+    const community = await Community.findById(req.params.communityId);
+    
+    if (!community) {
+      return res.status(404).json({ success: false, message: 'Community not found' });
+    }
+    
+    community.members = community.members.filter(member => member.handle !== handle);
+    community.memberCount = community.members.length;
+    await community.save();
+    
+    res.json({ success: true, message: 'Successfully left community' });
+  } catch (error) {
+    console.error('Error leaving community:', error);
+    res.status(500).json({ success: false, message: 'Failed to leave community' });
+  }
+});
+
+// VLOGGING API ENDPOINTS
+
+// Create/upload a vlog
+app.post('/api/vlogs', authenticateToken, uploadVlog.fields([
+  { name: 'video', maxCount: 1 },
+  { name: 'thumbnail', maxCount: 1 }
+]), async (req, res) => {
+  try {
+    if (!req.files || !req.files.video) {
+      return res.status(400).json({ success: false, message: 'Video file is required' });
+    }
+    
+    const metadata = JSON.parse(req.body.metadata);
+    const { title, description, category, privacy, hashtags, creator } = metadata;
+    
+    const vlog = new Vlog({
+      title,
+      description,
+      category,
+      privacy,
+      hashtags,
+      creator,
+      videoPath: 'uploads/vlogs/' + req.files.video[0].filename,
+      thumbnail: req.files.thumbnail ? 'uploads/thumbnails/' + req.files.thumbnail[0].filename : null
+    });
+    
+    await vlog.save();
+    res.json({ success: true, vlog });
+  } catch (error) {
+    console.error('Error uploading vlog:', error);
+    res.status(500).json({ success: false, message: 'Failed to upload vlog' });
+  }
+});
+
+// Get user's vlogs
+app.get('/api/vlogs/my/:handle', authenticateToken, async (req, res) => {
+  try {
+    const vlogs = await Vlog.find({ creator: req.params.handle })
+      .sort({ createdAt: -1 });
+    res.json({ success: true, vlogs });
+  } catch (error) {
+    console.error('Error fetching user vlogs:', error);
+    res.status(500).json({ success: false, message: 'Failed to fetch vlogs' });
+  }
+});
+
+// Discover vlogs
+app.get('/api/vlogs/discover', authenticateToken, async (req, res) => {
+  try {
+    const vlogs = await Vlog.find({ privacy: 'public' })
+      .sort({ createdAt: -1 })
+      .limit(50);
+    res.json({ success: true, vlogs });
+  } catch (error) {
+    console.error('Error discovering vlogs:', error);
+    res.status(500).json({ success: false, message: 'Failed to discover vlogs' });
+  }
+});
+
+// Get vlog details
+app.get('/api/vlogs/:vlogId', authenticateToken, async (req, res) => {
+  try {
+    const vlog = await Vlog.findById(req.params.vlogId);
+    if (!vlog) {
+      return res.status(404).json({ success: false, message: 'Vlog not found' });
+    }
+    res.json({ success: true, vlog });
+  } catch (error) {
+    console.error('Error fetching vlog:', error);
+    res.status(500).json({ success: false, message: 'Failed to fetch vlog' });
+  }
+});
+
+// Update vlog view count
+app.post('/api/vlogs/:vlogId/view', authenticateToken, async (req, res) => {
+  try {
+    await Vlog.findByIdAndUpdate(req.params.vlogId, { $inc: { views: 1 } });
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error updating view count:', error);
+    res.status(500).json({ success: false, message: 'Failed to update view count' });
+  }
+});
+
+// Like/unlike a vlog
+app.post('/api/vlogs/:vlogId/like', authenticateToken, async (req, res) => {
+  try {
+    const { handle } = req.body;
+    const vlog = await Vlog.findById(req.params.vlogId);
+    
+    if (!vlog) {
+      return res.status(404).json({ success: false, message: 'Vlog not found' });
+    }
+    
+    const hasLiked = vlog.likedBy.includes(handle);
+    
+    if (hasLiked) {
+      vlog.likedBy = vlog.likedBy.filter(h => h !== handle);
+      vlog.likes = Math.max(0, vlog.likes - 1);
+    } else {
+      vlog.likedBy.push(handle);
+      vlog.likes += 1;
+    }
+    
+    await vlog.save();
+    res.json({ success: true, liked: !hasLiked, likes: vlog.likes });
+  } catch (error) {
+    console.error('Error liking vlog:', error);
+    res.status(500).json({ success: false, message: 'Failed to like vlog' });
+  }
+});
+
+// Delete a vlog
+app.delete('/api/vlogs/:vlogId', authenticateToken, async (req, res) => {
+  try {
+    const vlog = await Vlog.findById(req.params.vlogId);
+    if (!vlog) {
+      return res.status(404).json({ success: false, message: 'Vlog not found' });
+    }
+    
+    // TODO: Delete video and thumbnail files from filesystem
+    await Vlog.findByIdAndDelete(req.params.vlogId);
+    res.json({ success: true, message: 'Vlog deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting vlog:', error);
+    res.status(500).json({ success: false, message: 'Failed to delete vlog' });
+  }
+});
+
+// LOCATION API ENDPOINTS
+
+// Share location
+app.post('/api/location/share', authenticateToken, async (req, res) => {
+  try {
+    const { handle, location, duration } = req.body;
+    
+    // Calculate expiration time
+    let expiresAt = new Date();
+    switch (duration) {
+      case '15min':
+        expiresAt.setMinutes(expiresAt.getMinutes() + 15);
+        break;
+      case '1hour':
+        expiresAt.setHours(expiresAt.getHours() + 1);
+        break;
+      case '8hours':
+        expiresAt.setHours(expiresAt.getHours() + 8);
+        break;
+      case '24hours':
+        expiresAt.setHours(expiresAt.getHours() + 24);
+        break;
+      default:
+        expiresAt.setHours(expiresAt.getHours() + 1);
+    }
+    
+    // Remove existing location sharing for this user
+    await Location.deleteMany({ handle });
+    
+    // Create new location entry
+    const locationEntry = new Location({
+      handle,
+      latitude: location.latitude,
+      longitude: location.longitude,
+      accuracy: location.accuracy,
+      expiresAt
+    });
+    
+    await locationEntry.save();
+    res.json({ success: true, message: 'Location sharing enabled' });
+  } catch (error) {
+    console.error('Error sharing location:', error);
+    res.status(500).json({ success: false, message: 'Failed to share location' });
+  }
+});
+
+// Stop location sharing
+app.post('/api/location/stop', authenticateToken, async (req, res) => {
+  try {
+    const { handle } = req.body;
+    await Location.deleteMany({ handle });
+    res.json({ success: true, message: 'Location sharing stopped' });
+  } catch (error) {
+    console.error('Error stopping location sharing:', error);
+    res.status(500).json({ success: false, message: 'Failed to stop location sharing' });
+  }
+});
+
+// Update location
+app.post('/api/location/update', authenticateToken, async (req, res) => {
+  try {
+    const { handle, location } = req.body;
+    await Location.updateOne(
+      { handle },
+      {
+        latitude: location.latitude,
+        longitude: location.longitude,
+        accuracy: location.accuracy
+      }
+    );
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error updating location:', error);
+    res.status(500).json({ success: false, message: 'Failed to update location' });
+  }
+});
+
+// Get location sharing status
+app.get('/api/location/status/:handle', authenticateToken, async (req, res) => {
+  try {
+    const location = await Location.findOne({ 
+      handle: req.params.handle,
+      expiresAt: { $gt: new Date() }
+    });
+    
+    res.json({ 
+      success: true, 
+      isSharing: !!location,
+      location: location ? {
+        latitude: location.latitude,
+        longitude: location.longitude
+      } : null
+    });
+  } catch (error) {
+    console.error('Error checking location status:', error);
+    res.status(500).json({ success: false, message: 'Failed to check location status' });
+  }
+});
+
+// Get nearby users
+app.get('/api/location/nearby-users/:handle', authenticateToken, async (req, res) => {
+  try {
+    const userLocation = await Location.findOne({ 
+      handle: req.params.handle,
+      expiresAt: { $gt: new Date() }
+    });
+    
+    if (!userLocation) {
+      return res.json({ success: true, users: [] });
+    }
+    
+    // Find other users sharing location (simplified - in production use geospatial queries)
+    const nearbyUsers = await Location.find({
+      handle: { $ne: req.params.handle },
+      expiresAt: { $gt: new Date() }
+    }).limit(20);
+    
+    // Calculate distances and filter
+    const usersWithDistance = nearbyUsers.map(user => {
+      const distance = calculateDistance(
+        userLocation.latitude, userLocation.longitude,
+        user.latitude, user.longitude
+      );
+      return {
+        handle: user.handle,
+        distance: distance
+      };
+    }).filter(user => user.distance <= 10); // Within 10km
+    
+    res.json({ success: true, users: usersWithDistance });
+  } catch (error) {
+    console.error('Error finding nearby users:', error);
+    res.status(500).json({ success: false, message: 'Failed to find nearby users' });
+  }
+});
+
+// Get local groups (placeholder - would integrate with existing groups)
+app.get('/api/location/local-groups/:handle', authenticateToken, async (req, res) => {
+  try {
+    // For now, return empty array - would need to add location to groups
+    res.json({ success: true, groups: [] });
+  } catch (error) {
+    console.error('Error finding local groups:', error);
+    res.status(500).json({ success: false, message: 'Failed to find local groups' });
+  }
+});
+
+// Create local event
+app.post('/api/location/events', authenticateToken, async (req, res) => {
+  try {
+    const eventData = req.body;
+    const event = new LocalEvent(eventData);
+    await event.save();
+    res.json({ success: true, event });
+  } catch (error) {
+    console.error('Error creating event:', error);
+    res.status(500).json({ success: false, message: 'Failed to create event' });
+  }
+});
+
+// Get local events
+app.get('/api/location/local-events/:handle', authenticateToken, async (req, res) => {
+  try {
+    const userLocation = await Location.findOne({ 
+      handle: req.params.handle,
+      expiresAt: { $gt: new Date() }
+    });
+    
+    // For now, return all events - would filter by location in production
+    const events = await LocalEvent.find({})
+      .sort({ date: 1 })
+      .limit(20);
+    
+    res.json({ success: true, events });
+  } catch (error) {
+    console.error('Error finding local events:', error);
+    res.status(500).json({ success: false, message: 'Failed to find local events' });
+  }
+});
+
+// Attend an event
+app.post('/api/location/events/:eventId/attend', authenticateToken, async (req, res) => {
+  try {
+    const { handle } = req.body;
+    const event = await LocalEvent.findById(req.params.eventId);
+    
+    if (!event) {
+      return res.status(404).json({ success: false, message: 'Event not found' });
+    }
+    
+    if (!event.attendees.includes(handle)) {
+      event.attendees.push(handle);
+      await event.save();
+    }
+    
+    res.json({ success: true, message: 'Successfully attending event' });
+  } catch (error) {
+    console.error('Error attending event:', error);
+    res.status(500).json({ success: false, message: 'Failed to attend event' });
+  }
+});
+
+// Get location history (placeholder)
+app.get('/api/location/history/:handle', authenticateToken, async (req, res) => {
+  try {
+    // For now, return empty array - would store location history
+    res.json({ success: true, history: [] });
+  } catch (error) {
+    console.error('Error fetching location history:', error);
+    res.status(500).json({ success: false, message: 'Failed to fetch location history' });
+  }
+});
+
+// Clear location history (placeholder)
+app.delete('/api/location/history/:handle', authenticateToken, async (req, res) => {
+  try {
+    // For now, just return success - would clear stored history
+    res.json({ success: true, message: 'Location history cleared' });
+  } catch (error) {
+    console.error('Error clearing location history:', error);
+    res.status(500).json({ success: false, message: 'Failed to clear location history' });
+  }
+});
+
+// Utility function to calculate distance between two coordinates
+function calculateDistance(lat1, lon1, lat2, lon2) {
+  const R = 6371; // Earth's radius in kilometers
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+            Math.sin(dLon/2) * Math.sin(dLon/2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return R * c;
+}
+
 // API to send a message to a chat (with reply support and forwarding)
 app.post('/api/messages/:chatId', authenticateToken, async (req, res) => {
   try {

@@ -861,6 +861,13 @@
                         <path d="M20 18c1.1 0 1.99-.9 1.99-2L22 6c0-1.11-.9-2-2-2H4c-1.11 0-2 .89-2 2v10c0 1.1.89 2 2 2H0v2h24v-2h-4zM4 16V6h16v10.01L4 16zm9-6.87c-3.89.54-5.44 3.2-6 5.87 1.39-1.87 3.22-2.72 6-2.72v2.19l4-3.74L13 7v2.13z"/>
                     </svg>
                 </div>
+
+                <div class="control-card" id="transcriptionBtn" onclick="window.toggleTranscription && window.toggleTranscription()" data-tooltip="Live Transcription">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zM4 18V6h16v12H4z"/>
+                        <path d="M6 10h2v4H6zm3 0h2v4H9zm3 0h2v4h-2zm3 0h2v4h-2z"/>
+                    </svg>
+                </div>
             </div>
 
             <!-- Action Buttons -->
@@ -911,7 +918,48 @@
         </div>
     </div>
 
+    <!-- Live Transcription Panel -->
+    <div id="transcriptionPanel" class="hidden fixed right-4 top-20 w-80 max-h-96 bg-black/80 backdrop-blur-lg rounded-2xl border border-white/10 overflow-hidden z-40">
+        <div class="flex items-center justify-between p-4 border-b border-white/10">
+            <h3 class="text-white font-semibold flex items-center gap-2">
+                <span class="material-symbols-outlined text-blue-400">subtitles</span>
+                Live Transcription
+            </h3>
+            <div class="flex items-center gap-2">
+                <select id="transcriptionLanguage" class="px-2 py-1 rounded bg-white/10 text-white text-sm border border-white/20">
+                    <option value="en-US">English (US)</option>
+                    <option value="en-GB">English (UK)</option>
+                    <option value="es-ES">Spanish</option>
+                    <option value="fr-FR">French</option>
+                    <option value="de-DE">German</option>
+                    <option value="it-IT">Italian</option>
+                    <option value="pt-BR">Portuguese</option>
+                    <option value="ja-JP">Japanese</option>
+                    <option value="ko-KR">Korean</option>
+                    <option value="zh-CN">Chinese</option>
+                </select>
+                <button id="closeTranscriptionBtn" class="text-white/60 hover:text-white">
+                    <span class="material-symbols-outlined text-lg">close</span>
+                </button>
+            </div>
+        </div>
+        <div id="transcriptionContent" class="p-4 max-h-80 overflow-y-auto">
+            <div id="transcriptionMessages" class="space-y-2"></div>
+            <div id="interimTranscript" class="text-white/60 italic text-sm"></div>
+        </div>
+        <div class="p-3 border-t border-white/10 flex gap-2">
+            <button id="downloadTranscriptBtn" class="flex-1 px-3 py-2 rounded-lg bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 transition-colors text-sm">
+                <span class="material-symbols-outlined text-sm mr-1">download</span>
+                Download
+            </button>
+            <button id="clearTranscriptBtn" class="px-3 py-2 rounded-lg bg-red-500/20 text-red-400 hover:bg-red-500/30 transition-colors text-sm">
+                <span class="material-symbols-outlined text-sm">clear</span>
+            </button>
+        </div>
+    </div>
+
     <script src="/socket.io/socket.io.js"></script>
+    <script src="/voice-transcription.js"></script>
     <script src="/video-call-adapter.js"></script>
 </body>
 </html>

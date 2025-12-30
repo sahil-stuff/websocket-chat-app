@@ -1186,3 +1186,177 @@ document.addEventListener('visibilitychange', () => {
 // Initialize on page load
 // Disabled automatic init to avoid conflict with video-call-adapter.js
 // init();
+
+// Voice Transcription Integration
+let transcriptionService = null;
+let isTranscriptionActive = false;
+
+// Initialize transcription service
+function initializeTranscription() {
+    if (!window.VoiceTranscriptionService) {
+        console.warn('Voice transcription service not available');
+        return false;
+    }
+    
+    transcriptionService = new window.VoiceTranscriptionService();
+    
+    if (!transcriptionService.isSupported) {
+        console.warn('Speech recognition not supported in this browser');
+        return false;
+    }
+    
+    const success = transcriptionService.initialize(handleTranscriptResult);
+    
+    if (success) {
+        setupTranscriptionUI();
+        console.log('✅ Voice transcription initialized');
+    }
+    
+    return success;
+}
+
+// Handle transcription results
+function handleTranscriptResult(result) {
+    const messagesContainer = document.getElementById('transcriptionMessages');
+    const interimContainer = document.getElementById('interimTranscript');
+    
+    if (!messagesContainer || !interimContainer) return;
+    
+    // Update interim results
+    if (result.interim) {
+        interimContainer.textContent = result.interim;
+    }
+    
+    // Add final results
+    if (result.final && result.final.trim()) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = 'p-2 rounded bg-white/10 text-white text-sm';
+        messageDiv.innerHTML = `
+            <div class="flex items-start gap-2">
+                <span class="text-blue-400 text-xs">${new Date().toLocaleTimeString()}</span>
+                <span class="flex-1">${escapeHtml(result.final)}</span>
+            </div>
+        `;
+        
+        messagesContainer.appendChild(messageDiv);
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        
+        // Clear interim text
+        interimContainer.textContent = '';
+        
+        // Save to transcript history
+        transcriptionService.saveTranscript(result.final);
+    }
+}
+
+// Setup transcription UI event listeners
+function setupTranscriptionUI() {
+    const transcriptionBtn = document.getElementById('transcriptionBtn');
+    const transcriptionPanel = document.getElementById('transcriptionPanel');
+    const closeTranscriptionBtn = document.getElementById('closeTranscriptionBtn');
+    const transcriptionLanguage = document.getElementById('transcriptionLanguage');
+    const downloadTranscriptBtn = document.getElementById('downloadTranscriptBtn');
+    const clearTranscriptBtn = document.getElementById('clearTranscriptBtn');
+    
+    if (closeTranscriptionBtn) {
+        closeTranscriptionBtn.addEventListener('click', () => {
+            transcriptionPanel.classList.add('hidden');
+        });
+    }
+    
+    if (transcriptionLanguage) {
+        transcriptionLanguage.addEventListener('change', (e) => {
+            transcriptionService.setLanguage(e.target.value);
+        });
+    }
+    
+    if (downloadTranscriptBtn) {
+        downloadTranscriptBtn.addEventListener('click', downloadTranscript);
+    }
+    
+    if (clearTranscriptBtn) {
+        clearTranscriptBtn.addEventListener('click', clearTranscript);
+    }
+}
+
+// Toggle transcription
+window.toggleTranscription = function() {
+    if (!transcriptionService) {
+        if (!initializeTranscription()) {
+            showNotification('❌ Voice transcription not available in this browser');
+            return;
+        }
+    }
+    
+    const transcriptionBtn = document.getElementById('transcriptionBtn');
+    const transcriptionPanel = document.getElementById('transcriptionPanel');
+    
+    if (isTranscriptionActive) {
+        // Stop transcription
+        transcriptionService.stopTranscription();
+        isTranscriptionActive = false;
+        transcriptionBtn.classList.remove('active');
+        transcriptionPanel.classList.add('hidden');
+        showNotification('🎤 Transcription stopped');
+    } else {
+        // Start transcription
+        const success = transcriptionService.startTranscription();
+        if (success) {
+            isTranscriptionActive = true;
+            transcriptionBtn.classList.add('active');
+            transcriptionPanel.classList.remove('hidden');
+            showNotification('🎤 Transcription started');
+        } else {
+            showNotification('❌ Failed to start transcription');
+        }
+    }
+};
+
+// Download transcript
+function downloadTranscript() {
+    const history = transcriptionService.getTranscriptHistory();
+    
+    if (history.length === 0) {
+        showNotification('No transcript to download');
+        return;
+    }
+    
+    const transcript = history.map(entry => 
+        `[${new Date(entry.timestamp).toLocaleTimeString()}] ${entry.text}`
+    ).join('\n');
+    
+    const blob = new Blob([transcript], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `call-transcript-${new Date().toISOString().split('T')[0]}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    
+    showNotification('📄 Transcript downloaded');
+}
+
+// Clear transcript
+function clearTranscript() {
+    if (confirm('Clear all transcript history?')) {
+        transcriptionService.clearTranscriptHistory();
+        document.getElementById('transcriptionMessages').innerHTML = '';
+        document.getElementById('interimTranscript').textContent = '';
+        showNotification('🗑️ Transcript cleared');
+    }
+}
+
+// Helper function to escape HTML
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+// Initialize transcription when page loads
+document.addEventListener('DOMContentLoaded', () => {
+    // Small delay to ensure all other scripts are loaded
+    setTimeout(initializeTranscription, 1000);
+});

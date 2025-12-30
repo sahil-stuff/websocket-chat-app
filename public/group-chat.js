@@ -27,7 +27,7 @@ if (!groupId || groupId === 'null' || groupId === 'undefined') {
 
 // Navigation function for group details
 function navigateToGroupDetails() {
-    window.location.href = `chat-details.html?groupId=${groupId}`;
+    window.location.href = `group-details.html?groupId=${groupId}`;
 }
 
 let chatWindowContainer, groupAvatar, yourHandle, profileModal, profileModalContent, closeProfileModal, replyPreview;
