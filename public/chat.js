@@ -1069,16 +1069,29 @@ function initializeEventListeners() {
                     attachments = uploadedFiles;
                 }
                 
+                // Prepare message payload
+                const messagePayload = { 
+                    sender: chatHandle, 
+                    text: text || '📎 Attachment', 
+                    attachments: attachments
+                };
+                
+                // Only include replyTo if it exists and has required fields
+                if (replyContext && replyContext.msgId && replyContext.sender && replyContext.text) {
+                    messagePayload.replyTo = {
+                        msgId: replyContext.msgId,
+                        sender: replyContext.sender,
+                        text: replyContext.text
+                    };
+                }
+                
+                console.log('[CHAT] Sending message:', messagePayload);
+                
                 // Send message with or without attachments
                 const response = await authFetch(`/api/messages/${activeChatId}`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ 
-                        sender: chatHandle, 
-                        text: text || '📎 Attachment', 
-                        replyTo: replyContext,
-                        attachments: attachments
-                    })
+                    body: JSON.stringify(messagePayload)
                 });
                 const data = await response.json();
                 
@@ -1117,9 +1130,16 @@ function initializeEventListeners() {
 
     // --- Reply Logic ---
     window.replyToMessage = function(msgId, sender, text) {
+        // Validate inputs to prevent undefined
+        if (!msgId || !sender || !text) {
+            console.error('Invalid reply data:', { msgId, sender, text });
+            showToast('Unable to reply to this message');
+            return;
+        }
+        
         window.replyTo = { msgId, sender, text };
-    replyPreview.style.display = 'block';
-    replyPreview.innerHTML = `<div class='flex items-center justify-between bg-blue-100 px-4 py-2 border-l-4 border-blue-400 rounded mb-2 text-blue-700 text-sm w-full'><span><b>Replying to ${sender}:</b> <span class='text-gray-600'>${text}</span></span> <span class='cursor-pointer text-red-600 font-bold ml-4' onclick='cancelReply()'>&times;</span></div>`;
+        replyPreview.style.display = 'block';
+        replyPreview.innerHTML = `<div class='flex items-center justify-between bg-blue-100 px-4 py-2 border-l-4 border-blue-400 rounded mb-2 text-blue-700 text-sm w-full'><span><b>Replying to @${escapeHtml(sender)}:</b> <span class='text-gray-600'>${escapeHtml(text.substring(0, 50))}${text.length > 50 ? '...' : ''}</span></span> <span class='cursor-pointer text-red-600 font-bold ml-4' onclick='cancelReply()'>&times;</span></div>`;
         if (form) form.querySelector('input,textarea').focus();
     };
     window.cancelReply = function() {
@@ -1422,13 +1442,17 @@ function initializeEventListeners() {
     
     socket.on('messageDeleted', (data) => {
         console.log('🗑️ Message deleted event received:', data);
-        if (data.chatId === activeChatId) {
+        const currentActiveChatId = localStorage.getItem('activeChatId');
+        if (data.chatId === currentActiveChatId) {
+            console.log('✅ Message deleted in active chat, reloading messages...');
             window.loadMessages();
         }
     });
     socket.on('messageReacted', (data) => {
         console.log('😊 Message reacted event received:', data);
-        if (data.chatId === activeChatId) {
+        const currentActiveChatId = localStorage.getItem('activeChatId');
+        if (data.chatId === currentActiveChatId) {
+            console.log('✅ Reaction in active chat, reloading messages...');
             window.loadMessages();
         }
     });
@@ -1817,13 +1841,28 @@ window.showMessageMenu = function(msgId, isSender) {
 // Helper functions for menu actions
 async function replyToMessageById(msgId) {
     try {
+        console.log('↩️ Fetching message for reply:', msgId);
         const res = await authFetch(`/api/messages/single/${msgId}`);
         const data = await res.json();
+        
+        console.log('💬 Reply message data:', data);
+        
         if (data.success && data.message) {
-            window.replyToMessage(msgId, data.message.sender, data.message.text);
+            const msg = data.message;
+            // Ensure all required fields are present
+            if (msg.sender && msg.text) {
+                window.replyToMessage(msgId, msg.sender, msg.text);
+            } else {
+                console.error('Message missing required fields:', msg);
+                showToast('Cannot reply to this message - missing data');
+            }
+        } else {
+            console.error('Failed to fetch message:', data);
+            showToast('Failed to load message for reply');
         }
     } catch (err) {
         console.error('Failed to fetch message for reply:', err);
+        showToast('Error loading message for reply');
     }
 }
 
@@ -1931,20 +1970,38 @@ window.toggleMenu = function(msgId) {
 };
 window.deleteMessageForMe = async function(msgId) {
     try {
+        // Store message ID in hiddenMessages localStorage
+        const activeChatId = localStorage.getItem('activeChatId');
+        let hidden = JSON.parse(localStorage.getItem('hiddenMessages') || '{}');
+        if (!hidden[activeChatId]) {
+            hidden[activeChatId] = [];
+        }
+        if (!hidden[activeChatId].includes(msgId)) {
+            hidden[activeChatId].push(msgId);
+        }
+        localStorage.setItem('hiddenMessages', JSON.stringify(hidden));
+        
+        // Optional: Still call the API to acknowledge
         const res = await authFetch(`/api/messages/${msgId}/delete-for-me`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ handle: chatHandle })
         });
         const data = await res.json();
+        
         if (data.success) {
             showToast('Message deleted for you.');
             window.loadMessages();
         } else {
             showToast('Failed to delete message.');
+            // Reload anyway since we stored in localStorage
+            window.loadMessages();
         }
     } catch (err) {
+        console.error('Error deleting message:', err);
         showToast('Error deleting message.');
+        // Still reload to show the hidden message
+        window.loadMessages();
     }
 };
 window.deleteMessage = async function(msgId) {
@@ -2228,67 +2285,7 @@ socket.on('callDeclined', (data) => {
 let contextMenuMessageId = null;
 let contextMenuIsSender = false;
 
-window.showMessageMenu = function(messageId, isSender) {
-    contextMenuMessageId = messageId;
-    contextMenuIsSender = isSender;
-    
-    const menu = document.getElementById('messageContextMenu');
-    const deleteBtn = document.getElementById('deleteMessageBtn');
-    
-    // Show delete button only for sender's messages
-    if (isSender) {
-        deleteBtn.classList.remove('hidden');
-    } else {
-        deleteBtn.classList.add('hidden');
-    }
-    
-    // Position menu at cursor with viewport bounds checking
-    const messageEl = document.getElementById(`msg-${messageId}`);
-    if (messageEl) {
-        const rect = messageEl.getBoundingClientRect();
-        
-        // Get viewport dimensions
-        const viewportWidth = window.innerWidth;
-        const viewportHeight = window.innerHeight;
-        
-        // Menu dimensions
-        const menuWidth = 220;
-        const menuHeight = menu.offsetHeight || 300;
-        
-        // Calculate initial position
-        let top = rect.top + window.scrollY;
-        let left = isSender ? rect.left - menuWidth : rect.right + 10;
-        
-        // Prevent horizontal overflow
-        if (left + menuWidth > viewportWidth) {
-            left = viewportWidth - menuWidth - 16;
-        }
-        if (left < 16) {
-            left = 16;
-        }
-        
-        // Prevent vertical overflow
-        if (top + menuHeight > viewportHeight + window.scrollY) {
-            top = viewportHeight + window.scrollY - menuHeight - 16;
-        }
-        if (top < window.scrollY + 16) {
-            top = window.scrollY + 16;
-        }
-        
-        menu.style.top = `${top}px`;
-        menu.style.left = `${left}px`;
-    }
-    
-    menu.classList.remove('hidden');
-    menu.style.display = 'block';
-    
-    console.log('📋 Context menu shown at:', { top, left, messageId, isSender });
-    
-    // Close menu when clicking outside
-    setTimeout(() => {
-        document.addEventListener('click', closeMessageMenu);
-    }, 10);
-};
+// Duplicate showMessageMenu removed - using the one at line 1730 which creates dynamic menu
 
 function closeMessageMenu() {
     const menu = document.getElementById('messageContextMenu');
@@ -2402,38 +2399,7 @@ window.copyMessage = async function() {
     }
 };
 
-window.deleteMessage = async function() {
-    closeMessageMenu();
-    if (!contextMenuMessageId || !contextMenuIsSender) return;
-    
-    if (!confirm('Are you sure you want to delete this message?')) return;
-    
-    try {
-        const response = await authFetch(`/api/messages/${contextMenuMessageId}`, {
-            method: 'DELETE',
-            headers: { 'Content-Type': 'application/json' }
-        });
-        
-        const data = await response.json();
-        if (data.success) {
-            showToast('✅ Message deleted');
-            window.loadMessages();
-            
-            // Notify via socket
-            if (socket) {
-                socket.emit('messageDeleted', {
-                    chatId: activeChatId,
-                    messageId: contextMenuMessageId
-                });
-            }
-        } else {
-            showToast('❌ Failed to delete message');
-        }
-    } catch (error) {
-        console.error('Error deleting message:', error);
-        showToast('❌ Failed to delete message');
-    }
-};
+// Duplicate deleteMessage function removed - using the one at line 1950 which handles delete-for-all API
 
 window.clearConversation = async function() {
     closeMessageMenu();

@@ -14,8 +14,10 @@ document.getElementById('loginForm').addEventListener('submit', async function(e
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email, password })
         });
+        
         const data = await res.json();
-        if (data.success) {
+        
+        if (res.ok && data.success) {
             loginMsg.textContent = 'Login successful! Redirecting to home...';
             loginMsg.style.color = '#28a745';
             // Store both token and handle
@@ -23,14 +25,22 @@ document.getElementById('loginForm').addEventListener('submit', async function(e
             localStorage.setItem('chatHandle', data.handle);
             setTimeout(() => { window.location.href = 'home.html'; }, 1500);
         } else {
-            loginMsg.textContent = data.message;
+            // Show error message from server or default message
+            loginMsg.textContent = data.message || 'Invalid email or password';
             loginMsg.style.color = '#dc3545';
-            if (loginBtn) { loginBtn.disabled = false; loginBtn.innerHTML = 'Log In'; }
+            if (loginBtn) { 
+                loginBtn.disabled = false; 
+                loginBtn.innerHTML = 'Log In'; 
+            }
         }
     } catch (err) {
-        loginMsg.textContent = 'Error logging in.';
+        console.error('Login error:', err);
+        loginMsg.textContent = 'Error logging in. Please check your connection.';
         loginMsg.style.color = '#dc3545';
-        if (loginBtn) { loginBtn.disabled = false; loginBtn.innerHTML = 'Log In'; }
+        if (loginBtn) { 
+            loginBtn.disabled = false; 
+            loginBtn.innerHTML = 'Log In'; 
+        }
     }
 });
 
