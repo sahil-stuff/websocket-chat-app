@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Setup Authentication</title>
+</head>
+<body>
+    <h1>Setup Authentication</h1>
+    <p>Setting up authentication for james_beka...</p>
+    
+    <script>
+        // Set up authentication for the test user
+        const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2OTU3OWYxOWQwNDE2YzkwZGY3NDU2MzQiLCJoYW5kbGUiOiJqYW1lc19iZWthIiwiZW1haWwiOiJqYW1lc0B0ZXN0LmNvbSIsIm5hbWUiOiJKYW1lcyBCZWthIiwiaWF0IjoxNzY3MzUwMDQxLCJleHAiOjE3Njc5NTQ4NDF9.i4MzndIjMldlETwc_eJrnFLPSmqJWabgbqon94UG2j8";
+        const handle = "james_beka";
+        
+        localStorage.setItem('token', token);
+        localStorage.setItem('chatHandle', handle);
+        
+        console.log('Authentication set up for:', handle);
+        console.log('Token stored:', !!localStorage.getItem('token'));
+        
+        document.body.innerHTML += '<p>✅ Authentication set up successfully!</p>';
+        document.body.innerHTML += '<p><a href="profile-social.html">Go to Profile</a></p>';
+        document.body.innerHTML += '<p><a href="test-api.html">Test APIs</a></p>';
+    </script>
+</body>
+</html>

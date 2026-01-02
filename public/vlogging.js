@@ -60,6 +60,9 @@ function setupEventListeners() {
 
 async function loadVlogs() {
     try {
+        showLoadingState('myVlogsList', 'Loading your vlogs...');
+        showLoadingState('discoverVlogsList', 'Loading discover vlogs...');
+        
         // Load my vlogs
         const myResponse = await authFetch(`/api/vlogs/my/${currentUserHandle}`);
         const myData = await myResponse.json();
@@ -67,6 +70,8 @@ async function loadVlogs() {
         if (myData.success) {
             myVlogs = myData.vlogs;
             renderMyVlogs();
+        } else {
+            showErrorState('myVlogsList', 'Failed to load your vlogs');
         }
         
         // Load all vlogs for discovery
@@ -76,12 +81,44 @@ async function loadVlogs() {
         if (allData.success) {
             allVlogs = allData.vlogs;
             renderDiscoverVlogs();
+        } else {
+            showErrorState('discoverVlogsList', 'Failed to load discover vlogs');
         }
         
     } catch (error) {
         console.error('Error loading vlogs:', error);
-        showToast('Failed to load vlogs', 'error');
+        showErrorState('myVlogsList', 'Network error loading vlogs');
+        showErrorState('discoverVlogsList', 'Network error loading vlogs');
     }
+}
+
+// Show loading state
+function showLoadingState(containerId, message) {
+    const container = document.getElementById(containerId);
+    container.innerHTML = `
+        <div class="col-span-full text-center py-8">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-primary/20 flex items-center justify-center">
+                <span class="material-symbols-outlined text-primary text-2xl animate-spin">refresh</span>
+            </div>
+            <p class="text-slate-400">${message}</p>
+        </div>
+    `;
+}
+
+// Show error state
+function showErrorState(containerId, message) {
+    const container = document.getElementById(containerId);
+    container.innerHTML = `
+        <div class="col-span-full text-center py-8">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-red-500/20 flex items-center justify-center">
+                <span class="material-symbols-outlined text-red-400 text-2xl">error</span>
+            </div>
+            <p class="text-red-400">${message}</p>
+            <button onclick="loadVlogs()" class="mt-4 px-4 py-2 bg-red-500/20 text-red-400 hover:bg-red-500/30 rounded-lg font-semibold transition-colors">
+                Retry
+            </button>
+        </div>
+    `;
 }
 
 function renderMyVlogs() {

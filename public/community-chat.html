@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Community Chat - ChatApp</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#0d59f2",
+                        "background-light": "#f5f6f8",
+                        "background-dark": "#101622",
+                    },
+                    fontFamily: {
+                        "display": ["Spline Sans", "sans-serif"]
+                    },
+                    borderRadius: {"DEFAULT": "1rem", "lg": "2rem", "xl": "3rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+    <style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+</head>
+<body class="font-display bg-background-dark min-h-screen">
+    <div class="flex h-screen">
+        <!-- Community Sidebar -->
+        <div class="w-80 bg-white/5 border-r border-white/10 flex flex-col">
+            <!-- Community Header -->
+            <div class="p-6 border-b border-white/10">
+                <div class="flex items-center gap-3 mb-4">
+                    <button onclick="window.location.href='communities.html'" class="flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors">
+                        <span class="material-symbols-outlined">arrow_back</span>
+                    </button>
+                    <div class="flex-1">
+                        <h1 class="text-xl font-bold text-white" id="communityName">Loading...</h1>
+                        <p class="text-slate-400 text-sm" id="communityMembers">0 members</p>
+                    </div>
+                    <button onclick="showCommunityInfo()" class="flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors">
+                        <span class="material-symbols-outlined">info</span>
+                    </button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <div class="w-3 h-3 rounded-full bg-green-500"></div>
+                    <span class="text-green-400 text-sm font-medium">Active Community</span>
+                </div>
+            </div>
+
+            <!-- Community Navigation -->
+            <div class="flex-1 overflow-y-auto p-4">
+                <div class="space-y-2">
+                    <div class="px-3 py-2 rounded-lg bg-primary/20 text-primary cursor-pointer">
+                        <div class="flex items-center gap-2">
+                            <span class="material-symbols-outlined text-lg">forum</span>
+                            <span class="font-medium">General Chat</span>
+                        </div>
+                    </div>
+                    <div class="px-3 py-2 rounded-lg text-slate-400 hover:bg-white/5 cursor-pointer">
+                        <div class="flex items-center gap-2">
+                            <span class="material-symbols-outlined text-lg">announcement</span>
+                            <span class="font-medium">Announcements</span>
+                        </div>
+                    </div>
+                    <div class="px-3 py-2 rounded-lg text-slate-400 hover:bg-white/5 cursor-pointer">
+                        <div class="flex items-center gap-2">
+                            <span class="material-symbols-outlined text-lg">help</span>
+                            <span class="font-medium">Help & Support</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Online Members -->
+                <div class="mt-6">
+                    <h3 class="text-sm font-semibold text-slate-400 mb-3 px-3">ONLINE MEMBERS</h3>
+                    <div class="space-y-2" id="onlineMembers">
+                        <!-- Online members will be loaded here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chat Area -->
+        <div class="flex-1 flex flex-col">
+            <!-- Chat Header -->
+            <div class="h-16 bg-white/5 border-b border-white/10 flex items-center justify-between px-6">
+                <div class="flex items-center gap-3">
+                    <span class="material-symbols-outlined text-primary">forum</span>
+                    <div>
+                        <h2 class="text-white font-semibold">General Chat</h2>
+                        <p class="text-slate-400 text-sm">Community discussion</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button class="flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors">
+                        <span class="material-symbols-outlined">search</span>
+                    </button>
+                    <button class="flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors">
+                        <span class="material-symbols-outlined">more_vert</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Messages Area -->
+            <div class="flex-1 overflow-y-auto p-6" id="messagesContainer">
+                <!-- Welcome Message -->
+                <div class="text-center py-8">
+                    <div class="w-16 h-16 rounded-full bg-primary/20 flex items-center justify-center mx-auto mb-4">
+                        <span class="material-symbols-outlined text-primary text-2xl">diversity_3</span>
+                    </div>
+                    <h3 class="text-xl font-bold text-white mb-2">Welcome to the Community!</h3>
+                    <p class="text-slate-400">Start the conversation by sending your first message.</p>
+                </div>
+
+                <!-- Messages will be loaded here -->
+            </div>
+
+            <!-- Message Input -->
+            <div class="p-6 border-t border-white/10">
+                <div class="flex items-center gap-3">
+                    <button class="flex h-10 w-10 items-center justify-center rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors">
+                        <span class="material-symbols-outlined">attach_file</span>
+                    </button>
+                    <div class="flex-1 relative">
+                        <input type="text" id="messageInput" placeholder="Type a message..." 
+                               class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-slate-400 focus:outline-none focus:border-primary"
+                               onkeypress="handleKeyPress(event)">
+                    </div>
+                    <button onclick="sendMessage()" class="flex h-10 w-10 items-center justify-center rounded-full bg-primary hover:bg-primary/90 text-white transition-colors">
+                        <span class="material-symbols-outlined">send</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Community Info Modal -->
+    <div id="communityInfoModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+        <div class="bg-background-dark rounded-2xl p-6 max-w-md w-full mx-4 border border-white/10">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-xl font-bold text-white">Community Info</h3>
+                <button onclick="hideCommunityInfo()" class="text-white/60 hover:text-white">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+            <div class="space-y-4" id="communityInfoContent">
+                <!-- Community info will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="config.js"></script>
+    <script src="auth-helper.js"></script>
+    <script>
+        // Get community ID from URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const communityId = urlParams.get('communityId');
+        const currentUserHandle = localStorage.getItem('chatHandle');
+
+        if (!currentUserHandle) {
+            window.location.href = 'login.html';
+        }
+
+        if (!communityId) {
+            alert('Community not found');
+            window.location.href = 'communities.html';
+        }
+
+        // Helper function for authenticated fetch
+        function authFetch(url, options = {}) {
+            const token = localStorage.getItem('token');
+            if (token) {
+                options.headers = options.headers || {};
+                options.headers['Authorization'] = `Bearer ${token}`;
+            }
+            return fetch(url, options);
+        }
+
+        // Load community details
+        async function loadCommunityDetails() {
+            try {
+                const response = await authFetch(`/api/communities/${communityId}/details`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    const community = data.community;
+                    document.getElementById('communityName').textContent = community.name;
+                    document.getElementById('communityMembers').textContent = `${community.memberCount || 0} members`;
+                    
+                    // Update page title
+                    document.title = `${community.name} - ChatApp`;
+                } else {
+                    alert('Failed to load community details');
+                    window.location.href = 'communities.html';
+                }
+            } catch (error) {
+                console.error('Error loading community details:', error);
+                alert('Failed to load community');
+                window.location.href = 'communities.html';
+            }
+        }
+
+        // Load online members
+        async function loadOnlineMembers() {
+            try {
+                // For now, show placeholder members
+                const onlineMembersContainer = document.getElementById('onlineMembers');
+                onlineMembersContainer.innerHTML = `
+                    <div class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-white/5 cursor-pointer">
+                        <div class="w-8 h-8 rounded-full bg-green-500/20 flex items-center justify-center">
+                            <span class="material-symbols-outlined text-green-500 text-sm">person</span>
+                        </div>
+                        <div class="flex-1">
+                            <p class="text-white text-sm font-medium">${currentUserHandle}</p>
+                            <p class="text-green-400 text-xs">Online</p>
+                        </div>
+                    </div>
+                `;
+            } catch (error) {
+                console.error('Error loading online members:', error);
+            }
+        }
+
+        // Send message
+        async function sendMessage() {
+            const messageInput = document.getElementById('messageInput');
+            const message = messageInput.value.trim();
+            
+            if (!message) return;
+
+            try {
+                // For now, just add message to UI (would send to server in production)
+                addMessageToUI({
+                    sender: currentUserHandle,
+                    text: message,
+                    timestamp: new Date().toISOString()
+                });
+                
+                messageInput.value = '';
+            } catch (error) {
+                console.error('Error sending message:', error);
+            }
+        }
+
+        // Add message to UI
+        function addMessageToUI(message) {
+            const messagesContainer = document.getElementById('messagesContainer');
+            const messageElement = document.createElement('div');
+            messageElement.className = 'mb-4';
+            
+            const time = new Date(message.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            
+            messageElement.innerHTML = `
+                <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0">
+                        <span class="material-symbols-outlined text-primary">person</span>
+                    </div>
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="font-semibold text-white">${message.sender}</span>
+                            <span class="text-slate-400 text-xs">${time}</span>
+                        </div>
+                        <p class="text-slate-300">${message.text}</p>
+                    </div>
+                </div>
+            `;
+            
+            messagesContainer.appendChild(messageElement);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        // Handle key press
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        // Show community info
+        function showCommunityInfo() {
+            document.getElementById('communityInfoModal').classList.remove('hidden');
+        }
+
+        // Hide community info
+        function hideCommunityInfo() {
+            document.getElementById('communityInfoModal').classList.add('hidden');
+        }
+
+        // Initialize
+        loadCommunityDetails();
+        loadOnlineMembers();
+
+        // Close modal on outside click
+        document.getElementById('communityInfoModal').addEventListener('click', (e) => {
+            if (e.target.id === 'communityInfoModal') hideCommunityInfo();
+        });
+    </script>
+</body>
+</html>

@@ -444,7 +444,7 @@ async function leaveCommunity(communityId) {
 }
 
 function openCommunity(communityId) {
-    // For now, redirect to a community chat page (to be implemented)
+    // Redirect to community chat page
     window.location.href = `community-chat.html?communityId=${communityId}`;
 }
 

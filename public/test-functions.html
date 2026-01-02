@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Functions</title>
+</head>
+<body>
+    <h1>Function Test</h1>
+    <button onclick="createPost()">Test createPost</button>
+    <button onclick="createStory()">Test createStory</button>
+    <div id="results"></div>
+    
+    <script src="auth-helper.js"></script>
+    <script>
+        // Set up test authentication
+        localStorage.setItem('token', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2OTU3OWYxOWQwNDE2YzkwZGY3NDU2MzQiLCJoYW5kbGUiOiJqYW1lc19iZWthIiwiZW1haWwiOiJqYW1lc0B0ZXN0LmNvbSIsIm5hbWUiOiJKYW1lcyBCZWthIiwiaWF0IjoxNzY3MzUwMDQxLCJleHAiOjE3Njc5NTQ4NDF9.i4MzndIjMldlETwc_eJrnFLPSmqJWabgbqon94UG2j8');
+        localStorage.setItem('chatHandle', 'james_beka');
+        
+        function authFetch(url, options = {}) {
+            return fetchWithAuth(url, options);
+        }
+
+        window.createPost = function() {
+            alert('createPost function works!');
+        };
+
+        window.createStory = function() {
+            alert('createStory function works!');
+        };
+        
+        document.getElementById('results').innerHTML = '<p>Functions defined successfully!</p>';
+    </script>
+</body>
+</html>

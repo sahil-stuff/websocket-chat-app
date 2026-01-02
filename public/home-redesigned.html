@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>Home - ChatApp</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#0d59f2",
+                        "background-light": "#f5f6f8",
+                        "background-dark": "#101622",
+                    },
+                    fontFamily: {
+                        "display": ["Spline Sans", "sans-serif"]
+                    },
+                    borderRadius: {"DEFAULT": "1rem", "lg": "2rem", "xl": "3rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+    <style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes slideInLeft {
+            from { opacity: 0; transform: translateX(-30px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .card-animate {
+            animation: fadeInUp 0.6s ease-out;
+        }
+        .slide-animate {
+            animation: slideInLeft 0.8s ease-out;
+        }
+        .pulse-animate {
+            animation: pulse 2s infinite;
+        }
+        .feature-card {
+            transition: all 0.3s ease;
+        }
+        .feature-card:hover {
+            transform: translateY(-4px) scale(1.02);
+        }
+        .quick-action {
+            transition: all 0.2s ease;
+        }
+        .quick-action:hover {
+            transform: scale(1.1);
+        }
+        .stats-card {
+            background: linear-gradient(135deg, rgba(13, 89, 242, 0.1) 0%, rgba(139, 92, 246, 0.1) 100%);
+        }
+    </style>
+</head>
+<body class="font-display bg-background-light dark:bg-background-dark min-h-screen">
+    <div class="relative flex min-h-screen w-full flex-col overflow-x-hidden">
+        <!-- Background Gradient -->
+        <div class="absolute inset-0 z-0">
+            <div class="absolute bottom-0 left-[-20%] right-0 top-[-10%] h-[500px] w-[500px] rounded-full bg-gradient-to-tr from-primary/30 to-primary/10 blur-3xl"></div>
+            <div class="absolute bottom-[-10%] right-[-20%] top-0 h-[500px] w-[500px] rounded-full bg-gradient-to-tr from-primary/10 to-primary/5 blur-3xl"></div>
+        </div>
+
+        <div class="layout-container relative z-10 flex h-full grow flex-col">
+            <!-- Header -->
+            <header class="flex h-20 shrink-0 items-center justify-between px-8">
+                <a class="flex items-center gap-2 text-xl font-bold text-slate-900 dark:text-white" href="#">
+                    <span class="material-symbols-outlined text-primary text-3xl">chat_bubble</span>
+                    <span class="font-display">ChatApp</span>
+                </a>
+                <div class="flex items-center gap-4">
+                    <!-- Quick Actions -->
+                    <div class="flex items-center gap-2">
+                        <button onclick="window.location.href='chat-list.html'" class="quick-action flex h-12 w-12 items-center justify-center rounded-full bg-primary/20 text-primary hover:bg-primary/30 transition-colors" title="Messages">
+                            <span class="material-symbols-outlined">chat</span>
+                        </button>
+                        <button onclick="window.location.href='online-users.html'" class="quick-action flex h-12 w-12 items-center justify-center rounded-full bg-green-500/20 text-green-500 hover:bg-green-500/30 transition-colors" title="Online Users">
+                            <span class="material-symbols-outlined">group</span>
+                        </button>
+                        <button onclick="window.location.href='voice-channels.html'" class="quick-action flex h-12 w-12 items-center justify-center rounded-full bg-purple-500/20 text-purple-500 hover:bg-purple-500/30 transition-colors" title="Voice Channels">
+                            <span class="material-symbols-outlined">call</span>
+                        </button>
+                    </div>
+                    
+                    <div class="w-px h-8 bg-slate-300 dark:bg-slate-600"></div>
+                    
+                    <div id="userInfo" class="flex items-center gap-3">
+                        <div class="text-right">
+                            <div id="userName" class="text-sm font-semibold text-slate-900 dark:text-white"></div>
+                            <div class="flex items-center gap-1">
+                                <div class="w-2 h-2 rounded-full bg-green-500 pulse-animate"></div>
+                                <span class="text-xs text-slate-600 dark:text-slate-400">Online</span>
+                            </div>
+                        </div>
+                        <div id="userAvatar" class="w-10 h-10 rounded-full bg-primary/20 border-2 border-primary"></div>
+                    </div>
+                    <a href="settings.html" class="flex h-10 w-10 items-center justify-center rounded-full text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors">
+                        <span class="material-symbols-outlined text-2xl">settings</span>
+                    </a>
+                    <button onclick="handleLogout()" class="flex items-center gap-2 px-4 py-2 rounded-full bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 transition-colors">
+                        <span class="material-symbols-outlined text-lg">logout</span>
+                        <span class="text-sm font-medium">Logout</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Main Content -->
+            <main class="flex-1 px-8 py-6">
+                <!-- Welcome Section -->
+                <div class="mb-8 slide-animate">
+                    <h1 class="font-display text-4xl font-black leading-tight tracking-tight text-slate-900 dark:text-white mb-2">
+                        👋 Welcome back, <span id="welcomeName">User</span>!
+                    </h1>
+                    <p class="font-display text-lg font-normal leading-normal text-slate-600 dark:text-slate-400">
+                        Your social communication hub awaits
+                    </p>
+                </div>
+
+                <!-- Stats Overview -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8 card-animate" style="animation-delay: 0.1s;">
+                    <div class="stats-card rounded-2xl p-4 border border-white/10">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-slate-600 dark:text-slate-400">Unread Messages</p>
+                                <p class="text-2xl font-bold text-slate-900 dark:text-white" id="unreadCount">0</p>
+                            </div>
+                            <span class="material-symbols-outlined text-primary text-2xl">mail</span>
+                        </div>
+                    </div>
+                    <div class="stats-card rounded-2xl p-4 border border-white/10">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-slate-600 dark:text-slate-400">Online Friends</p>
+                                <p class="text-2xl font-bold text-slate-900 dark:text-white" id="onlineCount">0</p>
+                            </div>
+                            <span class="material-symbols-outlined text-green-500 text-2xl">group</span>
+                        </div>
+                    </div>
+                    <div class="stats-card rounded-2xl p-4 border border-white/10">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-slate-600 dark:text-slate-400">My Groups</p>
+                                <p class="text-2xl font-bold text-slate-900 dark:text-white" id="groupCount">0</p>
+                            </div>
+                            <span class="material-symbols-outlined text-purple-500 text-2xl">groups</span>
+                        </div>
+                    </div>
+                    <div class="stats-card rounded-2xl p-4 border border-white/10">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-slate-600 dark:text-slate-400">Communities</p>
+                                <p class="text-2xl font-bold text-slate-900 dark:text-white" id="communityCount">0</p>
+                            </div>
+                            <span class="material-symbols-outlined text-emerald-500 text-2xl">diversity_3</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Feature Categories -->
+                <div class="space-y-8">
+                    <!-- Communication Hub -->
+                    <section class="card-animate" style="animation-delay: 0.2s;">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 class="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                <span class="material-symbols-outlined text-primary">chat_bubble</span>
+                                Communication Hub
+                            </h2>
+                            <button class="text-sm text-primary hover:text-primary/80 transition-colors">View All</button>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <!-- Chats Card -->
+                            <a href="chat-list.html" class="feature-card group block">
+                                <div class="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-slate-200/50 dark:border-white/10 hover:border-primary/50 dark:hover:border-primary/50 transition-all hover:shadow-2xl hover:shadow-primary/10">
+                                    <div class="flex items-center justify-between mb-4">
+                                        <div class="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center">
+                                            <span class="material-symbols-outlined text-primary text-2xl">chat</span>
+                                        </div>
+                                        <span class="px-2 py-1 rounded-full bg-red-500/20 text-red-500 text-xs font-medium" id="chatBadge">3</span>
+                                    </div>
+                                    <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">Messages</h3>
+                                    <p class="text-sm text-slate-600 dark:text-slate-400">Chat with friends and colleagues</p>
+                                </div>
+                            </a>
+
+                            <!-- Online Users Card -->
+                            <a href="online-users.html" class="feature-card group block">
+                                <div class="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-slate-200/50 dark:border-white/10 hover:border-green-500/50 dark:hover:border-green-500/50 transition-all hover:shadow-2xl hover:shadow-green-500/10">
+                                    <div class="flex items-center justify-between mb-4">
+                                        <div class="w-12 h-12 rounded-xl bg-green-500/20 flex items-center justify-center">
+                                            <span class="material-symbols-outlined text-green-500 text-2xl">group</span>
+                                        </div>
+                                        <div class="flex items-center gap-1">
+                                            <div class="w-2 h-2 rounded-full bg-green-500 pulse-animate"></div>
+                                            <span class="text-xs text-green-500 font-medium" id="onlineBadge">12</span>
+                                        </div>
+                                    </div>
+                                    <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">Online Users</h3>
+                                    <p class="text-sm text-slate-600 dark:text-slate-400">See who's online now</p>
+                                </div>
+                            </a>
+
+                            <!-- Groups Card -->
+                            <a href="groups.html" class="feature-card group block">
+                                <div class="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-slate-200/50 dark:border-white/10 hover:border-purple-500/50 dark:hover:border-purple-500/50 transition-all hover:shadow-2xl hover:shadow-purple-500/10">
+                                    <div class="flex items-center justify-between mb-4">
+                                        <div class="w-12 h-12 rounded-xl bg-purple-500/20 flex items-center justify-center">
+                                            <span class="material-symbols-outlined text-purple-500 text-2xl">groups</span>
+                                        </div>
+                                        <span class="px-2 py-1 rounded-full bg-purple-500/20 text-purple-500 text-xs font-medium" id="groupBadge">5</span>
+                                    </div>
+                                    <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">Groups</h3>
+                                    <p class="text-sm text-slate-600 dark:text-slate-400">Create and manage groups</p>
+                                </div>
+                            </a>
+                        </div>
+                    </section>
+
+                    <!-- Social & Discovery -->
+                    <section class="card-animate" style="animation-delay: 0.3s;">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 class="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                <span class="material-symbols-outlined text-emerald-500">explore</span>
+                                Social & Discovery
+                            </h2>
+                            <button class="text-sm text-emerald-500 hover:text-emerald-500/80 transition-colors">Explore</button>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <!-- Communities Card -->
+                            <a href="communities.html" class="feature-card group block">
+                                <div class="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-slate-200/50 dark:border-white/10 hover:border-emerald-500/50 dark:hover:border-emerald-500/50 transition-all hover:shadow-2xl hover:shadow-emerald-500/10">
+                                    <div class="w-12 h-12 rounded-xl bg-emerald-500/20 flex items-center justify-center mb-4">
+                                        <span class="material-symbols-outlined text-emerald-500 text-2xl">diversity_3</span>
+                                    </div>
+                                    <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">Communities</h3>
+                                    <p class="text-sm text-slate-600 dark:text-slate-400">Join and create communities</p>
+                                </div>
+                            </a>
+
+                            <!-- Vlogging Card -->
+                            <a href="vlogging.html" class="feature-card group block">
+                                <div class="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-slate-200/50 dark:border-white/10 hover:border-red-500/50 dark:hover:border-red-500/50 transition-all hover:shadow-2xl hover:shadow-red-500/10">
+                                    <div class="w-12 h-12 rounded-xl bg-red-500/20 flex items-center justify-center mb-4">
+                                        <span class="material-symbols-outlined text-red-500 text-2xl">video_camera_front</span>
+                                    </div>
+                                    <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">Vlogging</h3>
+                                    <p class="text-sm text-slate-600 dark:text-slate-400">Share video content</p>
+                                </div>
+                            </a>
+
+                            <!-- Hashtags Card -->
+                            <a href="hashtags.html" class="feature-card group block">
+                                <div class="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-slate-200/50 dark:border-white/10 hover:border-pink-500/50 dark:hover:border-pink-500/50 transition-all hover:shadow-2xl hover:shadow-pink-500/10">
+                                    <div class="w-12 h-12 rounded-xl bg-pink-500/20 flex items-center justify-center mb-4">
+                                        <span class="material-symbols-outlined text-pink-500 text-2xl">tag</span>
+                                    </div>
+                                    <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">Hashtags</h3>
+                                    <p class="text-sm text-slate-600 dark:text-slate-400">Discover trending topics</p>
+                                </div>
+                            </a>
+
+                            <!-- Location Card -->
+                            <a href="location.html" class="feature-card group block">
+                                <div class="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-slate-200/50 dark:border-white/10 hover:border-cyan-500/50 dark:hover:border-cyan-500/50 transition-all hover:shadow-2xl hover:shadow-cyan-500/10">
+                                    <div class="w-12 h-12 rounded-xl bg-cyan-500/20 flex items-center justify-center mb-4">
+                                        <span class="material-symbols-outlined text-cyan-500 text-2xl">location_on</span>
+                                    </div>
+                                    <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">Location</h3>
+                                    <p class="text-sm text-slate-600 dark:text-slate-400">Share location & find nearby</p>
+                                </div>
+                            </a>
+                        </div>
+                    </section>
+
+                    <!-- Voice & Video -->
+                    <section class="card-animate" style="animation-delay: 0.4s;">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 class="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                <span class="material-symbols-outlined text-blue-500">call</span>
+                                Voice & Video
+                            </h2>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <!-- Voice Channels Card -->
+                            <a href="voice-channels.html" class="feature-card group block">
+                                <div class="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-slate-200/50 dark:border-white/10 hover:border-blue-500/50 dark:hover:border-blue-500/50 transition-all hover:shadow-2xl hover:shadow-blue-500/10">
+                                    <div class="flex items-center justify-between mb-4">
+                                        <div class="w-12 h-12 rounded-xl bg-blue-500/20 flex items-center justify-center">
+                                            <span class="material-symbols-outlined text-blue-500 text-2xl">call</span>
+                                        </div>
+                                        <span class="px-2 py-1 rounded-full bg-blue-500/20 text-blue-500 text-xs font-medium">Live</span>
+                                    </div>
+                                    <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">Voice Channels</h3>
+                                    <p class="text-sm text-slate-600 dark:text-slate-400">Join voice conversations</p>
+                                </div>
+                            </a>
+
+                            <!-- Video Calls Feature -->
+                            <div class="feature-card">
+                                <div class="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-slate-200/50 dark:border-white/10">
+                                    <div class="flex items-center justify-between mb-4">
+                                        <div class="w-12 h-12 rounded-xl bg-indigo-500/20 flex items-center justify-center">
+                                            <span class="material-symbols-outlined text-indigo-500 text-2xl">videocam</span>
+                                        </div>
+                                        <span class="px-2 py-1 rounded-full bg-indigo-500/20 text-indigo-500 text-xs font-medium">HD</span>
+                                    </div>
+                                    <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">Video Calls</h3>
+                                    <p class="text-sm text-slate-600 dark:text-slate-400">High-quality video calling with transcription</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- User & Settings -->
+                    <section class="card-animate" style="animation-delay: 0.5s;">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 class="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                <span class="material-symbols-outlined text-orange-500">person</span>
+                                Profile & Settings
+                            </h2>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <!-- Profile Card -->
+                            <a href="profile.html" class="feature-card group block">
+                                <div class="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-slate-200/50 dark:border-white/10 hover:border-orange-500/50 dark:hover:border-orange-500/50 transition-all hover:shadow-2xl hover:shadow-orange-500/10">
+                                    <div class="w-12 h-12 rounded-xl bg-orange-500/20 flex items-center justify-center mb-4">
+                                        <span class="material-symbols-outlined text-orange-500 text-2xl">person</span>
+                                    </div>
+                                    <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">Profile</h3>
+                                    <p class="text-sm text-slate-600 dark:text-slate-400">View your profile</p>
+                                </div>
+                            </a>
+
+                            <!-- Settings Card -->
+                            <a href="settings.html" class="feature-card group block">
+                                <div class="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-slate-200/50 dark:border-white/10 hover:border-slate-500/50 dark:hover:border-slate-500/50 transition-all hover:shadow-2xl hover:shadow-slate-500/10">
+                                    <div class="w-12 h-12 rounded-xl bg-slate-500/20 flex items-center justify-center mb-4">
+                                        <span class="material-symbols-outlined text-slate-500 text-2xl">settings</span>
+                                    </div>
+                                    <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">Settings</h3>
+                                    <p class="text-sm text-slate-600 dark:text-slate-400">Manage your preferences</p>
+                                </div>
+                            </a>
+
+                            <!-- About Card -->
+                            <a href="about.html" class="feature-card group block">
+                                <div class="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-slate-200/50 dark:border-white/10 hover:border-indigo-500/50 dark:hover:border-indigo-500/50 transition-all hover:shadow-2xl hover:shadow-indigo-500/10">
+                                    <div class="w-12 h-12 rounded-xl bg-indigo-500/20 flex items-center justify-center mb-4">
+                                        <span class="material-symbols-outlined text-indigo-500 text-2xl">info</span>
+                                    </div>
+                                    <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">About</h3>
+                                    <p class="text-sm text-slate-600 dark:text-slate-400">Learn about ChatApp</p>
+                                </div>
+                            </a>
+                        </div>
+                    </section>
+                </div>
+            </main>
+
+            <!-- Footer -->
+            <footer class="flex flex-col gap-4 px-8 py-6 text-center">
+                <p class="font-display text-slate-500 dark:text-slate-400 text-sm font-normal">© 2024 ChatApp. All rights reserved.</p>
+            </footer>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="config.js"></script>
+    <script src="auth-helper.js"></script>
+    <script>
+        // Check if user is logged in
+        const chatHandle = localStorage.getItem('chatHandle');
+        if (!chatHandle) {
+            window.location.href = 'login.html';
+        }
+
+        // Load user info and stats
+        async function loadUserInfo() {
+            try {
+                const token = localStorage.getItem('token');
+                const response = await fetch('/api/users/' + chatHandle, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                const data = await response.json();
+                
+                if (data.success && data.user) {
+                    const user = data.user;
+                    document.getElementById('userName').textContent = user.name || user.handle;
+                    document.getElementById('welcomeName').textContent = user.name || user.handle;
+                    
+                    // Set avatar
+                    let photoUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name || user.handle)}`;
+                    if (user.photo) {
+                        const photoPath = user.photo;
+                        if (photoPath.startsWith('avatars/') || photoPath.startsWith('uploads/')) {
+                            photoUrl = `/${photoPath}`;
+                        } else {
+                            photoUrl = `/uploads/${photoPath}`;
+                        }
+                    }
+                    document.getElementById('userAvatar').style.backgroundImage = `url('${photoUrl}')`;
+                    document.getElementById('userAvatar').style.backgroundSize = 'cover';
+                    document.getElementById('userAvatar').style.backgroundPosition = 'center';
+                }
+            } catch (error) {
+                console.error('Failed to load user info:', error);
+            }
+        }
+
+        // Load dashboard stats
+        async function loadDashboardStats() {
+            try {
+                const token = localStorage.getItem('token');
+                
+                // Load unread messages count
+                const chatsResponse = await fetch(`/api/chats-with-details/${chatHandle}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const chatsData = await chatsResponse.json();
+                
+                if (chatsData.success) {
+                    const unreadCount = chatsData.chats.reduce((total, chat) => total + (chat.unreadCount || 0), 0);
+                    document.getElementById('unreadCount').textContent = unreadCount;
+                    document.getElementById('chatBadge').textContent = unreadCount > 0 ? unreadCount : '';
+                    document.getElementById('chatBadge').style.display = unreadCount > 0 ? 'block' : 'none';
+                }
+
+                // Load online users count
+                const onlineResponse = await fetch('/api/online-users', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const onlineData = await onlineResponse.json();
+                
+                if (onlineData.success) {
+                    const onlineCount = onlineData.users.length;
+                    document.getElementById('onlineCount').textContent = onlineCount;
+                    document.getElementById('onlineBadge').textContent = onlineCount;
+                }
+
+                // Load groups count
+                const groupsResponse = await fetch(`/api/groups/${chatHandle}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const groupsData = await groupsResponse.json();
+                
+                if (groupsData.success) {
+                    const groupCount = groupsData.groups.length;
+                    document.getElementById('groupCount').textContent = groupCount;
+                    document.getElementById('groupBadge').textContent = groupCount;
+                }
+
+                // Load communities count (placeholder)
+                document.getElementById('communityCount').textContent = '0';
+                
+            } catch (error) {
+                console.error('Failed to load dashboard stats:', error);
+            }
+        }
+
+        loadUserInfo();
+        loadDashboardStats();
+
+        // Refresh stats every 30 seconds
+        setInterval(loadDashboardStats, 30000);
+
+        function handleLogout() {
+            if (confirm('Are you sure you want to logout?')) {
+                localStorage.removeItem('token');
+                localStorage.removeItem('chatHandle');
+                localStorage.removeItem('activeChatId');
+                localStorage.removeItem('chatRecipientHandle');
+                window.location.href = 'login.html';
+            }
+        }
+    </script>
+</body>
+</html>

@@ -380,7 +380,21 @@ const userSchema = new mongoose.Schema({
   securityQuestions: [{
     question: String,
     answer: String // will be hashed for security
-  }]
+  }],
+  // Social profile fields
+  bio: String,
+  privacy: { type: String, enum: ['public', 'friends', 'private'], default: 'public' },
+  postsCount: { type: Number, default: 0 },
+  friendsCount: { type: Number, default: 0 },
+  totalLikes: { type: Number, default: 0 },
+  hiddenPosts: { type: [String], default: [] }, // array of hidden post IDs
+  // Privacy settings
+  showOnlineStatus: { type: Boolean, default: true },
+  allowFriendRequests: { type: Boolean, default: true },
+  showEmail: { type: Boolean, default: false },
+  showPhone: { type: Boolean, default: false },
+  phone: String,
+  dateOfBirth: Date
 });
 
 // Performance indexes for faster user lookups
@@ -837,6 +851,70 @@ const localEventSchema = new mongoose.Schema({
 });
 localEventSchema.index({ creator: 1, date: 1, createdAt: -1 });
 const LocalEvent = mongoose.model('LocalEvent', localEventSchema);
+
+// Social Media Schemas
+// Post Schema
+const postSchema = new mongoose.Schema({
+  author: { type: String, required: true }, // handle of author
+  content: { type: String, required: true },
+  media: {
+    type: String, // image or video
+    path: String,
+    originalName: String
+  },
+  privacy: { type: String, enum: ['public', 'friends', 'private'], default: 'public' },
+  likes: { type: Number, default: 0 },
+  likedBy: [String], // array of user handles
+  comments: { type: Number, default: 0 },
+  shares: { type: Number, default: 0 },
+  archived: { type: Boolean, default: false },
+  createdAt: { type: Date, default: Date.now }
+});
+postSchema.index({ author: 1, createdAt: -1 });
+postSchema.index({ privacy: 1, createdAt: -1 });
+const Post = mongoose.model('Post', postSchema);
+
+// Friend Request Schema
+const friendRequestSchema = new mongoose.Schema({
+  from: { type: String, required: true }, // sender handle
+  to: { type: String, required: true }, // recipient handle
+  status: { type: String, enum: ['pending', 'accepted', 'declined'], default: 'pending' },
+  createdAt: { type: Date, default: Date.now }
+});
+friendRequestSchema.index({ to: 1, status: 1 });
+friendRequestSchema.index({ from: 1, status: 1 });
+const FriendRequest = mongoose.model('FriendRequest', friendRequestSchema);
+
+// Friendship Schema
+const friendshipSchema = new mongoose.Schema({
+  user1: { type: String, required: true }, // handle of first user
+  user2: { type: String, required: true }, // handle of second user
+  createdAt: { type: Date, default: Date.now }
+});
+friendshipSchema.index({ user1: 1 });
+friendshipSchema.index({ user2: 1 });
+const Friendship = mongoose.model('Friendship', friendshipSchema);
+
+// Comment Schema
+const commentSchema = new mongoose.Schema({
+  postId: { type: mongoose.Schema.Types.ObjectId, ref: 'Post', required: true },
+  author: { type: String, required: true }, // handle of commenter
+  content: { type: String, required: true },
+  likes: { type: Number, default: 0 },
+  likedBy: [String], // array of user handles
+  createdAt: { type: Date, default: Date.now }
+});
+commentSchema.index({ postId: 1, createdAt: -1 });
+const Comment = mongoose.model('Comment', commentSchema);
+
+// Update User schema to include social profile fields
+const socialProfileSchema = new mongoose.Schema({
+  bio: String,
+  privacy: { type: String, enum: ['public', 'friends', 'private'], default: 'public' },
+  postsCount: { type: Number, default: 0 },
+  friendsCount: { type: Number, default: 0 },
+  totalLikes: { type: Number, default: 0 }
+});
 
 // Video/Vlog file storage configuration
 const vlogStorage = multer.diskStorage({
@@ -1331,6 +1409,913 @@ app.delete('/api/location/history/:handle', authenticateToken, async (req, res) 
   } catch (error) {
     console.error('Error clearing location history:', error);
     res.status(500).json({ success: false, message: 'Failed to clear location history' });
+  }
+});
+
+// Get user stories for map
+app.get('/api/stories/map/:handle', authenticateToken, async (req, res) => {
+  try {
+    // For now, return empty array - would get user stories
+    res.json({ success: true, stories: [] });
+  } catch (error) {
+    console.error('Error fetching stories:', error);
+    res.status(500).json({ success: false, message: 'Failed to fetch stories' });
+  }
+});
+
+// Create user story
+app.post('/api/stories', authenticateToken, async (req, res) => {
+  try {
+    const { handle, text, duration, location } = req.body;
+    
+    // For now, just return success - would save story to database
+    res.json({ 
+      success: true, 
+      story: {
+        _id: Date.now().toString(),
+        handle,
+        text,
+        duration,
+        location,
+        createdAt: new Date().toISOString()
+      }
+    });
+  } catch (error) {
+    console.error('Error creating story:', error);
+    res.status(500).json({ success: false, message: 'Failed to create story' });
+  }
+});
+
+// ==================== SOCIAL MEDIA API ENDPOINTS ====================
+
+// Get social profile
+app.get('/api/profile-social/:handle', authenticateToken, async (req, res) => {
+  try {
+    const { handle } = req.params;
+    const currentUser = req.user ? req.user.handle : null;
+    
+    console.log('Profile request for:', handle, 'by user:', currentUser);
+    
+    // Get user profile
+    const user = await User.findOne({ handle });
+    if (!user) {
+      console.log('User not found:', handle);
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+    
+    console.log('User found:', user.handle, user.name);
+    
+    // Get posts count (safe fallback if Post model doesn't exist yet)
+    let postsCount = 0;
+    try {
+      postsCount = await Post.countDocuments({ author: handle });
+    } catch (err) {
+      console.log('Post model not available yet, using 0');
+    }
+    
+    // Get friends count (safe fallback if Friendship model doesn't exist yet)
+    let friendsCount = 0;
+    try {
+      friendsCount = await Friendship.countDocuments({
+        $or: [{ user1: handle }, { user2: handle }]
+      });
+    } catch (err) {
+      console.log('Friendship model not available yet, using 0');
+    }
+    
+    // Get total likes on user's posts (safe fallback)
+    let totalLikes = 0;
+    try {
+      const totalLikesResult = await Post.aggregate([
+        { $match: { author: handle } },
+        { $group: { _id: null, totalLikes: { $sum: '$likes' } } }
+      ]);
+      totalLikes = totalLikesResult.length > 0 ? totalLikesResult[0].totalLikes : 0;
+    } catch (err) {
+      console.log('Post aggregation not available yet, using 0');
+    }
+    
+    // Check friendship status with current user
+    let friendshipStatus = 'none';
+    if (handle !== currentUser && currentUser) {
+      try {
+        // Check if they are friends
+        const friendship = await Friendship.findOne({
+          $or: [
+            { user1: currentUser, user2: handle },
+            { user1: handle, user2: currentUser }
+          ]
+        });
+        
+        if (friendship) {
+          friendshipStatus = 'friends';
+        } else {
+          // Check for pending friend requests
+          const sentRequest = await FriendRequest.findOne({
+            from: currentUser,
+            to: handle,
+            status: 'pending'
+          });
+          
+          const receivedRequest = await FriendRequest.findOne({
+            from: handle,
+            to: currentUser,
+            status: 'pending'
+          });
+          
+          if (sentRequest) {
+            friendshipStatus = 'pending_sent';
+          } else if (receivedRequest) {
+            friendshipStatus = 'pending_received';
+          }
+        }
+      } catch (err) {
+        console.log('Friendship check failed, using none:', err.message);
+      }
+    }
+    
+    const profile = {
+      handle: user.handle,
+      name: user.name,
+      email: user.email,
+      phone: user.phone,
+      dateOfBirth: user.dateOfBirth,
+      dob: user.dob, // fallback for old field name
+      photo: user.photo,
+      bio: user.bio || '',
+      privacy: user.privacy || 'public',
+      postsCount,
+      friendsCount,
+      totalLikes,
+      createdAt: user._id.getTimestamp() // Get creation date from MongoDB ObjectId
+    };
+    
+    console.log('Returning profile:', profile);
+    res.json({ success: true, profile, friendshipStatus });
+  } catch (error) {
+    console.error('Error getting social profile:', error);
+    res.status(500).json({ success: false, message: 'Failed to get profile', error: error.message });
+  }
+});
+
+// Public profile endpoint (no auth required for basic info)
+app.get('/api/profile-public/:handle', async (req, res) => {
+  try {
+    const { handle } = req.params;
+    
+    console.log('Public profile request for:', handle);
+    
+    // Get user profile
+    const user = await User.findOne({ handle });
+    if (!user) {
+      console.log('User not found:', handle);
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+    
+    // Return basic public info only
+    const profile = {
+      handle: user.handle,
+      name: user.name,
+      photo: user.photo,
+      bio: user.bio || '',
+      privacy: user.privacy || 'public'
+    };
+    
+    console.log('Returning public profile:', profile);
+    res.json({ success: true, profile });
+  } catch (error) {
+    console.error('Error getting public profile:', error);
+    res.status(500).json({ success: false, message: 'Failed to get profile', error: error.message });
+  }
+});
+
+// Update social profile
+app.post('/api/profile-social/update', authenticateToken, async (req, res) => {
+  try {
+    const { bio, privacy } = req.body;
+    const handle = req.user.handle;
+    
+    const user = await User.findOne({ handle });
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+    
+    if (bio !== undefined) user.bio = bio;
+    if (privacy !== undefined) user.privacy = privacy;
+    
+    await user.save();
+    
+    res.json({ success: true, message: 'Profile updated successfully' });
+  } catch (error) {
+    console.error('Error updating social profile:', error);
+    res.status(500).json({ success: false, message: 'Failed to update profile' });
+  }
+});
+
+// Update profile picture
+app.post('/api/profile-picture/update', authenticateToken, upload.single('photo'), async (req, res) => {
+  try {
+    const handle = req.user.handle;
+    
+    if (!req.file) {
+      return res.status(400).json({ success: false, message: 'No photo uploaded' });
+    }
+    
+    const user = await User.findOne({ handle });
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+    
+    user.photo = req.file.filename;
+    await user.save();
+    
+    res.json({ success: true, message: 'Profile picture updated successfully' });
+  } catch (error) {
+    console.error('Error updating profile picture:', error);
+    res.status(500).json({ success: false, message: 'Failed to update profile picture' });
+  }
+});
+
+// Create post
+app.post('/api/posts/create', authenticateToken, uploadFiles.single('media'), async (req, res) => {
+  try {
+    const { content, privacy } = req.body;
+    const author = req.user.handle;
+    
+    if (!content && !req.file) {
+      return res.status(400).json({ success: false, message: 'Content or media is required' });
+    }
+    
+    const postData = {
+      author,
+      content: content || '',
+      privacy: privacy || 'public'
+    };
+    
+    if (req.file) {
+      postData.media = {
+        type: req.file.mimetype.startsWith('image/') ? 'image' : 'video',
+        path: 'uploads/' + req.file.filename,
+        originalName: req.file.originalname
+      };
+    }
+    
+    const post = new Post(postData);
+    await post.save();
+    
+    // Update user's posts count
+    await User.updateOne({ handle: author }, { $inc: { postsCount: 1 } });
+    
+    res.json({ success: true, post });
+  } catch (error) {
+    console.error('Error creating post:', error);
+    res.status(500).json({ success: false, message: 'Failed to create post' });
+  }
+});
+
+// Get posts for a user
+app.get('/api/posts/:handle', authenticateToken, async (req, res) => {
+  try {
+    const { handle } = req.params;
+    const { filter } = req.query;
+    const currentUser = req.user ? req.user.handle : null;
+    
+    console.log('Posts request for:', handle, 'filter:', filter, 'by user:', currentUser);
+    
+    // Check if user can view these posts
+    const targetUser = await User.findOne({ handle });
+    if (!targetUser) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+    
+    // Privacy check
+    if (targetUser.privacy === 'private' && handle !== currentUser) {
+      return res.json({ success: true, posts: [] });
+    }
+    
+    if (targetUser.privacy === 'friends' && handle !== currentUser) {
+      try {
+        // Check if they are friends
+        const friendship = await Friendship.findOne({
+          $or: [
+            { user1: currentUser, user2: handle },
+            { user1: handle, user2: currentUser }
+          ]
+        });
+        
+        if (!friendship) {
+          return res.json({ success: true, posts: [] });
+        }
+      } catch (err) {
+        console.log('Friendship check failed, showing no posts');
+        return res.json({ success: true, posts: [] });
+      }
+    }
+    
+    // Build query
+    let query = { 
+      author: handle,
+      archived: { $ne: true } // Exclude archived posts
+    };
+    
+    if (filter === 'photos') {
+      query['media.type'] = 'image';
+    } else if (filter === 'videos') {
+      query['media.type'] = 'video';
+    }
+    
+    // Get current user's hidden posts
+    const currentUserData = await User.findOne({ handle: currentUser });
+    const hiddenPosts = currentUserData ? currentUserData.hiddenPosts || [] : [];
+    
+    // Exclude hidden posts for the current user
+    if (hiddenPosts.length > 0) {
+      query._id = { $nin: hiddenPosts };
+    }
+    
+    // Get posts (safe fallback if Post model doesn't exist yet)
+    let posts = [];
+    try {
+      posts = await Post.find(query)
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .lean();
+      
+      // Add author info to each post
+      const postsWithAuthor = posts.map(post => ({
+        ...post,
+        author: {
+          handle: targetUser.handle,
+          name: targetUser.name,
+          photo: targetUser.photo
+        }
+      }));
+      
+      console.log('Found', postsWithAuthor.length, 'posts for', handle);
+      res.json({ success: true, posts: postsWithAuthor });
+    } catch (err) {
+      console.log('Post model not available yet, returning empty array');
+      res.json({ success: true, posts: [] });
+    }
+  } catch (error) {
+    console.error('Error getting posts:', error);
+    res.status(500).json({ success: false, message: 'Failed to get posts', error: error.message });
+  }
+});
+
+// Like/unlike post
+app.post('/api/posts/:postId/like', authenticateToken, async (req, res) => {
+  try {
+    const { postId } = req.params;
+    const handle = req.user.handle;
+    
+    const post = await Post.findById(postId);
+    if (!post) {
+      return res.status(404).json({ success: false, message: 'Post not found' });
+    }
+    
+    const hasLiked = post.likedBy.includes(handle);
+    
+    if (hasLiked) {
+      // Unlike
+      post.likedBy = post.likedBy.filter(h => h !== handle);
+      post.likes = Math.max(0, post.likes - 1);
+    } else {
+      // Like
+      post.likedBy.push(handle);
+      post.likes += 1;
+    }
+    
+    await post.save();
+    
+    res.json({ success: true, liked: !hasLiked, likes: post.likes });
+  } catch (error) {
+    console.error('Error toggling like:', error);
+    res.status(500).json({ success: false, message: 'Failed to toggle like' });
+  }
+});
+
+// Delete post
+app.delete('/api/posts/:postId', authenticateToken, async (req, res) => {
+  try {
+    const { postId } = req.params;
+    const handle = req.user.handle;
+    
+    const post = await Post.findById(postId);
+    if (!post) {
+      return res.status(404).json({ success: false, message: 'Post not found' });
+    }
+    
+    if (post.author !== handle) {
+      return res.status(403).json({ success: false, message: 'You can only delete your own posts' });
+    }
+    
+    await Post.findByIdAndDelete(postId);
+    
+    // Update user's posts count
+    await User.updateOne({ handle }, { $inc: { postsCount: -1 } });
+    
+    res.json({ success: true, message: 'Post deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting post:', error);
+    res.status(500).json({ success: false, message: 'Failed to delete post' });
+  }
+});
+
+// Archive post
+app.post('/api/posts/archive', authenticateToken, async (req, res) => {
+  try {
+    const { postId } = req.body;
+    const handle = req.user.handle;
+    
+    const post = await Post.findById(postId);
+    if (!post) {
+      return res.status(404).json({ success: false, message: 'Post not found' });
+    }
+    
+    if (post.author !== handle) {
+      return res.status(403).json({ success: false, message: 'You can only archive your own posts' });
+    }
+    
+    await Post.updateOne({ _id: postId }, { archived: true });
+    
+    res.json({ success: true, message: 'Post archived successfully' });
+  } catch (error) {
+    console.error('Error archiving post:', error);
+    res.status(500).json({ success: false, message: 'Failed to archive post' });
+  }
+});
+
+// Hide post
+app.post('/api/posts/hide', authenticateToken, async (req, res) => {
+  try {
+    const { postId } = req.body;
+    const handle = req.user.handle;
+    
+    // Add to user's hidden posts list
+    await User.updateOne(
+      { handle },
+      { $addToSet: { hiddenPosts: postId } }
+    );
+    
+    res.json({ success: true, message: 'Post hidden successfully' });
+  } catch (error) {
+    console.error('Error hiding post:', error);
+    res.status(500).json({ success: false, message: 'Failed to hide post' });
+  }
+});
+
+// Delete post (alternative endpoint for POST method)
+app.post('/api/posts/delete', authenticateToken, async (req, res) => {
+  try {
+    const { postId } = req.body;
+    const handle = req.user.handle;
+    
+    const post = await Post.findById(postId);
+    if (!post) {
+      return res.status(404).json({ success: false, message: 'Post not found' });
+    }
+    
+    if (post.author !== handle) {
+      return res.status(403).json({ success: false, message: 'You can only delete your own posts' });
+    }
+    
+    await Post.findByIdAndDelete(postId);
+    
+    // Update user's posts count
+    await User.updateOne({ handle }, { $inc: { postsCount: -1 } });
+    
+    res.json({ success: true, message: 'Post deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting post:', error);
+    res.status(500).json({ success: false, message: 'Failed to delete post' });
+  }
+});
+
+// Stories API Endpoints
+
+// Story Schema
+const storySchema = new mongoose.Schema({
+  author: { type: String, required: true }, // handle of author
+  content: { type: String, required: true },
+  type: { type: String, enum: ['text', 'image', 'video'], default: 'text' },
+  media: {
+    type: String,
+    path: String,
+    originalName: String
+  },
+  viewers: [{ type: String }], // handles of users who viewed the story
+  createdAt: { type: Date, default: Date.now },
+  expiresAt: { type: Date, default: () => new Date(Date.now() + 24 * 60 * 60 * 1000) } // 24 hours
+});
+
+storySchema.index({ author: 1, createdAt: -1 });
+storySchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 }); // Auto-delete expired stories
+const Story = mongoose.model('Story', storySchema);
+
+// Create story
+app.post('/api/stories/create', authenticateToken, uploadFiles.single('media'), async (req, res) => {
+  try {
+    const { content, type } = req.body;
+    const author = req.user.handle;
+    
+    if (!content && !req.file) {
+      return res.status(400).json({ success: false, message: 'Content or media is required' });
+    }
+    
+    const storyData = {
+      author,
+      content: content || '',
+      type: type || 'text'
+    };
+    
+    if (req.file) {
+      storyData.media = {
+        type: req.file.mimetype.startsWith('image/') ? 'image' : 'video',
+        path: 'uploads/' + req.file.filename,
+        originalName: req.file.originalname
+      };
+      storyData.type = req.file.mimetype.startsWith('image/') ? 'image' : 'video';
+    }
+    
+    const story = new Story(storyData);
+    await story.save();
+    
+    res.json({ success: true, story });
+  } catch (error) {
+    console.error('Error creating story:', error);
+    res.status(500).json({ success: false, message: 'Failed to create story' });
+  }
+});
+
+// Get stories for a user
+app.get('/api/stories/:handle', authenticateToken, async (req, res) => {
+  try {
+    const { handle } = req.params;
+    const currentUser = req.user ? req.user.handle : null;
+    
+    // Get non-expired stories
+    const stories = await Story.find({ 
+      author: handle,
+      expiresAt: { $gt: new Date() }
+    })
+    .sort({ createdAt: -1 })
+    .lean();
+    
+    // Add author info to each story
+    const targetUser = await User.findOne({ handle });
+    const storiesWithAuthor = stories.map(story => ({
+      ...story,
+      author: {
+        handle: targetUser.handle,
+        name: targetUser.name,
+        photo: targetUser.photo
+      }
+    }));
+    
+    res.json({ success: true, stories: storiesWithAuthor });
+  } catch (error) {
+    console.error('Error getting stories:', error);
+    res.status(500).json({ success: false, message: 'Failed to get stories' });
+  }
+});
+
+// View story (mark as viewed)
+app.post('/api/stories/:storyId/view', authenticateToken, async (req, res) => {
+  try {
+    const { storyId } = req.params;
+    const viewer = req.user.handle;
+    
+    await Story.updateOne(
+      { _id: storyId },
+      { $addToSet: { viewers: viewer } }
+    );
+    
+    res.json({ success: true, message: 'Story viewed' });
+  } catch (error) {
+    console.error('Error viewing story:', error);
+    res.status(500).json({ success: false, message: 'Failed to view story' });
+  }
+});
+
+// Delete story
+app.post('/api/stories/delete', authenticateToken, async (req, res) => {
+  try {
+    const { storyId } = req.body;
+    const handle = req.user.handle;
+    
+    const story = await Story.findById(storyId);
+    if (!story) {
+      return res.status(404).json({ success: false, message: 'Story not found' });
+    }
+    
+    if (story.author !== handle) {
+      return res.status(403).json({ success: false, message: 'You can only delete your own stories' });
+    }
+    
+    await Story.findByIdAndDelete(storyId);
+    
+    res.json({ success: true, message: 'Story deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting story:', error);
+    res.status(500).json({ success: false, message: 'Failed to delete story' });
+  }
+});
+
+// Send friend request
+app.post('/api/friend-request/send', authenticateToken, async (req, res) => {
+  try {
+    const { to } = req.body;
+    const from = req.user.handle;
+    
+    if (from === to) {
+      return res.status(400).json({ success: false, message: 'Cannot send friend request to yourself' });
+    }
+    
+    // Check if user exists
+    const targetUser = await User.findOne({ handle: to });
+    if (!targetUser) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+    
+    // Check if already friends
+    const existingFriendship = await Friendship.findOne({
+      $or: [
+        { user1: from, user2: to },
+        { user1: to, user2: from }
+      ]
+    });
+    
+    if (existingFriendship) {
+      return res.status(400).json({ success: false, message: 'Already friends' });
+    }
+    
+    // Check if request already exists
+    const existingRequest = await FriendRequest.findOne({
+      $or: [
+        { from, to, status: 'pending' },
+        { from: to, to: from, status: 'pending' }
+      ]
+    });
+    
+    if (existingRequest) {
+      return res.status(400).json({ success: false, message: 'Friend request already exists' });
+    }
+    
+    // Create friend request
+    const friendRequest = new FriendRequest({ from, to });
+    await friendRequest.save();
+    
+    res.json({ success: true, message: 'Friend request sent' });
+  } catch (error) {
+    console.error('Error sending friend request:', error);
+    res.status(500).json({ success: false, message: 'Failed to send friend request' });
+  }
+});
+
+// Accept friend request
+app.post('/api/friend-request/accept', authenticateToken, async (req, res) => {
+  try {
+    const { from } = req.body;
+    const to = req.user.handle;
+    
+    // Find the friend request
+    const friendRequest = await FriendRequest.findOne({
+      from,
+      to,
+      status: 'pending'
+    });
+    
+    if (!friendRequest) {
+      return res.status(404).json({ success: false, message: 'Friend request not found' });
+    }
+    
+    // Update request status
+    friendRequest.status = 'accepted';
+    await friendRequest.save();
+    
+    // Create friendship
+    const friendship = new Friendship({
+      user1: from,
+      user2: to
+    });
+    await friendship.save();
+    
+    // Update friend counts
+    await User.updateMany(
+      { handle: { $in: [from, to] } },
+      { $inc: { friendsCount: 1 } }
+    );
+    
+    res.json({ success: true, message: 'Friend request accepted' });
+  } catch (error) {
+    console.error('Error accepting friend request:', error);
+    res.status(500).json({ success: false, message: 'Failed to accept friend request' });
+  }
+});
+
+// Cancel friend request
+app.post('/api/friend-request/cancel', authenticateToken, async (req, res) => {
+  try {
+    const { to } = req.body;
+    const from = req.user.handle;
+    
+    const friendRequest = await FriendRequest.findOneAndDelete({
+      from,
+      to,
+      status: 'pending'
+    });
+    
+    if (!friendRequest) {
+      return res.status(404).json({ success: false, message: 'Friend request not found' });
+    }
+    
+    res.json({ success: true, message: 'Friend request cancelled' });
+  } catch (error) {
+    console.error('Error cancelling friend request:', error);
+    res.status(500).json({ success: false, message: 'Failed to cancel friend request' });
+  }
+});
+
+// Remove friend
+app.post('/api/friend/remove', authenticateToken, async (req, res) => {
+  try {
+    const { friend } = req.body;
+    const user = req.user.handle;
+    
+    // Find and delete friendship
+    const friendship = await Friendship.findOneAndDelete({
+      $or: [
+        { user1: user, user2: friend },
+        { user1: friend, user2: user }
+      ]
+    });
+    
+    if (!friendship) {
+      return res.status(404).json({ success: false, message: 'Friendship not found' });
+    }
+    
+    // Update friend counts
+    await User.updateMany(
+      { handle: { $in: [user, friend] } },
+      { $inc: { friendsCount: -1 } }
+    );
+    
+    res.json({ success: true, message: 'Friend removed' });
+  } catch (error) {
+    console.error('Error removing friend:', error);
+    res.status(500).json({ success: false, message: 'Failed to remove friend' });
+  }
+});
+
+// Get friends list
+app.get('/api/friends', authenticateToken, async (req, res) => {
+  try {
+    const handle = req.user.handle;
+    
+    // Get all friendships
+    const friendships = await Friendship.find({
+      $or: [{ user1: handle }, { user2: handle }]
+    });
+    
+    // Extract friend handles
+    const friendHandles = friendships.map(f => 
+      f.user1 === handle ? f.user2 : f.user1
+    );
+    
+    // Get friend user data
+    const friends = await User.find({ 
+      handle: { $in: friendHandles } 
+    }).select('handle name photo').lean();
+    
+    res.json({ success: true, friends });
+  } catch (error) {
+    console.error('Error getting friends:', error);
+    res.status(500).json({ success: false, message: 'Failed to get friends' });
+  }
+});
+
+// Get friend requests
+app.get('/api/friend-requests', authenticateToken, async (req, res) => {
+  try {
+    const handle = req.user.handle;
+    
+    // Get pending requests to this user
+    const requests = await FriendRequest.find({
+      to: handle,
+      status: 'pending'
+    }).lean();
+    
+    // Get sender user data
+    const senderHandles = requests.map(r => r.from);
+    const senders = await User.find({
+      handle: { $in: senderHandles }
+    }).select('handle name photo').lean();
+    
+    // Create sender map
+    const senderMap = {};
+    senders.forEach(s => { senderMap[s.handle] = s; });
+    
+    // Add sender data to requests
+    const requestsWithSenders = requests.map(r => ({
+      ...r,
+      from: senderMap[r.from]
+    }));
+    
+    res.json({ success: true, requests: requestsWithSenders });
+  } catch (error) {
+    console.error('Error getting friend requests:', error);
+    res.status(500).json({ success: false, message: 'Failed to get friend requests' });
+  }
+});
+
+// Decline friend request
+app.post('/api/friend-request/decline', authenticateToken, async (req, res) => {
+  try {
+    const { from } = req.body;
+    const to = req.user.handle;
+    
+    const friendRequest = await FriendRequest.findOneAndUpdate(
+      { from, to, status: 'pending' },
+      { status: 'declined' }
+    );
+    
+    if (!friendRequest) {
+      return res.status(404).json({ success: false, message: 'Friend request not found' });
+    }
+    
+    res.json({ success: true, message: 'Friend request declined' });
+  } catch (error) {
+    console.error('Error declining friend request:', error);
+    res.status(500).json({ success: false, message: 'Failed to decline friend request' });
+  }
+});
+
+// Get friend suggestions
+app.get('/api/friend-suggestions', authenticateToken, async (req, res) => {
+  try {
+    const handle = req.user.handle;
+    
+    // Get current friends
+    const friendships = await Friendship.find({
+      $or: [{ user1: handle }, { user2: handle }]
+    });
+    
+    const friendHandles = friendships.map(f => 
+      f.user1 === handle ? f.user2 : f.user1
+    );
+    
+    // Get pending requests (sent and received)
+    const pendingRequests = await FriendRequest.find({
+      $or: [
+        { from: handle, status: 'pending' },
+        { to: handle, status: 'pending' }
+      ]
+    });
+    
+    const pendingHandles = pendingRequests.map(r => 
+      r.from === handle ? r.to : r.from
+    );
+    
+    // Exclude current user, friends, and pending requests
+    const excludeHandles = [handle, ...friendHandles, ...pendingHandles];
+    
+    // Get random users as suggestions
+    const suggestions = await User.find({
+      handle: { $nin: excludeHandles }
+    }).select('handle name photo').limit(10).lean();
+    
+    res.json({ success: true, suggestions });
+  } catch (error) {
+    console.error('Error getting friend suggestions:', error);
+    res.status(500).json({ success: false, message: 'Failed to get friend suggestions' });
+  }
+});
+
+// Get chat creation endpoint (if not exists)
+app.post('/api/chats/create', authenticateToken, async (req, res) => {
+  try {
+    const { participants } = req.body;
+    
+    if (!participants || !Array.isArray(participants) || participants.length !== 2) {
+      return res.status(400).json({ success: false, message: 'Invalid participants' });
+    }
+    
+    // Check if chat already exists
+    let chat = await Chat.findOne({
+      participants: { $all: participants }
+    });
+    
+    if (!chat) {
+      // Create new chat
+      chat = new Chat({ participants });
+      await chat.save();
+    }
+    
+    res.json({ success: true, chatId: chat._id });
+  } catch (error) {
+    console.error('Error creating chat:', error);
+    res.status(500).json({ success: false, message: 'Failed to create chat' });
   }
 });
 
@@ -1957,15 +2942,6 @@ app.delete('/api/voice-channels/:channelId', authenticateToken, async (req, res)
 let onlineUsers = {};
 
 // API to get all chat threads for a user
-app.get('/api/chats/:handle', authenticateToken, async (req, res) => {
-  try {
-    const chats = await Chat.find({ participants: req.params.handle });
-    res.json({ success: true, chats });
-  } catch (err) {
-    res.status(500).json({ success: false, message: 'Error fetching chats.' });
-  }
-});
-
 // API to create or resume a chat between two users
 app.post('/api/chat', authenticateToken, async (req, res) => {
   const { participants } = req.body;
@@ -2607,8 +3583,33 @@ app.get('/register', (req, res) => {
 app.get('/home', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'home.html'));
 });
+// Make home page the root URL
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'home.html'));
+});
 app.get('/profile', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'profile.html'));
+});
+app.get('/profile-social', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'profile-social.html'));
+});
+app.get('/profile-social.html', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'profile-social.html'));
+});
+app.get('/profile-test', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'profile-test.html'));
+});
+app.get('/profile-test.html', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'profile-test.html'));
+});
+app.get('/profile-debug', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'profile-debug.html'));
+});
+app.get('/profile-debug.html', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'profile-debug.html'));
+});
+app.get('/friends', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'friends.html'));
 });
 app.get('/groups', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'groups.html'));
@@ -2671,20 +3672,6 @@ const uploadsDir = path.join(__dirname, 'public', 'uploads');
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir);
 }
-
-// Serve static pages for login, register, home, and profile
-app.get('/login', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'login.html'));
-});
-app.get('/register', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'register.html'));
-});
-app.get('/home', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
-});
-app.get('/profile', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'profile.html'));
-});
 
 // API endpoint to get current tunnel URL
 app.get('/api/tunnel-url', authenticateToken, (req, res) => {

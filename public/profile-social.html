@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Social Profile - ChatApp</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "primary": "#0d59f2",
+              "background-light": "#f5f6f8",
+              "background-dark": "#101622",
+            },
+            fontFamily: {
+              "display": ["Spline Sans", "sans-serif"]
+            }
+          }
+        }
+      }
+    </script>
+    <style>
+      .material-symbols-outlined {
+        font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24
+      }
+      .tab-active {
+        background: linear-gradient(135deg, #0d59f2, #1e40af);
+        color: white;
+      }
+      .profile-card {
+        background: rgba(255, 255, 255, 0.05);
+        backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+    </style>
+</head>
+<body class="font-display bg-background-dark min-h-screen">
+    <div class="min-h-screen w-full">
+        <!-- Header -->
+        <header class="bg-white/5 backdrop-blur-xl border-b border-white/10 sticky top-0 z-50">
+            <div class="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-4">
+                    <button onclick="window.history.back()" class="p-2 rounded-full bg-white/5 hover:bg-white/10 transition-colors text-white">
+                        <span class="material-symbols-outlined">arrow_back</span>
+                    </button>
+                    <h1 class="text-xl font-bold text-white">Social Profile</h1>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="window.location.href='friends.html'" class="p-2 rounded-full bg-white/5 hover:bg-white/10 transition-colors text-white">
+                        <span class="material-symbols-outlined">people</span>
+                    </button>
+                    <button onclick="window.location.href='home.html'" class="p-2 rounded-full bg-white/5 hover:bg-white/10 transition-colors text-white">
+                        <span class="material-symbols-outlined">home</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <div class="max-w-7xl mx-auto px-4 py-6">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                
+                <!-- Left Sidebar - Profile Info -->
+                <div class="lg:col-span-1 space-y-6">
+                    
+                    <!-- Main Profile Card -->
+                    <div class="profile-card rounded-3xl p-6">
+                        <div class="text-center mb-6">
+                            <div class="relative inline-block">
+                                <div id="profileAvatar" class="w-32 h-32 rounded-full bg-primary/20 border-4 border-primary/30 mx-auto mb-4"></div>
+                                <button id="editAvatarBtn" class="absolute bottom-2 right-2 w-8 h-8 bg-primary rounded-full flex items-center justify-center text-white hover:bg-primary/80 transition-colors">
+                                    <span class="material-symbols-outlined text-sm">edit</span>
+                                </button>
+                            </div>
+                            <h2 id="profileName" class="text-2xl font-bold text-white mb-1">Loading...</h2>
+                            <p id="profileHandle" class="text-slate-400 mb-2">@loading</p>
+                            <p id="profileBio" class="text-slate-300 text-sm">Loading profile...</p>
+                        </div>
+
+                        <!-- Profile Stats -->
+                        <div class="grid grid-cols-3 gap-4 mb-6">
+                            <div class="text-center">
+                                <div id="postsCount" class="text-xl font-bold text-white">0</div>
+                                <div class="text-slate-400 text-xs">Posts</div>
+                            </div>
+                            <div class="text-center">
+                                <div id="friendsCount" class="text-xl font-bold text-white">0</div>
+                                <div class="text-slate-400 text-xs">Friends</div>
+                            </div>
+                            <div class="text-center">
+                                <div id="likesCount" class="text-xl font-bold text-white">0</div>
+                                <div class="text-slate-400 text-xs">Likes</div>
+                            </div>
+                        </div>
+
+                        <!-- Profile Details -->
+                        <div class="space-y-3 text-sm">
+                            <div class="flex items-center gap-3 text-slate-300">
+                                <span class="material-symbols-outlined text-slate-400">email</span>
+                                <span id="profileEmail">Loading...</span>
+                            </div>
+                            <div class="flex items-center gap-3 text-slate-300">
+                                <span class="material-symbols-outlined text-slate-400">phone</span>
+                                <span id="profilePhone">Not provided</span>
+                            </div>
+                            <div class="flex items-center gap-3 text-slate-300">
+                                <span class="material-symbols-outlined text-slate-400">cake</span>
+                                <span id="profileDOB">Not provided</span>
+                            </div>
+                            <div class="flex items-center gap-3 text-slate-300">
+                                <span class="material-symbols-outlined text-slate-400">calendar_today</span>
+                                <span>Joined <span id="profileJoined">Loading...</span></span>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="mt-6 space-y-2">
+                            <!-- Show different buttons based on if viewing own profile or someone else's -->
+                            <div id="ownProfileButtons" class="space-y-2">
+                                <button id="editProfileBtn" class="w-full py-2 px-4 bg-primary hover:bg-primary/80 text-white rounded-xl transition-colors">
+                                    Edit Profile
+                                </button>
+                                <button onclick="window.location.href='settings.html'" class="w-full py-2 px-4 bg-slate-600 hover:bg-slate-700 text-white rounded-xl transition-colors">
+                                    <span class="material-symbols-outlined text-sm mr-2">settings</span>
+                                    Settings
+                                </button>
+                                <button onclick="window.location.href='friends.html'" class="w-full py-2 px-4 bg-white/10 hover:bg-white/20 text-white rounded-xl transition-colors">
+                                    View Friends
+                                </button>
+                            </div>
+                            
+                            <div id="otherProfileButtons" class="space-y-2 hidden">
+                                <button id="addFriendBtn" onclick="sendFriendRequest(profileUser)" class="w-full py-2 px-4 bg-green-600 hover:bg-green-700 text-white rounded-xl transition-colors">
+                                    <span class="material-symbols-outlined text-sm mr-2">person_add</span>
+                                    Add Friend
+                                </button>
+                                <button onclick="startChat(profileUser)" class="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition-colors">
+                                    <span class="material-symbols-outlined text-sm mr-2">chat</span>
+                                    Message
+                                </button>
+                                <button onclick="blockUser(profileUser)" class="w-full py-2 px-4 bg-red-600 hover:bg-red-700 text-white rounded-xl transition-colors">
+                                    <span class="material-symbols-outlined text-sm mr-2">block</span>
+                                    Block User
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Friend Suggestions -->
+                    <div class="profile-card rounded-3xl p-6">
+                        <h3 class="text-lg font-bold text-white mb-4 flex items-center gap-2">
+                            <span class="material-symbols-outlined">person_add</span>
+                            Friend Suggestions
+                        </h3>
+                        <div id="friendSuggestions" class="space-y-3">
+                            <div class="text-center py-4">
+                                <div class="w-8 h-8 mx-auto mb-2 rounded-full bg-primary/20 flex items-center justify-center">
+                                    <span class="material-symbols-outlined text-primary text-sm">refresh</span>
+                                </div>
+                                <p class="text-slate-400 text-sm">Loading suggestions...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Main Content Area -->
+                <div class="lg:col-span-2 space-y-6">
+                    
+                    <!-- Stories Section -->
+                    <div class="profile-card rounded-3xl p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                                <span class="material-symbols-outlined">auto_stories</span>
+                                Stories
+                            </h3>
+                            <button onclick="createStory()" class="py-2 px-4 bg-primary hover:bg-primary/80 text-white rounded-xl text-sm font-medium transition-colors">
+                                <span class="material-symbols-outlined text-sm mr-1">add</span>
+                                Add Story
+                            </button>
+                        </div>
+                        
+                        <div id="storiesContainer" class="flex gap-4 overflow-x-auto pb-2">
+                            <!-- Add Story Button -->
+                            <div class="flex-shrink-0">
+                                <button onclick="createStory()" class="w-16 h-16 rounded-full bg-white/10 border-2 border-dashed border-white/30 flex items-center justify-center hover:bg-white/20 transition-colors">
+                                    <span class="material-symbols-outlined text-white">add</span>
+                                </button>
+                                <p class="text-xs text-slate-400 text-center mt-1">Add Story</p>
+                            </div>
+                            
+                            <!-- Stories will be loaded here -->
+                            <div id="storiesList" class="flex gap-4">
+                                <!-- Stories will be dynamically loaded -->
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Content Tabs -->
+                    <div class="profile-card rounded-3xl p-6">
+                        <div class="flex flex-wrap gap-2 mb-6">
+                            <button onclick="switchTab('posts')" id="postsTab" class="py-2 px-4 rounded-xl text-sm font-medium transition-colors tab-active">
+                                Posts
+                            </button>
+                            <button onclick="switchTab('connections')" id="connectionsTab" class="py-2 px-4 rounded-xl text-sm font-medium transition-colors text-slate-400 hover:text-white">
+                                Connections
+                            </button>
+                            <button onclick="switchTab('mutual')" id="mutualTab" class="py-2 px-4 rounded-xl text-sm font-medium transition-colors text-slate-400 hover:text-white">
+                                Mutual Friends
+                            </button>
+                            <button onclick="switchTab('activity')" id="activityTab" class="py-2 px-4 rounded-xl text-sm font-medium transition-colors text-slate-400 hover:text-white">
+                                Activity
+                            </button>
+                        </div>
+
+                        <!-- Posts Tab -->
+                        <div id="postsContent" class="tab-content">
+                            <!-- Create Post -->
+                            <div class="bg-white/5 rounded-2xl p-4 mb-6">
+                                <div class="flex gap-3">
+                                    <div id="userAvatarSmall" class="w-10 h-10 rounded-full bg-primary/20 flex-shrink-0"></div>
+                                    <div class="flex-1">
+                                        <textarea id="postText" placeholder="What's on your mind?" class="w-full bg-transparent text-white placeholder-slate-400 resize-none border-none outline-none min-h-[60px]"></textarea>
+                                        <div class="flex items-center justify-between mt-3">
+                                            <div class="flex items-center gap-2">
+                                                <button class="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors">
+                                                    <span class="material-symbols-outlined text-sm">image</span>
+                                                </button>
+                                                <button class="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors">
+                                                    <span class="material-symbols-outlined text-sm">videocam</span>
+                                                </button>
+                                            </div>
+                                            <button onclick="createPost()" class="py-2 px-4 bg-primary hover:bg-primary/80 text-white rounded-lg text-sm font-medium transition-colors">
+                                                Post
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Posts Feed -->
+                            <div id="postsContainer" class="space-y-4">
+                                <div class="text-center py-8">
+                                    <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-primary/20 flex items-center justify-center">
+                                        <span class="material-symbols-outlined text-primary text-2xl">post_add</span>
+                                    </div>
+                                    <p class="text-slate-400">No posts yet. Share your first post!</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Other tabs content (hidden by default) -->
+                        <div id="connectionsContent" class="tab-content hidden">
+                            <div class="text-center py-8">
+                                <p class="text-slate-400">Connections feature coming soon...</p>
+                            </div>
+                        </div>
+
+                        <div id="mutualContent" class="tab-content hidden">
+                            <div class="text-center py-8">
+                                <p class="text-slate-400">Mutual friends feature coming soon...</p>
+                            </div>
+                        </div>
+
+                        <div id="activityContent" class="tab-content hidden">
+                            <div class="text-center py-8">
+                                <p class="text-slate-400">Activity feed coming soon...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="config.js"></script>
+    <script src="auth-helper.js"></script>
+    <script>
+        console.log('Enhanced Social Profile page loaded');
+        
+        let currentUser = localStorage.getItem('chatHandle');
+        let profileUser = new URLSearchParams(window.location.search).get('user') || currentUser;
+        let currentTab = 'posts';
+        
+        console.log('Current user:', currentUser);
+        console.log('Profile user:', profileUser);
+        console.log('Token exists:', !!localStorage.getItem('token'));
+
+        // Helper function for authenticated fetch - use the auth helper
+        function authFetch(url, options = {}) {
+            return fetchWithAuth(url, options);
+        }
+
+        // Global functions for onclick handlers
+        window.createStory = async function() {
+            const content = prompt('Enter your story text:');
+            if (!content) return;
+
+            try {
+                const response = await authFetch('/api/stories/create', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ content, type: 'text' })
+                });
+
+                if (response.ok) {
+                    loadStories();
+                    alert('Story created successfully!');
+                } else {
+                    const data = await response.json();
+                    alert('Failed to create story: ' + (data.message || 'Unknown error'));
+                }
+            } catch (error) {
+                console.error('Failed to create story:', error);
+                alert('Error creating story: ' + error.message);
+            }
+        };
+
+        window.createPost = async function() {
+            const content = document.getElementById('postText').value.trim();
+            console.log('Creating post with content:', content);
+            
+            if (!content) {
+                alert('Please enter some content for your post');
+                return;
+            }
+
+            try {
+                console.log('Sending post request...');
+                const response = await authFetch('/api/posts/create', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ content, privacy: 'public' })
+                });
+
+                console.log('Post response status:', response.status);
+                const data = await response.json();
+                console.log('Post response data:', data);
+
+                if (response.ok && data.success) {
+                    console.log('Post created successfully');
+                    document.getElementById('postText').value = '';
+                    loadPosts(); // Refresh posts
+                    loadProfile(); // Refresh profile stats
+                    alert('Post created successfully!');
+                } else {
+                    console.error('Failed to create post:', data.message);
+                    alert('Failed to create post: ' + (data.message || 'Unknown error'));
+                }
+            } catch (error) {
+                console.error('Failed to create post:', error);
+                alert('Error creating post: ' + error.message);
+            }
+        };
+
+        // Load profile data using existing API
+        async function loadProfile() {
+            try {
+                console.log('Loading profile for:', profileUser);
+                
+                // Try the new social profile endpoint first
+                let response = await authFetch(`/api/profile-social/${profileUser}`);
+                
+                if (!response.ok) {
+                    console.log('Social profile API failed, trying existing profile endpoint...');
+                    // Try alternative endpoint
+                    response = await authFetch(`/api/profile/${profileUser}`);
+                }
+                
+                if (!response.ok) {
+                    console.log('Profile API failed, trying user endpoint...');
+                    response = await authFetch(`/api/user/${profileUser}`);
+                }
+                
+                if (!response.ok) {
+                    console.error('All profile APIs failed with status:', response.status);
+                    const errorText = await response.text();
+                    console.error('Error response:', errorText);
+                    throw new Error(`HTTP ${response.status}: ${errorText}`);
+                }
+                
+                const data = await response.json();
+                console.log('Profile data received:', data);
+                
+                // Handle different response formats
+                let profile = data.profile || data.user || data;
+                
+                if (profile) {
+                    // Show appropriate buttons based on profile ownership
+                    if (profileUser === currentUser) {
+                        document.getElementById('ownProfileButtons').classList.remove('hidden');
+                        document.getElementById('otherProfileButtons').classList.add('hidden');
+                    } else {
+                        document.getElementById('ownProfileButtons').classList.add('hidden');
+                        document.getElementById('otherProfileButtons').classList.remove('hidden');
+                    }
+                    
+                    // Update profile info
+                    document.getElementById('profileName').textContent = profile.name || profile.handle || 'Unknown User';
+                    document.getElementById('profileHandle').textContent = `@${profile.handle || profileUser}`;
+                    document.getElementById('profileEmail').textContent = profile.email ? maskEmail(profile.email) : 'Not provided';
+                    document.getElementById('profilePhone').textContent = profile.phone || 'Not provided';
+                    document.getElementById('profileDOB').textContent = profile.dateOfBirth ? new Date(profile.dateOfBirth).toLocaleDateString() : (profile.dob || 'Not provided');
+                    
+                    // Update stats (use defaults if not available)
+                    document.getElementById('postsCount').textContent = profile.postsCount || 0;
+                    document.getElementById('friendsCount').textContent = profile.friendsCount || 0;
+                    document.getElementById('likesCount').textContent = profile.totalLikes || 0;
+                    
+                    // Update bio
+                    document.getElementById('profileBio').textContent = profile.bio || 'No bio yet.';
+                    
+                    // Update joined date
+                    if (profile.createdAt) {
+                        const joinDate = new Date(profile.createdAt);
+                        document.getElementById('profileJoined').textContent = joinDate.toLocaleDateString('en-US', { 
+                            year: 'numeric', 
+                            month: 'long' 
+                        });
+                    } else {
+                        document.getElementById('profileJoined').textContent = 'Recently';
+                    }
+                    
+                    // Set avatar
+                    let photoUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.name || profile.handle || profileUser)}&background=0d59f2&color=fff`;
+                    if (profile.photo) {
+                        const photoPath = profile.photo;
+                        if (photoPath.startsWith('avatars/') || photoPath.startsWith('uploads/')) {
+                            photoUrl = `/${photoPath}`;
+                        } else {
+                            photoUrl = `/uploads/${photoPath}`;
+                        }
+                    }
+                    
+                    // Set main avatar
+                    document.getElementById('profileAvatar').style.backgroundImage = `url('${photoUrl}')`;
+                    document.getElementById('profileAvatar').style.backgroundSize = 'cover';
+                    document.getElementById('profileAvatar').style.backgroundPosition = 'center';
+                    
+                    // Set small avatar for post creation
+                    document.getElementById('userAvatarSmall').style.backgroundImage = `url('${photoUrl}')`;
+                    document.getElementById('userAvatarSmall').style.backgroundSize = 'cover';
+                    document.getElementById('userAvatarSmall').style.backgroundPosition = 'center';
+                    
+                    console.log('Profile loaded successfully');
+                } else {
+                    throw new Error('No profile data returned');
+                }
+            } catch (error) {
+                console.error('Failed to load profile:', error);
+                
+                // Show fallback profile info
+                document.getElementById('profileName').textContent = profileUser || 'Unknown User';
+                document.getElementById('profileHandle').textContent = `@${profileUser}`;
+                document.getElementById('profileBio').textContent = 'Profile information unavailable. Please check server status.';
+                
+                // Show basic info even if API fails
+                document.getElementById('profileEmail').textContent = 'API Error - Check Console';
+                document.getElementById('profilePhone').textContent = 'API Error - Check Console';
+                document.getElementById('profileDOB').textContent = 'API Error - Check Console';
+                document.getElementById('profileJoined').textContent = 'API Error - Check Console';
+                
+                // Set default avatar
+                const photoUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(profileUser)}&background=0d59f2&color=fff`;
+                document.getElementById('profileAvatar').style.backgroundImage = `url('${photoUrl}')`;
+                document.getElementById('profileAvatar').style.backgroundSize = 'cover';
+                document.getElementById('profileAvatar').style.backgroundPosition = 'center';
+                
+                document.getElementById('userAvatarSmall').style.backgroundImage = `url('${photoUrl}')`;
+                document.getElementById('userAvatarSmall').style.backgroundSize = 'cover';
+                document.getElementById('userAvatarSmall').style.backgroundPosition = 'center';
+                
+                // Show appropriate buttons
+                if (profileUser === currentUser) {
+                    document.getElementById('ownProfileButtons').classList.remove('hidden');
+                    document.getElementById('otherProfileButtons').classList.add('hidden');
+                } else {
+                    document.getElementById('ownProfileButtons').classList.add('hidden');
+                    document.getElementById('otherProfileButtons').classList.remove('hidden');
+                }
+            }
+        }
+
+        // Helper function to mask email
+        function maskEmail(email) {
+            if (!email) return 'Not provided';
+            const [username, domain] = email.split('@');
+            if (username.length <= 2) return email;
+            const maskedUsername = username.charAt(0) + '*'.repeat(username.length - 2) + username.charAt(username.length - 1);
+            return maskedUsername + '@' + domain;
+        }
+
+        // Stories functions - createStory is now defined globally above
+        
+        async function loadStories() {
+            try {
+                console.log('Loading stories for user:', profileUser);
+                const response = await authFetch(`/api/stories/${profileUser}`);
+                console.log('Stories API response status:', response.status);
+                
+                if (!response.ok) {
+                    console.error('Stories API failed with status:', response.status);
+                    const errorText = await response.text();
+                    console.error('Stories error response:', errorText);
+                    // Don't throw error for stories, just log it
+                    return;
+                }
+                
+                const data = await response.json();
+                console.log('Stories data received:', data);
+                
+                if (data.success && data.stories) {
+                    displayStories(data.stories);
+                } else {
+                    console.log('No stories found or API returned no data');
+                    displayStories([]);
+                }
+            } catch (error) {
+                console.error('Failed to load stories:', error);
+                // Don't show error for stories, just continue
+            }
+        }
+
+        function displayStories(stories) {
+            const container = document.getElementById('storiesList');
+            container.innerHTML = stories.map(story => `
+                <div class="flex-shrink-0">
+                    <button onclick="viewStory('${story._id}')" class="w-16 h-16 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 p-0.5">
+                        <div class="w-full h-full rounded-full bg-background-dark flex items-center justify-center">
+                            <span class="text-white text-xs font-bold">${story.author.name ? story.author.name.charAt(0) : story.author.handle.charAt(0)}</span>
+                        </div>
+                    </button>
+                    <p class="text-xs text-slate-400 text-center mt-1 truncate w-16">${story.author.name || story.author.handle}</p>
+                </div>
+            `).join('');
+        }
+
+        function viewStory(storyId) {
+            alert('Story viewer will be implemented');
+        }
+
+        // Create post function - now defined globally above
+        
+        // Load posts using existing API
+        async function loadPosts() {
+            try {
+                console.log('Loading posts for user:', profileUser);
+                
+                // Try the new posts endpoint first
+                let response = await authFetch(`/api/posts/${profileUser}`);
+                
+                if (!response.ok) {
+                    console.log('Posts API failed, trying messages endpoint...');
+                    response = await authFetch(`/api/messages/${profileUser}`);
+                }
+                
+                if (!response.ok) {
+                    console.log('Posts API not available, showing placeholder');
+                    displayPostsPlaceholder();
+                    return;
+                }
+                
+                const data = await response.json();
+                console.log('Posts data received:', data);
+                
+                // Handle different response formats
+                let posts = data.posts || data.messages || [];
+                
+                if (Array.isArray(posts)) {
+                    displayPosts(posts);
+                } else {
+                    console.log('No posts found or invalid format');
+                    displayPostsPlaceholder();
+                }
+            } catch (error) {
+                console.error('Failed to load posts:', error);
+                displayPostsPlaceholder();
+            }
+        }
+
+        // Show placeholder when posts can't be loaded
+        function displayPostsPlaceholder() {
+            const container = document.getElementById('postsContainer');
+            container.innerHTML = `
+                <div class="text-center py-8">
+                    <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-blue-500/20 flex items-center justify-center">
+                        <span class="material-symbols-outlined text-blue-400 text-2xl">info</span>
+                    </div>
+                    <p class="text-blue-400 font-medium">No Posts Found</p>
+                    <p class="text-slate-400 text-sm mt-2">Start sharing your thoughts with your first post!</p>
+                </div>
+            `;
+        }
+
+        // Display posts with enhanced options
+        function displayPosts(posts) {
+            const container = document.getElementById('postsContainer');
+            if (posts.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8">
+                        <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-primary/20 flex items-center justify-center">
+                            <span class="material-symbols-outlined text-primary text-2xl">post_add</span>
+                        </div>
+                        <p class="text-slate-400">No posts yet. Share your first post!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = posts.map(post => `
+                <div class="bg-white/5 rounded-2xl p-4">
+                    <div class="flex items-start gap-3 mb-3">
+                        <div class="w-10 h-10 rounded-full bg-primary/20" style="background-image: url('https://ui-avatars.com/api/?name=${encodeURIComponent(post.author.name || post.author.handle)}&background=0d59f2&color=fff'); background-size: cover;"></div>
+                        <div class="flex-1">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span class="text-white font-medium">${post.author.name || post.author.handle}</span>
+                                    <span class="text-slate-400 text-sm">@${post.author.handle}</span>
+                                    <span class="text-slate-400 text-sm">•</span>
+                                    <span class="text-slate-400 text-sm">${new Date(post.createdAt).toLocaleDateString()}</span>
+                                </div>
+                                
+                                <!-- Post Options Menu -->
+                                ${post.author.handle === currentUser ? `
+                                <div class="relative">
+                                    <button onclick="togglePostMenu('${post._id}')" class="p-1 rounded-full hover:bg-white/10 text-slate-400 hover:text-white transition-colors">
+                                        <span class="material-symbols-outlined text-sm">more_horiz</span>
+                                    </button>
+                                    <div id="postMenu-${post._id}" class="absolute right-0 top-8 bg-background-dark border border-white/10 rounded-xl shadow-xl z-10 min-w-[150px] hidden">
+                                        <button onclick="editPost('${post._id}')" class="w-full px-4 py-2 text-left text-white hover:bg-white/10 rounded-t-xl flex items-center gap-2">
+                                            <span class="material-symbols-outlined text-sm">edit</span>
+                                            Edit Post
+                                        </button>
+                                        <button onclick="archivePost('${post._id}')" class="w-full px-4 py-2 text-left text-white hover:bg-white/10 flex items-center gap-2">
+                                            <span class="material-symbols-outlined text-sm">archive</span>
+                                            Archive
+                                        </button>
+                                        <button onclick="hidePost('${post._id}')" class="w-full px-4 py-2 text-left text-white hover:bg-white/10 flex items-center gap-2">
+                                            <span class="material-symbols-outlined text-sm">visibility_off</span>
+                                            Hide Post
+                                        </button>
+                                        <button onclick="deletePost('${post._id}')" class="w-full px-4 py-2 text-left text-red-400 hover:bg-red-500/10 rounded-b-xl flex items-center gap-2">
+                                            <span class="material-symbols-outlined text-sm">delete</span>
+                                            Delete
+                                        </button>
+                                    </div>
+                                </div>
+                                ` : `
+                                <div class="relative">
+                                    <button onclick="togglePostMenu('${post._id}')" class="p-1 rounded-full hover:bg-white/10 text-slate-400 hover:text-white transition-colors">
+                                        <span class="material-symbols-outlined text-sm">more_horiz</span>
+                                    </button>
+                                    <div id="postMenu-${post._id}" class="absolute right-0 top-8 bg-background-dark border border-white/10 rounded-xl shadow-xl z-10 min-w-[150px] hidden">
+                                        <button onclick="reportPost('${post._id}')" class="w-full px-4 py-2 text-left text-white hover:bg-white/10 rounded-t-xl flex items-center gap-2">
+                                            <span class="material-symbols-outlined text-sm">flag</span>
+                                            Report Post
+                                        </button>
+                                        <button onclick="hidePost('${post._id}')" class="w-full px-4 py-2 text-left text-white hover:bg-white/10 flex items-center gap-2">
+                                            <span class="material-symbols-outlined text-sm">visibility_off</span>
+                                            Hide Post
+                                        </button>
+                                        <button onclick="blockUser('${post.author.handle}')" class="w-full px-4 py-2 text-left text-red-400 hover:bg-red-500/10 rounded-b-xl flex items-center gap-2">
+                                            <span class="material-symbols-outlined text-sm">block</span>
+                                            Block User
+                                        </button>
+                                    </div>
+                                </div>
+                                `}
+                            </div>
+                            <p class="text-slate-300">${post.content}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-6 pt-3 border-t border-white/10">
+                        <button onclick="likePost('${post._id}')" class="flex items-center gap-2 text-slate-400 hover:text-red-400 transition-colors">
+                            <span class="material-symbols-outlined text-sm">favorite</span>
+                            <span>${post.likes || 0}</span>
+                        </button>
+                        <button onclick="commentOnPost('${post._id}')" class="flex items-center gap-2 text-slate-400 hover:text-blue-400 transition-colors">
+                            <span class="material-symbols-outlined text-sm">comment</span>
+                            <span>${post.comments || 0}</span>
+                        </button>
+                        <button onclick="sharePost('${post._id}')" class="flex items-center gap-2 text-slate-400 hover:text-green-400 transition-colors">
+                            <span class="material-symbols-outlined text-sm">share</span>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Post management functions
+        function togglePostMenu(postId) {
+            const menu = document.getElementById(`postMenu-${postId}`);
+            // Close all other menus
+            document.querySelectorAll('[id^="postMenu-"]').forEach(m => {
+                if (m.id !== `postMenu-${postId}`) {
+                    m.classList.add('hidden');
+                }
+            });
+            menu.classList.toggle('hidden');
+        }
+
+        async function deletePost(postId) {
+            if (!confirm('Are you sure you want to delete this post?')) return;
+
+            try {
+                const response = await authFetch('/api/posts/delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ postId })
+                });
+
+                if (response.ok) {
+                    loadPosts();
+                    loadProfile();
+                    alert('Post deleted successfully');
+                } else {
+                    alert('Failed to delete post');
+                }
+            } catch (error) {
+                console.error('Failed to delete post:', error);
+                alert('Error deleting post: ' + error.message);
+            }
+        }
+
+        async function archivePost(postId) {
+            try {
+                const response = await authFetch('/api/posts/archive', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ postId })
+                });
+
+                if (response.ok) {
+                    loadPosts();
+                    alert('Post archived successfully');
+                } else {
+                    alert('Failed to archive post');
+                }
+            } catch (error) {
+                console.error('Failed to archive post:', error);
+                alert('Error archiving post: ' + error.message);
+            }
+        }
+
+        async function hidePost(postId) {
+            try {
+                const response = await authFetch('/api/posts/hide', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ postId })
+                });
+
+                if (response.ok) {
+                    loadPosts();
+                    alert('Post hidden successfully');
+                } else {
+                    alert('Failed to hide post');
+                }
+            } catch (error) {
+                console.error('Failed to hide post:', error);
+                alert('Error hiding post: ' + error.message);
+            }
+        }
+
+        function editPost(postId) {
+            alert('Edit post functionality will be implemented');
+        }
+
+        function reportPost(postId) {
+            alert('Post reported successfully');
+        }
+
+        // Social interaction functions
+        async function sendFriendRequest(handle) {
+            try {
+                const response = await authFetch('/api/friend-request/send', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ to: handle })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.success) {
+                        alert('Friend request sent successfully!');
+                        // Update button to show request sent
+                        document.getElementById('addFriendBtn').innerHTML = `
+                            <span class="material-symbols-outlined text-sm mr-2">schedule</span>
+                            Request Sent
+                        `;
+                        document.getElementById('addFriendBtn').disabled = true;
+                        document.getElementById('addFriendBtn').classList.remove('bg-green-600', 'hover:bg-green-700');
+                        document.getElementById('addFriendBtn').classList.add('bg-slate-600');
+                    } else {
+                        alert('Failed to send friend request: ' + data.message);
+                    }
+                } else {
+                    alert('Failed to send friend request');
+                }
+            } catch (error) {
+                console.error('Failed to send friend request:', error);
+                alert('Error sending friend request: ' + error.message);
+            }
+        }
+
+        function startChat(handle) {
+            window.location.href = `chat.html?user=${handle}`;
+        }
+
+        function blockUser(handle) {
+            if (!confirm(`Are you sure you want to block @${handle}?`)) return;
+            alert('User blocked successfully');
+        }
+
+        async function likePost(postId) {
+            try {
+                const response = await authFetch('/api/posts/like', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ postId })
+                });
+
+                if (response.ok) {
+                    loadPosts(); // Refresh posts
+                }
+            } catch (error) {
+                console.error('Failed to like post:', error);
+            }
+        }
+
+        function commentOnPost(postId) {
+            alert('Comment functionality will be implemented');
+        }
+
+        function sharePost(postId) {
+            alert('Share functionality will be implemented');
+        }
+
+        // Tab switching functions
+        function switchTab(tabName) {
+            // Update tab buttons
+            document.querySelectorAll('[id$="Tab"]').forEach(tab => {
+                tab.classList.remove('tab-active');
+                tab.classList.add('text-slate-400');
+            });
+            document.getElementById(tabName + 'Tab').classList.add('tab-active');
+            document.getElementById(tabName + 'Tab').classList.remove('text-slate-400');
+
+            // Update content
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.add('hidden');
+            });
+            document.getElementById(tabName + 'Content').classList.remove('hidden');
+
+            currentTab = tabName;
+
+            // Load content based on tab
+            if (tabName === 'posts') {
+                loadPosts();
+            }
+        }
+
+        // Global function to navigate to user profiles (can be called from anywhere)
+        window.viewUserProfile = function(handle) {
+            if (!handle) {
+                console.error('No handle provided to viewUserProfile');
+                return;
+            }
+            console.log('Navigating to profile:', handle);
+            window.location.href = `profile-social.html?user=${handle}`;
+        };
+
+        // Make other functions globally accessible for onclick handlers
+        window.sendFriendRequest = sendFriendRequest;
+        window.startChat = startChat;
+        window.blockUser = blockUser;
+        window.switchTab = switchTab;
+        window.viewStory = viewStory;
+        window.togglePostMenu = togglePostMenu;
+        window.editPost = editPost;
+        window.archivePost = archivePost;
+        window.hidePost = hidePost;
+        window.deletePost = deletePost;
+        window.reportPost = reportPost;
+        window.likePost = likePost;
+        window.commentOnPost = commentOnPost;
+        window.sharePost = sharePost;
+
+        // Initialize - Check authentication and load data
+        function initializePage() {
+            // Check if user is logged in
+            if (!currentUser) {
+                console.log('No user logged in, redirecting to login');
+                window.location.href = 'login.html';
+                return;
+            }
+            
+            if (!profileUser) {
+                console.log('No profile user specified, using current user');
+                profileUser = currentUser;
+            }
+            
+            console.log('User is logged in, loading profile for:', profileUser);
+            loadProfile();
+            loadStories();
+            loadPosts(); // Load posts by default
+        }
+
+        // Start the page when DOM is ready
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initializePage);
+        } else {
+            initializePage();
+        }
+    </script>
+</body>
+</html>

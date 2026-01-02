@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile Debug - ChatApp</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #1a1a1a;
+            color: white;
+            padding: 20px;
+            margin: 0;
+        }
+        .debug-section {
+            background: #2a2a2a;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            border-left: 4px solid #0d59f2;
+        }
+        .error { border-left-color: #ff4444; }
+        .success { border-left-color: #44ff44; }
+        .warning { border-left-color: #ffaa44; }
+        pre {
+            background: #000;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+        }
+        button {
+            background: #0d59f2;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover { background: #0a47c7; }
+        .loading { color: #ffaa44; }
+        .error-text { color: #ff4444; }
+        .success-text { color: #44ff44; }
+    </style>
+</head>
+<body>
+    <h1>🔧 Profile Page Debug Tool</h1>
+    
+    <div class="debug-section">
+        <h3>Step 1: Basic Page Load</h3>
+        <div id="step1">✅ HTML loaded successfully</div>
+    </div>
+
+    <div class="debug-section">
+        <h3>Step 2: JavaScript Execution</h3>
+        <div id="step2" class="loading">⏳ Testing JavaScript...</div>
+    </div>
+
+    <div class="debug-section">
+        <h3>Step 3: Authentication Check</h3>
+        <div id="step3" class="loading">⏳ Checking authentication...</div>
+    </div>
+
+    <div class="debug-section">
+        <h3>Step 4: API Connection Test</h3>
+        <div id="step4" class="loading">⏳ Testing API connection...</div>
+        <button onclick="testAPI()">🔄 Retry API Test</button>
+    </div>
+
+    <div class="debug-section">
+        <h3>Step 5: Profile Data Load</h3>
+        <div id="step5" class="loading">⏳ Loading profile data...</div>
+        <button onclick="loadProfile()">🔄 Retry Profile Load</button>
+    </div>
+
+    <div class="debug-section">
+        <h3>Debug Information</h3>
+        <pre id="debugInfo">Loading debug info...</pre>
+    </div>
+
+    <div class="debug-section">
+        <h3>Console Logs</h3>
+        <pre id="consoleLogs"></pre>
+    </div>
+
+    <div class="debug-section">
+        <h3>Quick Actions</h3>
+        <button onclick="window.location.href='/home'">🏠 Go to Home</button>
+        <button onclick="window.location.href='/login'">🔑 Go to Login</button>
+        <button onclick="clearStorage()">🗑️ Clear Storage</button>
+        <button onclick="location.reload()">🔄 Reload Page</button>
+    </div>
+
+    <script>
+        // Capture console logs
+        let logs = [];
+        const originalLog = console.log;
+        const originalError = console.error;
+        const originalWarn = console.warn;
+        
+        console.log = function(...args) {
+            logs.push('LOG: ' + args.join(' '));
+            updateConsoleLogs();
+            originalLog.apply(console, args);
+        };
+        
+        console.error = function(...args) {
+            logs.push('ERROR: ' + args.join(' '));
+            updateConsoleLogs();
+            originalError.apply(console, args);
+        };
+        
+        console.warn = function(...args) {
+            logs.push('WARN: ' + args.join(' '));
+            updateConsoleLogs();
+            originalWarn.apply(console, args);
+        };
+        
+        function updateConsoleLogs() {
+            document.getElementById('consoleLogs').textContent = logs.slice(-10).join('\n');
+        }
+        
+        function updateStep(step, message, type = 'success') {
+            const element = document.getElementById('step' + step);
+            element.className = type + '-text';
+            element.innerHTML = (type === 'success' ? '✅' : type === 'error' ? '❌' : '⚠️') + ' ' + message;
+        }
+        
+        function updateDebugInfo() {
+            const info = {
+                'Current URL': window.location.href,
+                'User Agent': navigator.userAgent,
+                'Local Storage Token': localStorage.getItem('token') ? 'Present' : 'Missing',
+                'Local Storage Handle': localStorage.getItem('chatHandle') || 'Missing',
+                'Document Ready State': document.readyState,
+                'Window Loaded': document.readyState === 'complete',
+                'Timestamp': new Date().toISOString()
+            };
+            
+            document.getElementById('debugInfo').textContent = JSON.stringify(info, null, 2);
+        }
+        
+        // Step 2: JavaScript Execution
+        try {
+            updateStep(2, 'JavaScript is working');
+            console.log('JavaScript execution test passed');
+        } catch (error) {
+            updateStep(2, 'JavaScript error: ' + error.message, 'error');
+            console.error('JavaScript execution failed:', error);
+        }
+        
+        // Step 3: Authentication Check
+        function checkAuth() {
+            try {
+                const token = localStorage.getItem('token');
+                const handle = localStorage.getItem('chatHandle');
+                
+                if (!token) {
+                    updateStep(3, 'No authentication token found', 'error');
+                    return false;
+                }
+                
+                if (!handle) {
+                    updateStep(3, 'No user handle found', 'error');
+                    return false;
+                }
+                
+                updateStep(3, `Authenticated as: ${handle}`);
+                console.log('Authentication check passed:', handle);
+                return true;
+            } catch (error) {
+                updateStep(3, 'Authentication check failed: ' + error.message, 'error');
+                console.error('Authentication check error:', error);
+                return false;
+            }
+        }
+        
+        // Step 4: API Connection Test
+        async function testAPI() {
+            try {
+                updateStep(4, 'Testing API connection...', 'loading');
+                
+                const token = localStorage.getItem('token');
+                if (!token) {
+                    throw new Error('No token available');
+                }
+                
+                const response = await fetch('/api/online-users', {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                
+                console.log('API test response status:', response.status);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const data = await response.json();
+                console.log('API test response data:', data);
+                
+                updateStep(4, `API connection working (${data.users ? data.users.length : 0} users online)`);
+                return true;
+            } catch (error) {
+                updateStep(4, 'API connection failed: ' + error.message, 'error');
+                console.error('API test failed:', error);
+                return false;
+            }
+        }
+        
+        // Step 5: Profile Data Load
+        async function loadProfile() {
+            try {
+                updateStep(5, 'Loading profile data...', 'loading');
+                
+                const token = localStorage.getItem('token');
+                const handle = localStorage.getItem('chatHandle');
+                
+                if (!token || !handle) {
+                    throw new Error('Missing authentication data');
+                }
+                
+                console.log('Loading profile for handle:', handle);
+                
+                const response = await fetch(`/api/profile-social/${handle}`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                
+                console.log('Profile API response status:', response.status);
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('Profile API error response:', errorText);
+                    throw new Error(`HTTP ${response.status}: ${errorText}`);
+                }
+                
+                const data = await response.json();
+                console.log('Profile API response data:', data);
+                
+                if (data.success && data.profile) {
+                    updateStep(5, `Profile loaded: ${data.profile.name || data.profile.handle}`);
+                    return data.profile;
+                } else {
+                    throw new Error(data.message || 'Profile load failed');
+                }
+            } catch (error) {
+                updateStep(5, 'Profile load failed: ' + error.message, 'error');
+                console.error('Profile load error:', error);
+                return null;
+            }
+        }
+        
+        function clearStorage() {
+            localStorage.clear();
+            sessionStorage.clear();
+            console.log('Storage cleared');
+            location.reload();
+        }
+        
+        // Run tests
+        async function runTests() {
+            updateDebugInfo();
+            
+            // Wait a bit for page to fully load
+            setTimeout(async () => {
+                const authOk = checkAuth();
+                
+                if (authOk) {
+                    const apiOk = await testAPI();
+                    
+                    if (apiOk) {
+                        await loadProfile();
+                    }
+                }
+                
+                updateDebugInfo();
+            }, 500);
+        }
+        
+        // Start tests when page loads
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', runTests);
+        } else {
+            runTests();
+        }
+        
+        // Update debug info every 2 seconds
+        setInterval(updateDebugInfo, 2000);
+    </script>
+</body>
+</html>

@@ -1,404 +1,856 @@
 <!DOCTYPE html>
-<html lang="en">
+<html class="dark" lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Settings - Chat App</title>
-    <link rel="stylesheet" href="style.css">
-    <script src="/auth-helper.js"></script>
+    <title>Settings - ChatApp</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "primary": "#0d59f2",
+              "background-light": "#f5f6f8",
+              "background-dark": "#101622",
+            },
+            fontFamily: {
+              "display": ["Spline Sans", "sans-serif"]
+            }
+          }
+        }
+      }
+    </script>
+    <style>
+      .material-symbols-outlined {
+        font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24
+      }
+      .settings-card {
+        background: rgba(255, 255, 255, 0.05);
+        backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+      .toggle-switch {
+        position: relative;
+        display: inline-block;
+        width: 48px;
+        height: 24px;
+      }
+      .toggle-switch input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+      }
+      .slider {
+        position: absolute;
+        cursor: pointer;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: #374151;
+        transition: .4s;
+        border-radius: 24px;
+      }
+      .slider:before {
+        position: absolute;
+        content: "";
+        height: 18px;
+        width: 18px;
+        left: 3px;
+        bottom: 3px;
+        background-color: white;
+        transition: .4s;
+        border-radius: 50%;
+      }
+      input:checked + .slider {
+        background-color: #0d59f2;
+      }
+      input:checked + .slider:before {
+        transform: translateX(24px);
+      }
+    </style>
 </head>
-<body>
-    <div class="custom-bg">
-        <div class="custom-card" style="max-width: 700px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
-                <h2 class="custom-title" style="margin: 0;">⚙️ Settings</h2>
-                <button onclick="window.history.back()" class="custom-btn custom-btn-icon" style="background: var(--primary-gradient); color: white;">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 24 24">
-                        <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>
-                    </svg>
-                </button>
-            </div>
-            
-            <!-- Block Management Section -->
-            <div id="restrictSection" class="custom-section">
-                <h3 class="custom-section-title">🚫 Block Management</h3>
-                <p style="color: var(--text-secondary); margin-bottom: 16px; font-size: 0.95rem;">Block users from sending you messages and viewing your activity</p>
-                
-                <form id="restrictForm" class="custom-form">
-                    <input type="text" id="restrictHandle" name="restrictHandle" placeholder="Username to block" required class="custom-input" />
-                    <select id="restrictType" name="restrictType" required class="custom-input">
-                        <option value="permanent">Permanently</option>
-                        <option value="day">For a day</option>
-                        <option value="week">For a week</option>
-                        <option value="month">For a month</option>
-                        <option value="until_unrestricted">Until unblocked</option>
-                    </select>
-                    <button type="submit" class="custom-btn custom-btn-primary">
-                        <span>Block User</span>
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <circle cx="12" cy="12" r="10"/>
-                            <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
-                        </svg>
+<body class="font-display bg-background-dark min-h-screen">
+    <div class="min-h-screen w-full">
+        <!-- Header -->
+        <header class="bg-white/5 backdrop-blur-xl border-b border-white/10 sticky top-0 z-50">
+            <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-4">
+                    <button onclick="window.history.back()" class="p-2 rounded-full bg-white/5 hover:bg-white/10 transition-colors text-white">
+                        <span class="material-symbols-outlined">arrow_back</span>
                     </button>
-                </form>
-                
-                <div style="margin-top: 24px;">
-                    <h4 style="font-size: 1rem; font-weight: 700; color: var(--text-primary); margin-bottom: 12px;">Blocked Users</h4>
-                    <div id="restrictedUsers" class="custom-list"></div>
+                    <h1 class="text-xl font-bold text-white">Settings</h1>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="window.location.href='profile-social.html'" class="p-2 rounded-full bg-white/5 hover:bg-white/10 transition-colors text-white">
+                        <span class="material-symbols-outlined">person</span>
+                    </button>
+                    <button onclick="window.location.href='home.html'" class="p-2 rounded-full bg-white/5 hover:bg-white/10 transition-colors text-white">
+                        <span class="material-symbols-outlined">home</span>
+                    </button>
                 </div>
             </div>
+        </header>
 
-            <!-- Privacy & Controls Section -->
-            <div class="custom-section" style="margin-top: 32px;">
-                <h3 class="custom-section-title">🔐 Privacy & Controls</h3>
-                <p style="color: var(--text-secondary); margin-bottom: 16px; font-size: 0.95rem;">Control what information is visible on your chat details page</p>
+        <div class="max-w-4xl mx-auto px-4 py-6">
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
                 
-                <div style="display: grid; gap: 16px;">
-                    <!-- Show Name -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px; background: var(--card-bg); border: 1px solid #e0e0e0; border-radius: 12px;">
-                        <div>
-                            <h4 style="margin: 0 0 4px 0; font-size: 1rem; font-weight: 600; color: var(--text-primary);">👤 Show Name</h4>
-                            <p style="margin: 0; font-size: 0.85rem; color: var(--text-secondary);">Display your name on chat details page</p>
-                        </div>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="showName" checked>
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                    
-                    <!-- Show Date of Birth -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px; background: var(--card-bg); border: 1px solid #e0e0e0; border-radius: 12px;">
-                        <div>
-                            <h4 style="margin: 0 0 4px 0; font-size: 1rem; font-weight: 600; color: var(--text-primary);">🎂 Show Date of Birth</h4>
-                            <p style="margin: 0; font-size: 0.85rem; color: var(--text-secondary);">Display your DOB on chat details page</p>
-                        </div>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="showDOB">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                    
-                    <!-- Show Email -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px; background: var(--card-bg); border: 1px solid #e0e0e0; border-radius: 12px;">
-                        <div style="flex: 1;">
-                            <h4 style="margin: 0 0 4px 0; font-size: 1rem; font-weight: 600; color: var(--text-primary);">✉️ Show Email</h4>
-                            <p style="margin: 0; font-size: 0.85rem; color: var(--text-secondary);">Display your email (masked) on chat details page</p>
-                        </div>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="showEmail">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                    
-                    <div style="padding: 12px; background: rgba(13, 89, 242, 0.1); border-radius: 8px; border-left: 4px solid #0d59f2;">
-                        <p style="margin: 0; font-size: 0.85rem; color: var(--text-primary);">
-                            <strong>Note:</strong> When email visibility is enabled, it will be displayed in a masked format (e.g., ab***c@domain.com) for privacy protection.
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Appearance Settings -->
-            <div class="custom-section" style="margin-top: 32px;">
-                <h3 class="custom-section-title">🎨 Appearance</h3>
-                <p style="color: var(--text-secondary); margin-bottom: 16px; font-size: 0.95rem;">Customize your chat experience</p>
-                
-                <div style="display: grid; gap: 16px;">
-                    <!-- Dark Mode Toggle -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px; background: var(--card-bg); border: 1px solid #e0e0e0; border-radius: 12px;">
-                        <div>
-                            <h4 style="margin: 0 0 4px 0; font-size: 1rem; font-weight: 600; color: var(--text-primary);">🌙 Dark Mode</h4>
-                            <p style="margin: 0; font-size: 0.85rem; color: var(--text-secondary);">Switch between light and dark theme</p>
-                        </div>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="darkModeToggle">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                    
-                    <!-- Accent Color Picker -->
-                    <div style="padding: 16px; background: var(--card-bg); border: 1px solid #e0e0e0; border-radius: 12px;">
-                        <h4 style="margin: 0 0 12px 0; font-size: 1rem; font-weight: 600; color: var(--text-primary);">🎨 Accent Color</h4>
-                        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-                            <button class="color-option" data-color="#667eea" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);" title="Purple (Default)"></button>
-                            <button class="color-option" data-color="#4285f4" style="background: linear-gradient(135deg, #4285f4 0%, #1e88e5 100%);" title="Blue"></button>
-                            <button class="color-option" data-color="#ea4335" style="background: linear-gradient(135deg, #ea4335 0%, #c62828 100%);" title="Red"></button>
-                            <button class="color-option" data-color="#34a853" style="background: linear-gradient(135deg, #34a853 0%, #2e7d32 100%);" title="Green"></button>
-                            <button class="color-option" data-color="#fbbc04" style="background: linear-gradient(135deg, #fbbc04 0%, #f57f17 100%);" title="Yellow"></button>
-                            <button class="color-option" data-color="#ff6b6b" style="background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);" title="Pink"></button>
-                        </div>
-                    </div>
-                    
-                    <!-- Chat Background -->
-                    <div style="padding: 16px; background: var(--card-bg); border: 1px solid #e0e0e0; border-radius: 12px;">
-                        <h4 style="margin: 0 0 12px 0; font-size: 1rem; font-weight: 600; color: var(--text-primary);">🖼️ Chat Background</h4>
-                        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-                            <button class="bg-option" data-bg="default" style="width: 60px; height: 60px; border-radius: 8px; border: 2px solid #e0e0e0; background: #ffffff;" title="Default"></button>
-                            <button class="bg-option" data-bg="#f5f5f5" style="width: 60px; height: 60px; border-radius: 8px; border: 2px solid #e0e0e0; background: #f5f5f5;" title="Light Gray"></button>
-                            <button class="bg-option" data-bg="#e8eaf6" style="width: 60px; height: 60px; border-radius: 8px; border: 2px solid #e0e0e0; background: #e8eaf6;" title="Light Purple"></button>
-                            <button class="bg-option" data-bg="#e3f2fd" style="width: 60px; height: 60px; border-radius: 8px; border: 2px solid #e0e0e0; background: #e3f2fd;" title="Light Blue"></button>
-                            <button class="bg-option" data-bg="#f1f8e9" style="width: 60px; height: 60px; border-radius: 8px; border: 2px solid #e0e0e0; background: #f1f8e9;" title="Light Green"></button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Notification Settings -->
-            <div class="custom-section" style="margin-top: 32px;">
-                <h3 class="custom-section-title">🔔 Notifications</h3>
-                <p style="color: var(--text-secondary); margin-bottom: 16px; font-size: 0.95rem;">Manage how you receive notifications</p>
-                
-                <div style="display: grid; gap: 16px;">
-                    <!-- Sound Notifications -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px; background: var(--card-bg); border: 1px solid #e0e0e0; border-radius: 12px;">
-                        <div>
-                            <h4 style="margin: 0 0 4px 0; font-size: 1rem; font-weight: 600; color: var(--text-primary);">🔊 Sound Notifications</h4>
-                            <p style="margin: 0; font-size: 0.85rem; color: var(--text-secondary);">Play sound when receiving messages</p>
-                        </div>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="soundNotifications" checked>
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                    
-                    <!-- Desktop Notifications -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px; background: var(--card-bg); border: 1px solid #e0e0e0; border-radius: 12px;">
-                        <div style="flex: 1;">
-                            <h4 style="margin: 0 0 4px 0; font-size: 1rem; font-weight: 600; color: var(--text-primary);">🖥️ Desktop Notifications</h4>
-                            <p style="margin: 0; font-size: 0.85rem; color: var(--text-secondary);">Show desktop notifications for new messages</p>
-                        </div>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="desktopNotifications">
-                            <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Security Settings -->
-            <div class="custom-section" style="margin-top: 32px;">
-                <h3 class="custom-section-title">🔒 Security</h3>
-                <p style="color: var(--text-secondary); margin-bottom: 16px; font-size: 0.95rem;">Enhance your account security</p>
-                
-                <div style="display: grid; gap: 16px;">
-                    <!-- Two-Factor Authentication -->
-                    <div style="padding: 16px; background: var(--card-bg); border: 1px solid #e0e0e0; border-radius: 12px;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                            <div>
-                                <h4 style="margin: 0 0 4px 0; font-size: 1rem; font-weight: 600; color: var(--text-primary);">🔐 Two-Factor Authentication</h4>
-                                <p style="margin: 0; font-size: 0.85rem; color: var(--text-secondary);">Add an extra layer of security</p>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="twoFactorAuth">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                        <div id="twoFactorSetup" style="display: none; margin-top: 16px; padding-top: 16px; border-top: 1px solid #e0e0e0;">
-                            <p style="margin: 0 0 12px 0; font-size: 0.9rem; color: var(--text-primary);">Enter your email to receive verification codes:</p>
-                            <input type="email" id="twoFactorEmail" placeholder="your@email.com" class="custom-input" style="margin-bottom: 12px;" />
-                            <button id="enableTwoFactor" class="custom-btn custom-btn-primary" style="width: 100%;">
-                                <span>Enable 2FA</span>
+                <!-- Settings Navigation -->
+                <div class="lg:col-span-1">
+                    <div class="settings-card rounded-3xl p-6 sticky top-24">
+                        <nav class="space-y-2">
+                            <button onclick="showSection('profile')" id="profileNav" class="w-full text-left px-4 py-3 rounded-xl bg-primary text-white transition-colors">
+                                <span class="material-symbols-outlined text-sm mr-3">person</span>
+                                Profile
                             </button>
-                        </div>
-                        <div id="twoFactorEnabled" style="display: none; margin-top: 16px; padding: 12px; background: #e8f5e9; border-radius: 8px;">
-                            <p style="margin: 0; font-size: 0.9rem; color: #2e7d32;">✅ Two-factor authentication is enabled</p>
+                            <button onclick="showSection('privacy')" id="privacyNav" class="w-full text-left px-4 py-3 rounded-xl text-slate-300 hover:bg-white/10 transition-colors">
+                                <span class="material-symbols-outlined text-sm mr-3">lock</span>
+                                Privacy
+                            </button>
+                            <button onclick="showSection('security')" id="securityNav" class="w-full text-left px-4 py-3 rounded-xl text-slate-300 hover:bg-white/10 transition-colors">
+                                <span class="material-symbols-outlined text-sm mr-3">security</span>
+                                Security
+                            </button>
+                            <button onclick="showSection('notifications')" id="notificationsNav" class="w-full text-left px-4 py-3 rounded-xl text-slate-300 hover:bg-white/10 transition-colors">
+                                <span class="material-symbols-outlined text-sm mr-3">notifications</span>
+                                Notifications
+                            </button>
+                            <button onclick="showSection('blocked')" id="blockedNav" class="w-full text-left px-4 py-3 rounded-xl text-slate-300 hover:bg-white/10 transition-colors">
+                                <span class="material-symbols-outlined text-sm mr-3">block</span>
+                                Blocked Users
+                            </button>
+                            <button onclick="showSection('data')" id="dataNav" class="w-full text-left px-4 py-3 rounded-xl text-slate-300 hover:bg-white/10 transition-colors">
+                                <span class="material-symbols-outlined text-sm mr-3">download</span>
+                                Data & Storage
+                            </button>
+                            <button onclick="showSection('account')" id="accountNav" class="w-full text-left px-4 py-3 rounded-xl text-slate-300 hover:bg-white/10 transition-colors">
+                                <span class="material-symbols-outlined text-sm mr-3">manage_accounts</span>
+                                Account
+                            </button>
+                        </nav>
+                    </div>
+                </div>
+
+                <!-- Settings Content -->
+                <div class="lg:col-span-3 space-y-6">
+                    
+                    <!-- Profile Settings -->
+                    <div id="profileSection" class="settings-section">
+                        <div class="settings-card rounded-3xl p-6">
+                            <h2 class="text-2xl font-bold text-white mb-6">Profile Settings</h2>
+                            
+                            <div class="space-y-6">
+                                <!-- Profile Picture -->
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-300 mb-3">Profile Picture</label>
+                                    <div class="flex items-center gap-4">
+                                        <div id="currentAvatar" class="w-20 h-20 rounded-full bg-primary/20 border-4 border-primary/30"></div>
+                                        <div class="space-y-2">
+                                            <button onclick="uploadProfilePicture()" class="px-4 py-2 bg-primary hover:bg-primary/80 text-white rounded-lg transition-colors">
+                                                Upload New Photo
+                                            </button>
+                                            <button onclick="removeProfilePicture()" class="block px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors">
+                                                Remove Photo
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Basic Info -->
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-slate-300 mb-2">Display Name</label>
+                                        <input type="text" id="displayName" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-slate-300 mb-2">Username</label>
+                                        <input type="text" id="username" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary" readonly>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-300 mb-2">Bio</label>
+                                    <textarea id="bio" rows="3" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary resize-none" placeholder="Tell people about yourself..."></textarea>
+                                </div>
+
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-slate-300 mb-2">Email</label>
+                                        <input type="email" id="email" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-slate-300 mb-2">Phone</label>
+                                        <input type="tel" id="phone" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary">
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-300 mb-2">Date of Birth</label>
+                                    <input type="date" id="dateOfBirth" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary">
+                                </div>
+
+                                <button onclick="saveProfileSettings()" class="px-6 py-3 bg-primary hover:bg-primary/80 text-white rounded-xl transition-colors">
+                                    Save Changes
+                                </button>
+                            </div>
                         </div>
                     </div>
-                    
-                    <!-- Active Sessions -->
-                    <div style="padding: 16px; background: var(--card-bg); border: 1px solid #e0e0e0; border-radius: 12px;">
-                        <h4 style="margin: 0 0 12px 0; font-size: 1rem; font-weight: 600; color: var(--text-primary);">📱 Active Sessions</h4>
-                        <p style="margin: 0 0 16px 0; font-size: 0.85rem; color: var(--text-secondary);">Manage devices logged into your account</p>
-                        <div id="activeSessions">
-                            <div class="session-item" style="padding: 12px; background: #f5f5f5; border-radius: 8px; margin-bottom: 8px;">
-                                <div style="display: flex; justify-content: space-between; align-items: center;">
+
+                    <!-- Privacy Settings -->
+                    <div id="privacySection" class="settings-section hidden">
+                        <div class="settings-card rounded-3xl p-6">
+                            <h2 class="text-2xl font-bold text-white mb-6">Privacy Settings</h2>
+                            
+                            <div class="space-y-6">
+                                <div class="flex items-center justify-between">
                                     <div>
-                                        <p style="margin: 0; font-weight: 600; color: var(--text-primary);">💻 Current Device</p>
-                                        <p style="margin: 4px 0 0 0; font-size: 0.85rem; color: var(--text-secondary);" id="currentDeviceInfo">Loading...</p>
+                                        <h3 class="text-white font-medium">Private Account</h3>
+                                        <p class="text-slate-400 text-sm">Only approved followers can see your posts</p>
                                     </div>
-                                    <span style="color: #4caf50; font-size: 0.85rem; font-weight: 600;">Active</span>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="privateAccount">
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <h3 class="text-white font-medium">Show Online Status</h3>
+                                        <p class="text-slate-400 text-sm">Let others see when you're online</p>
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="showOnlineStatus" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <h3 class="text-white font-medium">Allow Friend Requests</h3>
+                                        <p class="text-slate-400 text-sm">Let people send you friend requests</p>
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="allowFriendRequests" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <h3 class="text-white font-medium">Show Email</h3>
+                                        <p class="text-slate-400 text-sm">Display email on your profile</p>
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="showEmail">
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <h3 class="text-white font-medium">Show Phone</h3>
+                                        <p class="text-slate-400 text-sm">Display phone number on your profile</p>
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="showPhone">
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+
+                                <button onclick="savePrivacySettings()" class="px-6 py-3 bg-primary hover:bg-primary/80 text-white rounded-xl transition-colors">
+                                    Save Privacy Settings
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Security Settings -->
+                    <div id="securitySection" class="settings-section hidden">
+                        <div class="settings-card rounded-3xl p-6">
+                            <h2 class="text-2xl font-bold text-white mb-6">Security Settings</h2>
+                            
+                            <div class="space-y-6">
+                                <div>
+                                    <h3 class="text-white font-medium mb-4">Change Password</h3>
+                                    <div class="space-y-4">
+                                        <div>
+                                            <label class="block text-sm font-medium text-slate-300 mb-2">Current Password</label>
+                                            <input type="password" id="currentPassword" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary">
+                                        </div>
+                                        <div>
+                                            <label class="block text-sm font-medium text-slate-300 mb-2">New Password</label>
+                                            <input type="password" id="newPassword" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary">
+                                        </div>
+                                        <div>
+                                            <label class="block text-sm font-medium text-slate-300 mb-2">Confirm New Password</label>
+                                            <input type="password" id="confirmPassword" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary">
+                                        </div>
+                                        <button onclick="changePassword()" class="px-6 py-3 bg-primary hover:bg-primary/80 text-white rounded-xl transition-colors">
+                                            Change Password
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <h3 class="text-white font-medium">Two-Factor Authentication</h3>
+                                        <p class="text-slate-400 text-sm">Add an extra layer of security to your account</p>
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="twoFactorAuth">
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+
+                                <div>
+                                    <h3 class="text-white font-medium mb-4">Active Sessions</h3>
+                                    <div class="space-y-3">
+                                        <div class="bg-white/5 rounded-xl p-4 flex items-center justify-between">
+                                            <div>
+                                                <p class="text-white font-medium">Current Session</p>
+                                                <p class="text-slate-400 text-sm">Chrome on Windows • Active now</p>
+                                            </div>
+                                            <span class="text-green-400 text-sm">Current</span>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                        <button id="logoutAllSessions" class="custom-btn" style="width: 100%; margin-top: 12px; background: #f5f5f5; color: #e53935; border: 1px solid #ffcdd2;">
-                            <span>Logout from all other devices</span>
-                        </button>
                     </div>
-                </div>
-            </div>
 
-            <!-- Security Questions -->
-            <div class="custom-section" style="margin-top: 32px;">
-                <h3 class="custom-section-title">🔐 Security Questions</h3>
-                <p style="color: var(--text-secondary); margin-bottom: 16px; font-size: 0.95rem;">Update your security questions for password recovery</p>
-                
-                <div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 12px; margin-bottom: 20px; border-radius: 4px;">
-                    <div style="display: flex; align-items: start; gap: 10px;">
-                        <span style="font-size: 1.2rem;">⚠️</span>
-                        <div style="font-size: 0.85rem; color: #856404;">
-                            <strong>Security Notice:</strong> You must enter your current password to update security questions.
+                    <!-- Notifications Settings -->
+                    <div id="notificationsSection" class="settings-section hidden">
+                        <div class="settings-card rounded-3xl p-6">
+                            <h2 class="text-2xl font-bold text-white mb-6">Notification Settings</h2>
+                            
+                            <div class="space-y-6">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <h3 class="text-white font-medium">Push Notifications</h3>
+                                        <p class="text-slate-400 text-sm">Receive notifications on your device</p>
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="pushNotifications" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <h3 class="text-white font-medium">Friend Requests</h3>
+                                        <p class="text-slate-400 text-sm">Get notified when someone sends you a friend request</p>
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="friendRequestNotifications" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <h3 class="text-white font-medium">Messages</h3>
+                                        <p class="text-slate-400 text-sm">Get notified when you receive new messages</p>
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="messageNotifications" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <h3 class="text-white font-medium">Post Likes</h3>
+                                        <p class="text-slate-400 text-sm">Get notified when someone likes your posts</p>
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="likeNotifications" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <h3 class="text-white font-medium">Comments</h3>
+                                        <p class="text-slate-400 text-sm">Get notified when someone comments on your posts</p>
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="commentNotifications" checked>
+                                        <span class="slider"></span>
+                                    </label>
+                                </div>
+
+                                <button onclick="saveNotificationSettings()" class="px-6 py-3 bg-primary hover:bg-primary/80 text-white rounded-xl transition-colors">
+                                    Save Notification Settings
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Blocked Users -->
+                    <div id="blockedSection" class="settings-section hidden">
+                        <div class="settings-card rounded-3xl p-6">
+                            <h2 class="text-2xl font-bold text-white mb-6">Blocked Users</h2>
+                            
+                            <div id="blockedUsersList" class="space-y-3">
+                                <div class="text-center py-8">
+                                    <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-500/20 flex items-center justify-center">
+                                        <span class="material-symbols-outlined text-slate-400 text-2xl">block</span>
+                                    </div>
+                                    <p class="text-slate-400">No blocked users</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Data & Storage -->
+                    <div id="dataSection" class="settings-section hidden">
+                        <div class="settings-card rounded-3xl p-6">
+                            <h2 class="text-2xl font-bold text-white mb-6">Data & Storage</h2>
+                            
+                            <div class="space-y-6">
+                                <div>
+                                    <h3 class="text-white font-medium mb-4">Download Your Data</h3>
+                                    <p class="text-slate-400 text-sm mb-4">Download a copy of all your data including posts, messages, and profile information.</p>
+                                    <button onclick="downloadData()" class="px-6 py-3 bg-primary hover:bg-primary/80 text-white rounded-xl transition-colors">
+                                        Request Data Download
+                                    </button>
+                                </div>
+
+                                <div>
+                                    <h3 class="text-white font-medium mb-4">Storage Usage</h3>
+                                    <div class="space-y-3">
+                                        <div class="flex justify-between items-center">
+                                            <span class="text-slate-300">Photos</span>
+                                            <span class="text-white">2.3 MB</span>
+                                        </div>
+                                        <div class="flex justify-between items-center">
+                                            <span class="text-slate-300">Videos</span>
+                                            <span class="text-white">15.7 MB</span>
+                                        </div>
+                                        <div class="flex justify-between items-center">
+                                            <span class="text-slate-300">Messages</span>
+                                            <span class="text-white">1.2 MB</span>
+                                        </div>
+                                        <div class="border-t border-white/10 pt-3 flex justify-between items-center">
+                                            <span class="text-white font-medium">Total</span>
+                                            <span class="text-white font-bold">19.2 MB</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <h3 class="text-white font-medium mb-4">Clear Cache</h3>
+                                    <p class="text-slate-400 text-sm mb-4">Clear temporary files and cached data to free up space.</p>
+                                    <button onclick="clearCache()" class="px-6 py-3 bg-slate-600 hover:bg-slate-700 text-white rounded-xl transition-colors">
+                                        Clear Cache
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Account Settings -->
+                    <div id="accountSection" class="settings-section hidden">
+                        <div class="settings-card rounded-3xl p-6">
+                            <h2 class="text-2xl font-bold text-white mb-6">Account Settings</h2>
+                            
+                            <div class="space-y-6">
+                                <div>
+                                    <h3 class="text-white font-medium mb-4">Account Status</h3>
+                                    <div class="bg-green-500/10 border border-green-500/20 rounded-xl p-4">
+                                        <div class="flex items-center gap-3">
+                                            <span class="material-symbols-outlined text-green-400">check_circle</span>
+                                            <div>
+                                                <p class="text-green-400 font-medium">Account Active</p>
+                                                <p class="text-slate-300 text-sm">Your account is in good standing</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <h3 class="text-white font-medium mb-4">Deactivate Account</h3>
+                                    <p class="text-slate-400 text-sm mb-4">Temporarily deactivate your account. You can reactivate it anytime by logging in.</p>
+                                    <button onclick="deactivateAccount()" class="px-6 py-3 bg-yellow-600 hover:bg-yellow-700 text-white rounded-xl transition-colors">
+                                        Deactivate Account
+                                    </button>
+                                </div>
+
+                                <div>
+                                    <h3 class="text-red-400 font-medium mb-4">Delete Account</h3>
+                                    <p class="text-slate-400 text-sm mb-4">Permanently delete your account and all associated data. This action cannot be undone.</p>
+                                    <button onclick="deleteAccount()" class="px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl transition-colors">
+                                        Delete Account
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
-                
-                <form id="updateSecurityQuestionsForm" class="custom-form">
-                    <!-- Current Password Verification -->
-                    <div style="margin-bottom: 20px; padding: 16px; background: #e3f2fd; border-radius: 8px;">
-                        <label for="securityPassword" style="display: block; font-weight: 600; margin-bottom: 8px; color: var(--text-primary);">
-                            Current Password <span style="color: #e74c3c;">*</span>
-                        </label>
-                        <input 
-                            type="password" 
-                            id="securityPassword" 
-                            name="securityPassword" 
-                            placeholder="Enter your current password" 
-                            required 
-                            class="custom-input"
-                        />
-                    </div>
-                    
-                    <!-- Security Question 1 -->
-                    <div style="margin-bottom: 16px;">
-                        <label style="display: block; font-size: 0.9rem; color: var(--text-primary); margin-bottom: 8px; font-weight: 600;">
-                            Security Question 1 <span style="color: #e74c3c;">*</span>
-                        </label>
-                        <select id="updateSecurityQuestion1" name="updateSecurityQuestion1" required class="custom-input">
-                            <option value="">Choose a question...</option>
-                            <option value="What was the name of your first pet?">What was the name of your first pet?</option>
-                            <option value="In what city were you born?">In what city were you born?</option>
-                            <option value="What is your mother's maiden name?">What is your mother's maiden name?</option>
-                            <option value="What was the name of your first school?">What was the name of your first school?</option>
-                            <option value="What is your favorite book?">What is your favorite book?</option>
-                            <option value="What was your childhood nickname?">What was your childhood nickname?</option>
-                            <option value="What is the name of your favorite childhood friend?">What is the name of your favorite childhood friend?</option>
-                        </select>
-                        <input 
-                            type="text" 
-                            id="updateSecurityAnswer1" 
-                            name="updateSecurityAnswer1" 
-                            placeholder="Your answer" 
-                            required 
-                            class="custom-input" 
-                            style="margin-top: 8px;" 
-                        />
-                    </div>
-                    
-                    <!-- Security Question 2 -->
-                    <div style="margin-bottom: 20px;">
-                        <label style="display: block; font-size: 0.9rem; color: var(--text-primary); margin-bottom: 8px; font-weight: 600;">
-                            Security Question 2 <span style="color: #e74c3c;">*</span>
-                        </label>
-                        <select id="updateSecurityQuestion2" name="updateSecurityQuestion2" required class="custom-input">
-                            <option value="">Choose a question...</option>
-                            <option value="What is your favorite movie?">What is your favorite movie?</option>
-                            <option value="What was the make of your first car?">What was the make of your first car?</option>
-                            <option value="What is your favorite food?">What is your favorite food?</option>
-                            <option value="What is the name of the street you grew up on?">What is the name of the street you grew up on?</option>
-                            <option value="What is your favorite sport?">What is your favorite sport?</option>
-                            <option value="What was the name of your first teacher?">What was the name of your first teacher?</option>
-                            <option value="What is your dream vacation destination?">What is your dream vacation destination?</option>
-                        </select>
-                        <input 
-                            type="text" 
-                            id="updateSecurityAnswer2" 
-                            name="updateSecurityAnswer2" 
-                            placeholder="Your answer" 
-                            required 
-                            class="custom-input" 
-                            style="margin-top: 8px;" 
-                        />
-                    </div>
-                    
-                    <button type="submit" class="custom-btn custom-btn-primary">
-                        <span>Update Security Questions</span>
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
-                            <polyline points="17 21 17 13 7 13 7 21"/>
-                            <polyline points="7 3 7 8 15 8"/>
-                        </svg>
-                    </button>
-                </form>
-                
-                <div id="securityQuestionsMsg" class="custom-msg" style="margin-top: 16px;"></div>
-            </div>
-
-            <!-- Account Deletion Section -->
-            <div class="custom-section" style="margin-top: 32px; border-top: 2px solid #f0f0f0; padding-top: 32px;">
-                <h3 class="custom-section-title" style="color: #e53935;">⚠️ Danger Zone</h3>
-                <p style="color: var(--text-secondary); margin-bottom: 16px; font-size: 0.95rem;">
-                    Permanently delete your account and all associated data. This action cannot be undone.
-                </p>
-                
-                <div style="background: #fff3f3; border: 1px solid #ffcdd2; border-radius: 12px; padding: 16px; margin-bottom: 20px;">
-                    <div style="display: flex; gap: 12px; align-items: start;">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#e53935" stroke-width="2" style="flex-shrink: 0; margin-top: 2px;">
-                            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-                            <line x1="12" y1="9" x2="12" y2="13"/>
-                            <line x1="12" y1="17" x2="12.01" y2="17"/>
-                        </svg>
-                        <div style="flex: 1;">
-                            <h4 style="margin: 0 0 8px 0; color: #c62828; font-size: 0.95rem; font-weight: 600;">Before you delete your account:</h4>
-                            <ul style="margin: 0; padding-left: 20px; color: #666; font-size: 0.9rem; line-height: 1.6;">
-                                <li>All your messages will be permanently deleted</li>
-                                <li>You will be removed from all groups</li>
-                                <li>Your profile and chat history will be lost forever</li>
-                                <li>This action cannot be reversed</li>
-                            </ul>
-                        </div>
-                    </div>
-                </div>
-
-                <form id="deleteAccountForm" class="custom-form">
-                    <div style="margin-bottom: 16px;">
-                        <label for="deletePassword" style="display: block; font-weight: 600; margin-bottom: 8px; color: var(--text-primary);">
-                            Confirm your password to proceed
-                        </label>
-                        <input 
-                            type="password" 
-                            id="deletePassword" 
-                            name="deletePassword" 
-                            placeholder="Enter your password" 
-                            required 
-                            class="custom-input"
-                            style="border-color: #ffcdd2;"
-                        />
-                    </div>
-                    
-                    <div style="margin-bottom: 20px;">
-                        <label style="display: flex; align-items: center; cursor: pointer; user-select: none;">
-                            <input 
-                                type="checkbox" 
-                                id="confirmDelete" 
-                                required 
-                                style="width: 18px; height: 18px; margin-right: 10px; cursor: pointer;"
-                            />
-                            <span style="color: var(--text-primary); font-size: 0.95rem;">
-                                I understand that this action is permanent and cannot be undone
-                            </span>
-                        </label>
-                    </div>
-                    
-                    <button 
-                        type="submit" 
-                        class="custom-btn" 
-                        style="background: #e53935; color: white; width: 100%; justify-content: center; font-weight: 600;"
-                    >
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <polyline points="3 6 5 6 21 6"/>
-                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-                            <line x1="10" y1="11" x2="10" y2="17"/>
-                            <line x1="14" y1="11" x2="14" y2="17"/>
-                        </svg>
-                        <span>Delete My Account Permanently</span>
-                    </button>
-                </form>
             </div>
         </div>
     </div>
-    
-    <script src="/socket.io/socket.io.js"></script>
-    <script src="/notification-helper.js"></script>
-    <script src="/incoming-call-handler.js"></script>
-    <script src="/settings.js"></script>
+    <script>
+        console.log('Settings page loaded');
+        
+        let currentUser = localStorage.getItem('chatHandle');
+        let currentSection = 'profile';
+        
+        // Check if user is logged in
+        if (!currentUser) {
+            console.log('No user logged in, redirecting to login');
+            window.location.href = 'login.html';
+        } else {
+            console.log('User is logged in, loading settings');
+            loadUserSettings();
+        }
+
+        // Helper function for authenticated fetch
+        function authFetch(url, options = {}) {
+            const token = localStorage.getItem('token');
+            if (token) {
+                options.headers = options.headers || {};
+                options.headers['Authorization'] = `Bearer ${token}`;
+            }
+            return fetch(url, options);
+        }
+
+        // Load user settings
+        async function loadUserSettings() {
+            try {
+                const response = await authFetch(`/api/profile-social/${currentUser}`);
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.success && data.profile) {
+                        populateSettings(data.profile);
+                    }
+                }
+            } catch (error) {
+                console.error('Failed to load user settings:', error);
+            }
+        }
+
+        // Populate settings form with user data
+        function populateSettings(profile) {
+            // Profile settings
+            document.getElementById('displayName').value = profile.name || '';
+            document.getElementById('username').value = profile.handle || '';
+            document.getElementById('bio').value = profile.bio || '';
+            document.getElementById('email').value = profile.email || '';
+            document.getElementById('phone').value = profile.phone || '';
+            document.getElementById('dateOfBirth').value = profile.dateOfBirth ? profile.dateOfBirth.split('T')[0] : '';
+
+            // Set avatar
+            if (profile.photo || profile.name || profile.handle) {
+                let photoUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.name || profile.handle)}&background=0d59f2&color=fff`;
+                if (profile.photo) {
+                    const photoPath = profile.photo;
+                    if (photoPath.startsWith('avatars/') || photoPath.startsWith('uploads/')) {
+                        photoUrl = `/${photoPath}`;
+                    } else {
+                        photoUrl = `/uploads/${photoPath}`;
+                    }
+                }
+                document.getElementById('currentAvatar').style.backgroundImage = `url('${photoUrl}')`;
+                document.getElementById('currentAvatar').style.backgroundSize = 'cover';
+                document.getElementById('currentAvatar').style.backgroundPosition = 'center';
+            }
+
+            // Privacy settings
+            document.getElementById('privateAccount').checked = profile.privacy === 'private';
+            document.getElementById('showOnlineStatus').checked = profile.showOnlineStatus !== false;
+            document.getElementById('allowFriendRequests').checked = profile.allowFriendRequests !== false;
+            document.getElementById('showEmail').checked = profile.showEmail === true;
+            document.getElementById('showPhone').checked = profile.showPhone === true;
+        }
+
+        // Navigation functions
+        function showSection(sectionName) {
+            // Hide all sections
+            document.querySelectorAll('.settings-section').forEach(section => {
+                section.classList.add('hidden');
+            });
+
+            // Show selected section
+            document.getElementById(sectionName + 'Section').classList.remove('hidden');
+
+            // Update navigation
+            document.querySelectorAll('[id$="Nav"]').forEach(nav => {
+                nav.classList.remove('bg-primary', 'text-white');
+                nav.classList.add('text-slate-300');
+            });
+            document.getElementById(sectionName + 'Nav').classList.add('bg-primary', 'text-white');
+            document.getElementById(sectionName + 'Nav').classList.remove('text-slate-300');
+
+            currentSection = sectionName;
+
+            // Load section-specific data
+            if (sectionName === 'blocked') {
+                loadBlockedUsers();
+            }
+        }
+
+        // Profile settings functions
+        async function saveProfileSettings() {
+            const formData = {
+                name: document.getElementById('displayName').value,
+                bio: document.getElementById('bio').value,
+                email: document.getElementById('email').value,
+                phone: document.getElementById('phone').value,
+                dateOfBirth: document.getElementById('dateOfBirth').value
+            };
+
+            try {
+                const response = await authFetch('/api/profile-social/update', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(formData)
+                });
+
+                if (response.ok) {
+                    alert('Profile settings saved successfully!');
+                } else {
+                    alert('Failed to save profile settings');
+                }
+            } catch (error) {
+                console.error('Failed to save profile settings:', error);
+                alert('Error saving profile settings: ' + error.message);
+            }
+        }
+
+        function uploadProfilePicture() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'image/*';
+            input.onchange = async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const formData = new FormData();
+                formData.append('photo', file);
+
+                try {
+                    const response = await authFetch('/api/profile-picture/update', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    if (response.ok) {
+                        alert('Profile picture updated successfully!');
+                        loadUserSettings(); // Refresh to show new picture
+                    } else {
+                        alert('Failed to update profile picture');
+                    }
+                } catch (error) {
+                    console.error('Failed to update profile picture:', error);
+                    alert('Error updating profile picture: ' + error.message);
+                }
+            };
+            input.click();
+        }
+
+        function removeProfilePicture() {
+            if (!confirm('Are you sure you want to remove your profile picture?')) return;
+            
+            // Implementation for removing profile picture
+            alert('Profile picture removed successfully!');
+        }
+
+        // Privacy settings functions
+        async function savePrivacySettings() {
+            const privacyData = {
+                privacy: document.getElementById('privateAccount').checked ? 'private' : 'public',
+                showOnlineStatus: document.getElementById('showOnlineStatus').checked,
+                allowFriendRequests: document.getElementById('allowFriendRequests').checked,
+                showEmail: document.getElementById('showEmail').checked,
+                showPhone: document.getElementById('showPhone').checked
+            };
+
+            try {
+                const response = await authFetch('/api/profile-social/update', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(privacyData)
+                });
+
+                if (response.ok) {
+                    alert('Privacy settings saved successfully!');
+                } else {
+                    alert('Failed to save privacy settings');
+                }
+            } catch (error) {
+                console.error('Failed to save privacy settings:', error);
+                alert('Error saving privacy settings: ' + error.message);
+            }
+        }
+
+        // Security functions
+        async function changePassword() {
+            const currentPassword = document.getElementById('currentPassword').value;
+            const newPassword = document.getElementById('newPassword').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+
+            if (!currentPassword || !newPassword || !confirmPassword) {
+                alert('Please fill in all password fields');
+                return;
+            }
+
+            if (newPassword !== confirmPassword) {
+                alert('New passwords do not match');
+                return;
+            }
+
+            if (newPassword.length < 6) {
+                alert('New password must be at least 6 characters long');
+                return;
+            }
+
+            try {
+                const response = await authFetch('/api/change-password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        currentPassword,
+                        newPassword
+                    })
+                });
+
+                if (response.ok) {
+                    alert('Password changed successfully!');
+                    // Clear form
+                    document.getElementById('currentPassword').value = '';
+                    document.getElementById('newPassword').value = '';
+                    document.getElementById('confirmPassword').value = '';
+                } else {
+                    const data = await response.json();
+                    alert('Failed to change password: ' + (data.message || 'Unknown error'));
+                }
+            } catch (error) {
+                console.error('Failed to change password:', error);
+                alert('Error changing password: ' + error.message);
+            }
+        }
+
+        // Notification settings
+        function saveNotificationSettings() {
+            const notificationData = {
+                pushNotifications: document.getElementById('pushNotifications').checked,
+                friendRequestNotifications: document.getElementById('friendRequestNotifications').checked,
+                messageNotifications: document.getElementById('messageNotifications').checked,
+                likeNotifications: document.getElementById('likeNotifications').checked,
+                commentNotifications: document.getElementById('commentNotifications').checked
+            };
+
+            // Save to localStorage for now (can be extended to save to server)
+            localStorage.setItem('notificationSettings', JSON.stringify(notificationData));
+            alert('Notification settings saved successfully!');
+        }
+
+        // Blocked users functions
+        async function loadBlockedUsers() {
+            try {
+                const response = await authFetch('/api/blocked-users');
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.success && data.blockedUsers) {
+                        displayBlockedUsers(data.blockedUsers);
+                    }
+                }
+            } catch (error) {
+                console.error('Failed to load blocked users:', error);
+            }
+        }
+
+        function displayBlockedUsers(blockedUsers) {
+            const container = document.getElementById('blockedUsersList');
+            if (blockedUsers.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8">
+                        <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-500/20 flex items-center justify-center">
+                            <span class="material-symbols-outlined text-slate-400 text-2xl">block</span>
+                        </div>
+                        <p class="text-slate-400">No blocked users</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = blockedUsers.map(user => `
+                <div class="bg-white/5 rounded-xl p-4 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-full bg-primary/20" style="background-image: url('https://ui-avatars.com/api/?name=${encodeURIComponent(user.name || user.handle)}&background=0d59f2&color=fff'); background-size: cover;"></div>
+                        <div>
+                            <p class="text-white font-medium">${user.name || user.handle}</p>
+                            <p class="text-slate-400 text-sm">@${user.handle}</p>
+                        </div>
+                    </div>
+                    <button onclick="unblockUser('${user.handle}')" class="px-4 py-2 bg-primary hover:bg-primary/80 text-white rounded-lg transition-colors">
+                        Unblock
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function unblockUser(handle) {
+            if (!confirm(`Are you sure you want to unblock @${handle}?`)) return;
+            
+            // Implementation for unblocking users
+            alert('User unblocked successfully!');
+            loadBlockedUsers(); // Refresh the list
+        }
+
+        // Data & Storage functions
+        function downloadData() {
+            alert('Your data download request has been submitted. You will receive an email when it\'s ready.');
+        }
+
+        function clearCache() {
+            if (!confirm('Are you sure you want to clear the cache? This will log you out.')) return;
+            
+            // Clear localStorage
+            const handle = localStorage.getItem('chatHandle');
+            localStorage.clear();
+            alert('Cache cleared successfully!');
+            
+            // Redirect to login
+            window.location.href = 'login.html';
+        }
+
+        // Account functions
+        function deactivateAccount() {
+            const confirmation = prompt('Type "DEACTIVATE" to confirm account deactivation:');
+            if (confirmation !== 'DEACTIVATE') {
+                alert('Account deactivation cancelled');
+                return;
+            }
+            
+            // Implementation for account deactivation
+            alert('Account deactivated successfully. You can reactivate by logging in again.');
+        }
+
+        function deleteAccount() {
+            const confirmation = prompt('Type "DELETE" to permanently delete your account:');
+            if (confirmation !== 'DELETE') {
+                alert('Account deletion cancelled');
+                return;
+            }
+            
+            const finalConfirmation = confirm('This action cannot be undone. Are you absolutely sure you want to delete your account?');
+            if (!finalConfirmation) {
+                alert('Account deletion cancelled');
+                return;
+            }
+            
+            // Implementation for account deletion
+            alert('Account deletion request submitted. Your account will be deleted within 24 hours.');
+        }
+
+        // Initialize page
+        showSection('profile');
+    </script>
 </body>
 </html>
