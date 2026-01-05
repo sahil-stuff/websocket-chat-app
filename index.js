@@ -122,6 +122,8 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('X-XSS-Protection', '1; mode=block');
+  // More permissive CSP for development
+  res.setHeader('Content-Security-Policy', "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https: http:; img-src 'self' data: blob: https: http:; font-src 'self' data: https: http:;");
   // Allow upgrade to HTTPS
   if (req.headers['x-forwarded-proto'] === 'http') {
     return res.redirect('https://' + req.headers.host + req.url);
@@ -858,7 +860,10 @@ const postSchema = new mongoose.Schema({
   author: { type: String, required: true }, // handle of author
   content: { type: String, required: true },
   media: {
-    type: String, // image or video
+    type: {
+      type: String, // 'image' or 'video'
+      enum: ['image', 'video']
+    },
     path: String,
     originalName: String
   },
@@ -1639,10 +1644,18 @@ app.post('/api/profile-picture/update', authenticateToken, upload.single('photo'
 // Create post
 app.post('/api/posts/create', authenticateToken, uploadFiles.single('media'), async (req, res) => {
   try {
+    console.log('=== POST CREATION DEBUG ===');
+    console.log('Request body:', req.body);
+    console.log('Request file:', req.file);
+    console.log('User from token:', req.user);
+    
     const { content, privacy } = req.body;
     const author = req.user.handle;
     
+    console.log('Extracted data:', { content, privacy, author });
+    
     if (!content && !req.file) {
+      console.log('ERROR: No content or file provided');
       return res.status(400).json({ success: false, message: 'Content or media is required' });
     }
     
@@ -1652,24 +1665,40 @@ app.post('/api/posts/create', authenticateToken, uploadFiles.single('media'), as
       privacy: privacy || 'public'
     };
     
+    console.log('Post data before media:', postData);
+    
     if (req.file) {
       postData.media = {
         type: req.file.mimetype.startsWith('image/') ? 'image' : 'video',
         path: 'uploads/' + req.file.filename,
         originalName: req.file.originalname
       };
+      console.log('Added media to post data:', postData.media);
     }
     
+    console.log('Final post data:', postData);
+    console.log('Creating Post model instance...');
+    
     const post = new Post(postData);
+    console.log('Post instance created, saving...');
+    
     await post.save();
+    console.log('Post saved successfully:', post._id);
     
     // Update user's posts count
+    console.log('Updating user posts count...');
     await User.updateOne({ handle: author }, { $inc: { postsCount: 1 } });
+    console.log('User posts count updated');
     
+    console.log('Sending success response...');
     res.json({ success: true, post });
   } catch (error) {
+    console.error('=== POST CREATION ERROR ===');
     console.error('Error creating post:', error);
-    res.status(500).json({ success: false, message: 'Failed to create post' });
+    console.error('Error stack:', error.stack);
+    console.error('Error name:', error.name);
+    console.error('Error message:', error.message);
+    res.status(500).json({ success: false, message: 'Failed to create post', error: error.message });
   }
 });
 
@@ -1796,9 +1825,9 @@ app.post('/api/posts/:postId/like', authenticateToken, async (req, res) => {
 });
 
 // Delete post
-app.delete('/api/posts/:postId', authenticateToken, async (req, res) => {
+app.post('/api/posts/delete', authenticateToken, async (req, res) => {
   try {
-    const { postId } = req.params;
+    const { postId } = req.body;
     const handle = req.user.handle;
     
     const post = await Post.findById(postId);
@@ -1806,8 +1835,9 @@ app.delete('/api/posts/:postId', authenticateToken, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Post not found' });
     }
     
+    // Check if user owns the post
     if (post.author !== handle) {
-      return res.status(403).json({ success: false, message: 'You can only delete your own posts' });
+      return res.status(403).json({ success: false, message: 'Not authorized to delete this post' });
     }
     
     await Post.findByIdAndDelete(postId);
@@ -1833,11 +1863,13 @@ app.post('/api/posts/archive', authenticateToken, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Post not found' });
     }
     
+    // Check if user owns the post
     if (post.author !== handle) {
-      return res.status(403).json({ success: false, message: 'You can only archive your own posts' });
+      return res.status(403).json({ success: false, message: 'Not authorized to archive this post' });
     }
     
-    await Post.updateOne({ _id: postId }, { archived: true });
+    post.archived = true;
+    await post.save();
     
     res.json({ success: true, message: 'Post archived successfully' });
   } catch (error) {
@@ -1852,7 +1884,7 @@ app.post('/api/posts/hide', authenticateToken, async (req, res) => {
     const { postId } = req.body;
     const handle = req.user.handle;
     
-    // Add to user's hidden posts list
+    // Add post to user's hidden posts
     await User.updateOne(
       { handle },
       { $addToSet: { hiddenPosts: postId } }
@@ -1865,8 +1897,8 @@ app.post('/api/posts/hide', authenticateToken, async (req, res) => {
   }
 });
 
-// Delete post (alternative endpoint for POST method)
-app.post('/api/posts/delete', authenticateToken, async (req, res) => {
+// Archive post
+app.post('/api/posts/archive', authenticateToken, async (req, res) => {
   try {
     const { postId } = req.body;
     const handle = req.user.handle;
@@ -1877,18 +1909,15 @@ app.post('/api/posts/delete', authenticateToken, async (req, res) => {
     }
     
     if (post.author !== handle) {
-      return res.status(403).json({ success: false, message: 'You can only delete your own posts' });
+      return res.status(403).json({ success: false, message: 'You can only archive your own posts' });
     }
     
-    await Post.findByIdAndDelete(postId);
+    await Post.updateOne({ _id: postId }, { archived: true });
     
-    // Update user's posts count
-    await User.updateOne({ handle }, { $inc: { postsCount: -1 } });
-    
-    res.json({ success: true, message: 'Post deleted successfully' });
+    res.json({ success: true, message: 'Post archived successfully' });
   } catch (error) {
-    console.error('Error deleting post:', error);
-    res.status(500).json({ success: false, message: 'Failed to delete post' });
+    console.error('Error archiving post:', error);
+    res.status(500).json({ success: false, message: 'Failed to archive post' });
   }
 });
 

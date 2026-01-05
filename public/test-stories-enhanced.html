@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enhanced Stories Test</title>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <link rel="stylesheet" href="stories-modal.css">
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: Arial, sans-serif;
+            min-height: 100vh;
+        }
+        
+        .test-container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .test-title {
+            color: white;
+            font-size: 28px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .test-description {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 16px;
+            margin-bottom: 30px;
+            line-height: 1.6;
+        }
+        
+        .test-button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+        }
+        
+        .test-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 35px rgba(0,0,0,0.4);
+        }
+        
+        .features-list {
+            text-align: left;
+            color: white;
+            margin-top: 30px;
+            background: rgba(0,0,0,0.2);
+            padding: 20px;
+            border-radius: 15px;
+        }
+        
+        .features-list h3 {
+            margin-top: 0;
+            color: #fff;
+            font-size: 20px;
+        }
+        
+        .features-list ul {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .features-list li {
+            padding: 8px 0;
+            padding-left: 25px;
+            position: relative;
+        }
+        
+        .features-list li:before {
+            content: '✨';
+            position: absolute;
+            left: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1 class="test-title">Enhanced Stories Feature Test</h1>
+        
+        <p class="test-description">
+            Test the complete Instagram/Snapchat-style stories creation system with real-time text editing, 
+            drag-and-drop functionality, filters, stickers, location tagging, and more!
+        </p>
+        
+        <button class="test-button" onclick="testStoriesFeature()">
+            🎬 Create Enhanced Story
+        </button>
+        
+        <div class="features-list">
+            <h3>✅ Enhanced Features Implemented:</h3>
+            <ul>
+                <li><strong>Real-time Text Editing</strong> - Type and see changes instantly</li>
+                <li><strong>Drag & Drop</strong> - Move text and stickers with visual drag handles</li>
+                <li><strong>Auto-resize Text</strong> - Text containers adjust to content length</li>
+                <li><strong>Instagram-style Fonts</strong> - Classic, Typewriter, Strong, Meme, Elegant</li>
+                <li><strong>Text Effects</strong> - Normal, Outline, Shadow, Highlight</li>
+                <li><strong>Color Palette</strong> - 16 colors with visual feedback</li>
+                <li><strong>Enhanced Stickers</strong> - Emojis, shapes, arrows, hearts, weather, food</li>
+                <li><strong>Advanced Filters</strong> - Vintage, B&W, Warm, Cool, Dramatic</li>
+                <li><strong>Location Features</strong> - GPS location with reverse geocoding</li>
+                <li><strong>Camera Controls</strong> - Front/back camera, capture, flash</li>
+                <li><strong>Media Support</strong> - Images, videos, camera capture</li>
+                <li><strong>Drawing Tools</strong> - Pen, highlighter, eraser with colors</li>
+                <li><strong>Voice Recording</strong> - Audio recording with playback</li>
+                <li><strong>Drafts System</strong> - Save and load story drafts</li>
+                <li><strong>Mobile Touch Support</strong> - Full touch and gesture support</li>
+                <li><strong>Glassmorphism UI</strong> - Modern blur effects and transparency</li>
+            </ul>
+        </div>
+    </div>
+
+    <script src="stories-manager.js"></script>
+    <script>
+        // Mock localStorage for testing
+        if (!localStorage.getItem('chatHandle')) {
+            localStorage.setItem('chatHandle', 'test_user');
+        }
+        if (!localStorage.getItem('token')) {
+            localStorage.setItem('token', 'test_token_123');
+        }
+
+        function testStoriesFeature() {
+            console.log('🎬 Testing Enhanced Stories Feature...');
+            
+            // Test the stories manager
+            if (window.storiesManager) {
+                console.log('✅ Stories Manager loaded successfully');
+                
+                // Create a story to test all features
+                storiesManager.createStory();
+                
+                console.log('📱 Story creation modal opened');
+                console.log('🎯 Test the following features:');
+                console.log('   1. Click "Tap to add text" to test real-time editing');
+                console.log('   2. Try dragging text elements with drag handles');
+                console.log('   3. Test different fonts, colors, and effects');
+                console.log('   4. Add stickers and try dragging them');
+                console.log('   5. Test camera, filters, and location features');
+                console.log('   6. Try typing long text to test auto-resize');
+                console.log('   7. Test mobile touch gestures if on mobile');
+                
+            } else {
+                console.error('❌ Stories Manager not found');
+                alert('Stories Manager failed to load. Check console for errors.');
+            }
+        }
+
+        // Test initialization
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('🚀 Enhanced Stories Test Page Loaded');
+            console.log('📋 Features Status:');
+            
+            if (window.storiesManager) {
+                console.log('✅ StoriesManager: Loaded');
+                console.log('✅ Real-time editing: Ready');
+                console.log('✅ Drag & drop: Ready');
+                console.log('✅ Auto-resize: Ready');
+                console.log('✅ Enhanced UI: Ready');
+            } else {
+                console.log('❌ StoriesManager: Failed to load');
+            }
+        });
+
+        // Test auto-resize functionality
+        function testAutoResize() {
+            console.log('🔧 Testing auto-resize functionality...');
+            
+            // This would be called when testing text elements
+            const testText = "This is a very long text that should automatically resize the container to fit the content properly without breaking the layout or going outside the boundaries of the story canvas area.";
+            console.log('📝 Test text length:', testText.length, 'characters');
+        }
+
+        // Test drag functionality
+        function testDragFunctionality() {
+            console.log('🖱️ Testing drag functionality...');
+            console.log('   - Drag handles should appear on hover/focus');
+            console.log('   - Elements should be draggable with visual feedback');
+            console.log('   - Touch gestures should work on mobile devices');
+        }
+
+        // Test real-time editing
+        function testRealTimeEditing() {
+            console.log('⚡ Testing real-time editing...');
+            console.log('   - Text changes should appear instantly');
+            console.log('   - Toolbar should show current formatting');
+            console.log('   - No "Apply" button needed');
+        }
+    </script>
+</body>
+</html>

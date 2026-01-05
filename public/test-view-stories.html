@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test View Stories Function</title>
+    <link rel="stylesheet" href="stories-modal.css">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #1a1a1a;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+        
+        .test-container {
+            max-width: 600px;
+            margin: 0 auto;
+            text-align: center;
+        }
+        
+        .test-button {
+            background: #6366f1;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px;
+        }
+        
+        .test-button:hover {
+            background: #5855eb;
+        }
+        
+        .status {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1>Test View Stories Function</h1>
+        
+        <div class="status">
+            <h3>Function Status:</h3>
+            <p id="functionStatus">Checking...</p>
+        </div>
+        
+        <button class="test-button" onclick="testViewStories()">Test View Stories</button>
+        <button class="test-button" onclick="testEmptyStories()">Test Empty Stories</button>
+        <button class="test-button" onclick="testSingleStory()">Test Single Story</button>
+        <button class="test-button" onclick="debugModal()">Debug Modal Creation</button>
+        
+        <div id="testResults" style="margin-top: 20px; text-align: left;"></div>
+    </div>
+
+    <script src="stories-manager.js"></script>
+    <script>
+        // Check if the function exists
+        function checkFunction() {
+            const status = document.getElementById('functionStatus');
+            if (typeof storiesManager !== 'undefined' && typeof storiesManager.viewStories === 'function') {
+                status.innerHTML = '✅ viewStories function is available';
+                status.style.color = '#22c55e';
+            } else {
+                status.innerHTML = '❌ viewStories function is missing';
+                status.style.color = '#ef4444';
+            }
+        }
+        
+        // Test with sample stories
+        function testViewStories() {
+            const sampleStories = [
+                {
+                    _id: '1',
+                    type: 'text',
+                    content: 'Hello World! This is a test story.',
+                    author: {
+                        name: 'Test User',
+                        handle: 'testuser',
+                        photo: null
+                    },
+                    createdAt: new Date().toISOString(),
+                    views: [
+                        { name: 'John Doe', handle: 'johndoe', viewedAt: new Date(Date.now() - 300000).toISOString() },
+                        { name: 'Jane Smith', handle: 'janesmith', viewedAt: new Date(Date.now() - 600000).toISOString() }
+                    ]
+                },
+                {
+                    _id: '2',
+                    type: 'text',
+                    content: 'This is the second story in the sequence.',
+                    author: {
+                        name: 'Test User',
+                        handle: 'testuser',
+                        photo: null
+                    },
+                    createdAt: new Date(Date.now() - 3600000).toISOString(), // 1 hour ago
+                    views: [
+                        { name: 'Alice Johnson', handle: 'alice', viewedAt: new Date(Date.now() - 1800000).toISOString() }
+                    ]
+                },
+                {
+                    _id: '3',
+                    type: 'text',
+                    content: 'Final story in this test sequence!',
+                    author: {
+                        name: 'Another User',
+                        handle: 'anotheruser',
+                        photo: null
+                    },
+                    createdAt: new Date(Date.now() - 7200000).toISOString(), // 2 hours ago
+                    views: []
+                }
+            ];
+            
+            try {
+                console.log('Calling viewStories with:', sampleStories);
+                storiesManager.viewStories(sampleStories, 0);
+                logResult('✅ viewStories called successfully with sample data');
+                
+                // Check if modal was created
+                setTimeout(() => {
+                    const modal = document.querySelector('.stories-modal');
+                    const viewer = document.querySelector('.stories-viewer');
+                    if (modal && viewer) {
+                        logResult('✅ Stories modal and viewer elements found in DOM');
+                    } else {
+                        logResult('❌ Stories modal or viewer not found in DOM');
+                        logResult(`Modal: ${modal ? 'found' : 'not found'}, Viewer: ${viewer ? 'found' : 'not found'}`);
+                    }
+                }, 100);
+                
+            } catch (error) {
+                logResult('❌ Error calling viewStories: ' + error.message);
+                console.error('Full error:', error);
+            }
+        }
+        
+        // Test with empty stories
+        function testEmptyStories() {
+            try {
+                storiesManager.viewStories([], 0);
+                logResult('✅ viewStories handled empty array');
+            } catch (error) {
+                logResult('❌ Error with empty stories: ' + error.message);
+            }
+        }
+        
+        // Test with single story
+        function testSingleStory() {
+            const singleStory = [{
+                _id: 'single',
+                type: 'text',
+                content: 'This is a single story test.',
+                author: {
+                    name: 'Single User',
+                    handle: 'singleuser',
+                    photo: null
+                },
+                createdAt: new Date().toISOString()
+            }];
+            
+            try {
+                storiesManager.viewStories(singleStory, 0);
+                logResult('✅ viewStories called with single story');
+            } catch (error) {
+                logResult('❌ Error with single story: ' + error.message);
+            }
+        }
+        
+        function logResult(message) {
+            const results = document.getElementById('testResults');
+            const p = document.createElement('p');
+            p.textContent = new Date().toLocaleTimeString() + ': ' + message;
+            p.style.margin = '5px 0';
+            p.style.padding = '5px';
+            p.style.background = 'rgba(255, 255, 255, 0.05)';
+            p.style.borderRadius = '4px';
+            results.appendChild(p);
+        }
+        
+        function debugModal() {
+            try {
+                // Test basic modal creation
+                const testModal = storiesManager.createModal('<div>Test Modal Content</div>');
+                logResult('✅ createModal function works');
+                
+                // Test appending to body
+                document.body.appendChild(testModal);
+                logResult('✅ Modal can be appended to body');
+                
+                // Check if it's visible
+                const isVisible = testModal.offsetParent !== null;
+                logResult(`Modal visibility: ${isVisible ? 'visible' : 'hidden'}`);
+                
+                // Remove test modal
+                setTimeout(() => {
+                    testModal.remove();
+                    logResult('✅ Test modal removed');
+                }, 2000);
+                
+            } catch (error) {
+                logResult('❌ Error in modal debug: ' + error.message);
+            }
+        }
+        
+        // Check function on load
+        document.addEventListener('DOMContentLoaded', checkFunction);
+    </script>
+</body>
+</html>

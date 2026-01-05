@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Post Creation</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "primary": "#0d59f2",
+              "background-dark": "#101622",
+            }
+          }
+        }
+      }
+    </script>
+</head>
+<body class="bg-background-dark text-white p-8">
+    <div class="max-w-4xl mx-auto">
+        <h1 class="text-2xl font-bold mb-6">Test Post Creation</h1>
+        
+        <div class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium mb-2">Post Content:</label>
+                <textarea id="postContent" class="w-full p-3 bg-white/10 border border-white/20 rounded-lg text-white" placeholder="What's on your mind?" rows="3"></textarea>
+            </div>
+            
+            <div class="flex gap-4">
+                <button onclick="testCreatePost()" class="px-6 py-3 bg-blue-600 hover:bg-blue-700 rounded-lg font-medium">Create Test Post</button>
+                <button onclick="checkAuth()" class="px-6 py-3 bg-green-600 hover:bg-green-700 rounded-lg font-medium">Check Auth</button>
+                <button onclick="clearLogs()" class="px-6 py-3 bg-red-600 hover:bg-red-700 rounded-lg font-medium">Clear Logs</button>
+            </div>
+        </div>
+        
+        <div class="mt-8">
+            <h2 class="text-xl font-bold mb-4">Debug Output:</h2>
+            <div id="debugOutput" class="bg-black/50 p-4 rounded-lg font-mono text-sm h-96 overflow-y-auto"></div>
+        </div>
+    </div>
+
+    <script src="config.js"></script>
+    <script src="auth-helper.js"></script>
+    <script>
+        function log(message, type = 'info') {
+            const output = document.getElementById('debugOutput');
+            const timestamp = new Date().toLocaleTimeString();
+            const color = type === 'error' ? 'text-red-400' : type === 'success' ? 'text-green-400' : 'text-blue-400';
+            output.innerHTML += `<div class="${color}">[${timestamp}] ${message}</div>`;
+            output.scrollTop = output.scrollHeight;
+        }
+
+        function clearLogs() {
+            document.getElementById('debugOutput').innerHTML = '';
+        }
+
+        function checkAuth() {
+            log('=== Checking Authentication ===');
+            
+            const token = localStorage.getItem('token');
+            const handle = localStorage.getItem('chatHandle');
+            
+            log(`Token exists: ${!!token}`);
+            log(`Handle: ${handle || 'Not set'}`);
+            
+            if (token) {
+                try {
+                    const payload = JSON.parse(atob(token.split('.')[1]));
+                    log(`Token payload: ${JSON.stringify(payload, null, 2)}`);
+                    log(`Token expires: ${new Date(payload.exp * 1000).toLocaleString()}`);
+                } catch (e) {
+                    log(`Error parsing token: ${e.message}`, 'error');
+                }
+            }
+        }
+
+        async function testCreatePost() {
+            const content = document.getElementById('postContent').value.trim();
+            
+            if (!content) {
+                log('Please enter some content for the post', 'error');
+                return;
+            }
+
+            log('=== Testing Post Creation ===');
+            log(`Content: "${content}"`);
+            log(`User: ${localStorage.getItem('chatHandle')}`);
+            log(`Token exists: ${!!localStorage.getItem('token')}`);
+
+            try {
+                log('Preparing request data...');
+                const requestData = {
+                    content: content,
+                    privacy: 'public'
+                };
+                log(`Request data: ${JSON.stringify(requestData, null, 2)}`);
+
+                log('Making API call to /api/posts/create...');
+                const response = await fetchWithAuth('/api/posts/create', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(requestData)
+                });
+
+                log(`Response status: ${response.status}`);
+                log(`Response ok: ${response.ok}`);
+                log(`Response headers: ${JSON.stringify(Object.fromEntries(response.headers.entries()), null, 2)}`);
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    log(`SUCCESS! Post created: ${JSON.stringify(data, null, 2)}`, 'success');
+                } else {
+                    const errorText = await response.text();
+                    log(`ERROR Response: ${errorText}`, 'error');
+                    
+                    // Try to parse as JSON
+                    try {
+                        const errorData = JSON.parse(errorText);
+                        log(`Parsed error: ${JSON.stringify(errorData, null, 2)}`, 'error');
+                    } catch (e) {
+                        log(`Raw error text: ${errorText}`, 'error');
+                    }
+                }
+            } catch (error) {
+                log(`Network/JS error: ${error.message}`, 'error');
+                log(`Error stack: ${error.stack}`, 'error');
+            }
+        }
+
+        // Initialize
+        window.onload = function() {
+            const handle = localStorage.getItem('chatHandle');
+            const token = localStorage.getItem('token');
+            
+            if (handle && token) {
+                log(`Logged in as: ${handle}`, 'success');
+            } else {
+                log('Not logged in - please login first', 'error');
+            }
+        };
+    </script>
+</body>
+</html>

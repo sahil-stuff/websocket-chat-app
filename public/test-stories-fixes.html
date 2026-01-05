@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stories Fixes Test</title>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <link rel="stylesheet" href="stories-modal.css">
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: Arial, sans-serif;
+            min-height: 100vh;
+        }
+        
+        .test-container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .test-title {
+            color: white;
+            font-size: 28px;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+        
+        .test-button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 10px;
+        }
+        
+        .test-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 35px rgba(0,0,0,0.4);
+        }
+        
+        .fixes-list {
+            text-align: left;
+            color: white;
+            margin-top: 30px;
+            background: rgba(0,0,0,0.2);
+            padding: 20px;
+            border-radius: 15px;
+        }
+        
+        .fixes-list h3 {
+            margin-top: 0;
+            color: #4ade80;
+        }
+        
+        .fixes-list ul {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .fixes-list li {
+            padding: 8px 0;
+            padding-left: 25px;
+            position: relative;
+        }
+        
+        .fixes-list li:before {
+            content: '✅';
+            position: absolute;
+            left: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1 class="test-title">Stories Fixes Test</h1>
+        
+        <button class="test-button" onclick="testStoriesFixes()">
+            🎬 Test Fixed Stories
+        </button>
+        
+        <button class="test-button" onclick="checkForLeftoverToolbars()">
+            🔍 Check for Leftover Toolbars
+        </button>
+        
+        <div class="fixes-list">
+            <h3>🔧 Issues Fixed:</h3>
+            <ul>
+                <li><strong>Toolbar Cleanup</strong> - Toolbar removed when stories modal closes</li>
+                <li><strong>Context Restriction</strong> - Toolbar only appears within stories modal</li>
+                <li><strong>Improved Positioning</strong> - Toolbar positioned within modal bounds</li>
+                <li><strong>Enhanced Dragging</strong> - Better drag handles and positioning logic</li>
+                <li><strong>Proper Z-Index</strong> - Toolbar appears above all other elements</li>
+                <li><strong>Window Resize Support</strong> - Toolbar repositions on window resize</li>
+                <li><strong>Touch Support</strong> - Improved mobile touch handling</li>
+            </ul>
+        </div>
+    </div>
+
+    <script src="stories-manager.js"></script>
+    <script>
+        // Mock localStorage for testing
+        if (!localStorage.getItem('chatHandle')) {
+            localStorage.setItem('chatHandle', 'test_user');
+        }
+        if (!localStorage.getItem('token')) {
+            localStorage.setItem('token', 'test_token_123');
+        }
+
+        function testStoriesFixes() {
+            console.log('🔧 Testing Stories Fixes...');
+            
+            // Check if any leftover toolbars exist
+            const existingToolbar = document.getElementById('liveTextToolbar');
+            if (existingToolbar) {
+                console.warn('⚠️ Found leftover toolbar, removing...');
+                existingToolbar.remove();
+            }
+            
+            // Test the stories manager
+            if (window.storiesManager) {
+                console.log('✅ Stories Manager loaded');
+                
+                // Create a story to test fixes
+                storiesManager.createStory();
+                
+                console.log('📱 Story modal opened');
+                console.log('🎯 Test Instructions:');
+                console.log('   1. Click "Tap to add text" - toolbar should appear WITHIN the modal');
+                console.log('   2. Try dragging text with the drag handle (⋮⋮)');
+                console.log('   3. Close the modal - toolbar should disappear completely');
+                console.log('   4. Check profile page - no toolbar should remain');
+                
+            } else {
+                console.error('❌ Stories Manager not found');
+                alert('Stories Manager failed to load. Check console for errors.');
+            }
+        }
+
+        function checkForLeftoverToolbars() {
+            console.log('🔍 Checking for leftover toolbars...');
+            
+            const toolbar = document.getElementById('liveTextToolbar');
+            if (toolbar) {
+                console.warn('⚠️ Found leftover toolbar!');
+                console.log('Toolbar element:', toolbar);
+                console.log('Removing leftover toolbar...');
+                toolbar.remove();
+                alert('Found and removed leftover toolbar!');
+            } else {
+                console.log('✅ No leftover toolbars found');
+                alert('✅ Clean! No leftover toolbars found.');
+            }
+        }
+
+        // Test cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            const toolbar = document.getElementById('liveTextToolbar');
+            if (toolbar) {
+                console.log('🧹 Cleaning up toolbar on page unload');
+                toolbar.remove();
+            }
+        });
+
+        // Test initialization
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('🚀 Stories Fixes Test Page Loaded');
+            
+            // Check initial state
+            checkForLeftoverToolbars();
+            
+            if (window.storiesManager) {
+                console.log('✅ StoriesManager: Ready');
+                console.log('✅ Fixes Applied: Ready for testing');
+            } else {
+                console.log('❌ StoriesManager: Failed to load');
+            }
+        });
+    </script>
+</body>
+</html>

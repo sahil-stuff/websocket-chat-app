@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Auth Status Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background: #1a1a1a; color: white; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .success { background: #2d5a2d; }
+        .error { background: #5a2d2d; }
+        .info { background: #2d4a5a; }
+        button { padding: 10px 20px; margin: 5px; background: #0066cc; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #0052a3; }
+        pre { background: #333; padding: 10px; border-radius: 5px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>Authentication Status Test</h1>
+    
+    <div id="status"></div>
+    
+    <button onclick="checkAuth()">Check Auth Status</button>
+    <button onclick="testProfileAPI()">Test Profile API</button>
+    <button onclick="testPostAPI()">Test Post API</button>
+    <button onclick="clearResults()">Clear Results</button>
+    
+    <div id="results"></div>
+
+    <script src="config.js"></script>
+    <script src="auth-helper.js"></script>
+    <script>
+        function log(message, type = 'info') {
+            const results = document.getElementById('results');
+            const div = document.createElement('div');
+            div.className = `status ${type}`;
+            div.innerHTML = `<strong>${new Date().toLocaleTimeString()}:</strong> ${message}`;
+            results.appendChild(div);
+        }
+
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+        }
+
+        function checkAuth() {
+            log('=== Checking Authentication Status ===');
+            
+            const token = localStorage.getItem('token');
+            const handle = localStorage.getItem('chatHandle');
+            
+            if (!token) {
+                log('❌ No token found in localStorage', 'error');
+                return;
+            }
+            
+            if (!handle) {
+                log('❌ No handle found in localStorage', 'error');
+                return;
+            }
+            
+            log(`✅ Token exists: ${token.substring(0, 20)}...`, 'success');
+            log(`✅ Handle: ${handle}`, 'success');
+            
+            try {
+                // Decode JWT token
+                const parts = token.split('.');
+                if (parts.length !== 3) {
+                    log('❌ Invalid JWT token format', 'error');
+                    return;
+                }
+                
+                const payload = JSON.parse(atob(parts[1]));
+                log(`Token payload: <pre>${JSON.stringify(payload, null, 2)}</pre>`, 'info');
+                
+                const now = Math.floor(Date.now() / 1000);
+                if (payload.exp && payload.exp < now) {
+                    log('❌ Token has expired', 'error');
+                } else {
+                    log('✅ Token is valid and not expired', 'success');
+                }
+                
+            } catch (e) {
+                log(`❌ Error parsing token: ${e.message}`, 'error');
+            }
+        }
+
+        async function testProfileAPI() {
+            const handle = localStorage.getItem('chatHandle');
+            if (!handle) {
+                log('❌ No handle found. Please login first.', 'error');
+                return;
+            }
+
+            log('=== Testing Profile API ===');
+
+            try {
+                // Test profile-social endpoint
+                log('Testing /api/profile-social endpoint...');
+                const response1 = await fetchWithAuth(`/api/profile-social/${handle}`);
+                log(`Response status: ${response1.status}`, response1.ok ? 'success' : 'error');
+                
+                if (response1.ok) {
+                    const data1 = await response1.json();
+                    log(`Profile data: <pre>${JSON.stringify(data1, null, 2)}</pre>`, 'success');
+                } else {
+                    const errorText1 = await response1.text();
+                    log(`Error: ${errorText1}`, 'error');
+                    
+                    // Try alternative endpoint
+                    log('Trying /api/profile endpoint...');
+                    const response2 = await fetchWithAuth(`/api/profile/${handle}`);
+                    log(`Alternative response status: ${response2.status}`, response2.ok ? 'success' : 'error');
+                    
+                    if (response2.ok) {
+                        const data2 = await response2.json();
+                        log(`Alternative profile data: <pre>${JSON.stringify(data2, null, 2)}</pre>`, 'success');
+                    } else {
+                        const errorText2 = await response2.text();
+                        log(`Alternative error: ${errorText2}`, 'error');
+                    }
+                }
+            } catch (error) {
+                log(`Network error: ${error.message}`, 'error');
+            }
+        }
+
+        async function testPostAPI() {
+            log('=== Testing Post Creation API ===');
+
+            try {
+                const response = await fetchWithAuth('/api/posts/create', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        content: 'Test post from auth status test', 
+                        privacy: 'public' 
+                    })
+                });
+
+                log(`Create post response status: ${response.status}`, response.ok ? 'success' : 'error');
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    log(`Post created: <pre>${JSON.stringify(data, null, 2)}</pre>`, 'success');
+                } else {
+                    const errorText = await response.text();
+                    log(`Create post error: ${errorText}`, 'error');
+                }
+            } catch (error) {
+                log(`Network error: ${error.message}`, 'error');
+            }
+        }
+
+        // Initialize
+        window.onload = function() {
+            const handle = localStorage.getItem('chatHandle');
+            const token = localStorage.getItem('token');
+            
+            document.getElementById('status').innerHTML = `
+                <div class="status ${handle && token ? 'success' : 'error'}">
+                    <strong>Current Status:</strong> ${handle && token ? `Logged in as ${handle}` : 'Not logged in'}
+                </div>
+            `;
+        };
+    </script>
+</body>
+</html>

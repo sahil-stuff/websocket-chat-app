@@ -51,8 +51,9 @@
                     <h1 class="text-xl font-bold text-white">Social Profile</h1>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button onclick="window.location.href='friends.html'" class="p-2 rounded-full bg-white/5 hover:bg-white/10 transition-colors text-white">
+                    <button onclick="window.location.href='friends.html'" class="relative p-2 rounded-full bg-white/5 hover:bg-white/10 transition-colors text-white">
                         <span class="material-symbols-outlined">people</span>
+                        <span id="friendRequestBadge" class="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center hidden">0</span>
                     </button>
                     <button onclick="window.location.href='home.html'" class="p-2 rounded-full bg-white/5 hover:bg-white/10 transition-colors text-white">
                         <span class="material-symbols-outlined">home</span>
@@ -177,7 +178,7 @@
                                 <span class="material-symbols-outlined">auto_stories</span>
                                 Stories
                             </h3>
-                            <button onclick="createStory()" class="py-2 px-4 bg-primary hover:bg-primary/80 text-white rounded-xl text-sm font-medium transition-colors">
+                            <button onclick="createStory()" class="py-2 px-4 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white rounded-xl text-sm font-medium transition-all duration-300 transform hover:scale-105">
                                 <span class="material-symbols-outlined text-sm mr-1">add</span>
                                 Add Story
                             </button>
@@ -186,7 +187,7 @@
                         <div id="storiesContainer" class="flex gap-4 overflow-x-auto pb-2">
                             <!-- Add Story Button -->
                             <div class="flex-shrink-0">
-                                <button onclick="createStory()" class="w-16 h-16 rounded-full bg-white/10 border-2 border-dashed border-white/30 flex items-center justify-center hover:bg-white/20 transition-colors">
+                                <button onclick="createStory()" class="w-16 h-16 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 border-2 border-dashed border-white/30 flex items-center justify-center hover:from-purple-600 hover:to-pink-600 transition-all duration-300 transform hover:scale-105">
                                     <span class="material-symbols-outlined text-white">add</span>
                                 </button>
                                 <p class="text-xs text-slate-400 text-center mt-1">Add Story</p>
@@ -224,13 +225,28 @@
                                     <div id="userAvatarSmall" class="w-10 h-10 rounded-full bg-primary/20 flex-shrink-0"></div>
                                     <div class="flex-1">
                                         <textarea id="postText" placeholder="What's on your mind?" class="w-full bg-transparent text-white placeholder-slate-400 resize-none border-none outline-none min-h-[60px]"></textarea>
+                                        
+                                        <!-- Media Preview -->
+                                        <div id="postMediaPreview" class="hidden mt-3">
+                                            <div class="relative">
+                                                <img id="postImagePreview" class="w-full max-h-64 object-cover rounded-lg hidden">
+                                                <video id="postVideoPreview" class="w-full max-h-64 object-cover rounded-lg hidden" controls></video>
+                                                <button onclick="removePostMedia()" class="absolute top-2 right-2 w-8 h-8 bg-black/50 hover:bg-black/70 text-white rounded-full flex items-center justify-center">
+                                                    <span class="material-symbols-outlined text-sm">close</span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        
                                         <div class="flex items-center justify-between mt-3">
                                             <div class="flex items-center gap-2">
-                                                <button class="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors">
+                                                <button onclick="selectPostMedia('image')" class="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors" title="Add Photo">
                                                     <span class="material-symbols-outlined text-sm">image</span>
                                                 </button>
-                                                <button class="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors">
+                                                <button onclick="selectPostMedia('video')" class="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors" title="Add Video">
                                                     <span class="material-symbols-outlined text-sm">videocam</span>
+                                                </button>
+                                                <button onclick="openPostCamera()" class="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors" title="Take Photo">
+                                                    <span class="material-symbols-outlined text-sm">photo_camera</span>
                                                 </button>
                                             </div>
                                             <button onclick="createPost()" class="py-2 px-4 bg-primary hover:bg-primary/80 text-white rounded-lg text-sm font-medium transition-colors">
@@ -239,6 +255,10 @@
                                         </div>
                                     </div>
                                 </div>
+                                
+                                <!-- Hidden file inputs -->
+                                <input type="file" id="postImageInput" class="hidden" accept="image/*" onchange="handlePostMediaSelect(event, 'image')">
+                                <input type="file" id="postVideoInput" class="hidden" accept="video/*" onchange="handlePostMediaSelect(event, 'video')">
                             </div>
 
                             <!-- Posts Feed -->
@@ -252,22 +272,87 @@
                             </div>
                         </div>
 
-                        <!-- Other tabs content (hidden by default) -->
+                        <!-- Other tabs content -->
                         <div id="connectionsContent" class="tab-content hidden">
-                            <div class="text-center py-8">
-                                <p class="text-slate-400">Connections feature coming soon...</p>
+                            <div class="space-y-4">
+                                <div class="flex items-center justify-between mb-4">
+                                    <h3 class="text-lg font-semibold text-white">Connections</h3>
+                                    <span id="connectionsCount" class="text-slate-400 text-sm">0 connections</span>
+                                </div>
+                                
+                                <div class="flex gap-2 mb-4">
+                                    <button onclick="showConnectionsTab('all')" id="allConnectionsBtn" class="px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium">
+                                        All
+                                    </button>
+                                    <button onclick="showConnectionsTab('mutual')" id="mutualConnectionsBtn" class="px-4 py-2 bg-white/10 text-slate-400 hover:text-white rounded-lg text-sm font-medium">
+                                        Mutual
+                                    </button>
+                                    <button onclick="showConnectionsTab('recent')" id="recentConnectionsBtn" class="px-4 py-2 bg-white/10 text-slate-400 hover:text-white rounded-lg text-sm font-medium">
+                                        Recent
+                                    </button>
+                                </div>
+                                
+                                <div id="connectionsList" class="space-y-3">
+                                    <div class="text-center py-8">
+                                        <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-primary/20 flex items-center justify-center">
+                                            <span class="material-symbols-outlined text-primary animate-spin">refresh</span>
+                                        </div>
+                                        <p class="text-slate-400">Loading connections...</p>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
                         <div id="mutualContent" class="tab-content hidden">
-                            <div class="text-center py-8">
-                                <p class="text-slate-400">Mutual friends feature coming soon...</p>
+                            <div class="space-y-4">
+                                <div class="flex items-center justify-between mb-4">
+                                    <h3 class="text-lg font-semibold text-white">Mutual Friends</h3>
+                                    <span id="mutualCount" class="text-slate-400 text-sm">0 mutual</span>
+                                </div>
+                                
+                                <div id="mutualFriendsList" class="space-y-3">
+                                    <div class="text-center py-8">
+                                        <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-primary/20 flex items-center justify-center">
+                                            <span class="material-symbols-outlined text-primary animate-spin">refresh</span>
+                                        </div>
+                                        <p class="text-slate-400">Loading mutual friends...</p>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
                         <div id="activityContent" class="tab-content hidden">
-                            <div class="text-center py-8">
-                                <p class="text-slate-400">Activity feed coming soon...</p>
+                            <div class="space-y-4">
+                                <div class="flex items-center justify-between mb-4">
+                                    <h3 class="text-lg font-semibold text-white">Activity Feed</h3>
+                                    <button onclick="loadActivity()" class="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-slate-400 hover:text-white transition-colors">
+                                        <span class="material-symbols-outlined text-sm">refresh</span>
+                                    </button>
+                                </div>
+                                
+                                <div class="flex gap-2 mb-4">
+                                    <button onclick="showActivityTab('all')" id="allActivityBtn" class="px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium">
+                                        All
+                                    </button>
+                                    <button onclick="showActivityTab('likes')" id="likesActivityBtn" class="px-4 py-2 bg-white/10 text-slate-400 hover:text-white rounded-lg text-sm font-medium">
+                                        Likes
+                                    </button>
+                                    <button onclick="showActivityTab('comments')" id="commentsActivityBtn" class="px-4 py-2 bg-white/10 text-slate-400 hover:text-white rounded-lg text-sm font-medium">
+                                        Comments
+                                    </button>
+                                    <button onclick="showActivityTab('friends')" id="friendsActivityBtn" class="px-4 py-2 bg-white/10 text-slate-400 hover:text-white rounded-lg text-sm font-medium">
+                                        Friends
+                                    </button>
+                                </div>
+                                
+                                <div id="activityList" class="space-y-3">
+                                    <div class="text-center py-8">
+                                        <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-primary/20 flex items-center justify-center">
+                                            <span class="material-symbols-outlined text-primary animate-spin">refresh</span>
+                                        </div>
+                                        <p class="text-slate-400">Loading activity...</p>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -278,6 +363,9 @@
     <script src="/socket.io/socket.io.js"></script>
     <script src="config.js"></script>
     <script src="auth-helper.js"></script>
+    <script src="profile-navigation.js"></script>
+    <script src="stories-manager.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
     <script>
         console.log('Enhanced Social Profile page loaded');
         
@@ -295,84 +383,247 @@
         }
 
         // Global functions for onclick handlers
-        window.createStory = async function() {
-            const content = prompt('Enter your story text:');
-            if (!content) return;
-
-            try {
-                const response = await authFetch('/api/stories/create', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ content, type: 'text' })
-                });
-
-                if (response.ok) {
-                    loadStories();
-                    alert('Story created successfully!');
-                } else {
-                    const data = await response.json();
-                    alert('Failed to create story: ' + (data.message || 'Unknown error'));
-                }
-            } catch (error) {
-                console.error('Failed to create story:', error);
-                alert('Error creating story: ' + error.message);
-            }
+        window.createStory = function() {
+            storiesManager.createStory();
         };
 
         window.createPost = async function() {
             const content = document.getElementById('postText').value.trim();
             console.log('Creating post with content:', content);
+            console.log('Current post media:', window.currentPostMedia);
+            console.log('Current user:', currentUser);
+            console.log('Token exists:', !!localStorage.getItem('token'));
             
-            if (!content) {
-                alert('Please enter some content for your post');
+            if (!content && !window.currentPostMedia) {
+                alert('Please enter some content or add media for your post');
                 return;
             }
 
             try {
                 console.log('Sending post request...');
-                const response = await authFetch('/api/posts/create', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ content, privacy: 'public' })
-                });
+                
+                if (window.currentPostMedia) {
+                    // Post with media
+                    const formData = new FormData();
+                    formData.append('content', content || '');
+                    formData.append('privacy', 'public');
+                    
+                    if (window.currentPostMedia.file) {
+                        formData.append('media', window.currentPostMedia.file);
+                        console.log('Uploading file:', window.currentPostMedia.file.name, window.currentPostMedia.file.size);
+                    } else if (window.currentPostMedia.blob) {
+                        formData.append('media', window.currentPostMedia.blob, 'camera-capture.jpg');
+                        console.log('Uploading camera capture blob');
+                    }
 
-                console.log('Post response status:', response.status);
-                const data = await response.json();
-                console.log('Post response data:', data);
+                    console.log('Making FormData request to /api/posts/create');
+                    const response = await authFetch('/api/posts/create', {
+                        method: 'POST',
+                        body: formData
+                    });
 
-                if (response.ok && data.success) {
-                    console.log('Post created successfully');
-                    document.getElementById('postText').value = '';
-                    loadPosts(); // Refresh posts
-                    loadProfile(); // Refresh profile stats
-                    alert('Post created successfully!');
+                    console.log('Post response status:', response.status);
+                    console.log('Post response headers:', Object.fromEntries(response.headers.entries()));
+                    
+                    if (response.ok) {
+                        const data = await response.json();
+                        console.log('Post response data:', data);
+                        
+                        if (data.success) {
+                            console.log('Post created successfully');
+                            document.getElementById('postText').value = '';
+                            removePostMedia();
+                            loadPosts(); // Refresh posts
+                            loadProfile(); // Refresh profile stats
+                            alert('Post created successfully!');
+                        } else {
+                            throw new Error(data.message || 'Unknown error from server');
+                        }
+                    } else {
+                        const errorText = await response.text();
+                        console.error('Server error response:', errorText);
+                        throw new Error(`Server error (${response.status}): ${errorText}`);
+                    }
                 } else {
-                    console.error('Failed to create post:', data.message);
-                    alert('Failed to create post: ' + (data.message || 'Unknown error'));
+                    // Text-only post
+                    console.log('Making JSON request to /api/posts/create');
+                    const response = await authFetch('/api/posts/create', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ content, privacy: 'public' })
+                    });
+
+                    console.log('Post response status:', response.status);
+                    console.log('Post response headers:', Object.fromEntries(response.headers.entries()));
+                    
+                    if (response.ok) {
+                        const data = await response.json();
+                        console.log('Post response data:', data);
+                        
+                        if (data.success) {
+                            console.log('Post created successfully');
+                            document.getElementById('postText').value = '';
+                            loadPosts(); // Refresh posts
+                            loadProfile(); // Refresh profile stats
+                            alert('Post created successfully!');
+                        } else {
+                            throw new Error(data.message || 'Unknown error from server');
+                        }
+                    } else {
+                        const errorText = await response.text();
+                        console.error('Server error response:', errorText);
+                        throw new Error(`Server error (${response.status}): ${errorText}`);
+                    }
                 }
             } catch (error) {
                 console.error('Failed to create post:', error);
+                console.error('Error stack:', error.stack);
                 alert('Error creating post: ' + error.message);
             }
+        };
+
+        // Post media functions
+        window.selectPostMedia = function(type) {
+            const input = document.getElementById(type === 'image' ? 'postImageInput' : 'postVideoInput');
+            input.click();
+        };
+
+        window.handlePostMediaSelect = function(event, type) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            // Validate file size (max 10MB)
+            if (file.size > 10 * 1024 * 1024) {
+                alert('File size must be less than 10MB');
+                return;
+            }
+
+            window.currentPostMedia = {
+                type: type,
+                file: file,
+                url: URL.createObjectURL(file)
+            };
+
+            showPostMediaPreview();
+        };
+
+        window.openPostCamera = async function() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'user' }, 
+                    audio: false 
+                });
+                
+                // Create camera modal
+                const modal = document.createElement('div');
+                modal.className = 'fixed inset-0 bg-black/90 z-50 flex items-center justify-center';
+                modal.innerHTML = `
+                    <div class="relative">
+                        <video id="postCameraPreview" class="max-w-sm max-h-96 rounded-lg" autoplay muted></video>
+                        <div class="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex gap-4">
+                            <button onclick="capturePostPhoto()" class="w-16 h-16 bg-white rounded-full flex items-center justify-center hover:bg-gray-100 transition-colors">
+                                <span class="material-symbols-outlined text-black text-2xl">camera</span>
+                            </button>
+                            <button onclick="closePostCamera()" class="w-12 h-12 bg-red-500 rounded-full flex items-center justify-center hover:bg-red-600 transition-colors">
+                                <span class="material-symbols-outlined text-white">close</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                
+                document.body.appendChild(modal);
+                document.getElementById('postCameraPreview').srcObject = stream;
+                window.postCameraStream = stream;
+                window.postCameraModal = modal;
+                
+            } catch (error) {
+                console.error('Camera access denied:', error);
+                alert('Camera access is required to take photos. Please allow camera access and try again.');
+            }
+        };
+
+        window.capturePostPhoto = function() {
+            const video = document.getElementById('postCameraPreview');
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0);
+            
+            canvas.toBlob((blob) => {
+                window.currentPostMedia = {
+                    type: 'image',
+                    blob: blob,
+                    url: URL.createObjectURL(blob)
+                };
+                
+                showPostMediaPreview();
+                closePostCamera();
+            }, 'image/jpeg', 0.8);
+        };
+
+        window.closePostCamera = function() {
+            if (window.postCameraStream) {
+                window.postCameraStream.getTracks().forEach(track => track.stop());
+                window.postCameraStream = null;
+            }
+            if (window.postCameraModal) {
+                window.postCameraModal.remove();
+                window.postCameraModal = null;
+            }
+        };
+
+        function showPostMediaPreview() {
+            const preview = document.getElementById('postMediaPreview');
+            const imagePreview = document.getElementById('postImagePreview');
+            const videoPreview = document.getElementById('postVideoPreview');
+            
+            if (window.currentPostMedia.type === 'image') {
+                imagePreview.src = window.currentPostMedia.url;
+                imagePreview.classList.remove('hidden');
+                videoPreview.classList.add('hidden');
+            } else {
+                videoPreview.src = window.currentPostMedia.url;
+                videoPreview.classList.remove('hidden');
+                imagePreview.classList.add('hidden');
+            }
+            
+            preview.classList.remove('hidden');
+        }
+
+        window.removePostMedia = function() {
+            window.currentPostMedia = null;
+            document.getElementById('postMediaPreview').classList.add('hidden');
+            document.getElementById('postImagePreview').src = '';
+            document.getElementById('postVideoPreview').src = '';
+            document.getElementById('postImageInput').value = '';
+            document.getElementById('postVideoInput').value = '';
         };
 
         // Load profile data using existing API
         async function loadProfile() {
             try {
                 console.log('Loading profile for:', profileUser);
+                console.log('Current user:', currentUser);
+                console.log('Token exists:', !!localStorage.getItem('token'));
                 
                 // Try the new social profile endpoint first
+                console.log('Trying /api/profile-social endpoint...');
                 let response = await authFetch(`/api/profile-social/${profileUser}`);
+                console.log('Profile API response status:', response.status);
                 
                 if (!response.ok) {
                     console.log('Social profile API failed, trying existing profile endpoint...');
                     // Try alternative endpoint
                     response = await authFetch(`/api/profile/${profileUser}`);
+                    console.log('Alternative profile API response status:', response.status);
                 }
                 
                 if (!response.ok) {
                     console.log('Profile API failed, trying user endpoint...');
                     response = await authFetch(`/api/user/${profileUser}`);
+                    console.log('User API response status:', response.status);
                 }
                 
                 if (!response.ok) {
@@ -387,15 +638,61 @@
                 
                 // Handle different response formats
                 let profile = data.profile || data.user || data;
+                let friendshipStatus = data.friendshipStatus || 'none';
+                
+                console.log('Processed profile:', profile);
+                console.log('Friendship status:', friendshipStatus);
                 
                 if (profile) {
-                    // Show appropriate buttons based on profile ownership
+                    // Show appropriate buttons based on profile ownership and friendship status
                     if (profileUser === currentUser) {
+                        // Own profile - show edit buttons
+                        console.log('Showing own profile buttons');
                         document.getElementById('ownProfileButtons').classList.remove('hidden');
                         document.getElementById('otherProfileButtons').classList.add('hidden');
                     } else {
+                        // Other user's profile - show friend request buttons
+                        console.log('Showing other profile buttons');
                         document.getElementById('ownProfileButtons').classList.add('hidden');
                         document.getElementById('otherProfileButtons').classList.remove('hidden');
+                        
+                        // Update friend request button based on status
+                        const addFriendBtn = document.getElementById('addFriendBtn');
+                        if (friendshipStatus === 'friends') {
+                            addFriendBtn.innerHTML = `
+                                <span class="material-symbols-outlined text-sm mr-2">check</span>
+                                Friends
+                            `;
+                            addFriendBtn.classList.remove('bg-green-600', 'hover:bg-green-700');
+                            addFriendBtn.classList.add('bg-blue-600', 'hover:bg-blue-700');
+                            addFriendBtn.onclick = () => alert('You are already friends!');
+                        } else if (friendshipStatus === 'pending_sent') {
+                            addFriendBtn.innerHTML = `
+                                <span class="material-symbols-outlined text-sm mr-2">schedule</span>
+                                Request Sent
+                            `;
+                            addFriendBtn.classList.remove('bg-green-600', 'hover:bg-green-700');
+                            addFriendBtn.classList.add('bg-slate-600');
+                            addFriendBtn.disabled = true;
+                        } else if (friendshipStatus === 'pending_received') {
+                            addFriendBtn.innerHTML = `
+                                <span class="material-symbols-outlined text-sm mr-2">person_add</span>
+                                Accept Request
+                            `;
+                            addFriendBtn.classList.remove('bg-green-600', 'hover:bg-green-700');
+                            addFriendBtn.classList.add('bg-blue-600', 'hover:bg-blue-700');
+                            addFriendBtn.onclick = () => acceptFriendRequest(profileUser);
+                        } else {
+                            // No relationship - show add friend button
+                            addFriendBtn.innerHTML = `
+                                <span class="material-symbols-outlined text-sm mr-2">person_add</span>
+                                Add Friend
+                            `;
+                            addFriendBtn.classList.remove('bg-slate-600', 'bg-blue-600');
+                            addFriendBtn.classList.add('bg-green-600', 'hover:bg-green-700');
+                            addFriendBtn.disabled = false;
+                            addFriendBtn.onclick = () => sendFriendRequest(profileUser);
+                        }
                     }
                     
                     // Update profile info
@@ -451,6 +748,7 @@
                 }
             } catch (error) {
                 console.error('Failed to load profile:', error);
+                console.error('Error stack:', error.stack);
                 
                 // Show fallback profile info
                 document.getElementById('profileName').textContent = profileUser || 'Unknown User';
@@ -481,10 +779,32 @@
                     document.getElementById('ownProfileButtons').classList.add('hidden');
                     document.getElementById('otherProfileButtons').classList.remove('hidden');
                 }
+                
+                // Show error message to user
+                alert('Failed to load profile: ' + error.message + '. Please check the console for details.');
             }
         }
 
-        // Helper function to mask email
+        // Load friend request notifications
+        async function loadFriendRequestNotifications() {
+            try {
+                const response = await authFetch('/api/friend-requests');
+                if (response.ok) {
+                    const data = await response.json();
+                    const requestCount = data.success && data.requests ? data.requests.length : 0;
+                    
+                    const badge = document.getElementById('friendRequestBadge');
+                    if (requestCount > 0) {
+                        badge.textContent = requestCount;
+                        badge.classList.remove('hidden');
+                    } else {
+                        badge.classList.add('hidden');
+                    }
+                }
+            } catch (error) {
+                console.error('Failed to load friend request notifications:', error);
+            }
+        }
         function maskEmail(email) {
             if (!email) return 'Not provided';
             const [username, domain] = email.split('@');
@@ -513,6 +833,7 @@
                 console.log('Stories data received:', data);
                 
                 if (data.success && data.stories) {
+                    window.currentStories = data.stories; // Store for story viewer
                     displayStories(data.stories);
                 } else {
                     console.log('No stories found or API returned no data');
@@ -526,20 +847,67 @@
 
         function displayStories(stories) {
             const container = document.getElementById('storiesList');
-            container.innerHTML = stories.map(story => `
-                <div class="flex-shrink-0">
-                    <button onclick="viewStory('${story._id}')" class="w-16 h-16 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 p-0.5">
-                        <div class="w-full h-full rounded-full bg-background-dark flex items-center justify-center">
-                            <span class="text-white text-xs font-bold">${story.author.name ? story.author.name.charAt(0) : story.author.handle.charAt(0)}</span>
+            
+            // Group stories by user
+            const storiesByUser = {};
+            stories.forEach(story => {
+                const userKey = story.author.handle;
+                if (!storiesByUser[userKey]) {
+                    storiesByUser[userKey] = {
+                        user: story.author,
+                        stories: [],
+                        latestStory: story
+                    };
+                }
+                storiesByUser[userKey].stories.push(story);
+                
+                // Keep the most recent story as the display story
+                if (new Date(story.createdAt) > new Date(storiesByUser[userKey].latestStory.createdAt)) {
+                    storiesByUser[userKey].latestStory = story;
+                }
+            });
+            
+            // Convert to array and sort by latest story time
+            const userStories = Object.values(storiesByUser).sort((a, b) => 
+                new Date(b.latestStory.createdAt) - new Date(a.latestStory.createdAt)
+            );
+            
+            container.innerHTML = userStories.map((userStoryGroup, index) => {
+                const displayStory = userStoryGroup.latestStory;
+                const userStories = userStoryGroup.stories;
+                const hasMultipleStories = userStories.length > 1;
+                
+                return `
+                <div class="flex-shrink-0 relative">
+                    <button onclick="storiesManager.viewStories(${JSON.stringify(userStories).replace(/"/g, '&quot;')}, 0)" class="w-16 h-16 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 p-0.5 hover:scale-105 transition-transform relative">
+                        <div class="w-full h-full rounded-full bg-background-dark flex items-center justify-center overflow-hidden">
+                            ${displayStory.type === 'image' && displayStory.media ? 
+                                `<img src="/${displayStory.media.path}" class="w-full h-full object-cover rounded-full">` :
+                                displayStory.type === 'video' && displayStory.media ?
+                                `<video src="/${displayStory.media.path}" class="w-full h-full object-cover rounded-full" muted></video>` :
+                                `<span class="text-white text-xs font-bold">${displayStory.author.name ? displayStory.author.name.charAt(0) : displayStory.author.handle.charAt(0)}</span>`
+                            }
                         </div>
+                        ${hasMultipleStories ? `
+                            <div class="absolute -top-1 -right-1 bg-blue-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">
+                                ${userStories.length}
+                            </div>
+                        ` : ''}
                     </button>
-                    <p class="text-xs text-slate-400 text-center mt-1 truncate w-16">${story.author.name || story.author.handle}</p>
+                    <p class="text-xs text-slate-400 text-center mt-1 truncate w-16">${displayStory.author.name || displayStory.author.handle}</p>
                 </div>
-            `).join('');
+                `;
+            }).join('');
         }
 
         function viewStory(storyId) {
-            alert('Story viewer will be implemented');
+            // Find the story and its index
+            const storyIndex = window.currentStories ? window.currentStories.findIndex(s => s._id === storyId) : 0;
+            if (window.currentStories && window.currentStories.length > 0) {
+                storiesManager.viewStories(window.currentStories, storyIndex);
+            } else {
+                alert('Story not found');
+            }
         }
 
         // Create post function - now defined globally above
@@ -610,15 +978,21 @@
                 return;
             }
 
-            container.innerHTML = posts.map(post => `
+            container.innerHTML = posts.map(post => {
+                // Get the correct avatar URL for each post author
+                const authorAvatarUrl = getAvatarUrl(post.author);
+                
+                return `
                 <div class="bg-white/5 rounded-2xl p-4">
                     <div class="flex items-start gap-3 mb-3">
-                        <div class="w-10 h-10 rounded-full bg-primary/20" style="background-image: url('https://ui-avatars.com/api/?name=${encodeURIComponent(post.author.name || post.author.handle)}&background=0d59f2&color=fff'); background-size: cover;"></div>
+                        <div class="w-10 h-10 rounded-full bg-primary/20 cursor-pointer" 
+                             onclick="viewUserProfile('${post.author.handle}')"
+                             style="background-image: url('${authorAvatarUrl}'); background-size: cover; background-position: center;"></div>
                         <div class="flex-1">
                             <div class="flex items-center justify-between">
                                 <div class="flex items-center gap-2 mb-1">
-                                    <span class="text-white font-medium">${post.author.name || post.author.handle}</span>
-                                    <span class="text-slate-400 text-sm">@${post.author.handle}</span>
+                                    <span class="text-white font-medium cursor-pointer hover:underline" onclick="viewUserProfile('${post.author.handle}')">${post.author.name || post.author.handle}</span>
+                                    <span class="text-slate-400 text-sm cursor-pointer hover:underline" onclick="viewUserProfile('${post.author.handle}')">@${post.author.handle}</span>
                                     <span class="text-slate-400 text-sm">•</span>
                                     <span class="text-slate-400 text-sm">${new Date(post.createdAt).toLocaleDateString()}</span>
                                 </div>
@@ -671,6 +1045,16 @@
                                 `}
                             </div>
                             <p class="text-slate-300">${post.content}</p>
+                            
+                            <!-- Post Media -->
+                            ${post.media ? `
+                                <div class="mt-3 rounded-lg overflow-hidden">
+                                    ${post.media.type === 'image' ? 
+                                        `<img src="/${post.media.path}" class="w-full max-h-96 object-cover cursor-pointer" onclick="openImageModal('/${post.media.path}')">` :
+                                        `<video src="/${post.media.path}" class="w-full max-h-96 object-cover" controls></video>`
+                                    }
+                                </div>
+                            ` : ''}
                         </div>
                     </div>
                     <div class="flex items-center gap-6 pt-3 border-t border-white/10">
@@ -687,7 +1071,7 @@
                         </button>
                     </div>
                 </div>
-            `).join('');
+            `}).join('');
         }
 
         // Post management functions
@@ -786,14 +1170,7 @@
                     const data = await response.json();
                     if (data.success) {
                         alert('Friend request sent successfully!');
-                        // Update button to show request sent
-                        document.getElementById('addFriendBtn').innerHTML = `
-                            <span class="material-symbols-outlined text-sm mr-2">schedule</span>
-                            Request Sent
-                        `;
-                        document.getElementById('addFriendBtn').disabled = true;
-                        document.getElementById('addFriendBtn').classList.remove('bg-green-600', 'hover:bg-green-700');
-                        document.getElementById('addFriendBtn').classList.add('bg-slate-600');
+                        loadProfile(); // Refresh to update button state
                     } else {
                         alert('Failed to send friend request: ' + data.message);
                     }
@@ -803,6 +1180,31 @@
             } catch (error) {
                 console.error('Failed to send friend request:', error);
                 alert('Error sending friend request: ' + error.message);
+            }
+        }
+
+        async function acceptFriendRequest(handle) {
+            try {
+                const response = await authFetch('/api/friend-request/accept', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ from: handle })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.success) {
+                        alert('Friend request accepted!');
+                        loadProfile(); // Refresh to update button state
+                    } else {
+                        alert('Failed to accept friend request: ' + data.message);
+                    }
+                } else {
+                    alert('Failed to accept friend request');
+                }
+            } catch (error) {
+                console.error('Failed to accept friend request:', error);
+                alert('Error accepting friend request: ' + error.message);
             }
         }
 
@@ -817,14 +1219,35 @@
 
         async function likePost(postId) {
             try {
-                const response = await authFetch('/api/posts/like', {
+                const response = await authFetch(`/api/posts/${postId}/like`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ postId })
+                    headers: { 'Content-Type': 'application/json' }
                 });
 
                 if (response.ok) {
-                    loadPosts(); // Refresh posts
+                    const data = await response.json();
+                    console.log('Post liked successfully:', data);
+                    
+                    // Update the like count in the UI
+                    const likeButton = document.querySelector(`button[onclick="likePost('${postId}')"]`);
+                    if (likeButton) {
+                        const likeCountSpan = likeButton.querySelector('span:last-child');
+                        if (likeCountSpan) {
+                            likeCountSpan.textContent = data.likes || 0;
+                        }
+                        
+                        // Update button appearance
+                        const heartIcon = likeButton.querySelector('.material-symbols-outlined');
+                        if (data.liked) {
+                            heartIcon.style.color = '#ef4444';
+                            likeButton.classList.add('text-red-400');
+                        } else {
+                            heartIcon.style.color = '';
+                            likeButton.classList.remove('text-red-400');
+                        }
+                    }
+                } else {
+                    console.error('Failed to like post:', response.statusText);
                 }
             } catch (error) {
                 console.error('Failed to like post:', error);
@@ -860,8 +1283,252 @@
             // Load content based on tab
             if (tabName === 'posts') {
                 loadPosts();
+            } else if (tabName === 'connections') {
+                loadConnections();
+            } else if (tabName === 'mutual') {
+                loadMutualFriends();
+            } else if (tabName === 'activity') {
+                loadActivity();
             }
         }
+
+        // Connections functions
+        async function loadConnections() {
+            try {
+                const response = await authFetch('/api/friends');
+                if (response.ok) {
+                    const data = await response.json();
+                    displayConnections(data.friends || []);
+                } else {
+                    displayConnectionsError();
+                }
+            } catch (error) {
+                console.error('Failed to load connections:', error);
+                displayConnectionsError();
+            }
+        }
+
+        function displayConnections(connections) {
+            const container = document.getElementById('connectionsList');
+            const countElement = document.getElementById('connectionsCount');
+            
+            countElement.textContent = `${connections.length} connections`;
+            
+            if (connections.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8">
+                        <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-500/20 flex items-center justify-center">
+                            <span class="material-symbols-outlined text-slate-400 text-2xl">group</span>
+                        </div>
+                        <p class="text-slate-400">No connections yet</p>
+                        <button onclick="window.location.href='friends.html'" class="mt-3 px-4 py-2 bg-primary hover:bg-primary/90 text-white rounded-lg text-sm font-medium">
+                            Find Friends
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = connections.map(friend => `
+                <div class="flex items-center justify-between p-3 bg-white/5 rounded-xl hover:bg-white/10 transition-colors">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-full bg-cover bg-center cursor-pointer" 
+                             onclick="viewUserProfile('${friend.handle}')"
+                             style="background-image: url('${getAvatarUrl(friend)}')"></div>
+                        <div>
+                            <h4 class="text-white font-medium cursor-pointer hover:underline" onclick="viewUserProfile('${friend.handle}')">${friend.name || friend.handle}</h4>
+                            <p class="text-slate-400 text-sm">@${friend.handle}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="startChat('${friend.handle}')" class="p-2 rounded-lg bg-blue-500/20 text-blue-400 hover:bg-blue-500/30 transition-colors">
+                            <span class="material-symbols-outlined text-sm">chat</span>
+                        </button>
+                        <button onclick="viewUserProfile('${friend.handle}')" class="p-2 rounded-lg bg-primary/20 text-primary hover:bg-primary/30 transition-colors">
+                            <span class="material-symbols-outlined text-sm">person</span>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function displayConnectionsError() {
+            document.getElementById('connectionsList').innerHTML = `
+                <div class="text-center py-8">
+                    <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-red-500/20 flex items-center justify-center">
+                        <span class="material-symbols-outlined text-red-400 text-2xl">error</span>
+                    </div>
+                    <p class="text-red-400">Failed to load connections</p>
+                    <button onclick="loadConnections()" class="mt-3 px-4 py-2 bg-red-500/20 text-red-400 hover:bg-red-500/30 rounded-lg text-sm font-medium">
+                        Retry
+                    </button>
+                </div>
+            `;
+        }
+
+        // Mutual friends functions
+        async function loadMutualFriends() {
+            if (profileUser === currentUser) {
+                document.getElementById('mutualFriendsList').innerHTML = `
+                    <div class="text-center py-8">
+                        <p class="text-slate-400">This is your own profile</p>
+                    </div>
+                `;
+                return;
+            }
+
+            try {
+                // For now, show a placeholder since we need to implement mutual friends API
+                document.getElementById('mutualFriendsList').innerHTML = `
+                    <div class="text-center py-8">
+                        <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-purple-500/20 flex items-center justify-center">
+                            <span class="material-symbols-outlined text-purple-400 text-2xl">group</span>
+                        </div>
+                        <p class="text-slate-400">Mutual friends feature</p>
+                        <p class="text-slate-300 text-sm mt-1">Coming soon...</p>
+                    </div>
+                `;
+            } catch (error) {
+                console.error('Failed to load mutual friends:', error);
+            }
+        }
+
+        // Activity functions
+        async function loadActivity() {
+            try {
+                // Create mock activity data for now
+                const activities = [
+                    {
+                        type: 'like',
+                        user: { handle: 'alice_j', name: 'Alice Johnson' },
+                        action: 'liked your post',
+                        time: '2 hours ago',
+                        icon: 'favorite'
+                    },
+                    {
+                        type: 'friend',
+                        user: { handle: 'bob_smith', name: 'Bob Smith' },
+                        action: 'became friends with you',
+                        time: '1 day ago',
+                        icon: 'group'
+                    },
+                    {
+                        type: 'comment',
+                        user: { handle: 'alice_j', name: 'Alice Johnson' },
+                        action: 'commented on your post',
+                        time: '3 days ago',
+                        icon: 'comment'
+                    }
+                ];
+
+                displayActivity(activities);
+            } catch (error) {
+                console.error('Failed to load activity:', error);
+                displayActivityError();
+            }
+        }
+
+        function displayActivity(activities) {
+            const container = document.getElementById('activityList');
+            
+            if (activities.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8">
+                        <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-500/20 flex items-center justify-center">
+                            <span class="material-symbols-outlined text-slate-400 text-2xl">notifications</span>
+                        </div>
+                        <p class="text-slate-400">No recent activity</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = activities.map(activity => `
+                <div class="flex items-center gap-3 p-3 bg-white/5 rounded-xl hover:bg-white/10 transition-colors">
+                    <div class="w-10 h-10 rounded-full bg-cover bg-center cursor-pointer" 
+                         onclick="viewUserProfile('${activity.user.handle}')"
+                         style="background-image: url('${getAvatarUrl(activity.user)}')"></div>
+                    <div class="flex-1">
+                        <p class="text-white">
+                            <span class="font-medium cursor-pointer hover:underline" onclick="viewUserProfile('${activity.user.handle}')">${activity.user.name}</span>
+                            <span class="text-slate-300"> ${activity.action}</span>
+                        </p>
+                        <p class="text-slate-400 text-sm">${activity.time}</p>
+                    </div>
+                    <div class="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center">
+                        <span class="material-symbols-outlined text-primary text-sm">${activity.icon}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function displayActivityError() {
+            document.getElementById('activityList').innerHTML = `
+                <div class="text-center py-8">
+                    <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-red-500/20 flex items-center justify-center">
+                        <span class="material-symbols-outlined text-red-400 text-2xl">error</span>
+                    </div>
+                    <p class="text-red-400">Failed to load activity</p>
+                    <button onclick="loadActivity()" class="mt-3 px-4 py-2 bg-red-500/20 text-red-400 hover:bg-red-500/30 rounded-lg text-sm font-medium">
+                        Retry
+                    </button>
+                </div>
+            `;
+        }
+
+        // Sub-tab functions
+        function showConnectionsTab(type) {
+            // Update button states
+            document.querySelectorAll('[id$="ConnectionsBtn"]').forEach(btn => {
+                btn.className = 'px-4 py-2 bg-white/10 text-slate-400 hover:text-white rounded-lg text-sm font-medium';
+            });
+            document.getElementById(type + 'ConnectionsBtn').className = 'px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium';
+            
+            // Filter connections based on type
+            loadConnections(); // For now, just reload all
+        }
+
+        function showActivityTab(type) {
+            // Update button states
+            document.querySelectorAll('[id$="ActivityBtn"]').forEach(btn => {
+                btn.className = 'px-4 py-2 bg-white/10 text-slate-400 hover:text-white rounded-lg text-sm font-medium';
+            });
+            document.getElementById(type + 'ActivityBtn').className = 'px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium';
+            
+            // Filter activity based on type
+            loadActivity(); // For now, just reload all
+        }
+
+        // Helper function for avatar URLs
+        function getAvatarUrl(user) {
+            if (user.photo) {
+                const photoPath = user.photo;
+                if (photoPath.startsWith('avatars/') || photoPath.startsWith('uploads/')) {
+                    return `/${photoPath}`;
+                } else {
+                    return `/uploads/${photoPath}`;
+                }
+            }
+            return `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name || user.handle)}&background=0d59f2&color=fff`;
+        }
+
+        // Image modal function
+        window.openImageModal = function(imageSrc) {
+            const modal = document.createElement('div');
+            modal.className = 'fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-4';
+            modal.innerHTML = `
+                <div class="relative max-w-4xl max-h-full">
+                    <img src="${imageSrc}" class="max-w-full max-h-full object-contain rounded-lg">
+                    <button onclick="this.parentElement.parentElement.remove()" class="absolute top-4 right-4 w-10 h-10 bg-black/50 hover:bg-black/70 text-white rounded-full flex items-center justify-center">
+                        <span class="material-symbols-outlined">close</span>
+                    </button>
+                </div>
+            `;
+            modal.onclick = (e) => {
+                if (e.target === modal) modal.remove();
+            };
+            document.body.appendChild(modal);
+        };
 
         // Global function to navigate to user profiles (can be called from anywhere)
         window.viewUserProfile = function(handle) {
@@ -891,9 +1558,12 @@
 
         // Initialize - Check authentication and load data
         function initializePage() {
+            console.log('Initializing profile page...');
+            
             // Check if user is logged in
             if (!currentUser) {
                 console.log('No user logged in, redirecting to login');
+                alert('Please log in first');
                 window.location.href = 'login.html';
                 return;
             }
@@ -903,10 +1573,15 @@
                 profileUser = currentUser;
             }
             
-            console.log('User is logged in, loading profile for:', profileUser);
+            console.log('User is logged in:', currentUser);
+            console.log('Loading profile for:', profileUser);
+            console.log('Token exists:', !!localStorage.getItem('token'));
+            
+            // Load all data
             loadProfile();
             loadStories();
             loadPosts(); // Load posts by default
+            loadFriendRequestNotifications(); // Load friend request notifications
         }
 
         // Start the page when DOM is ready

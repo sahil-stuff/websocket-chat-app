@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Text Editing Improvements Test</title>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <link rel="stylesheet" href="stories-modal.css">
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: Arial, sans-serif;
+            min-height: 100vh;
+        }
+        
+        .test-container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .test-title {
+            color: white;
+            font-size: 28px;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+        
+        .test-button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 10px;
+        }
+        
+        .test-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 35px rgba(0,0,0,0.4);
+        }
+        
+        .improvements-list {
+            text-align: left;
+            color: white;
+            margin-top: 30px;
+            background: rgba(0,0,0,0.2);
+            padding: 20px;
+            border-radius: 15px;
+        }
+        
+        .improvements-list h3 {
+            margin-top: 0;
+            color: #4ade80;
+        }
+        
+        .improvements-list ul {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .improvements-list li {
+            padding: 8px 0;
+            padding-left: 25px;
+            position: relative;
+        }
+        
+        .improvements-list li:before {
+            content: '✨';
+            position: absolute;
+            left: 0;
+        }
+        
+        .test-instructions {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 15px;
+            margin-top: 20px;
+            text-align: left;
+        }
+        
+        .test-instructions h4 {
+            color: #fbbf24;
+            margin-top: 0;
+        }
+        
+        .test-instructions ol {
+            color: white;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1 class="test-title">Text Editing Improvements Test</h1>
+        
+        <button class="test-button" onclick="testTextEditingImprovements()">
+            📝 Test Improved Text Editing
+        </button>
+        
+        <div class="improvements-list">
+            <h3>🚀 New Text Editing Features:</h3>
+            <ul>
+                <li><strong>Re-edit Existing Text</strong> - Click on existing text to edit it again</li>
+                <li><strong>Smart Text Creation</strong> - New text only created when clicking empty space</li>
+                <li><strong>Toolbar State Sync</strong> - Toolbar reflects current text formatting</li>
+                <li><strong>Click Outside to Finish</strong> - Click anywhere outside to finish editing</li>
+                <li><strong>Escape Key Support</strong> - Press Escape to finish editing</li>
+                <li><strong>Better Delete Function</strong> - Delete button works properly</li>
+                <li><strong>Improved Drag Behavior</strong> - Dragging doesn't interfere with editing</li>
+            </ul>
+        </div>
+        
+        <div class="test-instructions">
+            <h4>🧪 Testing Instructions:</h4>
+            <ol>
+                <li><strong>Create First Text:</strong> Click "Tap to add text" to create your first text element</li>
+                <li><strong>Edit and Style:</strong> Type some text and apply different fonts, colors, effects</li>
+                <li><strong>Finish Editing:</strong> Click outside the text or press Escape</li>
+                <li><strong>Re-edit Text:</strong> Click on the existing text - it should become editable again</li>
+                <li><strong>Check Toolbar:</strong> Toolbar should show current text settings (font, color, etc.)</li>
+                <li><strong>Create Second Text:</strong> Click on empty space to create a new text element</li>
+                <li><strong>Switch Between Texts:</strong> Click between different text elements to edit them</li>
+                <li><strong>Delete Text:</strong> Use the Delete button in the toolbar to remove text</li>
+                <li><strong>Drag Text:</strong> Use drag handles (⋮⋮) to move text around</li>
+                <li><strong>Test Mobile:</strong> Try on mobile device for touch support</li>
+            </ol>
+        </div>
+    </div>
+
+    <script src="stories-manager.js"></script>
+    <script>
+        // Mock localStorage for testing
+        if (!localStorage.getItem('chatHandle')) {
+            localStorage.setItem('chatHandle', 'test_user');
+        }
+        if (!localStorage.getItem('token')) {
+            localStorage.setItem('token', 'test_token_123');
+        }
+
+        function testTextEditingImprovements() {
+            console.log('📝 Testing Text Editing Improvements...');
+            
+            // Test the stories manager
+            if (window.storiesManager) {
+                console.log('✅ Stories Manager loaded');
+                
+                // Create a story to test improvements
+                storiesManager.createStory();
+                
+                console.log('📱 Story modal opened with improved text editing');
+                console.log('🎯 Key Improvements to Test:');
+                console.log('   ✨ Click existing text to re-edit (not create new)');
+                console.log('   ✨ Click empty space to create new text');
+                console.log('   ✨ Toolbar shows current text formatting');
+                console.log('   ✨ Click outside or press Escape to finish editing');
+                console.log('   ✨ Delete button removes current text');
+                console.log('   ✨ Drag handles work without interfering with editing');
+                
+            } else {
+                console.error('❌ Stories Manager not found');
+                alert('Stories Manager failed to load. Check console for errors.');
+            }
+        }
+
+        // Test initialization
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('🚀 Text Editing Improvements Test Page Loaded');
+            
+            if (window.storiesManager) {
+                console.log('✅ StoriesManager: Ready with improvements');
+                console.log('✅ New Features: Text re-editing, smart creation, toolbar sync');
+            } else {
+                console.log('❌ StoriesManager: Failed to load');
+            }
+        });
+
+        // Log key events for debugging
+        document.addEventListener('click', (e) => {
+            if (e.target.classList.contains('draggable-text')) {
+                console.log('🎯 Clicked on existing text element');
+            }
+        });
+    </script>
+</body>
+</html>

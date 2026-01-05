@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Social Features</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#0d59f2",
+                        "background-dark": "#101622",
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-background-dark text-white p-8">
+    <h1 class="text-3xl font-bold mb-8">🧪 Social Features Test</h1>
+    
+    <div class="space-y-6">
+        <div class="bg-white/5 rounded-xl p-6">
+            <h2 class="text-xl font-bold mb-4">✅ Test Results</h2>
+            <div id="testResults" class="space-y-2">
+                <p>🔄 Running tests...</p>
+            </div>
+        </div>
+        
+        <div class="bg-white/5 rounded-xl p-6">
+            <h2 class="text-xl font-bold mb-4">🔗 Quick Links</h2>
+            <div class="grid grid-cols-2 gap-4">
+                <a href="setup-auth.html" class="block p-4 bg-blue-600 hover:bg-blue-700 rounded-lg text-center transition-colors">
+                    🔐 Setup Authentication
+                </a>
+                <a href="profile-social.html" class="block p-4 bg-green-600 hover:bg-green-700 rounded-lg text-center transition-colors">
+                    👤 Your Profile
+                </a>
+                <a href="profile-social.html?user=alice_j" class="block p-4 bg-purple-600 hover:bg-purple-700 rounded-lg text-center transition-colors">
+                    👩 Alice's Profile
+                </a>
+                <a href="profile-social.html?user=bob_smith" class="block p-4 bg-orange-600 hover:bg-orange-700 rounded-lg text-center transition-colors">
+                    👨 Bob's Profile
+                </a>
+                <a href="friends.html" class="block p-4 bg-pink-600 hover:bg-pink-700 rounded-lg text-center transition-colors">
+                    🤝 Friends Page
+                </a>
+                <a href="home.html" class="block p-4 bg-indigo-600 hover:bg-indigo-700 rounded-lg text-center transition-colors">
+                    🏠 Home Page
+                </a>
+            </div>
+        </div>
+        
+        <div class="bg-white/5 rounded-xl p-6">
+            <h2 class="text-xl font-bold mb-4">📋 Test Checklist</h2>
+            <div class="space-y-2 text-sm">
+                <div class="flex items-center gap-2">
+                    <input type="checkbox" id="auth" class="rounded">
+                    <label for="auth">Authentication works (visit setup-auth.html first)</label>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input type="checkbox" id="profile" class="rounded">
+                    <label for="profile">Profile data loads (name, email, stats)</label>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input type="checkbox" id="posts" class="rounded">
+                    <label for="posts">Can create and view posts</label>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input type="checkbox" id="stories" class="rounded">
+                    <label for="stories">Can create and view stories</label>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input type="checkbox" id="friends" class="rounded">
+                    <label for="friends">Can send friend requests</label>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input type="checkbox" id="navigation" class="rounded">
+                    <label for="navigation">Usernames are clickable in posts</label>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input type="checkbox" id="notifications" class="rounded">
+                    <label for="notifications">Friend request notifications show</label>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="auth-helper.js"></script>
+    <script>
+        async function runTests() {
+            const results = document.getElementById('testResults');
+            results.innerHTML = '';
+            
+            // Test 1: Authentication
+            const token = localStorage.getItem('token');
+            const handle = localStorage.getItem('chatHandle');
+            
+            if (token && handle) {
+                results.innerHTML += '<p>✅ Authentication: Logged in as ' + handle + '</p>';
+            } else {
+                results.innerHTML += '<p>❌ Authentication: Not logged in - <a href="setup-auth.html" class="text-blue-400 underline">Setup Auth</a></p>';
+                return;
+            }
+            
+            // Test 2: Profile API
+            try {
+                const response = await fetchWithAuth('/api/profile-social/' + handle);
+                if (response.ok) {
+                    const data = await response.json();
+                    results.innerHTML += '<p>✅ Profile API: Working</p>';
+                    results.innerHTML += '<p>📊 Profile Data: ' + JSON.stringify(data.profile, null, 2).substring(0, 100) + '...</p>';
+                } else {
+                    results.innerHTML += '<p>❌ Profile API: Failed (' + response.status + ')</p>';
+                }
+            } catch (error) {
+                results.innerHTML += '<p>❌ Profile API: Error - ' + error.message + '</p>';
+            }
+            
+            // Test 3: Posts API
+            try {
+                const response = await fetchWithAuth('/api/posts/' + handle);
+                if (response.ok) {
+                    const data = await response.json();
+                    results.innerHTML += '<p>✅ Posts API: Working (' + (data.posts ? data.posts.length : 0) + ' posts)</p>';
+                } else {
+                    results.innerHTML += '<p>❌ Posts API: Failed (' + response.status + ')</p>';
+                }
+            } catch (error) {
+                results.innerHTML += '<p>❌ Posts API: Error - ' + error.message + '</p>';
+            }
+            
+            // Test 4: Friend Requests API
+            try {
+                const response = await fetchWithAuth('/api/friend-requests');
+                if (response.ok) {
+                    const data = await response.json();
+                    results.innerHTML += '<p>✅ Friend Requests API: Working (' + (data.requests ? data.requests.length : 0) + ' requests)</p>';
+                } else {
+                    results.innerHTML += '<p>❌ Friend Requests API: Failed (' + response.status + ')</p>';
+                }
+            } catch (error) {
+                results.innerHTML += '<p>❌ Friend Requests API: Error - ' + error.message + '</p>';
+            }
+            
+            results.innerHTML += '<p class="mt-4 text-green-400">🎉 Tests completed! Check the checklist above manually.</p>';
+        }
+        
+        // Run tests when page loads
+        runTests();
+    </script>
+</body>
+</html>

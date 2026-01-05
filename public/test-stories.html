@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Enhanced Stories</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#0d59f2",
+                        "background-dark": "#101622",
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-background-dark text-white p-8">
+    <div class="max-w-4xl mx-auto">
+        <h1 class="text-3xl font-bold mb-8 text-center">📱 Enhanced Stories System</h1>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <!-- Stories Demo -->
+            <div class="bg-white/5 rounded-3xl p-6">
+                <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+                    <span class="material-symbols-outlined">auto_stories</span>
+                    Stories Demo
+                </h2>
+                
+                <div class="space-y-4">
+                    <button onclick="storiesManager.createStory()" class="w-full py-3 px-4 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white rounded-xl font-medium transition-all duration-300 transform hover:scale-105">
+                        📸 Create New Story
+                    </button>
+                    
+                    <button onclick="viewDemoStories()" class="w-full py-3 px-4 bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 text-white rounded-xl font-medium transition-all duration-300 transform hover:scale-105">
+                        👀 View Demo Stories
+                    </button>
+                </div>
+                
+                <div class="mt-6 p-4 bg-white/5 rounded-xl">
+                    <h3 class="font-semibold mb-2">✨ Features:</h3>
+                    <ul class="text-sm space-y-1 text-slate-300">
+                        <li>📷 Camera capture</li>
+                        <li>🖼️ Image upload</li>
+                        <li>🎥 Video upload</li>
+                        <li>📝 Text-only stories</li>
+                        <li>⏱️ Auto-advance (5s)</li>
+                        <li>📱 Mobile responsive</li>
+                        <li>🎨 Instagram-style UI</li>
+                    </ul>
+                </div>
+            </div>
+            
+            <!-- Instructions -->
+            <div class="bg-white/5 rounded-3xl p-6">
+                <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+                    <span class="material-symbols-outlined">info</span>
+                    How to Use
+                </h2>
+                
+                <div class="space-y-4 text-sm">
+                    <div class="p-3 bg-blue-500/10 rounded-lg border border-blue-500/20">
+                        <h3 class="font-semibold text-blue-400 mb-2">📸 Creating Stories:</h3>
+                        <ol class="space-y-1 text-slate-300">
+                            <li>1. Click "Create New Story"</li>
+                            <li>2. Choose your content type:</li>
+                            <li>&nbsp;&nbsp;&nbsp;📷 Camera - Take live photo</li>
+                            <li>&nbsp;&nbsp;&nbsp;🖼️ Image - Upload from device</li>
+                            <li>&nbsp;&nbsp;&nbsp;🎥 Video - Upload video file</li>
+                            <li>&nbsp;&nbsp;&nbsp;📝 Text - Text-only story</li>
+                            <li>3. Add optional text overlay</li>
+                            <li>4. Click send to publish</li>
+                        </ol>
+                    </div>
+                    
+                    <div class="p-3 bg-green-500/10 rounded-lg border border-green-500/20">
+                        <h3 class="font-semibold text-green-400 mb-2">👀 Viewing Stories:</h3>
+                        <ul class="space-y-1 text-slate-300">
+                            <li>• Tap left/right to navigate</li>
+                            <li>• Auto-advance after 5 seconds</li>
+                            <li>• Progress bars show timing</li>
+                            <li>• Tap indicators to jump</li>
+                            <li>• Close with X button</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="p-3 bg-purple-500/10 rounded-lg border border-purple-500/20">
+                        <h3 class="font-semibold text-purple-400 mb-2">🔧 Setup Required:</h3>
+                        <ol class="space-y-1 text-slate-300">
+                            <li>1. <a href="setup-auth.html" class="text-blue-400 underline">Setup Authentication</a></li>
+                            <li>2. Allow camera permissions</li>
+                            <li>3. Test on <a href="profile-social.html" class="text-blue-400 underline">Profile Page</a></li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Demo Stories Data -->
+        <div class="mt-8 bg-white/5 rounded-3xl p-6">
+            <h2 class="text-xl font-bold mb-4">🎭 Demo Stories Preview</h2>
+            <div class="flex gap-4 overflow-x-auto pb-2">
+                <div class="flex-shrink-0 text-center">
+                    <div class="w-16 h-16 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 p-0.5 cursor-pointer hover:scale-105 transition-transform" onclick="viewDemoStories()">
+                        <div class="w-full h-full rounded-full bg-background-dark flex items-center justify-center">
+                            <span class="text-white text-xs font-bold">JB</span>
+                        </div>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-1">James</p>
+                </div>
+                <div class="flex-shrink-0 text-center">
+                    <div class="w-16 h-16 rounded-full bg-gradient-to-r from-blue-500 to-cyan-500 p-0.5 cursor-pointer hover:scale-105 transition-transform" onclick="viewDemoStories()">
+                        <div class="w-full h-full rounded-full bg-background-dark flex items-center justify-center">
+                            <span class="text-white text-xs font-bold">AJ</span>
+                        </div>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-1">Alice</p>
+                </div>
+                <div class="flex-shrink-0 text-center">
+                    <div class="w-16 h-16 rounded-full bg-gradient-to-r from-green-500 to-emerald-500 p-0.5 cursor-pointer hover:scale-105 transition-transform" onclick="viewDemoStories()">
+                        <div class="w-full h-full rounded-full bg-background-dark flex items-center justify-center">
+                            <span class="text-white text-xs font-bold">BS</span>
+                        </div>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-1">Bob</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="auth-helper.js"></script>
+    <script src="stories-manager.js"></script>
+    <script>
+        // Set up demo authentication
+        localStorage.setItem('token', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2OTU3OWYxOWQwNDE2YzkwZGY3NDU2MzQiLCJoYW5kbGUiOiJqYW1lc19iZWthIiwiZW1haWwiOiJqYW1lc0B0ZXN0LmNvbSIsIm5hbWUiOiJKYW1lcyBCZWthIiwiaWF0IjoxNzY3MzUwMDQxLCJleHAiOjE3Njc5NTQ4NDF9.i4MzndIjMldlETwc_eJrnFLPSmqJWabgbqon94UG2j8');
+        localStorage.setItem('chatHandle', 'james_beka');
+        
+        function viewDemoStories() {
+            const demoStories = [
+                {
+                    _id: 'demo1',
+                    content: 'Welcome to the enhanced stories system! 🎉',
+                    type: 'text',
+                    author: {
+                        handle: 'james_beka',
+                        name: 'James Beka'
+                    },
+                    createdAt: new Date().toISOString()
+                },
+                {
+                    _id: 'demo2',
+                    content: 'You can now take photos with your camera! 📸',
+                    type: 'text',
+                    author: {
+                        handle: 'alice_j',
+                        name: 'Alice Johnson'
+                    },
+                    createdAt: new Date(Date.now() - 3600000).toISOString()
+                },
+                {
+                    _id: 'demo3',
+                    content: 'Upload images and videos easily! 🎥',
+                    type: 'text',
+                    author: {
+                        handle: 'bob_smith',
+                        name: 'Bob Smith'
+                    },
+                    createdAt: new Date(Date.now() - 7200000).toISOString()
+                }
+            ];
+            
+            storiesManager.viewStories(demoStories, 0);
+        }
+    </script>
+</body>
+</html>
