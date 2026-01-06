@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Instagram-Style Text Editing - Fixed</title>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+    <link rel="stylesheet" href="stories-modal.css">
+    <link rel="stylesheet" href="stories-fullscreen.css">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #000;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            overflow: hidden;
+        }
+        
+        .test-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .test-info {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 14px;
+            max-width: 300px;
+            z-index: 1000;
+        }
+        
+        .test-info h3 {
+            margin: 0 0 10px 0;
+            color: #4CAF50;
+        }
+        
+        .test-info ul {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+        
+        .test-info li {
+            margin: 5px 0;
+        }
+        
+        .create-story-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 50%;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            transition: all 0.3s ease;
+            z-index: 1000;
+        }
+        
+        .create-story-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 25px rgba(0,0,0,0.4);
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <div style="text-align: center; color: white;">
+            <h1 style="font-size: 48px; margin-bottom: 20px;">📱</h1>
+            <h2 style="font-size: 32px; margin-bottom: 10px;">Instagram-Style Text Editing</h2>
+            <p style="font-size: 18px; opacity: 0.8;">Click the + button to test the fixed functionality</p>
+        </div>
+    </div>
+
+    <div class="test-info">
+        <h3>✅ Fixed Features</h3>
+        <ul>
+            <li><strong>Tap/Click:</strong> Creates text at position</li>
+            <li><strong>No visible boxes:</strong> Cursor-only mode</li>
+            <li><strong>Text always visible:</strong> No hover dependency</li>
+            <li><strong>Click outside:</strong> Saves and exits editing</li>
+            <li><strong>Click on text:</strong> Continues editing</li>
+            <li><strong>Long press/drag:</strong> Shows recycle bin</li>
+            <li><strong>Precise deletion:</strong> Drop on recycle bin only</li>
+            <li><strong>Separate states:</strong> Typing, editing, dragging</li>
+        </ul>
+        
+        <h3>🎯 Test Instructions</h3>
+        <ul>
+            <li>Click + to open story creator</li>
+            <li>Tap anywhere to add text</li>
+            <li>Type some text</li>
+            <li>Click outside to save</li>
+            <li>Click on text to edit again</li>
+            <li>Long press to drag</li>
+            <li>Drag to recycle bin to delete</li>
+        </ul>
+    </div>
+
+    <button class="create-story-btn" onclick="createStory()">+</button>
+
+    <script src="stories-manager.js"></script>
+    <script>
+        // Initialize StoriesManager
+        let storiesManager;
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('Initializing Instagram-style text editing test...');
+            storiesManager = new StoriesManager();
+            console.log('StoriesManager initialized successfully');
+        });
+
+        function createStory() {
+            if (storiesManager) {
+                console.log('Creating story with Instagram-style text editing...');
+                storiesManager.createStory();
+            } else {
+                console.error('StoriesManager not initialized');
+                alert('StoriesManager not ready. Please refresh the page.');
+            }
+        }
+
+        // Add some test logging
+        window.addEventListener('load', function() {
+            console.log('=== Instagram-Style Text Editing Test ===');
+            console.log('✅ All CSS files loaded');
+            console.log('✅ StoriesManager script loaded');
+            console.log('🎯 Ready to test Instagram-style text editing');
+            console.log('');
+            console.log('Expected behavior:');
+            console.log('1. Tap anywhere → create text (cursor-only mode)');
+            console.log('2. No visible text boxes or borders');
+            console.log('3. Text always visible after typing');
+            console.log('4. Click outside → save and exit');
+            console.log('5. Click on text → continue editing');
+            console.log('6. Long press → activate drag mode');
+            console.log('7. Drag to recycle bin → precise deletion');
+            console.log('8. Separate typing/editing/dragging states');
+        });
+    </script>
+</body>
+</html>

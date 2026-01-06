@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Story Preview Before Posting</title>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Theme Configuration -->
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#4725f4",
+                        "background-light": "#f6f5f8",
+                        "background-dark": "#131022",
+                    },
+                    fontFamily: {
+                        "display": ["Spline Sans", "sans-serif"]
+                    },
+                    borderRadius: {"DEFAULT": "1rem", "lg": "2rem", "xl": "3rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<!-- Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        /* Custom scrollbar hiding if needed */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        
+        /* Glassmorphism utilities */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        
+        .glass-button-secondary {
+            background: rgba(20, 20, 20, 0.6);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background-light dark:bg-background-dark font-display antialiased overflow-hidden">
+<!-- Main Container: Full Screen Mobile Layout -->
+<div class="relative w-full h-screen max-w-md mx-auto bg-black text-white overflow-hidden shadow-2xl">
+<!-- 1. Background Media Layer (Full Screen) -->
+<!-- Using an abstract vibrant gradient image to simulate a high-quality story upload -->
+<div class="absolute inset-0 w-full h-full bg-cover bg-center z-0" data-alt="Vibrant abstract neon lights night scene representing a user story video" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuCdp1D1E23X-q_iivihnGWOBM-LUVMnvjeJhTUPEbcFR6oH9VMOHwz_RWwd8ortVaX-iwqNZ9GEeXZqnu4_WQ9cyV9M-tbR6Z_vnnQPoOKp9GbZ0sVHZUTvyBbD-J46bxqu1XwWQEoWSiTzt3WqAq77c43riqAWeNz3OR1MDxDN8zXY3N_VEJ92B4YdVjWYIsrQRGkLb-KrvN_B0C1yfcDS9G2rrW3kIowlq186roB7Scrpi_eqDdhGiQ1PIgyEiq94O5GIDYuJMZGB");'>
+</div>
+<!-- 2. Gradient Overlays for Readability -->
+<!-- Top Gradient -->
+<div class="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/60 to-transparent z-10 pointer-events-none"></div>
+<!-- Bottom Gradient -->
+<div class="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-black/90 via-black/40 to-transparent z-10 pointer-events-none"></div>
+<!-- 3. Top Navigation Bar (Glassmorphic) -->
+<div class="absolute top-0 inset-x-0 z-30 pt-12 pb-4 px-4 flex items-center justify-between">
+<!-- Close Button -->
+<button class="glass-panel size-10 flex items-center justify-center rounded-full hover:bg-white/20 transition-colors">
+<span class="material-symbols-outlined text-white text-[24px]">close</span>
+</button>
+<!-- Status/Timer Badge -->
+<div class="glass-panel px-3 py-1.5 rounded-full flex items-center gap-2">
+<div class="size-2 rounded-full bg-red-500 animate-pulse"></div>
+<span class="text-xs font-semibold tracking-wide">0:14 / 0:15</span>
+</div>
+</div>
+<!-- 4. Play/Pause Central Interaction Area -->
+<!-- This entire invisible area could be the tap target for play/pause -->
+<div class="absolute inset-0 z-20 flex items-center justify-center">
+<!-- Play Button (Centered) -->
+<button class="flex items-center justify-center rounded-full size-20 bg-black/30 backdrop-blur-sm text-white border border-white/20 hover:scale-105 transition-transform active:scale-95 group">
+<span class="material-symbols-outlined text-[40px] ml-1 group-hover:opacity-100 opacity-90 transition-opacity fill-1">play_arrow</span>
+</button>
+</div>
+<!-- 5. Bottom Controls & Action Bar -->
+<div class="absolute bottom-0 inset-x-0 z-30 flex flex-col gap-6 px-5 pb-8">
+<!-- Scrubber Control -->
+<div class="w-full space-y-2">
+<!-- Visual Thumb and Track -->
+<div class="relative h-10 flex items-center group cursor-pointer">
+<!-- Track Background -->
+<div class="absolute w-full h-1.5 bg-white/20 rounded-full overflow-hidden backdrop-blur-sm">
+<!-- Progress Fill -->
+<div class="h-full bg-primary rounded-full w-[85%] relative">
+<!-- Glow effect on the active bar -->
+<div class="absolute right-0 top-1/2 -translate-y-1/2 size-2 bg-white rounded-full shadow-[0_0_10px_rgba(72,37,244,0.8)] z-10"></div>
+</div>
+</div>
+</div>
+<!-- Time Indicators -->
+<div class="flex justify-between text-xs font-medium text-white/70 px-1 -mt-4">
+<span>0:14</span>
+<span>-0:01</span>
+</div>
+</div>
+<!-- Action Buttons -->
+<div class="flex items-center gap-3 w-full">
+<!-- Edit Again Button -->
+<button class="glass-button-secondary h-14 w-14 rounded-full flex items-center justify-center shrink-0 hover:bg-white/10 active:scale-95 transition-all">
+<span class="material-symbols-outlined text-white text-[24px]">edit</span>
+</button>
+<!-- Share/Post Button -->
+<button class="flex-1 h-14 bg-primary hover:bg-[#391ec2] active:bg-[#2d1896] text-white rounded-full flex items-center justify-center gap-3 px-6 shadow-lg shadow-primary/30 active:scale-[0.98] transition-all relative overflow-hidden group">
+<!-- Subtle shine effect -->
+<div class="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]"></div>
+<span class="font-bold text-lg tracking-wide">Share Story</span>
+<span class="material-symbols-outlined text-[24px] group-hover:translate-x-1 transition-transform">send</span>
+</button>
+</div>
+<!-- Safe Area Spacer for Home Indicator -->
+<div class="h-2 w-full"></div>
+</div>
+<!-- Optional: Status Text (Simulating "Syncing" state mentioned in prompt) -->
+<div class="absolute bottom-[140px] w-full text-center z-20 pointer-events-none opacity-0">
+<span class="text-xs font-medium text-white/80 bg-black/40 px-3 py-1 rounded-full backdrop-blur-sm">
+                Syncing media...
+            </span>
+</div>
+</div>
+<style>
+        @keyframes shimmer {
+            100% {
+                transform: translateX(100%);
+            }
+        }
+    </style>
+</body></html>

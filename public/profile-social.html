@@ -37,6 +37,45 @@
         backdrop-filter: blur(20px);
         border: 1px solid rgba(255, 255, 255, 0.1);
       }
+      
+      /* Enhanced Select Dropdown Styling */
+      select {
+        background: rgba(255, 255, 255, 0.05) !important;
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        color: #ffffff !important;
+        border-radius: 12px !important;
+        padding: 12px 16px !important;
+        font-size: 14px !important;
+        appearance: none !important;
+        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%23ffffff' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e") !important;
+        background-position: right 12px center !important;
+        background-repeat: no-repeat !important;
+        background-size: 16px !important;
+        cursor: pointer !important;
+      }
+      
+      select:focus {
+        outline: none !important;
+        border-color: #0d59f2 !important;
+        box-shadow: 0 0 0 3px rgba(13, 89, 242, 0.1) !important;
+      }
+      
+      select option {
+        background: #1f2937 !important;
+        color: #ffffff !important;
+        padding: 12px 16px !important;
+        border: none !important;
+        font-size: 14px !important;
+      }
+      
+      select option:hover {
+        background: #374151 !important;
+      }
+      
+      select option:checked {
+        background: #0d59f2 !important;
+        color: #ffffff !important;
+      }
     </style>
 </head>
 <body class="font-display bg-background-dark min-h-screen">
@@ -83,7 +122,7 @@
                         </div>
 
                         <!-- Profile Stats -->
-                        <div class="grid grid-cols-3 gap-4 mb-6">
+                        <div class="grid grid-cols-2 gap-4 mb-6">
                             <div class="text-center">
                                 <div id="postsCount" class="text-xl font-bold text-white">0</div>
                                 <div class="text-slate-400 text-xs">Posts</div>
@@ -91,10 +130,6 @@
                             <div class="text-center">
                                 <div id="friendsCount" class="text-xl font-bold text-white">0</div>
                                 <div class="text-slate-400 text-xs">Friends</div>
-                            </div>
-                            <div class="text-center">
-                                <div id="likesCount" class="text-xl font-bold text-white">0</div>
-                                <div class="text-slate-400 text-xs">Likes</div>
                             </div>
                         </div>
 
@@ -384,6 +419,17 @@
 
         // Global functions for onclick handlers
         window.createStory = function() {
+            // Ensure storiesManager is initialized
+            if (typeof window.storiesManager === 'undefined') {
+                console.log('Initializing StoriesManager...');
+                if (typeof StoriesManager !== 'undefined') {
+                    window.storiesManager = new StoriesManager();
+                } else {
+                    console.error('StoriesManager class not found');
+                    alert('Stories feature is not available. Please refresh the page.');
+                    return;
+                }
+            }
             storiesManager.createStory();
         };
 
@@ -705,7 +751,6 @@
                     // Update stats (use defaults if not available)
                     document.getElementById('postsCount').textContent = profile.postsCount || 0;
                     document.getElementById('friendsCount').textContent = profile.friendsCount || 0;
-                    document.getElementById('likesCount').textContent = profile.totalLikes || 0;
                     
                     // Update bio
                     document.getElementById('profileBio').textContent = profile.bio || 'No bio yet.';
@@ -879,7 +924,7 @@
                 
                 return `
                 <div class="flex-shrink-0 relative">
-                    <button onclick="storiesManager.viewStories(${JSON.stringify(userStories).replace(/"/g, '&quot;')}, 0)" class="w-16 h-16 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 p-0.5 hover:scale-105 transition-transform relative">
+                    <button onclick="viewStoryGroup(${JSON.stringify(userStories).replace(/"/g, '&quot;')}, 0)" class="w-16 h-16 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 p-0.5 hover:scale-105 transition-transform relative">
                         <div class="w-full h-full rounded-full bg-background-dark flex items-center justify-center overflow-hidden">
                             ${displayStory.type === 'image' && displayStory.media ? 
                                 `<img src="/${displayStory.media.path}" class="w-full h-full object-cover rounded-full">` :
@@ -904,11 +949,34 @@
             // Find the story and its index
             const storyIndex = window.currentStories ? window.currentStories.findIndex(s => s._id === storyId) : 0;
             if (window.currentStories && window.currentStories.length > 0) {
-                storiesManager.viewStories(window.currentStories, storyIndex);
+                viewStoryGroup(window.currentStories, storyIndex);
             } else {
                 alert('Story not found');
             }
         }
+
+        // Helper function to view story groups with proper storiesManager initialization
+        window.viewStoryGroup = function(stories, index) {
+            // Ensure storiesManager is initialized
+            if (typeof window.storiesManager === 'undefined') {
+                console.log('Initializing StoriesManager for viewing...');
+                if (typeof StoriesManager !== 'undefined') {
+                    window.storiesManager = new StoriesManager();
+                } else {
+                    console.error('StoriesManager class not found');
+                    alert('Stories feature is not available. Please refresh the page.');
+                    return;
+                }
+            }
+            
+            // Check if viewStories method exists
+            if (typeof storiesManager.viewStories === 'function') {
+                storiesManager.viewStories(stories, index);
+            } else {
+                console.error('viewStories method not found on storiesManager');
+                alert('Story viewing is not available. Please refresh the page.');
+            }
+        };
 
         // Create post function - now defined globally above
         
@@ -1396,36 +1464,132 @@
         // Activity functions
         async function loadActivity() {
             try {
-                // Create mock activity data for now
-                const activities = [
-                    {
-                        type: 'like',
-                        user: { handle: 'alice_j', name: 'Alice Johnson' },
-                        action: 'liked your post',
-                        time: '2 hours ago',
-                        icon: 'favorite'
-                    },
-                    {
-                        type: 'friend',
-                        user: { handle: 'bob_smith', name: 'Bob Smith' },
-                        action: 'became friends with you',
-                        time: '1 day ago',
-                        icon: 'group'
-                    },
-                    {
-                        type: 'comment',
-                        user: { handle: 'alice_j', name: 'Alice Johnson' },
-                        action: 'commented on your post',
-                        time: '3 days ago',
-                        icon: 'comment'
-                    }
-                ];
-
-                displayActivity(activities);
+                console.log('Loading activity data...');
+                
+                // Skip the non-existent /api/activity endpoint and go directly to real data sources
+                await loadRecentInteractions();
+                
             } catch (error) {
                 console.error('Failed to load activity:', error);
-                displayActivityError();
+                displayNoActivity();
             }
+        }
+
+        // Load recent interactions as activity
+        async function loadRecentInteractions() {
+            try {
+                const activities = [];
+                
+                console.log('Loading real activity data from available endpoints...');
+                
+                // Try to get recent friend requests
+                try {
+                    const friendsResponse = await authFetch('/api/friend-requests');
+                    if (friendsResponse.ok) {
+                        const friendsData = await friendsResponse.json();
+                        if (friendsData.success && friendsData.requests && friendsData.requests.length > 0) {
+                            friendsData.requests.slice(0, 3).forEach(request => {
+                                activities.push({
+                                    type: 'friend_request',
+                                    user: request.from,
+                                    action: 'sent you a friend request',
+                                    time: getTimeAgo(request.createdAt),
+                                    icon: 'person_add',
+                                    timestamp: request.createdAt
+                                });
+                            });
+                            console.log(`Added ${friendsData.requests.length} friend request activities`);
+                        }
+                    }
+                } catch (e) {
+                    console.log('Friend requests endpoint not available');
+                }
+                
+                // Try to get recent posts interactions
+                try {
+                    const postsResponse = await authFetch(`/api/posts/${currentUser}`);
+                    if (postsResponse.ok) {
+                        const postsData = await postsResponse.json();
+                        if (postsData.posts && postsData.posts.length > 0) {
+                            // Add recent posts as activity
+                            postsData.posts.slice(0, 2).forEach(post => {
+                                activities.push({
+                                    type: 'post',
+                                    user: post.author,
+                                    action: 'created a new post',
+                                    time: getTimeAgo(post.createdAt),
+                                    icon: 'post_add',
+                                    timestamp: post.createdAt
+                                });
+                            });
+                            console.log(`Added ${postsData.posts.length} post activities`);
+                        }
+                    }
+                } catch (e) {
+                    console.log('Posts endpoint not available');
+                }
+                
+                // Add some sample recent activities if no real data is available
+                if (activities.length === 0) {
+                    console.log('No real activity data available, creating sample activities');
+                    const now = new Date();
+                    activities.push(
+                        {
+                            type: 'system',
+                            user: { handle: 'system', name: 'ChatApp' },
+                            action: 'Welcome to your social profile!',
+                            time: getTimeAgo(now.toISOString()),
+                            icon: 'celebration',
+                            timestamp: now.toISOString()
+                        },
+                        {
+                            type: 'tip',
+                            user: { handle: 'system', name: 'ChatApp' },
+                            action: 'Start connecting with friends to see activity here',
+                            time: getTimeAgo(new Date(now.getTime() - 300000).toISOString()),
+                            icon: 'lightbulb',
+                            timestamp: new Date(now.getTime() - 300000).toISOString()
+                        }
+                    );
+                }
+                
+                // Sort activities by timestamp (most recent first)
+                activities.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                
+                console.log('Displaying real activity data:', activities);
+                displayActivity(activities);
+                
+            } catch (error) {
+                console.error('Failed to load recent interactions:', error);
+                displayNoActivity();
+            }
+        }
+
+        // Helper function to get time ago
+        function getTimeAgo(dateString) {
+            const now = new Date();
+            const date = new Date(dateString);
+            const diffInSeconds = Math.floor((now - date) / 1000);
+            
+            if (diffInSeconds < 60) return 'Just now';
+            if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)}m ago`;
+            if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)}h ago`;
+            if (diffInSeconds < 604800) return `${Math.floor(diffInSeconds / 86400)}d ago`;
+            return `${Math.floor(diffInSeconds / 604800)}w ago`;
+        }
+
+        // Display no activity message
+        function displayNoActivity() {
+            const container = document.getElementById('activityList');
+            container.innerHTML = `
+                <div class="text-center py-8">
+                    <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-500/20 flex items-center justify-center">
+                        <span class="material-symbols-outlined text-slate-400 text-2xl">notifications</span>
+                    </div>
+                    <p class="text-slate-400">No recent activity</p>
+                    <p class="text-slate-300 text-sm mt-2">Activity will appear here when you interact with friends</p>
+                </div>
+            `;
         }
 
         function displayActivity(activities) {
@@ -1530,14 +1694,89 @@
             document.body.appendChild(modal);
         };
 
-        // Global function to navigate to user profiles (can be called from anywhere)
+        // Make usernames clickable throughout the page
+        function makeUsernamesClickable() {
+            // Find all text nodes that contain @username patterns
+            const walker = document.createTreeWalker(
+                document.body,
+                NodeFilter.SHOW_TEXT,
+                null,
+                false
+            );
+            
+            const textNodes = [];
+            let node;
+            while (node = walker.nextNode()) {
+                if (node.textContent.includes('@')) {
+                    textNodes.push(node);
+                }
+            }
+            
+            textNodes.forEach(textNode => {
+                const text = textNode.textContent;
+                const usernameRegex = /@([a-zA-Z0-9_]+)/g;
+                
+                if (usernameRegex.test(text)) {
+                    const parent = textNode.parentNode;
+                    const wrapper = document.createElement('span');
+                    
+                    // Replace @usernames with clickable links
+                    const newHTML = text.replace(/@([a-zA-Z0-9_]+)/g, 
+                        '<span class="username-link" onclick="viewUserProfile(\'$1\')" style="color: #0d59f2; cursor: pointer; font-weight: 600;">@$1</span>'
+                    );
+                    
+                    wrapper.innerHTML = newHTML;
+                    parent.replaceChild(wrapper, textNode);
+                }
+            });
+        }
+
+        // Add CSS for username links
+        function addUsernameStyles() {
+            if (!document.querySelector('#username-styles')) {
+                const style = document.createElement('style');
+                style.id = 'username-styles';
+                style.textContent = `
+                    .username-link {
+                        color: #0d59f2 !important;
+                        cursor: pointer !important;
+                        font-weight: 600 !important;
+                        text-decoration: none !important;
+                        transition: all 0.2s ease !important;
+                    }
+                    
+                    .username-link:hover {
+                        color: #1e40af !important;
+                        text-decoration: underline !important;
+                        transform: scale(1.05) !important;
+                    }
+                    
+                    .username-link:active {
+                        color: #1d4ed8 !important;
+                    }
+                `;
+                document.head.appendChild(style);
+            }
+        }
+
+        // Enhanced viewUserProfile function
         window.viewUserProfile = function(handle) {
             if (!handle) {
                 console.error('No handle provided to viewUserProfile');
                 return;
             }
+            
+            // Remove @ symbol if present
+            handle = handle.replace('@', '');
+            
             console.log('Navigating to profile:', handle);
-            window.location.href = `profile-social.html?user=${handle}`;
+            
+            // If it's the current user, just reload the page
+            if (handle === currentUser) {
+                window.location.href = 'profile-social.html';
+            } else {
+                window.location.href = `profile-social.html?user=${handle}`;
+            }
         };
 
         // Make other functions globally accessible for onclick handlers
@@ -1577,11 +1816,19 @@
             console.log('Loading profile for:', profileUser);
             console.log('Token exists:', !!localStorage.getItem('token'));
             
+            // Add username functionality
+            addUsernameStyles();
+            
             // Load all data
             loadProfile();
             loadStories();
             loadPosts(); // Load posts by default
             loadFriendRequestNotifications(); // Load friend request notifications
+            
+            // Make usernames clickable after content loads
+            setTimeout(() => {
+                makeUsernamesClickable();
+            }, 2000);
         }
 
         // Start the page when DOM is ready

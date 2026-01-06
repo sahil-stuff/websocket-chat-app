@@ -72,6 +72,64 @@
       input:checked + .slider:before {
         transform: translateX(24px);
       }
+      
+      /* Enhanced Select Dropdown Styling */
+      select {
+        background: rgba(255, 255, 255, 0.05) !important;
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        color: #ffffff !important;
+        border-radius: 12px !important;
+        padding: 12px 16px !important;
+        font-size: 14px !important;
+        appearance: none !important;
+        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%23ffffff' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e") !important;
+        background-position: right 12px center !important;
+        background-repeat: no-repeat !important;
+        background-size: 16px !important;
+        cursor: pointer !important;
+      }
+      
+      select:focus {
+        outline: none !important;
+        border-color: #0d59f2 !important;
+        box-shadow: 0 0 0 3px rgba(13, 89, 242, 0.1) !important;
+      }
+      
+      select option {
+        background: #1f2937 !important;
+        color: #ffffff !important;
+        padding: 12px 16px !important;
+        border: none !important;
+        font-size: 14px !important;
+      }
+      
+      select option:hover {
+        background: #374151 !important;
+      }
+      
+      select option:checked {
+        background: #0d59f2 !important;
+        color: #ffffff !important;
+      }
+      
+      /* Enhanced Navigation Icons */
+      .settings-card nav button {
+        display: flex !important;
+        align-items: center !important;
+        gap: 12px !important;
+        padding: 16px 20px !important;
+        font-size: 16px !important;
+        font-weight: 500 !important;
+      }
+      
+      .settings-card nav button .material-symbols-outlined {
+        font-size: 24px !important;
+        font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24 !important;
+      }
+      
+      .settings-card nav button.bg-primary .material-symbols-outlined {
+        font-variation-settings: 'FILL' 1, 'wght' 600, 'GRAD' 0, 'opsz' 24 !important;
+      }
     </style>
 </head>
 <body class="font-display bg-background-dark min-h-screen">
@@ -259,6 +317,56 @@
                                         <input type="checkbox" id="showPhone">
                                         <span class="slider"></span>
                                     </label>
+                                </div>
+
+                                <!-- Story Privacy Settings -->
+                                <div class="border-t border-white/10 pt-6 mt-6">
+                                    <h3 class="text-white font-medium mb-4">Story Privacy</h3>
+                                    
+                                    <div class="space-y-4">
+                                        <div>
+                                            <label class="block text-sm font-medium text-slate-300 mb-2">Default Story Privacy</label>
+                                            <select id="defaultStoryPrivacy" class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary">
+                                                <option value="everyone">Everyone</option>
+                                                <option value="friends">Friends Only</option>
+                                                <option value="close_friends">Close Friends</option>
+                                                <option value="custom">Custom</option>
+                                            </select>
+                                        </div>
+
+                                        <div class="flex items-center justify-between">
+                                            <div>
+                                                <h4 class="text-white font-medium">Allow Story Screenshots</h4>
+                                                <p class="text-slate-400 text-sm">Let people take screenshots of your stories</p>
+                                            </div>
+                                            <label class="toggle-switch">
+                                                <input type="checkbox" id="allowStoryScreenshots" checked>
+                                                <span class="slider"></span>
+                                            </label>
+                                        </div>
+
+                                        <div class="flex items-center justify-between">
+                                            <div>
+                                                <h4 class="text-white font-medium">Show Story Viewers</h4>
+                                                <p class="text-slate-400 text-sm">Let you see who viewed your stories</p>
+                                            </div>
+                                            <label class="toggle-switch">
+                                                <input type="checkbox" id="showStoryViewers" checked>
+                                                <span class="slider"></span>
+                                            </label>
+                                        </div>
+
+                                        <div class="flex items-center justify-between">
+                                            <div>
+                                                <h4 class="text-white font-medium">Auto-Archive Stories</h4>
+                                                <p class="text-slate-400 text-sm">Automatically save stories to your archive</p>
+                                            </div>
+                                            <label class="toggle-switch">
+                                                <input type="checkbox" id="autoArchiveStories" checked>
+                                                <span class="slider"></span>
+                                            </label>
+                                        </div>
+                                    </div>
                                 </div>
 
                                 <button onclick="savePrivacySettings()" class="px-6 py-3 bg-primary hover:bg-primary/80 text-white rounded-xl transition-colors">
@@ -566,6 +674,12 @@
             document.getElementById('allowFriendRequests').checked = profile.allowFriendRequests !== false;
             document.getElementById('showEmail').checked = profile.showEmail === true;
             document.getElementById('showPhone').checked = profile.showPhone === true;
+            
+            // Story privacy settings
+            document.getElementById('defaultStoryPrivacy').value = profile.defaultStoryPrivacy || 'everyone';
+            document.getElementById('allowStoryScreenshots').checked = profile.allowStoryScreenshots !== false;
+            document.getElementById('showStoryViewers').checked = profile.showStoryViewers !== false;
+            document.getElementById('autoArchiveStories').checked = profile.autoArchiveStories !== false;
         }
 
         // Navigation functions
@@ -667,7 +781,12 @@
                 showOnlineStatus: document.getElementById('showOnlineStatus').checked,
                 allowFriendRequests: document.getElementById('allowFriendRequests').checked,
                 showEmail: document.getElementById('showEmail').checked,
-                showPhone: document.getElementById('showPhone').checked
+                showPhone: document.getElementById('showPhone').checked,
+                // Story privacy settings
+                defaultStoryPrivacy: document.getElementById('defaultStoryPrivacy').value,
+                allowStoryScreenshots: document.getElementById('allowStoryScreenshots').checked,
+                showStoryViewers: document.getElementById('showStoryViewers').checked,
+                autoArchiveStories: document.getElementById('autoArchiveStories').checked
             };
 
             try {

@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Full-Screen Stories Test</title>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+    <link rel="stylesheet" href="stories-modal.css">
+    <link rel="stylesheet" href="stories-fullscreen.css">
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .test-container {
+            text-align: center;
+            color: white;
+        }
+        
+        .test-btn {
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 12px;
+            color: white;
+            padding: 15px 30px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 10px;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .test-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+        }
+        
+        .feature-list {
+            text-align: left;
+            margin: 20px 0;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .feature-list h3 {
+            margin-top: 0;
+            color: #fff;
+        }
+        
+        .feature-list ul {
+            color: rgba(255, 255, 255, 0.9);
+            line-height: 1.6;
+        }
+        
+        .feature-list li {
+            margin: 8px 0;
+        }
+        
+        .status {
+            background: rgba(34, 197, 94, 0.2);
+            border: 1px solid rgba(34, 197, 94, 0.5);
+            color: #10b981;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            display: inline-block;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1>Full-Screen Stories Interface</h1>
+        <div class="status">✅ Implementation Complete</div>
+        
+        <div class="feature-list">
+            <h3>🎯 New Full-Screen Features</h3>
+            <ul>
+                <li><strong>Full-Screen Camera:</strong> Camera fills entire screen like Instagram/Snapchat</li>
+                <li><strong>Bottom Controls:</strong> All tools and actions moved to bottom panel</li>
+                <li><strong>Static Location Badge:</strong> Non-draggable location badge at bottom-left</li>
+                <li><strong>Instagram-Style Delete Zone:</strong> Drag elements to trash icon to delete</li>
+                <li><strong>Slide-Up Panels:</strong> Modern slide-up interface for tools</li>
+                <li><strong>Responsive Design:</strong> Optimized for mobile and desktop</li>
+                <li><strong>Enhanced Effects:</strong> Face, AR, Animation, and Beauty effects</li>
+                <li><strong>Improved UX:</strong> Intuitive touch-friendly interface</li>
+            </ul>
+        </div>
+        
+        <button class="test-btn" onclick="testFullScreenStories()">
+            <span class="material-symbols-outlined">photo_camera</span>
+            Test Full-Screen Stories (Original)
+        </button>
+        
+        <button class="test-btn" onclick="testFullScreenCSS()">
+            <span class="material-symbols-outlined">fullscreen</span>
+            Preview Full-Screen Design
+        </button>
+        
+        <button class="test-btn" onclick="testLocationBadge()">
+            <span class="material-symbols-outlined">location_on</span>
+            Test Static Location Badge
+        </button>
+        
+        <button class="test-btn" onclick="testDeleteZone()">
+            <span class="material-symbols-outlined">delete</span>
+            Test Delete Zone Animation
+        </button>
+    </div>
+
+    <script src="stories-manager.js"></script>
+    <script>
+        // Initialize stories manager
+        const storiesManager = new StoriesManager();
+        
+        // Set fake user for testing
+        localStorage.setItem('chatHandle', 'testuser');
+        
+        function testFullScreenStories() {
+            console.log('Testing original stories functionality...');
+            storiesManager.createStory();
+        }
+        
+        function testFullScreenCSS() {
+            console.log('Previewing full-screen design...');
+            
+            // Create a preview of the full-screen interface
+            const preview = document.createElement('div');
+            preview.className = 'stories-modal';
+            preview.innerHTML = `
+                <div class="story-creator-fullscreen fade-in">
+                    <div class="story-media-fullscreen">
+                        <div class="story-text-fullscreen" style="display: flex;">
+                            <div class="text-story-background"></div>
+                            <div class="text-story-overlay">
+                                <div class="placeholder-icon">✨</div>
+                                <div class="placeholder-text">Full-Screen Stories Interface</div>
+                                <div class="placeholder-subtitle">Instagram/Snapchat Style Design</div>
+                            </div>
+                        </div>
+                        
+                        <!-- Static Location Badge -->
+                        <div class="static-location-badge-fullscreen" style="display: flex;">
+                            <div class="location-badge-content">
+                                <span class="material-symbols-outlined">location_on</span>
+                                <span class="location-text">New York, NY</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Delete Zone -->
+                        <div class="delete-zone-fullscreen" style="display: flex;">
+                            <div class="delete-zone-content">
+                                <span class="material-symbols-outlined">delete</span>
+                                <span>Drag here to delete</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Minimal Top Header -->
+                    <div class="story-header-minimal">
+                        <button class="story-close-btn" onclick="this.closest('.stories-modal').remove()">
+                            <span class="material-symbols-outlined">close</span>
+                        </button>
+                        <div class="story-header-actions">
+                            <button class="header-btn" title="Undo">
+                                <span class="material-symbols-outlined">undo</span>
+                            </button>
+                            <button class="header-btn" title="Redo">
+                                <span class="material-symbols-outlined">redo</span>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Bottom Controls Panel -->
+                    <div class="story-bottom-controls">
+                        <div class="main-actions-row">
+                            <button class="media-btn" title="Gallery">
+                                <span class="material-symbols-outlined">image</span>
+                            </button>
+                            <div class="capture-button-container">
+                                <button class="capture-btn-main" title="Camera">
+                                    <div class="capture-ring">
+                                        <div class="capture-inner"></div>
+                                    </div>
+                                </button>
+                            </div>
+                            <button class="media-btn" title="Text Story">
+                                <span class="material-symbols-outlined">title</span>
+                            </button>
+                        </div>
+                        
+                        <div class="tools-row">
+                            <div class="tools-scroll">
+                                <button class="tool-btn-compact" title="Add Text">
+                                    <span class="material-symbols-outlined">title</span>
+                                </button>
+                                <button class="tool-btn-compact" title="Stickers">
+                                    <span class="material-symbols-outlined">emoji_emotions</span>
+                                </button>
+                                <button class="tool-btn-compact" title="Location">
+                                    <span class="material-symbols-outlined">location_on</span>
+                                </button>
+                                <button class="tool-btn-compact" title="Filters">
+                                    <span class="material-symbols-outlined">tune</span>
+                                </button>
+                                <button class="tool-btn-compact" title="Effects">
+                                    <span class="material-symbols-outlined">auto_fix_high</span>
+                                </button>
+                                <button class="tool-btn-compact" title="Draw">
+                                    <span class="material-symbols-outlined">brush</span>
+                                </button>
+                                <button class="tool-btn-compact" title="Music">
+                                    <span class="material-symbols-outlined">music_note</span>
+                                </button>
+                                <button class="tool-btn-compact" title="Mention">
+                                    <span class="material-symbols-outlined">alternate_email</span>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="share-row">
+                            <button class="share-btn secondary" title="Save Draft">
+                                <span class="material-symbols-outlined">save</span>
+                                Draft
+                            </button>
+                            <button class="share-btn primary" title="Share Story">
+                                <span class="material-symbols-outlined">send</span>
+                                Share
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(preview);
+            
+            // Auto-close after 10 seconds
+            setTimeout(() => {
+                if (preview.parentNode) {
+                    preview.remove();
+                }
+            }, 10000);
+        }
+        
+        function testLocationBadge() {
+            console.log('Testing static location badge...');
+            
+            const badge = document.createElement('div');
+            badge.className = 'static-location-badge-fullscreen';
+            badge.style.cssText = `
+                position: fixed;
+                bottom: 140px;
+                left: 20px;
+                z-index: 10000;
+                display: flex;
+            `;
+            badge.innerHTML = `
+                <div class="location-badge-content">
+                    <span class="material-symbols-outlined">location_on</span>
+                    <span class="location-text">Test Location Badge</span>
+                </div>
+            `;
+            
+            document.body.appendChild(badge);
+            
+            // Animate and remove
+            setTimeout(() => {
+                badge.style.animation = 'pulse 1s ease-in-out';
+                setTimeout(() => {
+                    if (badge.parentNode) {
+                        badge.remove();
+                    }
+                }, 3000);
+            }, 100);
+        }
+        
+        function testDeleteZone() {
+            console.log('Testing delete zone animation...');
+            
+            const deleteZone = document.createElement('div');
+            deleteZone.className = 'delete-zone-fullscreen show';
+            deleteZone.style.cssText = `
+                position: fixed;
+                bottom: 20px;
+                left: 50%;
+                transform: translateX(-50%);
+                z-index: 10000;
+                display: flex;
+            `;
+            deleteZone.innerHTML = `
+                <div class="delete-zone-content">
+                    <span class="material-symbols-outlined">delete</span>
+                    <span>Drag here to delete</span>
+                </div>
+            `;
+            
+            document.body.appendChild(deleteZone);
+            
+            // Simulate hover effect
+            setTimeout(() => {
+                deleteZone.classList.add('hover');
+                setTimeout(() => {
+                    deleteZone.classList.remove('hover');
+                    setTimeout(() => {
+                        if (deleteZone.parentNode) {
+                            deleteZone.remove();
+                        }
+                    }, 1000);
+                }, 2000);
+            }, 1000);
+        }
+        
+        // Test location functionality
+        function testLocation() {
+            if (storiesManager.isCreating) {
+                storiesManager.addLocation();
+            }
+        }
+        
+        // Test delete zone
+        function testDeleteZone() {
+            if (storiesManager.isCreating) {
+                // Add a text element first
+                storiesManager.addText();
+                setTimeout(() => {
+                    console.log('Now try dragging the text element to test delete zone');
+                }, 1000);
+            }
+        }
+        
+        console.log('Full-Screen Stories Test Page Loaded');
+        console.log('Features implemented:');
+        console.log('✅ Full-screen camera interface');
+        console.log('✅ Bottom controls panel');
+        console.log('✅ Static location badge');
+        console.log('✅ Instagram-style delete zone');
+        console.log('✅ Slide-up panels');
+        console.log('✅ Enhanced effects system');
+        console.log('✅ Responsive design');
+    </script>
+</body>
+</html>

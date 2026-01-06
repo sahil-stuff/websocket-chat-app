@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Story Viewing Playback</title>
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Theme Configuration -->
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#4725f4",
+                        "background-light": "#f6f5f8",
+                        "background-dark": "#131022",
+                    },
+                    fontFamily: {
+                        "display": ["Spline Sans", "sans-serif"]
+                    },
+                    borderRadius: {"DEFAULT": "1rem", "lg": "2rem", "xl": "3rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings:
+            'FILL' 1,
+            'wght' 400,
+            'GRAD' 0,
+            'opsz' 24
+        }
+        /* Custom scrollbar hiding */
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        
+        /* Gradient overlays for legibility */
+        .overlay-gradient-top {
+            background: linear-gradient(to bottom, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0) 100%);
+        }
+        .overlay-gradient-bottom {
+            background: linear-gradient(to top, rgba(0,0,0,0.8) 0%, rgba(0,0,0,0) 100%);
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-black text-white font-display overflow-hidden h-screen w-full relative select-none">
+<!-- Background Media (Full Screen) -->
+<!-- In a real app, this would be a <video> or <img> tag. -->
+<div class="absolute inset-0 w-full h-full bg-cover bg-center z-0" data-alt="Young woman dancing in neon lights at a party" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuCFVoMGmvvXHqhRSovnRnt_Oocj8YyjL_WYCPU_aCI9v37UJR1iAhEchno-7EoYwJi94KRFkXC-vGbT9-EPOz7c70QX4a6BAzjoaM7J6qqhgW3Hf3nEbI_dfI6kj00BOCruSmaBXVZQ0nJ0qf4aXFXCUVwjQ0nNUx-yqiVDTDdspAHOVJ6IlKspZvJv4HMQIzk6LGjszzgUXuE4m4xbBGQ9A_qpME6qtGmquWY35991i2EP5rYlAFwCDGkeUvQMIkwsX3G4i5Q4nhvO");'>
+</div>
+<!-- Gradient Overlays for Readability -->
+<div class="absolute top-0 left-0 right-0 h-32 overlay-gradient-top pointer-events-none z-10"></div>
+<div class="absolute bottom-0 left-0 right-0 h-48 overlay-gradient-bottom pointer-events-none z-10"></div>
+<!-- Navigation Tap Zones (Invisible) -->
+<div class="absolute inset-0 z-20 flex w-full h-full">
+<!-- Previous Story Zone -->
+<div class="w-1/3 h-full cursor-pointer hover:bg-white/5 transition-colors duration-300"></div>
+<!-- Pause/Hold Zone -->
+<div class="w-1/3 h-full cursor-pointer"></div>
+<!-- Next Story Zone -->
+<div class="w-1/3 h-full cursor-pointer hover:bg-white/5 transition-colors duration-300"></div>
+</div>
+<!-- Content Container (Z-30 to be above tap zones for interactive buttons) -->
+<div class="absolute inset-0 z-30 flex flex-col justify-between pointer-events-none">
+<!-- Header Section -->
+<div class="flex flex-col w-full pt-4 px-3 pointer-events-auto">
+<!-- Story Progress Bars -->
+<div class="flex flex-row gap-1.5 w-full mb-4">
+<!-- Completed Story -->
+<div class="h-1 flex-1 rounded-full bg-white/40 overflow-hidden">
+<div class="h-full w-full bg-white"></div>
+</div>
+<!-- Current Story -->
+<div class="h-1 flex-1 rounded-full bg-white/40 overflow-hidden">
+<div class="h-full w-[65%] bg-white rounded-full"></div>
+</div>
+<!-- Upcoming Story -->
+<div class="h-1 flex-1 rounded-full bg-white/40"></div>
+<!-- Upcoming Story -->
+<div class="h-1 flex-1 rounded-full bg-white/40"></div>
+</div>
+<!-- Top Bar: User Info & Controls -->
+<div class="flex items-center justify-between">
+<!-- User Info -->
+<div class="flex items-center gap-3">
+<div class="relative">
+<div class="w-10 h-10 rounded-full border-2 border-primary overflow-hidden bg-gray-800" data-alt="Portrait of Sarah Jenkins" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuBVKSQd8JLNRnnkCOm59fcnoLooq7actpJU39_SDa08xouuFm-gTusUqAhcOOzFnrtaRQfN1u90XiZqfyPyo1ggUHQUI5BMEnkrlw4GgKUvXw6hRsNuktAVZYgkphjDQeu1JIM06YFAZHOtUyfZcZj6bBcTvqapVx_WJ-_KGqx9MlSTELATlEOT0rGl8hxlc02rhoaQfD9GHhytwVsnXoXbCvFJtUcNTDAQL-SpF_rTAPvJNi0DzOx_7E-Nq_y6qCTHvSQ9SDQHyACT"); background-size: cover; background-position: center;'>
+</div>
+</div>
+<div class="flex flex-col text-shadow-sm">
+<div class="flex items-center gap-2">
+<span class="text-white text-sm font-bold leading-tight">Sarah Jenkins</span>
+<span class="text-white/60 text-xs">2h</span>
+</div>
+</div>
+</div>
+<!-- Right Controls -->
+<div class="flex items-center gap-4">
+<button class="flex items-center justify-center w-10 h-10 rounded-full bg-black/20 backdrop-blur-md text-white hover:bg-black/40 transition">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 0;">volume_up</span>
+</button>
+<button class="flex items-center justify-center w-10 h-10 rounded-full bg-black/20 backdrop-blur-md text-white hover:bg-black/40 transition">
+<span class="material-symbols-outlined text-[24px]">close</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Footer Section (Reactions & Reply) -->
+<div class="flex flex-col w-full pb-8 px-4 gap-4 pointer-events-auto">
+<!-- Quick Reactions Floating Row (Animated Entry) -->
+<div class="flex justify-start gap-4 overflow-x-auto scrollbar-hide pb-2">
+<button class="flex flex-col items-center justify-center gap-1 group">
+<div class="text-4xl transform transition hover:scale-125 active:scale-95 drop-shadow-lg">🔥</div>
+</button>
+<button class="flex flex-col items-center justify-center gap-1 group">
+<div class="text-4xl transform transition hover:scale-125 active:scale-95 drop-shadow-lg">😂</div>
+</button>
+<button class="flex flex-col items-center justify-center gap-1 group">
+<div class="text-4xl transform transition hover:scale-125 active:scale-95 drop-shadow-lg">😍</div>
+</button>
+<button class="flex flex-col items-center justify-center gap-1 group">
+<div class="text-4xl transform transition hover:scale-125 active:scale-95 drop-shadow-lg">😮</div>
+</button>
+<button class="flex flex-col items-center justify-center gap-1 group">
+<div class="text-4xl transform transition hover:scale-125 active:scale-95 drop-shadow-lg">😢</div>
+</button>
+<button class="flex flex-col items-center justify-center gap-1 group">
+<div class="text-4xl transform transition hover:scale-125 active:scale-95 drop-shadow-lg">👏</div>
+</button>
+</div>
+<!-- Input Bar -->
+<div class="flex items-center gap-3">
+<div class="flex-1 relative h-12">
+<input class="w-full h-full rounded-full border-white/20 bg-white/10 backdrop-blur-xl text-white placeholder-white/70 px-5 pr-12 text-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all shadow-lg" placeholder="Send message..." type="text"/>
+<button class="absolute right-1 top-1 bottom-1 w-10 h-10 flex items-center justify-center rounded-full text-white/80 hover:bg-white/10 transition">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 0;">more_horiz</span>
+</button>
+</div>
+<button class="flex items-center justify-center w-12 h-12 rounded-full bg-white/10 backdrop-blur-xl border border-white/10 text-white hover:bg-white/20 transition active:scale-95 shadow-lg">
+<span class="material-symbols-outlined text-primary text-[28px]">favorite</span>
+</button>
+<button class="flex items-center justify-center w-12 h-12 rounded-full bg-white/10 backdrop-blur-xl border border-white/10 text-white hover:bg-white/20 transition active:scale-95 shadow-lg">
+<span class="material-symbols-outlined text-[24px]">send</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Center Play Icon (Optional, appears on pause) -->
+<div class="absolute inset-0 z-20 flex items-center justify-center pointer-events-none opacity-0">
+<div class="w-20 h-20 bg-black/40 backdrop-blur-sm rounded-full flex items-center justify-center">
+<span class="material-symbols-outlined text-white text-[48px]">play_arrow</span>
+</div>
+</div>
+</body></html>

@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Final Story Fixes Test - ChatApp</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "primary": "#0d59f2",
+              "background-light": "#f5f6f8",
+              "background-dark": "#101622",
+            },
+            fontFamily: {
+              "display": ["Spline Sans", "sans-serif"]
+            }
+          }
+        }
+      }
+    </script>
+    <style>
+      .material-symbols-outlined {
+        font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24
+      }
+    </style>
+</head>
+<body class="font-display bg-background-dark min-h-screen">
+    <div class="min-h-screen w-full p-6">
+        <div class="max-w-4xl mx-auto">
+            <div class="bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl p-8">
+                <h1 class="text-3xl font-bold text-white mb-8 text-center">Final Story Fixes Test</h1>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    
+                    <!-- Story Tests -->
+                    <div class="space-y-6">
+                        <h2 class="text-xl font-bold text-white mb-4">Story Viewer Tests</h2>
+                        
+                        <div class="space-y-4">
+                            <button onclick="testTrueFullScreen()" class="w-full py-4 px-6 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold text-lg transition-colors">
+                                🔥 Test TRUE Full-Screen
+                            </button>
+                            
+                            <button onclick="testProfileDesign()" class="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-medium transition-colors">
+                                👤 Test Profile Design
+                            </button>
+                            
+                            <button onclick="testUsernameClicks()" class="w-full py-3 px-4 bg-green-600 hover:bg-green-700 text-white rounded-xl font-medium transition-colors">
+                                @ Test Username Clicks
+                            </button>
+                            
+                            <button onclick="testMultipleStories()" class="w-full py-3 px-4 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-medium transition-colors">
+                                📱 Test Multiple Stories
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Username Test Area -->
+                    <div class="space-y-6">
+                        <h2 class="text-xl font-bold text-white mb-4">Username Click Tests</h2>
+                        
+                        <div class="bg-black/20 rounded-xl p-4 space-y-3">
+                            <p class="text-white">Test clicking these usernames:</p>
+                            <p class="text-slate-300">Hey @john_doe, check out @alice_smith's new post!</p>
+                            <p class="text-slate-300">@bob_wilson shared something with @mary_jones</p>
+                            <p class="text-slate-300">Thanks @testuser for the amazing content!</p>
+                        </div>
+                        
+                        <div class="bg-blue-500/10 border border-blue-500/20 rounded-xl p-4">
+                            <h4 class="text-blue-400 font-medium mb-2">Expected Behavior:</h4>
+                            <ul class="text-blue-300 text-sm space-y-1">
+                                <li>• @usernames should be blue and clickable</li>
+                                <li>• Clicking should navigate to user's profile</li>
+                                <li>• Hover should show underline effect</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Test Results -->
+                <div class="mt-8">
+                    <h3 class="text-lg font-bold text-white mb-4">Test Results</h3>
+                    <div id="testResults" class="bg-black/20 rounded-xl p-4 min-h-[200px] font-mono text-sm text-green-400 overflow-y-auto">
+                        <p>Ready to test final story fixes...</p>
+                    </div>
+                </div>
+                
+                <!-- Critical Checklist -->
+                <div class="mt-6 bg-red-500/10 border border-red-500/20 rounded-xl p-4">
+                    <h4 class="text-red-400 font-bold mb-2">🔥 CRITICAL CHECKLIST:</h4>
+                    <ul class="text-red-300 text-sm space-y-1">
+                        <li>• Story fills ENTIRE screen (no black borders)</li>
+                        <li>• Circular profile photo with username and timestamp visible</li>
+                        <li>• @usernames are clickable and navigate to profiles</li>
+                        <li>• Story viewer opens directly without modal wrapper</li>
+                        <li>• Navigation arrows work properly</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Include required scripts -->
+    <script src="stories-manager.js"></script>
+    <link rel="stylesheet" href="stories-modal.css">
+    
+    <script>
+        // Set up test user
+        localStorage.setItem('chatHandle', 'testuser');
+        localStorage.setItem('token', 'test-token');
+        
+        function logResult(message, type = 'success') {
+            const results = document.getElementById('testResults');
+            const timestamp = new Date().toLocaleTimeString();
+            const color = type === 'error' ? 'text-red-400' : type === 'warning' ? 'text-yellow-400' : 'text-green-400';
+            results.innerHTML += `<p class="${color}">[${timestamp}] ${message}</p>`;
+            results.scrollTop = results.scrollHeight;
+        }
+        
+        // Initialize stories manager
+        function initStoriesManager() {
+            if (!window.storiesManager) {
+                if (typeof StoriesManager !== 'undefined') {
+                    window.storiesManager = new StoriesManager();
+                    logResult('✅ StoriesManager initialized');
+                    return true;
+                } else {
+                    logResult('❌ StoriesManager class not found', 'error');
+                    return false;
+                }
+            }
+            return true;
+        }
+        
+        // Test true full-screen
+        function testTrueFullScreen() {
+            if (!initStoriesManager()) return;
+            
+            logResult('🔥 TESTING TRUE FULL-SCREEN STORY...', 'warning');
+            
+            const fullScreenStory = [{
+                _id: 'fullscreen-test',
+                author: { 
+                    handle: 'testuser', 
+                    name: 'Full Screen Test User',
+                    photo: null
+                },
+                type: 'text',
+                content: 'TRUE FULL-SCREEN TEST\n\nThis story should fill the ENTIRE screen with NO black borders!',
+                createdAt: new Date().toISOString()
+            }];
+            
+            storiesManager.viewStories(fullScreenStory, 0);
+            
+            logResult('🔥 TRUE full-screen story opened');
+            logResult('💡 CHECK: Story should fill entire viewport');
+            logResult('💡 CHECK: No modal wrapper or borders');
+            
+            // Verify after delay
+            setTimeout(() => {
+                const viewer = document.querySelector('.story-viewer');
+                if (viewer) {
+                    const rect = viewer.getBoundingClientRect();
+                    logResult(`Viewer dimensions: ${rect.width}x${rect.height}`);
+                    logResult(`Viewport dimensions: ${window.innerWidth}x${window.innerHeight}`);
+                    
+                    if (Math.abs(rect.width - window.innerWidth) < 5 && 
+                        Math.abs(rect.height - window.innerHeight) < 5) {
+                        logResult('✅ PERFECT! True full-screen achieved', 'success');
+                    } else {
+                        logResult('❌ Still not true full-screen', 'error');
+                    }
+                }
+            }, 500);
+        }
+        
+        // Test profile design
+        function testProfileDesign() {
+            if (!initStoriesManager()) return;
+            
+            logResult('👤 Testing profile design in story viewer...');
+            
+            const profileStory = [{
+                _id: 'profile-test',
+                author: { 
+                    handle: 'alice_smith', 
+                    name: 'Alice Smith',
+                    photo: null
+                },
+                type: 'text',
+                content: 'Profile Design Test\n\nCheck the circular avatar, username, and timestamp!',
+                createdAt: new Date().toISOString()
+            }];
+            
+            storiesManager.viewStories(profileStory, 0);
+            
+            logResult('✅ Profile story opened');
+            logResult('💡 CHECK: Circular profile photo visible');
+            logResult('💡 CHECK: Username "Alice Smith" visible');
+            logResult('💡 CHECK: Timestamp visible');
+            logResult('💡 CHECK: Profile section is clickable');
+        }
+        
+        // Test username clicks
+        function testUsernameClicks() {
+            logResult('@ Testing username click functionality...');
+            
+            // Add username styles
+            if (!document.querySelector('#username-styles')) {
+                const style = document.createElement('style');
+                style.id = 'username-styles';
+                style.textContent = `
+                    .username-link {
+                        color: #0d59f2 !important;
+                        cursor: pointer !important;
+                        font-weight: 600 !important;
+                        text-decoration: none !important;
+                        transition: all 0.2s ease !important;
+                    }
+                    
+                    .username-link:hover {
+                        color: #1e40af !important;
+                        text-decoration: underline !important;
+                        transform: scale(1.05) !important;
+                    }
+                `;
+                document.head.appendChild(style);
+            }
+            
+            // Make usernames clickable
+            const textElements = document.querySelectorAll('p');
+            textElements.forEach(element => {
+                const text = element.innerHTML;
+                const usernameRegex = /@([a-zA-Z0-9_]+)/g;
+                
+                if (usernameRegex.test(text)) {
+                    element.innerHTML = text.replace(/@([a-zA-Z0-9_]+)/g, 
+                        '<span class="username-link" onclick="testUserProfileClick(\'$1\')">@$1</span>'
+                    );
+                }
+            });
+            
+            logResult('✅ Usernames made clickable');
+            logResult('💡 CHECK: @usernames should be blue');
+            logResult('💡 CHECK: Hover should show underline');
+            logResult('💡 CHECK: Click should trigger navigation');
+        }
+        
+        // Test user profile click
+        function testUserProfileClick(handle) {
+            logResult(`🔗 Username @${handle} clicked!`, 'warning');
+            logResult(`Would navigate to: profile-social.html?user=${handle}`);
+            
+            // Don't actually navigate in test
+            alert(`Username @${handle} clicked!\nWould navigate to their profile.`);
+        }
+        
+        // Test multiple stories
+        function testMultipleStories() {
+            if (!initStoriesManager()) return;
+            
+            logResult('📱 Testing multiple stories with navigation...');
+            
+            const multipleStories = [
+                {
+                    _id: 'story1',
+                    author: { handle: 'user1', name: 'User One' },
+                    type: 'text',
+                    content: 'First Story - Full Screen',
+                    createdAt: new Date().toISOString()
+                },
+                {
+                    _id: 'story2',
+                    author: { handle: 'user2', name: 'User Two' },
+                    type: 'text',
+                    content: 'Second Story - Navigation Test',
+                    createdAt: new Date(Date.now() - 3600000).toISOString()
+                },
+                {
+                    _id: 'story3',
+                    author: { handle: 'user3', name: 'User Three' },
+                    type: 'text',
+                    content: 'Third Story - Profile Click Test',
+                    createdAt: new Date(Date.now() - 7200000).toISOString()
+                }
+            ];
+            
+            storiesManager.viewStories(multipleStories, 0);
+            
+            logResult('✅ Multiple stories opened');
+            logResult('💡 CHECK: Navigation arrows work');
+            logResult('💡 CHECK: Progress bars update');
+            logResult('💡 CHECK: Profile info changes per story');
+        }
+        
+        // Initialize page
+        document.addEventListener('DOMContentLoaded', function() {
+            logResult('Final Story Fixes Test Page Loaded');
+            logResult('🔥 Direct story viewer insertion (no modal wrapper)');
+            logResult('👤 Enhanced profile design with circular avatar');
+            logResult('@ Username click functionality implemented');
+            logResult('✅ True full-screen with body overflow prevention');
+            logResult('Ready to test all final improvements!');
+            
+            // Auto-test username functionality
+            setTimeout(() => {
+                testUsernameClicks();
+            }, 1000);
+        });
+    </script>
+</body>
+</html>

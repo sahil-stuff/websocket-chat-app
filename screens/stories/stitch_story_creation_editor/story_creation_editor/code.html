@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Story Creation Editor</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#4725f4",
+                        "background-light": "#f6f5f8",
+                        "background-dark": "#131022",
+                    },
+                    fontFamily: {
+                        "display": ["Spline Sans", "sans-serif"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "1rem",
+                        "lg": "2rem",
+                        "xl": "3rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .glass-panel {
+            background: rgba(20, 20, 30, 0.4);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background-dark font-display text-white overflow-hidden h-screen w-full">
+<div class="relative h-full w-full flex flex-col group/design-root">
+<!-- Background Image (Viewfinder) -->
+<div class="absolute inset-0 z-0">
+<div class="absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/80 z-10 pointer-events-none"></div>
+<!-- Main Image -->
+<div class="h-full w-full bg-cover bg-center" data-alt="Portrait of a person laughing at a night festival with bokeh lights in the background" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuBSzugwIf6WYjBv6vcYUCwPkiJHjTPj_G-AUBW-S5v_cMDbuhJAdNZomLw7v5u8CNSkJR-Yl2jzq7TUheQ7_2-u_0vHArAl-mVJ-YCMPVeuDk7rtOEPkG0s0aVLjxJsfCgzLeHEmM8TN7DLAYNptucUvxk9EsMbyPI98ROJPUGOThNNWSfAAos0o1Dv5kKd1BvjBNuq8_3rwhqHSBJFEIbLex33ouIic49WrZ8yh8WX9hx04k4WMG92_-hyNPj_nXHqf7q99fJhvjUk');">
+</div>
+</div>
+<!-- Top Navigation Bar -->
+<div class="absolute top-0 left-0 right-0 z-30 pt-12 pb-4 px-4 flex items-center justify-between">
+<!-- Close Button -->
+<button class="flex items-center justify-center size-10 rounded-full glass-panel text-white hover:bg-white/10 transition">
+<span class="material-symbols-outlined text-2xl">close</span>
+</button>
+<!-- Privacy Selector (Using Chips concept) -->
+<button class="flex items-center justify-center gap-x-2 h-10 px-4 rounded-full glass-panel hover:bg-white/10 transition">
+<span class="material-symbols-outlined text-lg">public</span>
+<span class="text-sm font-semibold tracking-wide">Public</span>
+<span class="material-symbols-outlined text-sm">expand_more</span>
+</button>
+<!-- Draft Status -->
+<div class="flex items-center h-10 px-3 rounded-full bg-black/20 backdrop-blur-sm border border-white/5">
+<span class="text-white/80 text-xs font-bold tracking-wide uppercase">Draft Saved</span>
+</div>
+</div>
+<!-- Vertical Toolbar (Right Side) -->
+<div class="absolute top-28 right-4 z-30 flex flex-col gap-4">
+<button class="group flex flex-col items-center gap-1">
+<div class="size-10 flex items-center justify-center rounded-full glass-panel hover:bg-white/10 transition text-white">
+<span class="material-symbols-outlined">text_fields</span>
+</div>
+<span class="text-[10px] font-medium drop-shadow-md opacity-0 group-hover:opacity-100 transition-opacity">Text</span>
+</button>
+<button class="group flex flex-col items-center gap-1">
+<div class="size-10 flex items-center justify-center rounded-full glass-panel hover:bg-white/10 transition text-white">
+<span class="material-symbols-outlined">emoji_emotions</span>
+</div>
+<span class="text-[10px] font-medium drop-shadow-md opacity-0 group-hover:opacity-100 transition-opacity">Sticker</span>
+</button>
+<button class="group flex flex-col items-center gap-1">
+<div class="size-10 flex items-center justify-center rounded-full glass-panel hover:bg-white/10 transition text-white">
+<span class="material-symbols-outlined">draw</span>
+</div>
+<span class="text-[10px] font-medium drop-shadow-md opacity-0 group-hover:opacity-100 transition-opacity">Draw</span>
+</button>
+<button class="group flex flex-col items-center gap-1">
+<div class="size-10 flex items-center justify-center rounded-full glass-panel hover:bg-white/10 transition text-white">
+<span class="material-symbols-outlined">auto_awesome</span>
+</div>
+<span class="text-[10px] font-medium drop-shadow-md opacity-0 group-hover:opacity-100 transition-opacity">Effects</span>
+</button>
+<button class="group flex flex-col items-center gap-1">
+<div class="size-10 flex items-center justify-center rounded-full glass-panel hover:bg-white/10 transition text-white">
+<span class="material-symbols-outlined">music_note</span>
+</div>
+<span class="text-[10px] font-medium drop-shadow-md opacity-0 group-hover:opacity-100 transition-opacity">Music</span>
+</button>
+<button class="group flex flex-col items-center gap-1 mt-2">
+<div class="size-10 flex items-center justify-center rounded-full bg-black/20 backdrop-blur-md text-white/70 hover:text-white transition">
+<span class="material-symbols-outlined">more_horiz</span>
+</div>
+</button>
+</div>
+<!-- Bottom Control Area -->
+<div class="absolute bottom-0 left-0 right-0 z-30 pb-10 pt-10 flex flex-col justify-end">
+<!-- Filters Carousel (StoryCarousel) -->
+<div class="w-full overflow-x-auto no-scrollbar mb-6 px-4">
+<div class="flex items-center justify-center gap-5 min-w-max mx-auto px-4">
+<!-- Filter Item: Normal (Active) -->
+<div class="flex flex-col items-center gap-2 group cursor-pointer">
+<div class="size-14 rounded-full p-0.5 border-2 border-primary bg-black/20 backdrop-blur-sm">
+<div class="w-full h-full rounded-full bg-cover bg-center border-2 border-transparent" data-alt="Preview thumbnail of normal filter showing original colors" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuBD_SHd_oR7xmnvCqu2Wese-sesaak838dxDNBlHuqN_sxI15QNrrQiRV1fL82sEWRvjZnnszLx-rikSA31juDdOlhViFmdmYOwpXeDVi8we33MWOWIYkGugme94-oYdeGpXAKgIRYUWA5nV_j8GxuyG_NaBoP_y-f2xYD6lfpK124OjTe0UWJmkgMOradKkJJLYeFFU_CH_anIBD_FgR42pXEl_cyLV0RewrVM6roXCnyIX6_r5G0_P8j3Ux_XQkiC5hrDoTS94qMg');"></div>
+</div>
+<p class="text-primary text-[11px] font-bold tracking-wide uppercase drop-shadow-md">Normal</p>
+</div>
+<!-- Filter Item: Vintage -->
+<div class="flex flex-col items-center gap-2 group cursor-pointer opacity-70 hover:opacity-100 transition">
+<div class="size-12 rounded-full p-0.5 border-2 border-transparent group-hover:border-white/50 bg-black/20 backdrop-blur-sm transition-all">
+<div class="w-full h-full rounded-full bg-cover bg-center sepia" data-alt="Preview thumbnail of vintage filter with sepia tone" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuA8TwCIJ5klH9rVJX9gtv6FbuGUrgF7eVLVSqRmVK6vXDwY1rfcnCvhtgXFAspsS55L_VHZnn4IFRaynOckvvwQr5cXstGG6zfIjU3eRTCM1S1oxLtHzgW4MTx8SUs8AzZs3CX6UCNOUzGnSmc9O1MHj1Xyj2MeXHW2oCVnJURm3sflm50wti77PEb0YykgUoTEVoNDmokXjvA9ViJ2MP5wL_eZL5sl6FASkYbmpBFwGL4XlAlliaUANR9SiXZvVA-2m8aJzo9TX6fz');"></div>
+</div>
+<p class="text-white text-[11px] font-medium tracking-wide uppercase drop-shadow-md">Vintage</p>
+</div>
+<!-- Filter Item: Vivid -->
+<div class="flex flex-col items-center gap-2 group cursor-pointer opacity-70 hover:opacity-100 transition">
+<div class="size-12 rounded-full p-0.5 border-2 border-transparent group-hover:border-white/50 bg-black/20 backdrop-blur-sm transition-all">
+<div class="w-full h-full rounded-full bg-cover bg-center saturate-150" data-alt="Preview thumbnail of vivid filter with high saturation" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuATg_SZezQn7B4TWgkgbn_Owo5QQYcH86ha9wYEPk8iOyf9s4LQtQsbycm7VQjXn6gALONUjQYYrBvB_kBT6YeGa4hgJr6pI8T4scDRQe_sf2nR0hO2jUC0OCKF_AgffAoSQbcTG8S8KB3UmF5kt_h6VFqh_mfGtMmcwE8ogBiaIasZtErnT6Z7chbIgs4r31538RKBhqIPW1MyIDhuPLN4KjdiNtUg2-xUIRPVJHF_h3IgVmx0pvFMBKZ9gYst4SogSsnwnl5wPE-9');"></div>
+</div>
+<p class="text-white text-[11px] font-medium tracking-wide uppercase drop-shadow-md">Vivid</p>
+</div>
+<!-- Filter Item: B&W -->
+<div class="flex flex-col items-center gap-2 group cursor-pointer opacity-70 hover:opacity-100 transition">
+<div class="size-12 rounded-full p-0.5 border-2 border-transparent group-hover:border-white/50 bg-black/20 backdrop-blur-sm transition-all">
+<div class="w-full h-full rounded-full bg-cover bg-center grayscale" data-alt="Preview thumbnail of black and white filter" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuDUtKXgwF7_tl0V7lwE_q_v8JqDg-34vEM8AEHkncG-if-lq5RTT5OAWMGxeiiRjOVtALX4RpIzrTyf7Lpj9RXYkeVwhDyRUZ_4uwTZbQycTWf-yvaa_fibsPDjIejHAR5PdCjO8g4FD1hoxzsT2yy8VEPcjC-lL6jhQwQaltukKJS2SvLP5JkJ-93MI1hgT0Pj90iqarMcKMrETcl21CUlNJCzyNLMErW-YYUw5lGkhIj7PODaOZ2Df8KSKE4CDShUQDsjdjPpQrKA');"></div>
+</div>
+<p class="text-white text-[11px] font-medium tracking-wide uppercase drop-shadow-md">Mono</p>
+</div>
+<!-- Filter Item: Warm -->
+<div class="flex flex-col items-center gap-2 group cursor-pointer opacity-70 hover:opacity-100 transition">
+<div class="size-12 rounded-full p-0.5 border-2 border-transparent group-hover:border-white/50 bg-black/20 backdrop-blur-sm transition-all">
+<div class="w-full h-full rounded-full bg-cover bg-center" data-alt="Preview thumbnail of warm filter with orange tint" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuBoWQtyTbK6S54sujzYco46Pih8EGp7LdhFtcH5TZYcymeig7-pAOLK5e_tGB3Yxfc8U3ZbbwfVRrMdrVXA9eViwcnJuVUKlf8sBYrQb05azjg5XADA9atUrYXMwTJNan39YZS2is9pwfYfqxrx1jaCjw4kc9ECURg6nw8gRx-3PpwAR55owPuIumPbEO92wK43N6dNNOfPtDqXC09PMdNKfpYeOkigNFDSIlMnUvk4EFX39I3MqrAfbdynLnSYJ4KmVrVVA_I6YjVb'); box-shadow: inset 0 0 20px rgba(255, 150, 0, 0.4);"></div>
+</div>
+<p class="text-white text-[11px] font-medium tracking-wide uppercase drop-shadow-md">Warm</p>
+</div>
+</div>
+</div>
+<!-- Main Controls (CameraControl) -->
+<div class="flex items-center justify-between px-8 w-full max-w-md mx-auto">
+<!-- Gallery Button -->
+<button class="flex shrink-0 items-center justify-center rounded-xl size-12 glass-panel border border-white/20 overflow-hidden hover:scale-105 transition active:scale-95">
+<div class="w-full h-full bg-cover bg-center opacity-80 hover:opacity-100" data-alt="Last photo in gallery showing a group of friends" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuCqwGdJPQQh9-sYrgvgkYAYBP1WD_99lpPSxVf1iS7hWRJUw8HLNVTq677kGCJEYc_ODp-H8U7ZjTZT15tmuUNhw-eikmhcXK2by4BWM4C8zYoe_zjUweljBgrDXpD4fdsRibh6xyXxScNBWKekhPXhwxRxakLWBfSPC4pN7QjWyVrxPs4GYg-u_jqhgaygao7SmJ_S6M8WzCCmY8_DHJZm7zkOK5VHHRTj525-8rRY8CAMUAAe5Xs7a6C9IB_thsoEHK_BHVQ8vYo2');"></div>
+</button>
+<!-- Shutter Button -->
+<button class="relative flex shrink-0 items-center justify-center rounded-full size-20 border-[5px] border-white/90 bg-white/10 backdrop-blur-sm transition-transform active:scale-95 hover:bg-white/20">
+<div class="absolute inset-0.5 rounded-full bg-white transition hover:scale-[0.9]"></div>
+</button>
+<!-- Flip Camera Button -->
+<button class="flex shrink-0 items-center justify-center rounded-full size-12 glass-panel border border-white/10 hover:bg-white/20 transition active:rotate-180 duration-500">
+<span class="material-symbols-outlined text-white text-2xl">flip_camera_ios</span>
+</button>
+</div>
+<!-- Bottom Tabs (Optional context switcher) -->
+<div class="flex justify-center gap-6 mt-6">
+<button class="text-white text-sm font-semibold drop-shadow-md border-b-2 border-transparent pb-1 opacity-60 hover:opacity-100">Post</button>
+<button class="text-white text-sm font-bold drop-shadow-md border-b-2 border-primary pb-1">Story</button>
+<button class="text-white text-sm font-semibold drop-shadow-md border-b-2 border-transparent pb-1 opacity-60 hover:opacity-100">Live</button>
+</div>
+</div>
+</div>
+</body></html>
