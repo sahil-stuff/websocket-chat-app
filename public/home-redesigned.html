@@ -77,14 +77,14 @@
 
         <div class="layout-container relative z-10 flex h-full grow flex-col">
             <!-- Header -->
-            <header class="flex h-20 shrink-0 items-center justify-between px-8">
+            <header class="flex h-20 shrink-0 items-center justify-between px-4 sm:px-8">
                 <a class="flex items-center gap-2 text-xl font-bold text-slate-900 dark:text-white" href="#">
                     <span class="material-symbols-outlined text-primary text-3xl">chat_bubble</span>
-                    <span class="font-display">ChatApp</span>
+                    <span class="font-display hidden sm:block">ChatApp</span>
                 </a>
-                <div class="flex items-center gap-4">
+                <div class="flex items-center gap-2 sm:gap-4">
                     <!-- Quick Actions -->
-                    <div class="flex items-center gap-2">
+                    <div class="hidden sm:flex items-center gap-2">
                         <button onclick="window.location.href='chat-list.html'" class="quick-action flex h-12 w-12 items-center justify-center rounded-full bg-primary/20 text-primary hover:bg-primary/30 transition-colors" title="Messages">
                             <span class="material-symbols-outlined">chat</span>
                         </button>
@@ -96,9 +96,9 @@
                         </button>
                     </div>
                     
-                    <div class="w-px h-8 bg-slate-300 dark:bg-slate-600"></div>
+                    <div class="hidden sm:block w-px h-8 bg-slate-300 dark:bg-slate-600"></div>
                     
-                    <div id="userInfo" class="flex items-center gap-3">
+                    <div id="userInfo" class="hidden sm:flex items-center gap-3">
                         <div class="text-right">
                             <div id="userName" class="text-sm font-semibold text-slate-900 dark:text-white"></div>
                             <div class="flex items-center gap-1">
@@ -108,12 +108,23 @@
                         </div>
                         <div id="userAvatar" class="w-10 h-10 rounded-full bg-primary/20 border-2 border-primary"></div>
                     </div>
+                    
+                    <!-- Mobile User Avatar -->
+                    <div id="userAvatarMobile" class="sm:hidden w-8 h-8 rounded-full bg-primary/20 border-2 border-primary"></div>
+                    
                     <a href="settings.html" class="flex h-10 w-10 items-center justify-center rounded-full text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors">
                         <span class="material-symbols-outlined text-2xl">settings</span>
                     </a>
-                    <button onclick="handleLogout()" class="flex items-center gap-2 px-4 py-2 rounded-full bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 transition-colors">
+                    
+                    <!-- Desktop Logout Button -->
+                    <button onclick="handleLogout()" class="hidden sm:flex items-center gap-2 px-4 py-2 rounded-full bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 transition-colors">
                         <span class="material-symbols-outlined text-lg">logout</span>
                         <span class="text-sm font-medium">Logout</span>
+                    </button>
+                    
+                    <!-- Mobile Logout Button -->
+                    <button onclick="handleLogout()" class="sm:hidden flex h-10 w-10 items-center justify-center rounded-full bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 transition-colors" title="Logout">
+                        <span class="material-symbols-outlined text-lg">logout</span>
                     </button>
                 </div>
             </header>
@@ -416,6 +427,11 @@
                     document.getElementById('userAvatar').style.backgroundImage = `url('${photoUrl}')`;
                     document.getElementById('userAvatar').style.backgroundSize = 'cover';
                     document.getElementById('userAvatar').style.backgroundPosition = 'center';
+                    
+                    // Update mobile avatar too
+                    document.getElementById('userAvatarMobile').style.backgroundImage = `url('${photoUrl}')`;
+                    document.getElementById('userAvatarMobile').style.backgroundSize = 'cover';
+                    document.getElementById('userAvatarMobile').style.backgroundPosition = 'center';
                 }
             } catch (error) {
                 console.error('Failed to load user info:', error);

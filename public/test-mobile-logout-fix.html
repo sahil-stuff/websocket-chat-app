@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>Mobile Logout Button Fix - ChatApp</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#0d59f2",
+                        "background-light": "#f5f6f8",
+                        "background-dark": "#101622",
+                    },
+                    fontFamily: {
+                        "display": ["Spline Sans", "sans-serif"]
+                    },
+                    borderRadius: {"DEFAULT": "1rem", "lg": "2rem", "xl": "3rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+    <style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        
+        /* Mobile viewport simulation */
+        .mobile-demo {
+            max-width: 375px;
+            margin: 0 auto;
+            border: 2px solid #333;
+            border-radius: 20px;
+            overflow: hidden;
+            background: #000;
+        }
+        
+        .demo-container {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body class="font-display bg-background-light dark:bg-background-dark">
+    <div class="demo-container">
+        <div class="mobile-demo">
+            <div class="relative flex min-h-screen w-full flex-col overflow-x-hidden bg-background-light dark:bg-background-dark">
+                <!-- Background Gradient -->
+                <div class="absolute inset-0 z-0">
+                    <div class="absolute bottom-0 left-[-20%] right-0 top-[-10%] h-[500px] w-[500px] rounded-full bg-gradient-to-tr from-primary/30 to-primary/10 blur-3xl"></div>
+                    <div class="absolute bottom-[-10%] right-[-20%] top-0 h-[500px] w-[500px] rounded-full bg-gradient-to-tr from-primary/10 to-primary/5 blur-3xl"></div>
+                </div>
+
+                <div class="layout-container relative z-10 flex h-full grow flex-col">
+                    <!-- FIXED Mobile Header -->
+                    <header class="flex h-20 shrink-0 items-center justify-between px-4 sm:px-8">
+                        <a class="flex items-center gap-2 text-xl font-bold text-slate-900 dark:text-white" href="#">
+                            <span class="material-symbols-outlined text-primary text-3xl">chat_bubble</span>
+                            <span class="font-display hidden sm:block">ChatApp</span>
+                        </a>
+                        <div class="flex items-center gap-2 sm:gap-4">
+                            <!-- Quick Actions - Hidden on mobile -->
+                            <div class="hidden sm:flex items-center gap-2">
+                                <button class="quick-action flex h-12 w-12 items-center justify-center rounded-full bg-primary/20 text-primary hover:bg-primary/30 transition-colors" title="Messages">
+                                    <span class="material-symbols-outlined">chat</span>
+                                </button>
+                                <button class="quick-action flex h-12 w-12 items-center justify-center rounded-full bg-green-500/20 text-green-500 hover:bg-green-500/30 transition-colors" title="Online Users">
+                                    <span class="material-symbols-outlined">group</span>
+                                </button>
+                                <button class="quick-action flex h-12 w-12 items-center justify-center rounded-full bg-purple-500/20 text-purple-500 hover:bg-purple-500/30 transition-colors" title="Voice Channels">
+                                    <span class="material-symbols-outlined">call</span>
+                                </button>
+                            </div>
+                            
+                            <div class="hidden sm:block w-px h-8 bg-slate-300 dark:bg-slate-600"></div>
+                            
+                            <!-- Desktop User Info -->
+                            <div id="userInfo" class="hidden sm:flex items-center gap-3">
+                                <div class="text-right">
+                                    <div id="userName" class="text-sm font-semibold text-slate-900 dark:text-white">James Beka</div>
+                                    <div class="flex items-center gap-1">
+                                        <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                                        <span class="text-xs text-slate-600 dark:text-slate-400">Online</span>
+                                    </div>
+                                </div>
+                                <div id="userAvatar" class="w-10 h-10 rounded-full bg-primary/20 border-2 border-primary"></div>
+                            </div>
+                            
+                            <!-- Mobile User Avatar -->
+                            <div id="userAvatarMobile" class="sm:hidden w-8 h-8 rounded-full bg-primary/20 border-2 border-primary"></div>
+                            
+                            <!-- Settings Button -->
+                            <a href="settings.html" class="flex h-10 w-10 items-center justify-center rounded-full text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors">
+                                <span class="material-symbols-outlined text-2xl">settings</span>
+                            </a>
+                            
+                            <!-- Desktop Logout Button -->
+                            <button onclick="handleLogout()" class="hidden sm:flex items-center gap-2 px-4 py-2 rounded-full bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 transition-colors">
+                                <span class="material-symbols-outlined text-lg">logout</span>
+                                <span class="text-sm font-medium">Logout</span>
+                            </button>
+                            
+                            <!-- Mobile Logout Button - FIXED -->
+                            <button onclick="handleLogout()" class="sm:hidden flex h-10 w-10 items-center justify-center rounded-full bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 transition-colors" title="Logout">
+                                <span class="material-symbols-outlined text-lg">logout</span>
+                            </button>
+                        </div>
+                    </header>
+
+                    <!-- Main Content -->
+                    <main class="flex-1 px-4 py-6">
+                        <!-- Welcome Section -->
+                        <div class="mb-8">
+                            <h1 class="font-display text-2xl sm:text-4xl font-black leading-tight tracking-tight text-slate-900 dark:text-white mb-2">
+                                👋 Welcome back!
+                            </h1>
+                            <p class="font-display text-base sm:text-lg font-normal leading-normal text-slate-600 dark:text-slate-400">
+                                Your social communication hub
+                            </p>
+                        </div>
+
+                        <!-- Feature Cards -->
+                        <div class="grid grid-cols-1 gap-4">
+                            <div class="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-slate-200/50 dark:border-white/10">
+                                <div class="flex items-center gap-4">
+                                    <div class="w-12 h-12 rounded-xl bg-primary/10 dark:bg-primary/20 flex items-center justify-center">
+                                        <span class="material-symbols-outlined text-primary text-2xl">chat</span>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-semibold text-slate-900 dark:text-white">Messages</h3>
+                                        <p class="text-sm text-slate-600 dark:text-slate-400">Chat with friends</p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-slate-200/50 dark:border-white/10">
+                                <div class="flex items-center gap-4">
+                                    <div class="w-12 h-12 rounded-xl bg-green-500/10 dark:bg-green-500/20 flex items-center justify-center">
+                                        <span class="material-symbols-outlined text-green-500 text-2xl">group</span>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-semibold text-slate-900 dark:text-white">Online Users</h3>
+                                        <p class="text-sm text-slate-600 dark:text-slate-400">See who's online</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Mobile Fix Explanation -->
+                        <div class="mt-8 p-4 bg-green-500/10 border border-green-500/20 rounded-xl">
+                            <h3 class="font-semibold text-green-600 dark:text-green-400 mb-2">✅ Mobile Logout Fix Applied</h3>
+                            <ul class="text-sm text-green-600 dark:text-green-400 space-y-1">
+                                <li>• Logout button now visible on mobile</li>
+                                <li>• Responsive header layout</li>
+                                <li>• Proper spacing and sizing</li>
+                                <li>• Icon-only button for mobile</li>
+                                <li>• Full text button for desktop</li>
+                            </ul>
+                        </div>
+                    </main>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function handleLogout() {
+            if (confirm('Are you sure you want to logout?')) {
+                alert('Logout functionality works!\n\nIn production, this would:\n• Clear localStorage\n• Redirect to login page');
+                // localStorage.removeItem('token');
+                // localStorage.removeItem('chatHandle');
+                // window.location.href = 'login.html';
+            }
+        }
+        
+        // Simulate user avatar
+        document.addEventListener('DOMContentLoaded', function() {
+            const avatars = [document.getElementById('userAvatar'), document.getElementById('userAvatarMobile')];
+            avatars.forEach(avatar => {
+                if (avatar) {
+                    avatar.style.backgroundImage = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+                    avatar.style.backgroundSize = 'cover';
+                    avatar.style.backgroundPosition = 'center';
+                }
+            });
+        });
+    </script>
+</body>
+</html>
+</content>
