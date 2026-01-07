@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Story Viewer Test</title>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+    <link rel="stylesheet" href="stories-redesigned.css">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+        
+        .test-container {
+            text-align: center;
+            max-width: 600px;
+            padding: 40px;
+        }
+        
+        .test-title {
+            font-size: 48px;
+            margin-bottom: 20px;
+            font-weight: 800;
+        }
+        
+        .test-btn {
+            background: linear-gradient(135deg, #8A2BE2 0%, #7B68EE 100%);
+            border: none;
+            border-radius: 25px;
+            color: white;
+            padding: 20px 40px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+        }
+        
+        .test-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(138, 43, 226, 0.4);
+        }
+        
+        .instructions {
+            background: rgba(0,0,0,0.3);
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: left;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <div class="test-title">📱 Story Viewer Test</div>
+        <div style="font-size: 18px; margin-bottom: 30px;">
+            Test the complete story viewing experience
+        </div>
+        
+        <button class="test-btn" onclick="testSingleStory()">Test Single Story</button>
+        <button class="test-btn" onclick="testMultipleStories()">Test Multiple Stories</button>
+        <button class="test-btn" onclick="testTextStory()">Test Text Story</button>
+        
+        <div class="instructions">
+            <h3>Story Viewer Features:</h3>
+            <ul>
+                <li><strong>Navigation:</strong> Click left/right or use arrow keys</li>
+                <li><strong>Auto-advance:</strong> Stories advance automatically after 5 seconds</li>
+                <li><strong>Progress bars:</strong> Show current story progress</li>
+                <li><strong>Reactions:</strong> Click reaction buttons or heart icon</li>
+                <li><strong>Messages:</strong> Type and send messages</li>
+                <li><strong>Mobile:</strong> Swipe left/right to navigate, swipe down to close</li>
+                <li><strong>Close:</strong> Press Escape or click X button</li>
+            </ul>
+        </div>
+    </div>
+
+    <script src="auth-helper.js"></script>
+    <script src="stories-manager.js"></script>
+    <script>
+        // Initialize StoriesManager
+        let storiesManager;
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('Initializing StoriesManager for story viewer test...');
+            storiesManager = new StoriesManager();
+        });
+
+        function testSingleStory() {
+            const mockStory = {
+                _id: 'story1',
+                author: {
+                    handle: 'testuser',
+                    name: 'Test User',
+                    avatar: '/default-avatar.png'
+                },
+                type: 'text',
+                content: 'This is a test story! 🎉\n\nYou can navigate with arrow keys or click the sides.',
+                createdAt: new Date().toISOString()
+            };
+            
+            storiesManager.viewStories([mockStory], 0);
+        }
+        
+        function testMultipleStories() {
+            const mockStories = [
+                {
+                    _id: 'story1',
+                    author: {
+                        handle: 'user1',
+                        name: 'First User',
+                        avatar: '/default-avatar.png'
+                    },
+                    type: 'text',
+                    content: 'First story in the sequence! ✨\n\nThis will auto-advance in 5 seconds.',
+                    createdAt: new Date(Date.now() - 3600000).toISOString() // 1 hour ago
+                },
+                {
+                    _id: 'story2',
+                    author: {
+                        handle: 'user1',
+                        name: 'First User',
+                        avatar: '/default-avatar.png'
+                    },
+                    type: 'text',
+                    content: 'Second story! 🚀\n\nTry clicking the reaction buttons below.',
+                    createdAt: new Date(Date.now() - 1800000).toISOString() // 30 minutes ago
+                },
+                {
+                    _id: 'story3',
+                    author: {
+                        handle: 'user2',
+                        name: 'Another User',
+                        avatar: '/default-avatar.png'
+                    },
+                    type: 'text',
+                    content: 'Final story! 🎯\n\nYou can send a message using the input below.',
+                    createdAt: new Date().toISOString()
+                }
+            ];
+            
+            storiesManager.viewStories(mockStories, 0);
+        }
+        
+        function testTextStory() {
+            const textStory = {
+                _id: 'textstory1',
+                author: {
+                    handle: 'storyteller',
+                    name: 'Story Teller',
+                    avatar: '/default-avatar.png'
+                },
+                type: 'text',
+                content: 'Beautiful text story with gradient background! 🌈\n\nThis matches the Instagram/Snapchat style perfectly.',
+                createdAt: new Date().toISOString()
+            };
+            
+            storiesManager.viewStories([textStory], 0);
+        }
+        
+        // Test keyboard navigation
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 't' && !document.querySelector('.story-viewer-redesigned')) {
+                testSingleStory();
+            } else if (e.key === 'm' && !document.querySelector('.story-viewer-redesigned')) {
+                testMultipleStories();
+            }
+        });
+        
+        console.log('Story Viewer Test Ready!');
+        console.log('Press "t" for single story test, "m" for multiple stories test');
+    </script>
+</body>
+</html>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test AddText Fix</title>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .test-container {
+            text-align: center;
+            color: white;
+            max-width: 600px;
+            padding: 40px;
+        }
+        
+        .test-title {
+            font-size: 48px;
+            margin-bottom: 20px;
+            font-weight: 800;
+        }
+        
+        .test-btn {
+            background: linear-gradient(135deg, #8A2BE2 0%, #7B68EE 100%);
+            border: none;
+            border-radius: 30px;
+            color: white;
+            padding: 20px 40px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+        }
+        
+        .test-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 40px rgba(138, 43, 226, 0.6);
+        }
+        
+        .status {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            font-weight: 600;
+        }
+        
+        .success {
+            background: rgba(76, 175, 80, 0.2);
+            border: 1px solid rgba(76, 175, 80, 0.5);
+            color: #4CAF50;
+        }
+        
+        .error {
+            background: rgba(244, 67, 54, 0.2);
+            border: 1px solid rgba(244, 67, 54, 0.5);
+            color: #f44336;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <div class="test-title">🔧 AddText Fix Test</div>
+        
+        <button class="test-btn" onclick="testAddText()">
+            Test AddText Method
+        </button>
+        
+        <button class="test-btn" onclick="testCreateStory()">
+            Test Create Story
+        </button>
+        
+        <div id="status" class="status" style="display: none;"></div>
+    </div>
+
+    <script src="stories-manager.js"></script>
+    <script>
+        function showStatus(message, isError = false) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = `status ${isError ? 'error' : 'success'}`;
+            status.style.display = 'block';
+        }
+
+        function testAddText() {
+            console.log('🧪 Testing addText method...');
+            
+            try {
+                if (window.storiesManager && typeof storiesManager.addText === 'function') {
+                    console.log('✅ addText method found');
+                    
+                    // Test calling addText directly
+                    storiesManager.addText();
+                    console.log('✅ addText method executed successfully');
+                    showStatus('✅ AddText method works! Check console for details.');
+                } else {
+                    console.error('❌ addText method not found');
+                    showStatus('❌ AddText method not found', true);
+                }
+            } catch (error) {
+                console.error('❌ Error testing addText:', error);
+                showStatus(`❌ Error: ${error.message}`, true);
+            }
+        }
+
+        function testCreateStory() {
+            console.log('🧪 Testing createStory method...');
+            
+            try {
+                if (window.storiesManager && typeof storiesManager.createStory === 'function') {
+                    console.log('✅ createStory method found');
+                    
+                    storiesManager.createStory();
+                    console.log('✅ createStory method executed successfully');
+                    showStatus('✅ CreateStory method works! Modal should be open.');
+                } else {
+                    console.error('❌ createStory method not found');
+                    showStatus('❌ CreateStory method not found', true);
+                }
+            } catch (error) {
+                console.error('❌ Error testing createStory:', error);
+                showStatus(`❌ Error: ${error.message}`, true);
+            }
+        }
+
+        // Test on page load
+        window.addEventListener('load', function() {
+            console.log('=== ADDTEXT FIX TEST ===');
+            
+            if (typeof StoriesManager !== 'undefined') {
+                console.log('✅ StoriesManager class loaded');
+            } else {
+                console.error('❌ StoriesManager class not loaded');
+                showStatus('❌ StoriesManager class not loaded', true);
+                return;
+            }
+            
+            if (window.storiesManager) {
+                console.log('✅ Global storiesManager instance created');
+                
+                // Check if addText method exists
+                if (typeof storiesManager.addText === 'function') {
+                    console.log('✅ addText method exists');
+                } else {
+                    console.error('❌ addText method missing');
+                    showStatus('❌ addText method missing', true);
+                    return;
+                }
+                
+                // Check if makeDraggableText method exists
+                if (typeof storiesManager.makeDraggableText === 'function') {
+                    console.log('✅ makeDraggableText method exists');
+                } else {
+                    console.error('❌ makeDraggableText method missing');
+                    showStatus('❌ makeDraggableText method missing', true);
+                    return;
+                }
+                
+                showStatus('✅ All methods found! Ready for testing.');
+            } else {
+                console.error('❌ Global storiesManager instance not created');
+                showStatus('❌ StoriesManager instance not created', true);
+            }
+        });
+    </script>
+</body>
+</html>

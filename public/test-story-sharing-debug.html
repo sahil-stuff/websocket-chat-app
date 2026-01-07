@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Story Sharing Debug Test</title>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+    <link rel="stylesheet" href="stories-redesigned.css">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+        
+        .debug-container {
+            text-align: center;
+            max-width: 800px;
+            padding: 40px;
+        }
+        
+        .debug-title {
+            font-size: 36px;
+            margin-bottom: 20px;
+            font-weight: 800;
+        }
+        
+        .debug-btn {
+            background: linear-gradient(135deg, #8A2BE2 0%, #7B68EE 100%);
+            border: none;
+            border-radius: 15px;
+            color: white;
+            padding: 15px 30px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+        }
+        
+        .debug-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(138, 43, 226, 0.4);
+        }
+        
+        .debug-info {
+            background: rgba(0,0,0,0.3);
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: left;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .status {
+            padding: 10px;
+            border-radius: 8px;
+            margin: 10px 0;
+            font-weight: 600;
+        }
+        
+        .success { background: rgba(76, 175, 80, 0.2); color: #4CAF50; }
+        .error { background: rgba(244, 67, 54, 0.2); color: #f44336; }
+        .warning { background: rgba(255, 193, 7, 0.2); color: #FFC107; }
+    </style>
+</head>
+<body>
+    <div class="debug-container">
+        <div class="debug-title">🔍 Story Sharing Debug</div>
+        <div style="font-size: 18px; margin-bottom: 30px;">
+            Debug tool to test story creation and sharing functionality
+        </div>
+        
+        <button class="debug-btn" onclick="checkAuth()">Check Authentication</button>
+        <button class="debug-btn" onclick="testStoryCreation()">Test Story Creation</button>
+        <button class="debug-btn" onclick="testTextStory()">Test Text Story</button>
+        <button class="debug-btn" onclick="openStories()">Open Stories Interface</button>
+        
+        <div id="debugInfo" class="debug-info" style="display: none;"></div>
+        <div id="status"></div>
+    </div>
+
+    <script src="auth-helper.js"></script>
+    <script src="stories-manager.js"></script>
+    <script>
+        let debugOutput = [];
+        
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            debugOutput.push(`[${timestamp}] ${message}`);
+            updateDebugInfo();
+            console.log(message);
+        }
+        
+        function updateDebugInfo() {
+            const debugDiv = document.getElementById('debugInfo');
+            debugDiv.style.display = 'block';
+            debugDiv.innerHTML = debugOutput.join('<br>');
+            debugDiv.scrollTop = debugDiv.scrollHeight;
+        }
+        
+        function showStatus(message, type) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.innerHTML = `<div class="status ${type}">${message}</div>`;
+        }
+        
+        function checkAuth() {
+            debugOutput = [];
+            log('🔍 Checking authentication...');
+            
+            try {
+                const token = localStorage.getItem('token');
+                const handle = localStorage.getItem('chatHandle');
+                
+                log(`Token exists: ${!!token}`);
+                log(`Handle: ${handle || 'Not set'}`);
+                
+                if (typeof isAuthenticated === 'function') {
+                    const authStatus = isAuthenticated();
+                    log(`isAuthenticated(): ${authStatus}`);
+                    
+                    if (authStatus) {
+                        showStatus('✅ Authentication OK', 'success');
+                    } else {
+                        showStatus('❌ Not authenticated', 'error');
+                    }
+                } else {
+                    log('❌ isAuthenticated function not found');
+                    showStatus('❌ Auth helper not loaded', 'error');
+                }
+                
+            } catch (error) {
+                log(`❌ Auth check error: ${error.message}`);
+                showStatus('❌ Auth check failed', 'error');
+            }
+        }
+        
+        async function testStoryCreation() {
+            debugOutput = [];
+            log('🧪 Testing story creation API...');
+            
+            try {
+                if (!isAuthenticated()) {
+                    log('❌ Not authenticated');
+                    showStatus('❌ Please log in first', 'error');
+                    return;
+                }
+                
+                const formData = new FormData();
+                formData.append('type', 'text');
+                formData.append('content', 'Test story from debug tool');
+                
+                log('📤 Sending test story to API...');
+                
+                const response = await postFormDataWithAuth('/api/stories/create', formData);
+                log(`📥 Response status: ${response.status}`);
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    log(`✅ Success: ${JSON.stringify(result, null, 2)}`);
+                    showStatus('✅ Story creation API works!', 'success');
+                } else {
+                    const errorText = await response.text();
+                    log(`❌ Error response: ${errorText}`);
+                    showStatus('❌ API call failed', 'error');
+                }
+                
+            } catch (error) {
+                log(`❌ Test error: ${error.message}`);
+                showStatus('❌ Test failed', 'error');
+            }
+        }
+        
+        function testTextStory() {
+            debugOutput = [];
+            log('📝 Testing text story creation via StoriesManager...');
+            
+            try {
+                if (!window.storiesManager) {
+                    log('❌ StoriesManager not found');
+                    showStatus('❌ StoriesManager not initialized', 'error');
+                    return;
+                }
+                
+                // Create a mock text element
+                const mockTextElement = document.createElement('div');
+                mockTextElement.textContent = 'Debug test story';
+                
+                // Add to storiesManager
+                window.storiesManager.textElements = [{
+                    element: mockTextElement,
+                    text: 'Debug test story',
+                    font: 'Helvetica Neue',
+                    color: '#ffffff',
+                    size: '32'
+                }];
+                
+                log('📤 Calling shareStory()...');
+                window.storiesManager.shareStory();
+                
+            } catch (error) {
+                log(`❌ Test error: ${error.message}`);
+                showStatus('❌ Text story test failed', 'error');
+            }
+        }
+        
+        function openStories() {
+            if (window.storiesManager) {
+                window.storiesManager.createStory();
+            } else {
+                alert('StoriesManager not initialized');
+            }
+        }
+        
+        // Initialize on load
+        window.addEventListener('load', function() {
+            log('🚀 Debug tool loaded');
+            log('Available functions:');
+            log('- checkAuth(): Verify authentication status');
+            log('- testStoryCreation(): Test API directly');
+            log('- testTextStory(): Test via StoriesManager');
+            log('- openStories(): Open stories interface');
+            
+            // Auto-check auth on load
+            setTimeout(checkAuth, 500);
+        });
+    </script>
+</body>
+</html>
