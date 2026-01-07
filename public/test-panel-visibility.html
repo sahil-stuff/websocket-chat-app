@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Visibility Test</title>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+    <link rel="stylesheet" href="stories-redesigned.css">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .test-container {
+            text-align: center;
+            color: white;
+            padding: 40px;
+        }
+        
+        .test-btn {
+            background: linear-gradient(135deg, #8A2BE2 0%, #7B68EE 100%);
+            border: none;
+            border-radius: 25px;
+            color: white;
+            padding: 15px 30px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+        }
+        
+        .test-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(138, 43, 226, 0.4);
+        }
+        
+        .debug-info {
+            background: rgba(0,0,0,0.5);
+            border-radius: 15px;
+            padding: 20px;
+            margin-top: 30px;
+            text-align: left;
+            font-family: monospace;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1>🔍 Panel Visibility Debug Test</h1>
+        <p>Testing slide panel visibility and z-index issues</p>
+        
+        <button class="test-btn" onclick="testStoryInterface()">Open Stories Interface</button>
+        <button class="test-btn" onclick="testDirectPanel()">Test Direct Panel</button>
+        <button class="test-btn" onclick="debugPanels()">Debug Panel Info</button>
+        
+        <div class="debug-info" id="debugInfo">
+            <strong>Debug Information:</strong><br>
+            Click buttons above to test panel functionality
+        </div>
+    </div>
+
+    <script src="stories-manager.js"></script>
+    <script>
+        let storiesManager;
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🔍 Initializing Panel Visibility Test...');
+            storiesManager = new StoriesManager();
+            updateDebugInfo('StoriesManager initialized');
+        });
+
+        function testStoryInterface() {
+            updateDebugInfo('Opening Stories interface...');
+            if (storiesManager) {
+                storiesManager.createStory();
+                setTimeout(() => {
+                    updateDebugInfo('Stories interface opened. Try clicking right-side tools.');
+                }, 500);
+            }
+        }
+
+        function testDirectPanel() {
+            updateDebugInfo('Testing direct panel creation...');
+            
+            // Create panel directly
+            const panel = document.createElement('div');
+            panel.className = 'slide-panel';
+            panel.innerHTML = `
+                <div class="panel-header-redesigned">
+                    <h3 class="panel-title">🧪 Test Panel</h3>
+                    <button class="panel-close" onclick="closeTestPanel()">
+                        <span class="material-symbols-outlined">close</span>
+                    </button>
+                </div>
+                <div class="panel-content-redesigned">
+                    <p style="color: white; margin: 0;">
+                        ✅ This panel is visible! The slide panels are working correctly.
+                    </p>
+                    <p style="color: white; margin: 10px 0 0 0; font-size: 14px; opacity: 0.8;">
+                        Z-index: 10005 | Position: fixed | Bottom: 0
+                    </p>
+                </div>
+            `;
+            
+            document.body.appendChild(panel);
+            
+            // Show panel with animation
+            setTimeout(() => {
+                panel.classList.add('show');
+                updateDebugInfo('Direct panel created and shown. Check if visible at bottom.');
+            }, 10);
+            
+            // Auto-close after 5 seconds
+            setTimeout(() => {
+                if (panel.parentElement) {
+                    panel.remove();
+                    updateDebugInfo('Test panel auto-closed after 5 seconds.');
+                }
+            }, 5000);
+        }
+
+        function closeTestPanel() {
+            const panel = document.querySelector('.slide-panel');
+            if (panel) {
+                panel.remove();
+                updateDebugInfo('Test panel closed manually.');
+            }
+        }
+
+        function debugPanels() {
+            const panels = document.querySelectorAll('.slide-panel');
+            const storiesModal = document.querySelector('.stories-modal-redesigned');
+            
+            let info = `Panel Debug Information:\n`;
+            info += `• Panels found: ${panels.length}\n`;
+            info += `• Stories modal active: ${storiesModal ? 'Yes' : 'No'}\n`;
+            
+            if (storiesModal) {
+                const modalZIndex = window.getComputedStyle(storiesModal).zIndex;
+                info += `• Stories modal z-index: ${modalZIndex}\n`;
+            }
+            
+            panels.forEach((panel, index) => {
+                const styles = window.getComputedStyle(panel);
+                info += `• Panel ${index + 1}:\n`;
+                info += `  - Z-index: ${styles.zIndex}\n`;
+                info += `  - Position: ${styles.position}\n`;
+                info += `  - Transform: ${styles.transform}\n`;
+                info += `  - Visibility: ${styles.visibility}\n`;
+                info += `  - Display: ${styles.display}\n`;
+                info += `  - Has 'show' class: ${panel.classList.contains('show')}\n`;
+            });
+            
+            updateDebugInfo(info);
+        }
+
+        function updateDebugInfo(message) {
+            const debugDiv = document.getElementById('debugInfo');
+            const timestamp = new Date().toLocaleTimeString();
+            debugDiv.innerHTML += `<br>[${timestamp}] ${message}`;
+            debugDiv.scrollTop = debugDiv.scrollHeight;
+            console.log(`[Panel Debug] ${message}`);
+        }
+
+        // Test StoriesManager methods
+        window.testStickersPanel = function() {
+            if (storiesManager) {
+                updateDebugInfo('Testing showStickers() method...');
+                storiesManager.showStickers();
+            }
+        };
+
+        window.testMusicPanel = function() {
+            if (storiesManager) {
+                updateDebugInfo('Testing addMusic() method...');
+                storiesManager.addMusic();
+            }
+        };
+
+        window.testEffectsPanel = function() {
+            if (storiesManager) {
+                updateDebugInfo('Testing showEffects() method...');
+                storiesManager.showEffects();
+            }
+        };
+    </script>
+</body>
+</html>

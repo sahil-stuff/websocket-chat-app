@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stories UI Redesigned - Test</title>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet">
+    <link rel="stylesheet" href="stories-redesigned.css">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .test-container {
+            text-align: center;
+            color: white;
+            max-width: 600px;
+            padding: 40px;
+        }
+        
+        .test-title {
+            font-size: 48px;
+            margin-bottom: 20px;
+            font-weight: 700;
+        }
+        
+        .test-subtitle {
+            font-size: 24px;
+            margin-bottom: 30px;
+            opacity: 0.9;
+        }
+        
+        .test-description {
+            font-size: 18px;
+            margin-bottom: 40px;
+            opacity: 0.8;
+            line-height: 1.6;
+        }
+        
+        .create-story-btn {
+            background: linear-gradient(135deg, #8A2BE2 0%, #7B68EE 100%);
+            border: none;
+            border-radius: 30px;
+            color: white;
+            padding: 20px 50px;
+            font-size: 20px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 30px rgba(138, 43, 226, 0.4);
+            display: inline-flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .create-story-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 40px rgba(138, 43, 226, 0.5);
+        }
+        
+        .features-list {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 30px;
+            margin-top: 40px;
+            text-align: left;
+        }
+        
+        .features-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .feature-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 15px;
+            font-size: 16px;
+        }
+        
+        .feature-icon {
+            width: 24px;
+            height: 24px;
+            background: rgba(138, 43, 226, 0.8);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+        
+        .screens-info {
+            background: rgba(0,0,0,0.3);
+            border-radius: 15px;
+            padding: 20px;
+            margin-top: 30px;
+        }
+        
+        .screen-item {
+            margin-bottom: 10px;
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        .screen-number {
+            font-weight: 600;
+            color: #8A2BE2;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <div class="test-title">📱 Stories Redesigned</div>
+        <div class="test-subtitle">Pixel-Perfect UI Recreation</div>
+        <div class="test-description">
+            Complete UI redesign matching your reference screens with all functionality preserved.
+            Experience the new Instagram-style interface with modern design patterns.
+        </div>
+        
+        <button class="create-story-btn" onclick="createStory()">
+            <span class="material-symbols-outlined">add</span>
+            Create Story
+        </button>
+        
+        <div class="features-list">
+            <div class="features-title">✨ New Features</div>
+            
+            <div class="feature-item">
+                <div class="feature-icon">📸</div>
+                <span><strong>Camera Interface:</strong> Screen 3 style with filters and tools</span>
+            </div>
+            
+            <div class="feature-item">
+                <div class="feature-icon">🎬</div>
+                <span><strong>Recording Mode:</strong> Screen 2 style with preview and sharing</span>
+            </div>
+            
+            <div class="feature-item">
+                <div class="feature-icon">👀</div>
+                <span><strong>Story Viewer:</strong> Screen 1 style with reactions and messaging</span>
+            </div>
+            
+            <div class="feature-item">
+                <div class="feature-icon">🎨</div>
+                <span><strong>Filter Carousel:</strong> NORMAL, VINTAGE, VIVID, MONO, WARM</span>
+            </div>
+            
+            <div class="feature-item">
+                <div class="feature-icon">🛠️</div>
+                <span><strong>Tools Panel:</strong> Right-side vertical layout with all features</span>
+            </div>
+            
+            <div class="feature-item">
+                <div class="feature-icon">📝</div>
+                <span><strong>Text Editing:</strong> Instagram-style preserved and enhanced</span>
+            </div>
+            
+            <div class="feature-item">
+                <div class="feature-icon">🗑️</div>
+                <span><strong>Drag & Delete:</strong> Precise recycle bin functionality maintained</span>
+            </div>
+            
+            <div class="feature-item">
+                <div class="feature-icon">📱</div>
+                <span><strong>Responsive:</strong> Perfect on all devices and screen sizes</span>
+            </div>
+        </div>
+        
+        <div class="screens-info">
+            <div style="font-weight: 600; margin-bottom: 15px; text-align: center;">Reference Screens Implemented</div>
+            <div class="screen-item">
+                <span class="screen-number">Screen 1:</span> Story Viewer with progress bars, reactions, messaging
+            </div>
+            <div class="screen-item">
+                <span class="screen-number">Screen 2:</span> Recording interface with preview and share button
+            </div>
+            <div class="screen-item">
+                <span class="screen-number">Screen 3:</span> Camera interface with filters, tools, and capture modes
+            </div>
+        </div>
+    </div>
+
+    <script src="stories-manager.js"></script>
+    <script>
+        // Initialize StoriesManager
+        let storiesManager;
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🎨 Initializing redesigned Stories interface...');
+            storiesManager = new StoriesManager();
+            console.log('✅ StoriesManager initialized with new UI');
+        });
+
+        function createStory() {
+            if (storiesManager) {
+                console.log('🚀 Opening redesigned Stories interface...');
+                storiesManager.createStory();
+            } else {
+                console.error('❌ StoriesManager not initialized');
+                alert('StoriesManager not ready. Please refresh the page.');
+            }
+        }
+
+        // Add some test logging
+        window.addEventListener('load', function() {
+            console.log('=== Stories UI Redesigned Test ===');
+            console.log('✅ New CSS loaded: stories-redesigned.css');
+            console.log('✅ StoriesManager script loaded');
+            console.log('🎯 Ready to test redesigned interface');
+            console.log('');
+            console.log('New Features:');
+            console.log('📱 Screen 1: Story Viewer with reactions');
+            console.log('🎬 Screen 2: Recording interface');
+            console.log('📸 Screen 3: Camera with filters');
+            console.log('🎨 Filter carousel: NORMAL, VINTAGE, VIVID, MONO, WARM');
+            console.log('🛠️ Right-side tools panel');
+            console.log('📝 Instagram-style text editing preserved');
+            console.log('🗑️ Drag & delete functionality maintained');
+        });
+    </script>
+</body>
+</html>

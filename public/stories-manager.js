@@ -29,12 +29,12 @@ class StoriesManager {
     }
 
     init() {
-        // Add CSS if not already added
-        if (!document.querySelector('#stories-css')) {
+        // Add redesigned CSS
+        if (!document.querySelector('#stories-redesigned-css')) {
             const link = document.createElement('link');
-            link.id = 'stories-css';
+            link.id = 'stories-redesigned-css';
             link.rel = 'stylesheet';
-            link.href = 'stories-modal.css';
+            link.href = 'stories-redesigned.css';
             document.head.appendChild(link);
         }
         
@@ -70,128 +70,148 @@ class StoriesManager {
         }, 100);
     }
 
-    // Get story modal HTML with all features restored
+    // Get story modal HTML - Redesigned to match reference screens
     getStoryModalHTML() {
-        return '<div class="story-creator show">' +
-            '<div class="story-header glass-header">' +
-                '<button class="story-close glass-btn" onclick="storiesManager.closeModal()">' +
-                    '<span class="material-symbols-outlined">close</span>' +
-                '</button>' +
-                '<div class="story-title">Create Story</div>' +
-                '<div class="header-actions">' +
-                    '<button class="glass-btn undo-btn" onclick="storiesManager.undo()" title="Undo" id="undoBtn" disabled>' +
-                        '<span class="material-symbols-outlined">undo</span>' +
+        return '<div class="story-creator-redesigned">' +
+            // Top Header (Screen 3 style)
+            '<div class="story-header-redesigned">' +
+                '<div class="header-left">' +
+                    '<button class="close-btn-redesigned" onclick="storiesManager.closeModal()">' +
+                        '×' +
                     '</button>' +
-                    '<button class="glass-btn redo-btn" onclick="storiesManager.redo()" title="Redo" id="redoBtn" disabled>' +
-                        '<span class="material-symbols-outlined">redo</span>' +
+                    '<button class="privacy-selector-redesigned" onclick="storiesManager.togglePrivacyDropdown()">' +
+                        '<span class="material-symbols-outlined">public</span>' +
+                        '<span id="privacyText">Public</span>' +
+                        '<span class="material-symbols-outlined">keyboard_arrow_down</span>' +
+                        '<div class="privacy-dropdown" id="privacyDropdown">' +
+                            '<div class="privacy-dropdown-title">Set as</div>' +
+                            '<div class="privacy-option-item selected" onclick="storiesManager.selectPrivacy(\'public\', \'Public\')">' +
+                                '<div class="privacy-option-icon"><span class="material-symbols-outlined">public</span></div>' +
+                                '<div class="privacy-option-text">Public</div>' +
+                            '</div>' +
+                            '<div class="privacy-option-item" onclick="storiesManager.selectPrivacy(\'friends\', \'Friends Only\')">' +
+                                '<div class="privacy-option-icon"><span class="material-symbols-outlined">group</span></div>' +
+                                '<div class="privacy-option-text">Friends Only</div>' +
+                            '</div>' +
+                            '<div class="privacy-option-item" onclick="storiesManager.selectPrivacy(\'close_friends\', \'Close Friends\')">' +
+                                '<div class="privacy-option-icon"><span class="material-symbols-outlined">favorite</span></div>' +
+                                '<div class="privacy-option-text">Close Friends</div>' +
+                            '</div>' +
+                        '</div>' +
                     '</button>' +
                 '</div>' +
+                '<div class="draft-indicator" id="draftIndicator" style="display: none;">DRAFT SAVED</div>' +
+                '<button class="text-tool-btn" onclick="storiesManager.addText()" title="Add Text">' +
+                    'Tt' +
+                '</button>' +
             '</div>' +
-            '<div class="story-content-wrapper">' +
-                '<video id="cameraPreview" class="story-media-display" autoplay muted playsinline style="display: none;"></video>' +
+            
+            // Main Content Area
+            '<div class="story-content-redesigned">' +
+                '<video id="cameraPreview" class="camera-preview-redesigned" autoplay muted playsinline style="display: none;"></video>' +
                 '<div id="imageContainer" class="media-container" style="display: none;">' +
-                    '<img id="imagePreview" class="story-media-display">' +
+                    '<img id="imagePreview" class="media-preview-redesigned">' +
                     '<div class="media-overlay-elements">' +
                         '<div id="textElementsContainer" class="elements-container"></div>' +
                         '<div id="stickersContainer" class="elements-container"></div>' +
                     '</div>' +
                 '</div>' +
                 '<div id="videoContainer" class="media-container" style="display: none;">' +
-                    '<video id="videoPreview" class="story-media-display" controls muted></video>' +
+                    '<video id="videoPreview" class="media-preview-redesigned" controls muted></video>' +
                     '<div class="media-overlay-elements">' +
                         '<div id="textElementsContainer2" class="elements-container"></div>' +
                         '<div id="stickersContainer2" class="elements-container"></div>' +
                     '</div>' +
                 '</div>' +
-                '<div id="textStoryContent" class="story-text-background glass-surface" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); cursor: pointer;">' +
-                    '<div class="story-text-placeholder">' +
-                        '<div class="placeholder-icon">✨</div>' +
-                        '<div class="placeholder-text">Tap to add text</div>' +
-                        '<div class="placeholder-subtitle">Add photos, videos, text, stickers & more</div>' +
-                    '</div>' +
+                '<div id="textStoryContent" class="text-story-canvas" style="display: block;">' +
                     '<div id="textElementsContainer3" class="elements-container"></div>' +
                     '<div id="stickersContainer3" class="elements-container"></div>' +
                 '</div>' +
-                '<div id="filterOverlay" class="filter-overlay"></div>' +
             '</div>' +
-            '<div class="story-toolbar glass-toolbar">' +
-                '<div class="toolbar-section">' +
-                    '<button class="tool-btn glass-btn" onclick="storiesManager.openCamera()" title="Take Photo/Video">' +
-                        '<span class="material-symbols-outlined">photo_camera</span>' +
-                    '</button>' +
-                    '<button class="tool-btn glass-btn" onclick="storiesManager.selectFile(\'image\')" title="Choose from Gallery">' +
-                        '<span class="material-symbols-outlined">image</span>' +
-                    '</button>' +
-                    '<button class="tool-btn glass-btn" onclick="storiesManager.selectFile(\'video\')" title="Choose Video">' +
-                        '<span class="material-symbols-outlined">videocam</span>' +
-                    '</button>' +
-                '</div>' +
-                '<div class="toolbar-section">' +
-                    '<button class="tool-btn glass-btn" onclick="storiesManager.addText()" title="Add Text">' +
-                        '<span class="material-symbols-outlined">title</span>' +
-                    '</button>' +
-                    '<button class="tool-btn glass-btn" onclick="storiesManager.showStickers()" title="Add Stickers & Emojis">' +
-                        '<span class="material-symbols-outlined">emoji_emotions</span>' +
-                    '</button>' +
-                    '<button class="tool-btn glass-btn" onclick="storiesManager.showGIFs()" title="Add GIFs">' +
-                        '<span class="material-symbols-outlined">gif</span>' +
-                    '</button>' +
-                    '<button class="tool-btn glass-btn" onclick="storiesManager.addLocation()" title="Add Location">' +
-                        '<span class="material-symbols-outlined">location_on</span>' +
-                    '</button>' +
-                    '<button class="tool-btn glass-btn" onclick="storiesManager.showFilters()" title="Apply Filters">' +
-                        '<span class="material-symbols-outlined">tune</span>' +
-                    '</button>' +
-                    '<button class="tool-btn glass-btn" onclick="storiesManager.showARFilters()" title="AR Face Filters">' +
-                        '<span class="material-symbols-outlined">face</span>' +
-                    '</button>' +
-                    '<button class="tool-btn glass-btn" onclick="storiesManager.addMusic()" title="Add Music">' +
-                        '<span class="material-symbols-outlined">music_note</span>' +
-                    '</button>' +
-                    '<button class="tool-btn glass-btn" onclick="storiesManager.showEffects()" title="Special Effects">' +
-                        '<span class="material-symbols-outlined">auto_fix_high</span>' +
-                    '</button>' +
-                '</div>' +
-                '<div class="action-buttons">' +
-                    '<button class="story-btn glass-btn secondary" onclick="storiesManager.saveDraft()" title="Save Draft">' +
-                        '<span class="material-symbols-outlined">save</span>' +
-                        'Draft' +
-                    '</button>' +
-                    '<button class="story-btn glass-btn primary" onclick="storiesManager.publishStory()" title="Share Story">' +
-                        '<span class="material-symbols-outlined">send</span>' +
-                        'Share' +
-                    '</button>' +
-                '</div>' +
+            
+            // Right Side Tools Panel (Screen 3 style)
+            '<div class="tools-panel-redesigned">' +
+                '<button class="tool-btn-redesigned" onclick="storiesManager.showStickers()" title="Stickers & Emojis">' +
+                    '<span class="material-symbols-outlined">emoji_emotions</span>' +
+                '</button>' +
+                '<button class="tool-btn-redesigned" onclick="storiesManager.showEffects()" title="Effects">' +
+                    '<span class="material-symbols-outlined">auto_fix_high</span>' +
+                '</button>' +
+                '<button class="tool-btn-redesigned" onclick="storiesManager.addMusic()" title="Music">' +
+                    '<span class="material-symbols-outlined">music_note</span>' +
+                '</button>' +
+                '<button class="tool-btn-redesigned" onclick="storiesManager.showARFilters()" title="AR Filters">' +
+                    '<span class="material-symbols-outlined">face</span>' +
+                '</button>' +
+                '<button class="tool-btn-redesigned" onclick="storiesManager.addLocation()" title="Location">' +
+                    '<span class="material-symbols-outlined">location_on</span>' +
+                '</button>' +
+                '<button class="tool-btn-redesigned" onclick="storiesManager.showGIFs()" title="GIFs">' +
+                    '<span class="material-symbols-outlined">gif</span>' +
+                '</button>' +
+                '<button class="tool-btn-redesigned" onclick="storiesManager.showMoreOptions()" title="More">' +
+                    '<span class="material-symbols-outlined">more_horiz</span>' +
+                '</button>' +
             '</div>' +
-            '<div id="cameraControls" class="camera-controls glass-controls" style="display: none;">' +
-                '<div class="camera-side-controls">' +
-                    '<button class="camera-control-btn glass-btn" onclick="storiesManager.flipCamera()" title="Flip Camera">' +
-                        '<span class="material-symbols-outlined">flip_camera_ios</span>' +
-                    '</button>' +
-                    '<button class="camera-control-btn glass-btn" onclick="storiesManager.toggleFlash()" title="Flash">' +
-                        '<span class="material-symbols-outlined">flash_off</span>' +
-                    '</button>' +
-                    '<button class="camera-control-btn glass-btn" onclick="storiesManager.showARFilters()" title="AR Filters">' +
-                        '<span class="material-symbols-outlined">face</span>' +
-                    '</button>' +
+            
+            // Bottom Controls (Screen 3 style)
+            '<div class="bottom-controls-redesigned">' +
+                // Filter Carousel
+                '<div class="filters-carousel">' +
+                    '<div class="filter-option active" data-filter="normal" onclick="storiesManager.applyFilter(\'normal\')">' +
+                        '<div class="filter-preview-circle filter-normal"></div>' +
+                        '<div class="filter-name">NORMAL</div>' +
+                    '</div>' +
+                    '<div class="filter-option" data-filter="vintage" onclick="storiesManager.applyFilter(\'vintage\')">' +
+                        '<div class="filter-preview-circle filter-vintage"></div>' +
+                        '<div class="filter-name">VINTAGE</div>' +
+                    '</div>' +
+                    '<div class="filter-option" data-filter="vivid" onclick="storiesManager.applyFilter(\'vivid\')">' +
+                        '<div class="filter-preview-circle filter-vivid"></div>' +
+                        '<div class="filter-name">VIVID</div>' +
+                    '</div>' +
+                    '<div class="filter-option" data-filter="mono" onclick="storiesManager.applyFilter(\'mono\')">' +
+                        '<div class="filter-preview-circle filter-mono"></div>' +
+                        '<div class="filter-name">MONO</div>' +
+                    '</div>' +
+                    '<div class="filter-option" data-filter="warm" onclick="storiesManager.applyFilter(\'warm\')">' +
+                        '<div class="filter-preview-circle filter-warm"></div>' +
+                        '<div class="filter-name">WARM</div>' +
+                    '</div>' +
                 '</div>' +
-                '<div class="camera-capture-section">' +
-                    '<button class="camera-capture-btn" onclick="storiesManager.capturePhoto()" title="Capture">' +
-                        '<div class="capture-ring">' +
-                            '<div class="capture-inner"></div>' +
+                
+                // Capture Controls
+                '<div class="capture-controls">' +
+                    '<button class="gallery-btn" onclick="storiesManager.selectFile(\'image\')" title="Gallery">' +
+                        '<div class="gallery-preview" style="background: linear-gradient(45deg, #667eea, #764ba2);"></div>' +
+                    '</button>' +
+                    '<button class="capture-button-redesigned" onclick="storiesManager.handleCaptureAction()" title="Capture">' +
+                        '<div class="capture-ring-redesigned">' +
+                            '<div class="capture-inner-redesigned"></div>' +
                         '</div>' +
                     '</button>' +
+                    '<button class="flip-camera-btn" onclick="storiesManager.flipCamera()" title="Flip Camera">' +
+                        '<span class="material-symbols-outlined">flip_camera_ios</span>' +
+                    '</button>' +
+                '</div>' +
+                
+                // Mode Selector
+                '<div class="mode-selector">' +
+                    '<button class="mode-btn" onclick="storiesManager.setMode(\'post\')">Post</button>' +
+                    '<button class="mode-btn active" onclick="storiesManager.setMode(\'story\')">Story</button>' +
+                    '<button class="mode-btn" onclick="storiesManager.setMode(\'live\')">Live</button>' +
                 '</div>' +
             '</div>' +
+            
             '<input type="file" id="imageInput" class="file-input" accept="image/*" onchange="storiesManager.handleFileSelect(event, \'image\')">' +
             '<input type="file" id="videoInput" class="file-input" accept="video/*" onchange="storiesManager.handleFileSelect(event, \'video\')">' +
         '</div>';
     }
 
-    // Create modal wrapper
+    // Create modal wrapper - Redesigned
     createModal(content) {
         const modal = document.createElement('div');
-        modal.className = 'stories-modal';
+        modal.className = 'stories-modal-redesigned';
         modal.innerHTML = content;
         return modal;
     }
@@ -442,7 +462,7 @@ class StoriesManager {
         });
     }
 
-    // Add text element (Instagram-style - fixed version)
+    // Add text element (Instagram-style - fixed version with text editor)
     addText() {
         const textElement = document.createElement('div');
         textElement.className = 'draggable-text instagram-text live-text';
@@ -586,10 +606,154 @@ class StoriesManager {
                 selection.addRange(range);
             }
             
+            // Show text editing panel
+            this.showTextEditingPanel();
+            
             console.log('Instagram-style text element created and ready for editing');
         }, 50);
         
         console.log('Text element created with Instagram-style interaction');
+    }
+
+    // Show text editing panel
+    showTextEditingPanel() {
+        const panelHTML = this.getTextEditingPanel();
+        this.showSlidePanel(panelHTML);
+    }
+
+    // Get text editing panel HTML
+    getTextEditingPanel() {
+        return `
+            <div class="panel-header-redesigned">
+                <h3 class="panel-title">Text Editor</h3>
+                <button class="panel-close" onclick="storiesManager.closeSlidePanel()">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+            <div class="panel-content-redesigned">
+                <div class="text-styles">
+                    <button class="style-btn active" onclick="storiesManager.applyTextStyle('normal')">Normal</button>
+                    <button class="style-btn" onclick="storiesManager.applyTextStyle('bold')">Bold</button>
+                    <button class="style-btn" onclick="storiesManager.applyTextStyle('italic')">Italic</button>
+                    <button class="style-btn" onclick="storiesManager.applyTextStyle('outline')">Outline</button>
+                </div>
+                
+                <div class="color-palette">
+                    <div class="color-option selected" style="background: #ffffff;" onclick="storiesManager.applyTextColor('#ffffff')"></div>
+                    <div class="color-option" style="background: #000000;" onclick="storiesManager.applyTextColor('#000000')"></div>
+                    <div class="color-option" style="background: #ff6b6b;" onclick="storiesManager.applyTextColor('#ff6b6b')"></div>
+                    <div class="color-option" style="background: #4ecdc4;" onclick="storiesManager.applyTextColor('#4ecdc4')"></div>
+                    <div class="color-option" style="background: #45b7d1;" onclick="storiesManager.applyTextColor('#45b7d1')"></div>
+                    <div class="color-option" style="background: #96ceb4;" onclick="storiesManager.applyTextColor('#96ceb4')"></div>
+                    <div class="color-option" style="background: #ffeaa7;" onclick="storiesManager.applyTextColor('#ffeaa7')"></div>
+                    <div class="color-option" style="background: #dda0dd;" onclick="storiesManager.applyTextColor('#dda0dd')"></div>
+                    <div class="color-option" style="background: #98d8c8;" onclick="storiesManager.applyTextColor('#98d8c8')"></div>
+                    <div class="color-option" style="background: #f7dc6f;" onclick="storiesManager.applyTextColor('#f7dc6f')"></div>
+                    <div class="color-option" style="background: #bb8fce;" onclick="storiesManager.applyTextColor('#bb8fce')"></div>
+                    <div class="color-option" style="background: #85c1e9;" onclick="storiesManager.applyTextColor('#85c1e9')"></div>
+                </div>
+                
+                <div class="text-controls">
+                    <div class="control-group">
+                        <label>Size</label>
+                        <input type="range" class="glass-slider" min="16" max="72" value="32" onchange="storiesManager.applyTextSize(this.value)">
+                    </div>
+                    
+                    <div class="control-group">
+                        <label>Font</label>
+                        <select class="glass-select" onchange="storiesManager.applyTextFont(this.value)">
+                            <option value="Helvetica Neue">Helvetica</option>
+                            <option value="Arial">Arial</option>
+                            <option value="Georgia">Georgia</option>
+                            <option value="Times New Roman">Times</option>
+                            <option value="Courier New">Courier</option>
+                            <option value="Impact">Impact</option>
+                        </select>
+                    </div>
+                    
+                    <div class="control-group">
+                        <label>Align</label>
+                        <div class="align-buttons">
+                            <button class="align-btn active" onclick="storiesManager.applyTextAlign('left')">
+                                <span class="material-symbols-outlined">format_align_left</span>
+                            </button>
+                            <button class="align-btn" onclick="storiesManager.applyTextAlign('center')">
+                                <span class="material-symbols-outlined">format_align_center</span>
+                            </button>
+                            <button class="align-btn" onclick="storiesManager.applyTextAlign('right')">
+                                <span class="material-symbols-outlined">format_align_right</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <button class="apply-text-btn" onclick="storiesManager.finishTextEditing()">
+                    Done
+                </button>
+            </div>
+        `;
+    }
+
+    // Apply text style
+    applyTextStyle(style) {
+        if (!this.currentEditingText) return;
+        
+        // Update button states
+        document.querySelectorAll('.style-btn').forEach(btn => btn.classList.remove('active'));
+        event.target.classList.add('active');
+        
+        // Apply style
+        switch(style) {
+            case 'bold':
+                this.currentEditingText.style.fontWeight = 'bold';
+                break;
+            case 'italic':
+                this.currentEditingText.style.fontStyle = 'italic';
+                break;
+            case 'outline':
+                this.currentEditingText.style.webkitTextStroke = '2px black';
+                this.currentEditingText.style.textShadow = 'none';
+                break;
+            default:
+                this.currentEditingText.style.fontWeight = 'normal';
+                this.currentEditingText.style.fontStyle = 'normal';
+                this.currentEditingText.style.webkitTextStroke = 'none';
+                this.currentEditingText.style.textShadow = '1px 1px 2px rgba(0,0,0,0.8)';
+        }
+    }
+
+    // Apply text color
+    applyTextColor(color) {
+        if (!this.currentEditingText) return;
+        
+        // Update color selection
+        document.querySelectorAll('.color-option').forEach(opt => opt.classList.remove('selected'));
+        event.target.classList.add('selected');
+        
+        this.currentEditingText.style.color = color;
+    }
+
+    // Apply text size
+    applyTextSize(size) {
+        if (!this.currentEditingText) return;
+        this.currentEditingText.style.fontSize = size + 'px';
+    }
+
+    // Apply text font
+    applyTextFont(font) {
+        if (!this.currentEditingText) return;
+        this.currentEditingText.style.fontFamily = font;
+    }
+
+    // Apply text alignment
+    applyTextAlign(align) {
+        if (!this.currentEditingText) return;
+        
+        // Update button states
+        document.querySelectorAll('.align-btn').forEach(btn => btn.classList.remove('active'));
+        event.target.closest('.align-btn').classList.add('active');
+        
+        this.currentEditingText.style.textAlign = align;
     }
 
     // Create recycle bin for deletion during drag
@@ -768,7 +932,7 @@ class StoriesManager {
         console.log('Started dragging text element');
     }
 
-    // Edit existing text (Instagram-style - fixed)
+    // Edit existing text (Instagram-style - fixed with text editor)
     editExistingText(textElement) {
         console.log('Editing existing text element:', textElement.textContent);
         
@@ -800,6 +964,9 @@ class StoriesManager {
                 textElement.focus();
             }
             
+            // Show text editing panel
+            this.showTextEditingPanel();
+            
             console.log('Text element focused and cursor positioned for editing');
         }, 50);
         
@@ -817,7 +984,7 @@ class StoriesManager {
         }
     }
 
-    // Finish text editing (Instagram-style - save changes)
+    // Finish text editing (Instagram-style - save changes and close panel)
     finishTextEditing() {
         if (this.currentEditingText) {
             // Save the text content
@@ -842,11 +1009,243 @@ class StoriesManager {
             this.currentEditingText.blur();
             this.currentEditingText = null;
             
+            // Close text editing panel
+            this.closeSlidePanel();
+            
             console.log('Text editing finished and changes saved');
         }
     }
 
-    // Get active text container
+    // Toggle privacy dropdown
+    togglePrivacyDropdown() {
+        const dropdown = document.getElementById('privacyDropdown');
+        if (dropdown) {
+            dropdown.classList.toggle('show');
+        }
+        
+        // Close dropdown when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.privacy-selector-redesigned')) {
+                dropdown?.classList.remove('show');
+            }
+        }, { once: true });
+    }
+
+    // Select privacy option
+    selectPrivacy(value, text) {
+        const privacyText = document.getElementById('privacyText');
+        const dropdown = document.getElementById('privacyDropdown');
+        
+        if (privacyText) {
+            privacyText.textContent = text;
+        }
+        
+        // Update selected state
+        document.querySelectorAll('.privacy-option-item').forEach(item => {
+            item.classList.remove('selected');
+        });
+        event.target.closest('.privacy-option-item').classList.add('selected');
+        
+        // Close dropdown
+        dropdown?.classList.remove('show');
+        
+        console.log('Privacy set to:', value);
+    }
+
+    // Show filters panel
+    showFilters() {
+        console.log('Showing filters panel...');
+        const panelHTML = this.getFiltersPanel();
+        this.showSlidePanel(panelHTML);
+    }
+
+    // Get filters panel HTML
+    getFiltersPanel() {
+        return `
+            <div class="panel-header-redesigned">
+                <h3 class="panel-title">Filters</h3>
+                <button class="panel-close" onclick="storiesManager.closeSlidePanel()">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+            <div class="panel-content-redesigned">
+                <div class="filters-grid">
+                    <div class="filter-item" onclick="storiesManager.applyFilter('normal')">
+                        <div class="filter-preview filter-normal"></div>
+                        <span>Normal</span>
+                    </div>
+                    <div class="filter-item" onclick="storiesManager.applyFilter('vintage')">
+                        <div class="filter-preview filter-vintage"></div>
+                        <span>Vintage</span>
+                    </div>
+                    <div class="filter-item" onclick="storiesManager.applyFilter('vivid')">
+                        <div class="filter-preview filter-vivid"></div>
+                        <span>Vivid</span>
+                    </div>
+                    <div class="filter-item" onclick="storiesManager.applyFilter('mono')">
+                        <div class="filter-preview filter-mono"></div>
+                        <span>Mono</span>
+                    </div>
+                    <div class="filter-item" onclick="storiesManager.applyFilter('warm')">
+                        <div class="filter-preview filter-warm"></div>
+                        <span>Warm</span>
+                    </div>
+                    <div class="filter-item" onclick="storiesManager.applyFilter('cool')">
+                        <div class="filter-preview filter-cool"></div>
+                        <span>Cool</span>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+    handleCaptureAction() {
+        const activeMode = document.querySelector('.mode-btn.active');
+        const mode = activeMode ? activeMode.textContent.toLowerCase() : 'story';
+        
+        if (mode === 'story') {
+            this.openCamera();
+        } else if (mode === 'post') {
+            this.createPost();
+        } else if (mode === 'live') {
+            this.startLive();
+        }
+    }
+
+    // Set capture mode
+    setMode(mode) {
+        // Remove active class from all mode buttons
+        document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+        
+        // Add active class to selected mode
+        const selectedBtn = document.querySelector(`.mode-btn[onclick*="${mode}"]`);
+        if (selectedBtn) {
+            selectedBtn.classList.add('active');
+        }
+        
+        console.log('Mode set to:', mode);
+    }
+
+    // Apply filter
+    applyFilter(filterName) {
+        // Remove active class from all filter options
+        document.querySelectorAll('.filter-option').forEach(option => option.classList.remove('active'));
+        
+        // Add active class to selected filter
+        const selectedFilter = document.querySelector(`.filter-option[data-filter="${filterName}"]`);
+        if (selectedFilter) {
+            selectedFilter.classList.add('active');
+        }
+        
+        // Apply filter to content
+        const contentArea = document.querySelector('.story-content-redesigned');
+        if (contentArea) {
+            // Remove existing filter classes
+            contentArea.classList.remove('filter-normal', 'filter-vintage', 'filter-vivid', 'filter-mono', 'filter-warm');
+            
+            // Add new filter class
+            if (filterName !== 'normal') {
+                contentArea.classList.add(`filter-${filterName}`);
+            }
+        }
+        
+        console.log('Filter applied:', filterName);
+    }
+
+    // Show more options
+    showMoreOptions() {
+        const panelHTML = this.getMoreOptionsPanel();
+        this.showSlidePanel(panelHTML);
+    }
+
+    // Show slide panel
+    showSlidePanel(content) {
+        // Remove existing panel
+        const existingPanel = document.querySelector('.slide-panel');
+        if (existingPanel) {
+            existingPanel.remove();
+        }
+        
+        // Create new panel
+        const panel = document.createElement('div');
+        panel.className = 'slide-panel';
+        panel.innerHTML = content;
+        
+        document.body.appendChild(panel);
+        
+        // Show panel with animation
+        setTimeout(() => {
+            panel.classList.add('show');
+        }, 10);
+    }
+
+    // Close slide panel
+    closeSlidePanel() {
+        const panel = document.querySelector('.slide-panel');
+        if (panel) {
+            panel.classList.remove('show');
+            setTimeout(() => {
+                panel.remove();
+            }, 300);
+        }
+    }
+
+    // Get more options panel HTML
+    getMoreOptionsPanel() {
+        return `
+            <div class="panel-header-redesigned">
+                <h3 class="panel-title">More Options</h3>
+                <button class="panel-close" onclick="storiesManager.closeSlidePanel()">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+            <div class="panel-content-redesigned">
+                <div class="options-grid">
+                    <button class="option-btn" onclick="storiesManager.showFilters()">
+                        <span class="material-symbols-outlined">tune</span>
+                        <span>Filters</span>
+                    </button>
+                    <button class="option-btn" onclick="storiesManager.saveDraft()">
+                        <span class="material-symbols-outlined">save</span>
+                        <span>Save Draft</span>
+                    </button>
+                    <button class="option-btn" onclick="storiesManager.showSettings()">
+                        <span class="material-symbols-outlined">settings</span>
+                        <span>Settings</span>
+                    </button>
+                    <button class="option-btn" onclick="storiesManager.showHelp()">
+                        <span class="material-symbols-outlined">help</span>
+                        <span>Help</span>
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+
+    // Create post (placeholder)
+    createPost() {
+        console.log('Creating post...');
+        alert('Post creation feature coming soon!');
+    }
+
+    // Start live (placeholder)
+    startLive() {
+        console.log('Starting live...');
+        alert('Live streaming feature coming soon!');
+    }
+
+    // Show settings (placeholder)
+    showSettings() {
+        console.log('Showing settings...');
+        this.closeSlidePanel();
+        alert('Settings panel coming soon!');
+    }
+
+    // Show help (placeholder)
+    showHelp() {
+        console.log('Showing help...');
+        this.closeSlidePanel();
+        alert('Help documentation coming soon!');
+    }
     getActiveTextContainer() {
         if (document.getElementById('imageContainer').style.display !== 'none') {
             return document.getElementById('textElementsContainer');
@@ -857,7 +1256,607 @@ class StoriesManager {
         }
     }
 
-    // Open camera
+    // Get sticker items
+    getStickerItems(category) {
+        const stickers = {
+            emoji: ['😀', '😂', '🥰', '😍', '🤩', '😎', '🥳', '😊', '😉', '😋', '😘', '🤗', '🤔', '😴', '🤤', '😇'],
+            animals: ['🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵', '🐔'],
+            food: ['🍎', '🍌', '🍊', '🍓', '🥝', '🍇', '🥑', '🍅', '🥕', '🌽', '🥖', '🧀', '🍕', '🍔', '🍟', '🌭'],
+            activities: ['⚽', '🏀', '🏈', '⚾', '🎾', '🏐', '🏓', '🏸', '🥅', '🏆', '🥇', '🥈', '🥉', '🏅', '🎖️', '🏵️'],
+            objects: ['📱', '💻', '⌨️', '🖥️', '🖨️', '📷', '📹', '🎥', '📞', '☎️', '📠', '📺', '📻', '🎙️', '🎚️', '🎛️']
+        };
+        
+        return stickers[category]?.map(sticker => 
+            `<div class="sticker-item" onclick="storiesManager.addSticker('${sticker}')">${sticker}</div>`
+        ).join('') || '<div class="gif-placeholder">No stickers found</div>';
+    }
+
+    // Get music items
+    getMusicItems(category) {
+        const music = {
+            trending: [
+                { title: 'Blinding Lights', artist: 'The Weeknd', duration: '3:20' },
+                { title: 'Watermelon Sugar', artist: 'Harry Styles', duration: '2:54' },
+                { title: 'Levitating', artist: 'Dua Lipa', duration: '3:23' },
+                { title: 'Good 4 U', artist: 'Olivia Rodrigo', duration: '2:58' },
+                { title: 'Stay', artist: 'The Kid LAROI & Justin Bieber', duration: '2:21' }
+            ],
+            pop: [
+                { title: 'Anti-Hero', artist: 'Taylor Swift', duration: '3:20' },
+                { title: 'As It Was', artist: 'Harry Styles', duration: '2:47' },
+                { title: 'Heat Waves', artist: 'Glass Animals', duration: '3:58' },
+                { title: 'Bad Habit', artist: 'Steve Lacy', duration: '3:51' }
+            ],
+            rock: [
+                { title: 'Enemy', artist: 'Imagine Dragons', duration: '2:53' },
+                { title: 'Believer', artist: 'Imagine Dragons', duration: '3:24' },
+                { title: 'Thunder', artist: 'Imagine Dragons', duration: '3:07' },
+                { title: 'Radioactive', artist: 'Imagine Dragons', duration: '3:06' }
+            ],
+            electronic: [
+                { title: 'Midnight City', artist: 'M83', duration: '4:03' },
+                { title: 'Strobe', artist: 'Deadmau5', duration: '10:32' },
+                { title: 'Clarity', artist: 'Zedd ft. Foxes', duration: '4:31' },
+                { title: 'Titanium', artist: 'David Guetta ft. Sia', duration: '4:05' }
+            ],
+            chill: [
+                { title: 'Lofi Hip Hop', artist: 'ChilledCow', duration: '2:30' },
+                { title: 'Sunset Lover', artist: 'Petit Biscuit', duration: '3:44' },
+                { title: 'Golden', artist: 'Jinsang', duration: '2:15' },
+                { title: 'Dreams', artist: 'Joakim Karud', duration: '3:20' }
+            ]
+        };
+        
+        return music[category]?.map(track => 
+            `<div class="music-item glass-item" onclick="storiesManager.addMusicTrack('${track.title}', '${track.artist}')">
+                <div class="music-icon">🎵</div>
+                <div>
+                    <div class="music-title">${track.title}</div>
+                    <div class="music-artist">${track.artist} • ${track.duration}</div>
+                </div>
+            </div>`
+        ).join('') || '<div class="music-placeholder">No music found</div>';
+    }
+
+    // Add sticker
+    addSticker(sticker) {
+        console.log('Adding sticker:', sticker);
+        
+        const stickerElement = document.createElement('div');
+        stickerElement.className = 'draggable-sticker';
+        stickerElement.textContent = sticker;
+        stickerElement.style.cssText = `
+            position: absolute;
+            font-size: 48px;
+            cursor: move;
+            user-select: none;
+            z-index: 10;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            filter: drop-shadow(2px 2px 4px rgba(0,0,0,0.3));
+        `;
+
+        const container = this.getActiveTextContainer();
+        container.appendChild(stickerElement);
+
+        this.stickerElements.push({
+            element: stickerElement,
+            sticker: sticker
+        });
+
+        this.closeSlidePanel();
+        console.log('Sticker added successfully');
+    }
+
+    // Add music track
+    addMusicTrack(title, artist) {
+        console.log('Adding music track:', title, 'by', artist);
+        
+        this.selectedMusic = { title, artist };
+        
+        // Show music indicator
+        const musicIndicator = document.createElement('div');
+        musicIndicator.className = 'music-indicator';
+        musicIndicator.innerHTML = `
+            <span class="material-symbols-outlined">music_note</span>
+            <span>${title} - ${artist}</span>
+        `;
+        musicIndicator.style.cssText = `
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            z-index: 50;
+        `;
+
+        const contentArea = document.querySelector('.story-content-redesigned');
+        if (contentArea) {
+            // Remove existing music indicator
+            const existing = contentArea.querySelector('.music-indicator');
+            if (existing) existing.remove();
+            
+            contentArea.appendChild(musicIndicator);
+        }
+
+        this.closeSlidePanel();
+        console.log('Music track added successfully');
+    }
+
+    // Filter stickers
+    filterStickers(category) {
+        // Update active category button
+        document.querySelectorAll('.sticker-categories .category-btn').forEach(btn => {
+            btn.classList.remove('active');
+        });
+        event.target.classList.add('active');
+        
+        // Update stickers grid
+        const grid = document.getElementById('stickersGrid');
+        if (grid) {
+            grid.innerHTML = this.getStickerItems(category);
+        }
+    }
+
+    // Filter music
+    filterMusic(category) {
+        // Update active category button
+        document.querySelectorAll('.music-categories .category-btn').forEach(btn => {
+            btn.classList.remove('active');
+        });
+        event.target.classList.add('active');
+        
+        // Update music list
+        const list = document.getElementById('musicList');
+        if (list) {
+            list.innerHTML = this.getMusicItems(category);
+        }
+    }
+
+    // Search GIFs
+    searchGIFs(query) {
+        console.log('Searching GIFs for:', query);
+        const grid = document.getElementById('gifsGrid');
+        if (grid && query.trim()) {
+            grid.innerHTML = `
+                <div class="gif-item" onclick="storiesManager.addGIF('search-result-1')">
+                    <div style="background: linear-gradient(45deg, #ff6b6b, #4ecdc4); width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold;">GIF</div>
+                </div>
+                <div class="gif-item" onclick="storiesManager.addGIF('search-result-2')">
+                    <div style="background: linear-gradient(45deg, #a8e6cf, #dcedc1); width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #333; font-weight: bold;">GIF</div>
+                </div>
+                <div class="gif-item" onclick="storiesManager.addGIF('search-result-3')">
+                    <div style="background: linear-gradient(45deg, #ffd93d, #6bcf7f); width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold;">GIF</div>
+                </div>
+            `;
+        } else if (grid) {
+            grid.innerHTML = '<div class="gif-placeholder"><span class="material-symbols-outlined" style="font-size: 48px; margin-bottom: 8px;">gif</span><p>Search for GIFs to add to your story</p></div>';
+        }
+    }
+
+    // Add GIF
+    addGIF(gifId) {
+        console.log('Adding GIF:', gifId);
+        
+        // Create GIF element
+        const gifElement = document.createElement('div');
+        gifElement.className = 'draggable-gif';
+        gifElement.innerHTML = `
+            <div style="
+                width: 120px;
+                height: 120px;
+                background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+                border-radius: 8px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                color: white;
+                font-weight: bold;
+                font-size: 14px;
+            ">GIF</div>
+        `;
+        gifElement.style.cssText = `
+            position: absolute;
+            cursor: move;
+            user-select: none;
+            z-index: 10;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            filter: drop-shadow(2px 2px 4px rgba(0,0,0,0.3));
+        `;
+
+        const container = this.getActiveTextContainer();
+        container.appendChild(gifElement);
+
+        this.closeSlidePanel();
+        console.log('GIF added to story!');
+    }
+
+    // Search music
+    searchMusic(query) {
+        console.log('Searching music for:', query);
+        // Implement music search functionality
+    }
+
+    // Search locations
+    searchLocations(query) {
+        console.log('Searching locations for:', query);
+        // Implement location search functionality
+    }
+
+    // Apply AR filter
+    applyARFilter(filterName) {
+        console.log('Applying AR filter:', filterName);
+        
+        // Create AR filter indicator
+        const filterIndicator = document.createElement('div');
+        filterIndicator.className = 'ar-filter-indicator';
+        filterIndicator.innerHTML = `
+            <span class="material-symbols-outlined">face</span>
+            <span>AR: ${filterName}</span>
+        `;
+        filterIndicator.style.cssText = `
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            z-index: 50;
+        `;
+
+        const contentArea = document.querySelector('.story-content-redesigned');
+        if (contentArea) {
+            // Remove existing AR filter indicator
+            const existing = contentArea.querySelector('.ar-filter-indicator');
+            if (existing) existing.remove();
+            
+            if (filterName !== 'none') {
+                contentArea.appendChild(filterIndicator);
+            }
+        }
+
+        this.closeSlidePanel();
+        console.log(`AR filter "${filterName}" applied!`);
+    }
+
+    // Apply effect
+    applyEffect(effectName) {
+        console.log('Applying effect:', effectName);
+        
+        // Create effect indicator
+        const effectIndicator = document.createElement('div');
+        effectIndicator.className = 'effect-indicator';
+        effectIndicator.innerHTML = `
+            <span>${this.getEffectEmoji(effectName)}</span>
+            <span>Effect: ${effectName}</span>
+        `;
+        effectIndicator.style.cssText = `
+            position: absolute;
+            top: 60px;
+            right: 20px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            z-index: 50;
+        `;
+
+        const contentArea = document.querySelector('.story-content-redesigned');
+        if (contentArea) {
+            // Remove existing effect indicator
+            const existing = contentArea.querySelector('.effect-indicator');
+            if (existing) existing.remove();
+            
+            contentArea.appendChild(effectIndicator);
+            
+            // Add visual effect to content area
+            this.applyVisualEffect(contentArea, effectName);
+        }
+
+        this.closeSlidePanel();
+        console.log(`Effect "${effectName}" applied!`);
+    }
+
+    // Get effect emoji
+    getEffectEmoji(effectName) {
+        const effects = {
+            sparkle: '✨',
+            rainbow: '🌈',
+            glow: '💫',
+            fire: '🔥',
+            snow: '❄️',
+            hearts: '💕'
+        };
+        return effects[effectName] || '✨';
+    }
+
+    // Apply visual effect
+    applyVisualEffect(element, effectName) {
+        // Remove existing effect classes
+        element.classList.remove('effect-sparkle', 'effect-rainbow', 'effect-glow', 'effect-fire', 'effect-snow', 'effect-hearts');
+        
+        // Add new effect class
+        if (effectName !== 'none') {
+            element.classList.add(`effect-${effectName}`);
+        }
+    }
+
+    // Add location tag
+    addLocationTag(locationId) {
+        console.log('Adding location tag:', locationId);
+        
+        // Get location name
+        const locationNames = {
+            current: 'Current Location',
+            'new-york': 'New York, NY',
+            'los-angeles': 'Los Angeles, CA',
+            london: 'London, UK'
+        };
+        
+        const locationName = locationNames[locationId] || locationId;
+        
+        // Create location indicator
+        const locationIndicator = document.createElement('div');
+        locationIndicator.className = 'location-indicator';
+        locationIndicator.innerHTML = `
+            <span class="material-symbols-outlined">location_on</span>
+            <span>${locationName}</span>
+        `;
+        locationIndicator.style.cssText = `
+            position: absolute;
+            bottom: 60px;
+            left: 20px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            z-index: 50;
+        `;
+
+        const contentArea = document.querySelector('.story-content-redesigned');
+        if (contentArea) {
+            // Remove existing location indicator
+            const existing = contentArea.querySelector('.location-indicator');
+            if (existing) existing.remove();
+            
+            contentArea.appendChild(locationIndicator);
+        }
+
+        this.currentLocation = locationId;
+        this.closeSlidePanel();
+        console.log(`Location "${locationName}" added to story!`);
+    }
+
+    // Handle capture action based on current mode
+    handleCaptureAction() {
+        const activeMode = document.querySelector('.mode-btn.active');
+        const mode = activeMode ? activeMode.textContent.toLowerCase() : 'story';
+        
+        if (mode === 'story') {
+            this.capturePhoto();
+        } else if (mode === 'post') {
+            this.createPost();
+        } else if (mode === 'live') {
+            this.startLive();
+        }
+    }
+
+    // Set capture mode
+    setMode(mode) {
+        // Remove active class from all mode buttons
+        document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+        
+        // Add active class to selected mode
+        const selectedBtn = document.querySelector(`.mode-btn[onclick*="${mode}"]`);
+        if (selectedBtn) {
+            selectedBtn.classList.add('active');
+        }
+        
+        console.log('Mode set to:', mode);
+    }
+
+    // Apply filter
+    applyFilter(filterName) {
+        // Remove active class from all filter options
+        document.querySelectorAll('.filter-option').forEach(option => option.classList.remove('active'));
+        
+        // Add active class to selected filter
+        const selectedFilter = document.querySelector(`.filter-option[data-filter="${filterName}"]`);
+        if (selectedFilter) {
+            selectedFilter.classList.add('active');
+        }
+        
+        // Apply filter to content
+        const contentArea = document.querySelector('.story-content-redesigned');
+        if (contentArea) {
+            // Remove existing filter classes
+            contentArea.classList.remove('filter-normal', 'filter-vintage', 'filter-vivid', 'filter-mono', 'filter-warm');
+            
+            // Add new filter class
+            if (filterName !== 'normal') {
+                contentArea.classList.add(`filter-${filterName}`);
+            }
+        }
+        
+        console.log('Filter applied:', filterName);
+    }
+
+    // Show more options
+    showMoreOptions() {
+        const panelHTML = this.getMoreOptionsPanel();
+        this.showSlidePanel(panelHTML);
+    }
+
+    // Show slide panel
+    showSlidePanel(content) {
+        // Remove existing panel
+        const existingPanel = document.querySelector('.slide-panel');
+        if (existingPanel) {
+            existingPanel.remove();
+        }
+        
+        // Create new panel
+        const panel = document.createElement('div');
+        panel.className = 'slide-panel';
+        panel.innerHTML = content;
+        
+        document.body.appendChild(panel);
+        
+        // Show panel with animation
+        setTimeout(() => {
+            panel.classList.add('show');
+        }, 10);
+    }
+
+    // Close slide panel
+    closeSlidePanel() {
+        const panel = document.querySelector('.slide-panel');
+        if (panel) {
+            panel.classList.remove('show');
+            setTimeout(() => {
+                panel.remove();
+            }, 300);
+        }
+    }
+
+    // Get more options panel HTML
+    getMoreOptionsPanel() {
+        return `
+            <div class="panel-header-redesigned">
+                <h3 class="panel-title">More Options</h3>
+                <button class="panel-close" onclick="storiesManager.closeSlidePanel()">
+                    <span class="material-symbols-outlined">close</span>
+                </button>
+            </div>
+            <div class="panel-content-redesigned">
+                <div class="options-grid">
+                    <button class="option-btn" onclick="storiesManager.showFilters()">
+                        <span class="material-symbols-outlined">tune</span>
+                        <span>Filters</span>
+                    </button>
+                    <button class="option-btn" onclick="storiesManager.saveDraft()">
+                        <span class="material-symbols-outlined">save</span>
+                        <span>Save Draft</span>
+                    </button>
+                    <button class="option-btn" onclick="storiesManager.showSettings()">
+                        <span class="material-symbols-outlined">settings</span>
+                        <span>Settings</span>
+                    </button>
+                    <button class="option-btn" onclick="storiesManager.showHelp()">
+                        <span class="material-symbols-outlined">help</span>
+                        <span>Help</span>
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+
+    // Create post (placeholder)
+    createPost() {
+        console.log('Creating post...');
+        alert('Post creation feature coming soon!');
+    }
+
+    // Start live (placeholder)
+    startLive() {
+        console.log('Starting live...');
+        alert('Live streaming feature coming soon!');
+    }
+
+    // Show settings (placeholder)
+    showSettings() {
+        console.log('Showing settings...');
+        this.closeSlidePanel();
+        alert('Settings panel coming soon!');
+    }
+
+    // Show help (placeholder)
+    showHelp() {
+        console.log('Showing help...');
+        this.closeSlidePanel();
+        alert('Help documentation coming soon!');
+    }
+
+    // Save draft
+    saveDraft() {
+        console.log('Saving draft...');
+        
+        // Show draft indicator
+        const draftIndicator = document.getElementById('draftIndicator');
+        if (draftIndicator) {
+            draftIndicator.style.display = 'block';
+        }
+        
+        // Show success message
+        const successMsg = document.createElement('div');
+        successMsg.style.cssText = `
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 15px;
+            font-size: 16px;
+            font-weight: 600;
+            z-index: 10000;
+            backdrop-filter: blur(20px);
+        `;
+        successMsg.textContent = '💾 Draft saved successfully!';
+        document.body.appendChild(successMsg);
+        
+        setTimeout(() => {
+            successMsg.remove();
+        }, 2000);
+    }
+
+    // Close modal
+    closeModal() {
+        const modal = document.querySelector('.stories-modal-redesigned');
+        if (modal) {
+            modal.remove();
+        }
+        
+        // Stop camera if active
+        if (this.mediaStream) {
+            this.mediaStream.getTracks().forEach(track => track.stop());
+            this.mediaStream = null;
+        }
+        
+        // Reset state
+        this.isCreating = false;
+        this.currentEditingText = null;
+        this.textElements = [];
+        this.stickerElements = [];
+        this.currentMedia = null;
+        
+        console.log('Stories modal closed');
+    }
+
+    // Open camera - Updated for redesigned interface
     async openCamera() {
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ 
@@ -874,10 +1873,7 @@ class StoriesManager {
             document.getElementById('videoContainer').style.display = 'none';
             document.getElementById('textStoryContent').style.display = 'none';
             
-            const cameraControls = document.getElementById('cameraControls');
-            if (cameraControls) {
-                cameraControls.style.display = 'flex';
-            }
+            console.log('Camera opened successfully');
             
         } catch (error) {
             console.error('Camera access denied:', error);
@@ -885,41 +1881,15 @@ class StoriesManager {
         }
     }
 
-    // Flip camera
-    async flipCamera() {
-        if (!this.mediaStream) return;
-
-        this.mediaStream.getTracks().forEach(track => track.stop());
-        this.facingMode = this.facingMode === 'user' ? 'environment' : 'user';
-
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({ 
-                video: { facingMode: this.facingMode }, 
-                audio: false 
-            });
-            
-            this.mediaStream = stream;
-            const video = document.getElementById('cameraPreview');
-            video.srcObject = stream;
-        } catch (error) {
-            console.error('Failed to flip camera:', error);
-            this.facingMode = this.facingMode === 'user' ? 'environment' : 'user';
-            this.openCamera();
-        }
-    }
-
-    // Toggle flash
-    toggleFlash() {
-        const flashBtn = document.querySelector('.camera-control-btn span');
-        if (flashBtn) {
-            const isFlashOn = flashBtn.textContent === 'flash_on';
-            flashBtn.textContent = isFlashOn ? 'flash_off' : 'flash_on';
-        }
-    }
-
-    // Capture photo
+    // Capture photo - Updated for redesigned interface
     capturePhoto() {
         const video = document.getElementById('cameraPreview');
+        if (!video || !video.srcObject) {
+            // If no camera is active, open camera first
+            this.openCamera();
+            return;
+        }
+        
         const canvas = document.createElement('canvas');
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
@@ -940,19 +1910,180 @@ class StoriesManager {
             container.style.display = 'block';
             
             video.style.display = 'none';
-            const cameraControls = document.getElementById('cameraControls');
-            if (cameraControls) {
-                cameraControls.style.display = 'none';
-            }
+            document.getElementById('textStoryContent').style.display = 'none';
             
             if (this.mediaStream) {
                 this.mediaStream.getTracks().forEach(track => track.stop());
                 this.mediaStream = null;
             }
+            
+            // Show draft indicator
+            const draftIndicator = document.getElementById('draftIndicator');
+            if (draftIndicator) {
+                draftIndicator.style.display = 'block';
+            }
+            
+            console.log('Photo captured successfully');
         }, 'image/jpeg', 0.8);
     }
 
-    // Select file
+    // Flip camera - Updated for redesigned interface
+    async flipCamera() {
+        if (!this.mediaStream) {
+            // If no camera stream, just open camera
+            this.openCamera();
+            return;
+        }
+
+        this.mediaStream.getTracks().forEach(track => track.stop());
+        this.facingMode = this.facingMode === 'user' ? 'environment' : 'user';
+
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ 
+                video: { facingMode: this.facingMode }, 
+                audio: false 
+            });
+            
+            this.mediaStream = stream;
+            const video = document.getElementById('cameraPreview');
+            video.srcObject = stream;
+            
+            console.log('Camera flipped to:', this.facingMode);
+        } catch (error) {
+            console.error('Failed to flip camera:', error);
+            this.facingMode = this.facingMode === 'user' ? 'environment' : 'user';
+            this.openCamera();
+        }
+    }
+
+    // Publish story - Updated for redesigned interface
+    publishStory() {
+        console.log('Publishing story...');
+        
+        // Check if there's content to publish
+        if (!this.currentMedia && this.textElements.length === 0) {
+            alert('Please add some content to your story before sharing!');
+            return;
+        }
+        
+        // Show recording interface (Screen 2 style)
+        this.showRecordingInterface();
+    }
+
+    // Show recording interface (Screen 2)
+    showRecordingInterface() {
+        const modal = document.querySelector('.stories-modal-redesigned');
+        if (!modal) return;
+        
+        modal.innerHTML = this.getRecordingInterfaceHTML();
+        
+        // Setup recording interface listeners
+        setTimeout(() => {
+            this.setupRecordingListeners();
+        }, 100);
+    }
+
+    // Get recording interface HTML (Screen 2)
+    getRecordingInterfaceHTML() {
+        return `
+            <div class="recording-interface">
+                <button class="close-btn-redesigned" onclick="storiesManager.closeModal()" style="position: absolute; top: 30px; left: 30px; z-index: 100;">
+                    ×
+                </button>
+                
+                <div class="recording-timer">0:14 / 0:15</div>
+                
+                <div class="recording-preview">
+                    <div class="play-overlay" onclick="storiesManager.playPreview()">
+                        <div class="play-icon"></div>
+                    </div>
+                </div>
+                
+                <div class="recording-progress">
+                    <div class="recording-progress-fill"></div>
+                </div>
+                
+                <div class="recording-time-info">
+                    <span>0:14</span>
+                    <span>-0:01</span>
+                </div>
+                
+                <div class="recording-controls">
+                    <button class="edit-btn" onclick="storiesManager.editStory()" title="Edit">
+                        <span class="material-symbols-outlined">edit</span>
+                    </button>
+                    
+                    <button class="share-story-btn" onclick="storiesManager.confirmPublishStory()">
+                        Share Story
+                        <span class="material-symbols-outlined">send</span>
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+
+    // Setup recording interface listeners
+    setupRecordingListeners() {
+        console.log('Recording interface ready');
+        
+        // Animate progress bar
+        const progressFill = document.querySelector('.recording-progress-fill');
+        if (progressFill) {
+            progressFill.style.transition = 'width 2s ease';
+            setTimeout(() => {
+                progressFill.style.width = '93%'; // 14/15 seconds
+            }, 100);
+        }
+    }
+
+    // Play preview
+    playPreview() {
+        console.log('Playing story preview...');
+        // Add play functionality here
+    }
+
+    // Edit story
+    editStory() {
+        console.log('Editing story...');
+        // Return to main interface
+        const modal = document.querySelector('.stories-modal-redesigned');
+        if (modal) {
+            modal.innerHTML = this.getStoryModalHTML();
+            setTimeout(() => {
+                this.setupEventListeners();
+                this.setupGlobalClickHandler();
+            }, 100);
+        }
+    }
+
+    // Confirm publish story
+    confirmPublishStory() {
+        console.log('Story published successfully!');
+        
+        // Show success message
+        const successMsg = document.createElement('div');
+        successMsg.style.cssText = `
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9);
+            color: white;
+            padding: 20px 40px;
+            border-radius: 20px;
+            font-size: 18px;
+            font-weight: 600;
+            z-index: 10000;
+            backdrop-filter: blur(20px);
+        `;
+        successMsg.textContent = '✅ Story shared successfully!';
+        document.body.appendChild(successMsg);
+        
+        setTimeout(() => {
+            successMsg.remove();
+            this.closeModal();
+        }, 2000);
+    }
     selectFile(type) {
         const input = document.getElementById(type === 'image' ? 'imageInput' : 'videoInput');
         input.click();
@@ -1001,42 +2132,42 @@ class StoriesManager {
     showStickers() {
         console.log('Showing stickers panel...');
         const panelHTML = this.getStickersPanel();
-        this.showEditorPanel(panelHTML);
+        this.showSlidePanel(panelHTML);
     }
 
     // Show GIFs panel
     showGIFs() {
         console.log('Showing GIFs panel...');
         const panelHTML = this.getGIFsPanel();
-        this.showEditorPanel(panelHTML);
+        this.showSlidePanel(panelHTML);
     }
 
     // Show AR filters panel
     showARFilters() {
         console.log('Showing AR face filters...');
         const panelHTML = this.getARFiltersPanel();
-        this.showEditorPanel(panelHTML);
+        this.showSlidePanel(panelHTML);
     }
 
     // Add music
     addMusic() {
         console.log('Adding music...');
         const panelHTML = this.getMusicPanel();
-        this.showEditorPanel(panelHTML);
+        this.showSlidePanel(panelHTML);
     }
 
     // Show special effects
     showEffects() {
         console.log('Showing special effects...');
         const panelHTML = this.getEffectsPanel();
-        this.showEditorPanel(panelHTML);
+        this.showSlidePanel(panelHTML);
     }
 
     // Add location
     addLocation() {
         console.log('Adding location...');
         const panelHTML = this.getLocationPanel();
-        this.showEditorPanel(panelHTML);
+        this.showSlidePanel(panelHTML);
     }
 
     // Show filters panel
@@ -1046,16 +2177,90 @@ class StoriesManager {
         this.showEditorPanel(panelHTML);
     }
 
-    // Get stickers panel HTML
+    // Show editor panel - Updated for redesigned interface
+    showEditorPanel(content) {
+        this.showSlidePanel(content);
+    }
+
+    // Close editor panel - Updated for redesigned interface
+    closeEditorPanel() {
+        this.closeSlidePanel();
+    }
+
+    // Select file
+    selectFile(type) {
+        const input = document.getElementById(type === 'image' ? 'imageInput' : 'videoInput');
+        if (input) {
+            input.click();
+        }
+    }
+
+    // Handle file select
+    handleFileSelect(event, type) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        if (file.size > 10 * 1024 * 1024) {
+            alert('File size must be less than 10MB');
+            return;
+        }
+
+        this.currentMedia = {
+            type: type,
+            file: file,
+            url: URL.createObjectURL(file)
+        };
+
+        if (type === 'image') {
+            const container = document.getElementById('imageContainer');
+            const img = document.getElementById('imagePreview');
+            if (container && img) {
+                img.src = this.currentMedia.url;
+                container.style.display = 'block';
+                document.getElementById('videoContainer').style.display = 'none';
+                document.getElementById('textStoryContent').style.display = 'none';
+            }
+        } else {
+            const container = document.getElementById('videoContainer');
+            const video = document.getElementById('videoPreview');
+            if (container && video) {
+                video.src = this.currentMedia.url;
+                container.style.display = 'block';
+                document.getElementById('imageContainer').style.display = 'none';
+                document.getElementById('textStoryContent').style.display = 'none';
+            }
+        }
+
+        // Hide camera preview
+        const cameraPreview = document.getElementById('cameraPreview');
+        if (cameraPreview) {
+            cameraPreview.style.display = 'none';
+        }
+        
+        if (this.mediaStream) {
+            this.mediaStream.getTracks().forEach(track => track.stop());
+            this.mediaStream = null;
+        }
+
+        // Show draft indicator
+        const draftIndicator = document.getElementById('draftIndicator');
+        if (draftIndicator) {
+            draftIndicator.style.display = 'block';
+        }
+
+        console.log(`${type} file selected:`, file.name);
+    }
+
+    // Get stickers panel HTML - Redesigned
     getStickersPanel() {
         return `
-            <div class="panel-header">
-                <h3>Stickers & Emojis</h3>
-                <button onclick="storiesManager.closeEditorPanel()">
+            <div class="panel-header-redesigned">
+                <h3 class="panel-title">Stickers & Emojis</h3>
+                <button class="panel-close" onclick="storiesManager.closeSlidePanel()">
                     <span class="material-symbols-outlined">close</span>
                 </button>
             </div>
-            <div class="panel-content">
+            <div class="panel-content-redesigned">
                 <div class="sticker-categories">
                     <button class="category-btn active" onclick="storiesManager.filterStickers('emoji')">😀 Emoji</button>
                     <button class="category-btn" onclick="storiesManager.filterStickers('animals')">🐶 Animals</button>
@@ -1070,18 +2275,18 @@ class StoriesManager {
         `;
     }
 
-    // Get GIFs panel HTML
+    // Get GIFs panel HTML - Redesigned
     getGIFsPanel() {
         return `
-            <div class="panel-header">
-                <h3>GIFs</h3>
-                <button onclick="storiesManager.closeEditorPanel()">
+            <div class="panel-header-redesigned">
+                <h3 class="panel-title">GIFs</h3>
+                <button class="panel-close" onclick="storiesManager.closeSlidePanel()">
                     <span class="material-symbols-outlined">close</span>
                 </button>
             </div>
-            <div class="panel-content">
-                <div class="glass-input" style="margin-bottom: 16px;">
-                    <input type="text" placeholder="Search GIFs..." id="gifSearch" onkeyup="storiesManager.searchGIFs(this.value)">
+            <div class="panel-content-redesigned">
+                <div class="search-input-container">
+                    <input type="text" class="search-input-fixed" placeholder="Search GIFs..." id="gifSearch" onkeyup="storiesManager.searchGIFs(this.value)">
                 </div>
                 <div class="gifs-grid" id="gifsGrid">
                     <div class="gif-placeholder">
@@ -1093,16 +2298,16 @@ class StoriesManager {
         `;
     }
 
-    // Get AR filters panel HTML
+    // Get AR filters panel HTML - Redesigned
     getARFiltersPanel() {
         return `
-            <div class="panel-header">
-                <h3>AR Face Filters</h3>
-                <button onclick="storiesManager.closeEditorPanel()">
+            <div class="panel-header-redesigned">
+                <h3 class="panel-title">AR Face Filters</h3>
+                <button class="panel-close" onclick="storiesManager.closeSlidePanel()">
                     <span class="material-symbols-outlined">close</span>
                 </button>
             </div>
-            <div class="panel-content">
+            <div class="panel-content-redesigned">
                 <div class="filters-grid">
                     <div class="filter-item" onclick="storiesManager.applyARFilter('none')">
                         <div class="filter-preview">
@@ -1151,18 +2356,18 @@ class StoriesManager {
         `;
     }
 
-    // Get music panel HTML
+    // Get music panel HTML - Redesigned
     getMusicPanel() {
         return `
-            <div class="panel-header">
-                <h3>Add Music</h3>
-                <button onclick="storiesManager.closeEditorPanel()">
+            <div class="panel-header-redesigned">
+                <h3 class="panel-title">Add Music</h3>
+                <button class="panel-close" onclick="storiesManager.closeSlidePanel()">
                     <span class="material-symbols-outlined">close</span>
                 </button>
             </div>
-            <div class="panel-content">
-                <div class="glass-input" style="margin-bottom: 16px;">
-                    <input type="text" placeholder="Search music..." id="musicSearch" onkeyup="storiesManager.searchMusic(this.value)">
+            <div class="panel-content-redesigned">
+                <div class="search-input-container">
+                    <input type="text" class="search-input-fixed" placeholder="Search music..." id="musicSearch" onkeyup="storiesManager.searchMusic(this.value)">
                 </div>
                 <div class="music-categories" style="display: flex; gap: 8px; margin-bottom: 16px; overflow-x: auto;">
                     <button class="category-btn active" onclick="storiesManager.filterMusic('trending')">🔥 Trending</button>
@@ -1178,16 +2383,16 @@ class StoriesManager {
         `;
     }
 
-    // Get effects panel HTML
+    // Get effects panel HTML - Redesigned
     getEffectsPanel() {
         return `
-            <div class="panel-header">
-                <h3>Special Effects</h3>
-                <button onclick="storiesManager.closeEditorPanel()">
+            <div class="panel-header-redesigned">
+                <h3 class="panel-title">Special Effects</h3>
+                <button class="panel-close" onclick="storiesManager.closeSlidePanel()">
                     <span class="material-symbols-outlined">close</span>
                 </button>
             </div>
-            <div class="panel-content">
+            <div class="panel-content-redesigned">
                 <div class="effects-grid">
                     <div class="effect-item" onclick="storiesManager.applyEffect('sparkle')">
                         <div class="effect-preview sparkle">✨</div>
@@ -1218,16 +2423,16 @@ class StoriesManager {
         `;
     }
 
-    // Get location panel HTML (fixed search input)
+    // Get location panel HTML - Redesigned
     getLocationPanel() {
         return `
-            <div class="panel-header">
-                <h3>Add Location</h3>
-                <button onclick="storiesManager.closeEditorPanel()">
+            <div class="panel-header-redesigned">
+                <h3 class="panel-title">Add Location</h3>
+                <button class="panel-close" onclick="storiesManager.closeSlidePanel()">
                     <span class="material-symbols-outlined">close</span>
                 </button>
             </div>
-            <div class="panel-content">
+            <div class="panel-content-redesigned">
                 <div class="search-input-container">
                     <input type="text" class="search-input-fixed" placeholder="Search locations..." id="locationSearch" onkeyup="storiesManager.searchLocations(this.value)">
                 </div>
@@ -1260,56 +2465,6 @@ class StoriesManager {
                             <div class="location-address">United Kingdom</div>
                         </div>
                     </div>
-                </div>
-            </div>
-        `;
-    }
-
-    // Get GIFs panel HTML (fixed search input)
-    getGIFsPanel() {
-        return `
-            <div class="panel-header">
-                <h3>GIFs</h3>
-                <button onclick="storiesManager.closeEditorPanel()">
-                    <span class="material-symbols-outlined">close</span>
-                </button>
-            </div>
-            <div class="panel-content">
-                <div class="search-input-container">
-                    <input type="text" class="search-input-fixed" placeholder="Search GIFs..." id="gifSearch" onkeyup="storiesManager.searchGIFs(this.value)">
-                </div>
-                <div class="gifs-grid" id="gifsGrid">
-                    <div class="gif-placeholder">
-                        <span class="material-symbols-outlined" style="font-size: 48px; margin-bottom: 8px;">gif</span>
-                        <p>Search for GIFs to add to your story</p>
-                    </div>
-                </div>
-            </div>
-        `;
-    }
-
-    // Get music panel HTML (fixed search input)
-    getMusicPanel() {
-        return `
-            <div class="panel-header">
-                <h3>Add Music</h3>
-                <button onclick="storiesManager.closeEditorPanel()">
-                    <span class="material-symbols-outlined">close</span>
-                </button>
-            </div>
-            <div class="panel-content">
-                <div class="search-input-container">
-                    <input type="text" class="search-input-fixed" placeholder="Search music..." id="musicSearch" onkeyup="storiesManager.searchMusic(this.value)">
-                </div>
-                <div class="music-categories" style="display: flex; gap: 8px; margin-bottom: 16px; overflow-x: auto;">
-                    <button class="category-btn active" onclick="storiesManager.filterMusic('trending')">🔥 Trending</button>
-                    <button class="category-btn" onclick="storiesManager.filterMusic('pop')">🎵 Pop</button>
-                    <button class="category-btn" onclick="storiesManager.filterMusic('rock')">🎸 Rock</button>
-                    <button class="category-btn" onclick="storiesManager.filterMusic('electronic')">🎧 Electronic</button>
-                    <button class="category-btn" onclick="storiesManager.filterMusic('chill')">😌 Chill</button>
-                </div>
-                <div class="glass-list" id="musicList">
-                    ${this.getMusicItems('trending')}
                 </div>
             </div>
         `;
