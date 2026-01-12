@@ -1,74 +1,63 @@
 import api from './api'
 
 const storyService = {
-  // Create story
-  createStory: async (storyData) => {
-    return api.post('/stories', storyData)
+  // Create story - backend uses /api/stories/create
+  createStory: async (storyFormData) => {
+    return api.post('/stories/create', storyFormData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
   },
 
-  // Get all active stories
-  getStories: async () => {
-    return api.get('/stories')
+  // Get user's stories - backend uses /api/stories/:handle
+  getUserStories: async (handle) => {
+    return api.get(`/stories/${handle}`)
   },
 
-  // Get friends' stories
-  getFriendsStories: async () => {
-    return api.get('/stories/friends')
+  // View story - backend uses /api/stories/:storyId/view
+  viewStory: async (storyId) => {
+    return api.post(`/stories/${storyId}/view`)
   },
 
-  // Get user's stories
-  getUserStories: async (userId) => {
-    return api.get(`/stories/user/${userId}`)
-  },
-
-  // Get story by ID
-  getStoryById: async (storyId) => {
-    return api.get(`/stories/${storyId}`)
-  },
-
-  // Like story
-  likeStory: async (storyId) => {
-    return api.post(`/stories/${storyId}/like`)
-  },
-
-  // Unlike story
-  unlikeStory: async (storyId) => {
-    return api.delete(`/stories/${storyId}/like`)
-  },
-
-  // Reply to story
-  replyToStory: async (storyId, message) => {
-    return api.post(`/stories/${storyId}/reply`, { message })
-  },
-
-  // Delete story
+  // Delete story - backend uses /api/stories/delete
   deleteStory: async (storyId) => {
-    return api.delete(`/stories/${storyId}`)
+    return api.post('/stories/delete', { storyId })
   },
 
-  // Get story stats
-  getStoryStats: async (storyId) => {
-    return api.get(`/stories/${storyId}/stats`)
+  // Get stories map
+  getStoriesMap: async (handle) => {
+    return api.get(`/stories/map/${handle}`)
   },
 
-  // Get story views
-  getStoryViews: async (storyId) => {
-    return api.get(`/stories/${storyId}/views`)
+  // Create post - backend uses /api/posts/create
+  createPost: async (postFormData) => {
+    return api.post('/posts/create', postFormData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
   },
 
-  // Archive story
-  archiveStory: async (storyId) => {
-    return api.post(`/stories/${storyId}/archive`)
+  // Get posts
+  getPosts: async (handle) => {
+    return api.get(`/posts/${handle}`)
   },
 
-  // Hide story from user
-  hideStoryFrom: async (storyId, userId) => {
-    return api.post(`/stories/${storyId}/hide`, { userId })
+  // Like post
+  likePost: async (postId) => {
+    return api.post(`/posts/${postId}/like`)
   },
 
-  // Report story
-  reportStory: async (storyId, reason) => {
-    return api.post(`/stories/${storyId}/report`, { reason })
+  // Delete post
+  deletePost: async (postId) => {
+    return api.post('/posts/delete', { postId })
+  },
+
+  // Archive post
+  archivePost: async (postId) => {
+    return api.post('/posts/archive', { postId })
+  },
+
+  // Hide post
+  hidePost: async (postId) => {
+    return api.post('/posts/hide', { postId })
   },
 }
 

@@ -1,63 +1,104 @@
 import api from './api'
 
 const userService = {
-  // Get user profile
-  getUserProfile: async (userId) => {
-    return api.get(`/users/${userId}`)
+  // Get user profile - backend uses /api/profile/:handle
+  getUserProfile: async (handle) => {
+    return api.get(`/profile/${handle}`)
   },
 
-  // Update user profile
-  updateProfile: async (updates) => {
-    return api.put('/users/profile', updates)
+  // Get public profile
+  getPublicProfile: async (handle) => {
+    return api.get(`/profile-public/${handle}`)
   },
 
-  // Update avatar
-  updateAvatar: async (file) => {
-    const formData = new FormData()
-    formData.append('avatar', file)
-    return api.put('/users/avatar', formData, {
+  // Get social profile
+  getSocialProfile: async (handle) => {
+    return api.get(`/profile-social/${handle}`)
+  },
+
+  // Update profile - backend uses /api/profile-update
+  updateProfile: async (formData) => {
+    return api.post('/profile-update', formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     })
   },
 
-  // Search users
-  searchUsers: async (query) => {
-    return api.get('/users/search', { params: { query } })
+  // Update profile picture
+  updateAvatar: async (file) => {
+    const formData = new FormData()
+    formData.append('photo', file)
+    return api.post('/profile-picture/update', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
   },
 
-  // Get user suggestions
-  getUserSuggestions: async (limit = 10) => {
-    return api.get('/users/suggestions', { params: { limit } })
+  // Update social profile
+  updateSocialProfile: async (data) => {
+    return api.post('/profile-social/update', data)
   },
 
-  // Follow user
-  followUser: async (userId) => {
-    return api.post(`/users/${userId}/follow`)
+  // Friend requests - backend endpoints
+  sendFriendRequest: async (toHandle) => {
+    return api.post('/friend-request/send', { toHandle })
   },
 
-  // Unfollow user
-  unfollowUser: async (userId) => {
-    return api.delete(`/users/${userId}/follow`)
+  acceptFriendRequest: async (fromHandle) => {
+    return api.post('/friend-request/accept', { fromHandle })
   },
 
-  // Get followers
-  getFollowers: async (userId) => {
-    return api.get(`/users/${userId}/followers`)
+  declineFriendRequest: async (fromHandle) => {
+    return api.post('/friend-request/decline', { fromHandle })
   },
 
-  // Get following
-  getFollowing: async (userId) => {
-    return api.get(`/users/${userId}/following`)
+  cancelFriendRequest: async (toHandle) => {
+    return api.post('/friend-request/cancel', { toHandle })
   },
 
-  // Block user
-  blockUser: async (userId) => {
-    return api.post(`/users/${userId}/block`)
+  removeFriend: async (friendHandle) => {
+    return api.post('/friend/remove', { friendHandle })
   },
 
-  // Unblock user
-  unblockUser: async (userId) => {
-    return api.delete(`/users/${userId}/block`)
+  // Get friends list
+  getFriends: async () => {
+    return api.get('/friends')
+  },
+
+  // Get friend requests
+  getFriendRequests: async () => {
+    return api.get('/friend-requests')
+  },
+
+  // Get friend suggestions
+  getFriendSuggestions: async () => {
+    return api.get('/friend-suggestions')
+  },
+
+  // Block/Unblock
+  restrictUser: async (userHandle) => {
+    return api.post('/restrict', { userHandle })
+  },
+
+  unrestrictUser: async (userHandle) => {
+    return api.post('/unrestrict', { userHandle })
+  },
+
+  getRestrictedUsers: async () => {
+    return api.get('/restricted')
+  },
+
+  getBlockingStatus: async (otherHandle) => {
+    return api.get(`/blocking-status?otherHandle=${otherHandle}`)
+  },
+
+  // Delete account
+  deleteAccount: async (password) => {
+    return api.post('/delete-account', { password })
+  },
+
+  // Get online users
+  getOnlineUsers: async () => {
+    return api.get('/online-users')
+  }
   },
 
   // Get blocked users

@@ -1,24 +1,24 @@
 import api from './api'
 
 const chatService = {
-  // Get user chats
-  getUserChats: async () => {
-    return api.get('/chats')
+  // Get user chats - backend uses /api/chats/:handle
+  getUserChats: async (handle) => {
+    return api.get(`/chats/${handle}`)
   },
 
-  // Create individual chat
-  createIndividualChat: async (userId) => {
-    return api.post('/chats/individual', { userId })
+  // Get chats with details
+  getChatsWithDetails: async (handle) => {
+    return api.get(`/chats-with-details/${handle}`)
   },
 
-  // Create group chat
-  createGroupChat: async (name, participants) => {
-    return api.post('/chats/group', { name, participants })
+  // Create chat - backend uses /api/chats/create
+  createChat: async (chatData) => {
+    return api.post('/chats/create', chatData)
   },
 
-  // Get chat by ID
-  getChatById: async (chatId) => {
-    return api.get(`/chats/${chatId}`)
+  // Create group
+  createGroup: async (groupData) => {
+    return api.post('/groups', groupData)
   },
 
   // Update chat
@@ -56,19 +56,19 @@ const chatService = {
     return api.post(`/chats/${chatId}/read`)
   },
 
-  // Delete chat
+  // Delete chat - backend uses /api/chats/:chatId/delete
   deleteChat: async (chatId) => {
-    return api.delete(`/chats/${chatId}`)
+    return api.post(`/chats/${chatId}/delete`)
   },
 
-  // Search chats
-  searchChats: async (query) => {
-    return api.get('/chats/search', { params: { query } })
+  // Clear chat
+  clearChat: async (chatId) => {
+    return api.post(`/chats/${chatId}/clear`)
   },
 
-  // Get unread count
-  getUnreadCount: async () => {
-    return api.get('/chats/unread/count')
+  // Get user groups
+  getUserGroups: async (handle) => {
+    return api.get(`/groups/${handle}`)
   },
 }
 

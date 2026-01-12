@@ -1,83 +1,38 @@
 import api from './api'
 
 const communityService = {
-  // Get all communities
-  getCommunities: async () => {
-    return api.get('/communities')
+  // Get discover communities - backend uses /api/communities/discover
+  discoverCommunities: async () => {
+    return api.get('/communities/discover')
   },
 
-  // Get user's communities
-  getUserCommunities: async () => {
-    return api.get('/communities/my')
+  // Get user's communities - backend uses /api/communities/my/:handle
+  getUserCommunities: async (handle) => {
+    return api.get(`/communities/my/${handle}`)
   },
 
-  // Get community by ID
-  getCommunityById: async (communityId) => {
-    return api.get(`/communities/${communityId}`)
+  // Get community details - backend uses /api/communities/:communityId/details
+  getCommunityDetails: async (communityId) => {
+    return api.get(`/communities/${communityId}/details`)
   },
 
-  // Create community
+  // Create community - backend uses /api/communities
   createCommunity: async (communityData) => {
     return api.post('/communities', communityData)
   },
 
-  // Update community
-  updateCommunity: async (communityId, updates) => {
-    return api.put(`/communities/${communityId}`, updates)
-  },
-
-  // Delete community
-  deleteCommunity: async (communityId) => {
-    return api.delete(`/communities/${communityId}`)
-  },
-
-  // Join community
+  // Join community - backend uses /api/communities/:communityId/join
   joinCommunity: async (communityId) => {
     return api.post(`/communities/${communityId}/join`)
   },
 
-  // Leave community
+  // Leave community - backend uses /api/communities/:communityId/leave  
   leaveCommunity: async (communityId) => {
     return api.post(`/communities/${communityId}/leave`)
   },
+}
 
-  // Get community members
-  getCommunityMembers: async (communityId) => {
-    return api.get(`/communities/${communityId}/members`)
-  },
-
-  // Get community channels
-  getCommunityChannels: async (communityId) => {
-    return api.get(`/communities/${communityId}/channels`)
-  },
-
-  // Get channel by ID
-  getChannelById: async (communityId, channelId) => {
-    return api.get(`/communities/${communityId}/channels/${channelId}`)
-  },
-
-  // Create channel
-  createChannel: async (communityId, channelData) => {
-    return api.post(`/communities/${communityId}/channels`, channelData)
-  },
-
-  // Update channel
-  updateChannel: async (communityId, channelId, updates) => {
-    return api.put(`/communities/${communityId}/channels/${channelId}`, updates)
-  },
-
-  // Delete channel
-  deleteChannel: async (communityId, channelId) => {
-    return api.delete(`/communities/${communityId}/channels/${channelId}`)
-  },
-
-  // Get channel messages
-  getChannelMessages: async (communityId, channelId, params) => {
-    return api.get(`/communities/${communityId}/channels/${channelId}/messages`, { params })
-  },
-
-  // Send channel message
-  sendChannelMessage: async (communityId, channelId, message) => {
+export default communityService {
     return api.post(`/communities/${communityId}/channels/${channelId}/messages`, message)
   },
 

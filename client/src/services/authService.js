@@ -1,54 +1,63 @@
 import api from './api'
 
 const authService = {
-  // Register
+  // Register  
   register: async (userData) => {
-    return api.post('/auth/register', userData)
+    const formData = new FormData()
+    Object.keys(userData).forEach(key => {
+      if (userData[key] !== null && userData[key] !== undefined) {
+        formData.append(key, userData[key])
+      }
+    })
+    return api.post('/register', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
   },
 
-  // Login
+  // Login - backend expects {identifier, password}
   login: async (credentials) => {
-    return api.post('/auth/login', credentials)
+    return api.post('/login', credentials)
   },
 
-  // Logout
+  // Logout - not implemented in backend, just clear local storage
   logout: async () => {
-    return api.post('/auth/logout')
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+    return Promise.resolve({ success: true })
   },
 
-  // Get current user
+  // Get current user - use profile endpoint
   getCurrentUser: async () => {
-    return api.get('/auth/me')
+    const user = JSON.parse(localStorage.getItem('user') || '{}')
+    if (user.handle) {
+      return api.get(`/profile/${user.handle}`)
+    }
+    return Promise.reject(new Error('No user logged in'))
   },
 
-  // Refresh token
-  refreshToken: async (refreshToken) => {
-    return api.post('/auth/refresh', { refreshToken })
+  // Security questions for password reset
+  getSecurityQuestions: async (identifier) => {
+    return api.post('/get-security-questions', { identifier })
   },
 
-  // Request password reset
-  requestPasswordReset: async (email) => {
-    return api.post('/auth/password/reset-request', { email })
+  // Reset password using security questions
+  resetPassword: async (identifier, answers, newPassword) => {
+    return api.post('/reset-password-security', { identifier, answers, newPassword })
   },
 
-  // Reset password
-  resetPassword: async (token, newPassword) => {
-    return api.post('/auth/password/reset', { token, newPassword })
-  },
-
-  // Change password
-  changePassword: async (currentPassword, newPassword) => {
-    return api.post('/auth/password/change', { currentPassword, newPassword })
+  // Set security questions
+  setSecurityQuestions: async (questions) => {
+    return api.post('/set-security-questions', { questions })
   },
 
   // Verify email
   verifyEmail: async (token) => {
-    return api.get(`/auth/verify/${token}`)
+    return api.post('/verify-email', { token })
   },
 
-  // Resend verification email
-  resendVerification: async () => {
-    return api.post('/auth/verify/resend')
+  // Validate email
+  validateEmail: async (email) => {
+    return api.post('/validate-email', { email })
   },
 }
 

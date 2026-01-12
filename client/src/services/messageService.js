@@ -1,69 +1,71 @@
 import api from './api'
 
 const messageService = {
-  // Get chat messages
-  getChatMessages: async (chatId, page = 1, limit = 50) => {
-    return api.get(`/messages/${chatId}`, { params: { page, limit } })
+  // Get chat messages - backend uses /api/messages/:chatId
+  getChatMessages: async (chatId) => {
+    return api.get(`/messages/${chatId}`)
   },
 
-  // Send message
-  sendMessage: async (messageData) => {
-    return api.post('/messages', messageData)
+  // Get single message
+  getSingleMessage: async (messageId) => {
+    return api.get(`/messages/single/${messageId}`)
   },
 
-  // Edit message
-  editMessage: async (messageId, content) => {
-    return api.patch(`/messages/${messageId}`, { content })
+  // Send message - backend uses /api/messages/:chatId
+  sendMessage: async (chatId, messageData) => {
+    return api.post(`/messages/${chatId}`, messageData)
   },
 
-  // Delete message
+  // Delete message - backend uses DELETE /api/messages/:messageId
   deleteMessage: async (messageId) => {
     return api.delete(`/messages/${messageId}`)
   },
 
-  // React to message
+  // Delete for me
+  deleteMessageForMe: async (messageId) => {
+    return api.post(`/messages/${messageId}/delete-for-me`)
+  },
+
+  // Delete for all
+  deleteMessageForAll: async (messageId) => {
+    return api.post(`/messages/${messageId}/delete-for-all`)
+  },
+
+  // React to message - backend uses /api/messages/:messageId/react
   reactToMessage: async (messageId, emoji) => {
     return api.post(`/messages/${messageId}/react`, { emoji })
   },
 
-  // Remove reaction
-  removeReaction: async (messageId) => {
-    return api.delete(`/messages/${messageId}/react`)
+  // Mark delivered
+  markDelivered: async (chatId, messageIds) => {
+    return api.post(`/messages/${chatId}/mark-delivered`, { messageIds })
   },
 
-  // Mark as read
-  markAsRead: async (messageId) => {
-    return api.post(`/messages/${messageId}/read`)
+  // Upload audio
+  uploadAudio: async (audioFile) => {
+    const formData = new FormData()
+    formData.append('audio', audioFile)
+    return api.post('/upload-audio', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
   },
 
-  // Pin message
-  pinMessage: async (messageId) => {
-    return api.post(`/messages/${messageId}/pin`)
+  // Upload chat files
+  uploadChatFiles: async (files) => {
+    const formData = new FormData()
+    files.forEach(file => formData.append('files', file))
+    return api.post('/upload-chat-files', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
   },
 
-  // Unpin message
-  unpinMessage: async (messageId) => {
-    return api.delete(`/messages/${messageId}/pin`)
-  },
-
-  // Star message
-  starMessage: async (messageId) => {
-    return api.post(`/messages/${messageId}/star`)
-  },
-
-  // Get starred messages
-  getStarredMessages: async () => {
-    return api.get('/messages/starred')
-  },
-
-  // Search messages
-  searchMessages: async (chatId, query) => {
-    return api.get(`/messages/${chatId}/search`, { params: { query } })
-  },
-
-  // Get media messages
-  getMediaMessages: async (chatId) => {
-    return api.get(`/messages/${chatId}/media`)
+  // Upload group files
+  uploadGroupFiles: async (files) => {
+    const formData = new FormData()
+    files.forEach(file => formData.append('files', file))
+    return api.post('/upload-group-files', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
   },
 }
 
