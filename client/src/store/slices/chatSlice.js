@@ -13,9 +13,14 @@ const initialState = {
 // Async thunks
 export const fetchChats = createAsyncThunk(
   'chat/fetchChats',
-  async (_, { rejectWithValue }) => {
+  async (_, { rejectWithValue, getState }) => {
     try {
-      const data = await chatService.getUserChats()
+      const { auth } = getState()
+      const handle = auth.user?.handle
+      if (!handle) {
+        return rejectWithValue('User not logged in')
+      }
+      const data = await chatService.getUserChats(handle)
       return data
     } catch (error) {
       return rejectWithValue(error.response?.data?.message || 'Failed to fetch chats')
