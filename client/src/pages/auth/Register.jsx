@@ -16,17 +16,52 @@ export default function Register() {
     confirmPassword: '',
     dob: '',
     gender: '',
+    avatar: '',
     securityQuestion1: '',
     securityAnswer1: '',
     securityQuestion2: '',
     securityAnswer2: '',
   })
 
+  const [selectedAvatar, setSelectedAvatar] = useState('')
+  const [uploadedPhoto, setUploadedPhoto] = useState(null)
+
+  // Avatar lists by gender
+  const avatars = {
+    male: ['man1.png', 'man2.png', 'man3.png', 'man4.png'],
+    female: ['woman1.png', 'woman2.png', 'woman3.png', 'woman4.png', 'woman5.png'],
+    other: ['man1.png', 'man2.png', 'woman1.png', 'woman2.png']
+  }
+
   const handleChange = (e) => {
+    const { name, value } = e.target
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value,
+      [name]: value,
     })
+    
+    // Clear avatar selection when gender changes
+    if (name === 'gender') {
+      setSelectedAvatar('')
+      setUploadedPhoto(null)
+      setFormData(prev => ({ ...prev, avatar: '' }))
+    }
+  }
+
+  const handleAvatarSelect = (avatar) => {
+    setSelectedAvatar(avatar)
+    setUploadedPhoto(null)
+    setFormData(prev => ({ ...prev, avatar: `avatars/${avatar}` }))
+  }
+
+  const handlePhotoUpload = (e) => {avatar, ...baseData } = formData
+    
+    const registerData = {
+      ...baseData,
+      avatar: avatar || 'avatars/default.png', // Use selected avatar or defaulthoto(file)
+      setSelectedAvatar('')
+      // Will be handled by backend upload
+    }
   }
 
   const handleSubmit = async (e) => {
@@ -143,6 +178,69 @@ export default function Register() {
             <option value="other">Other</option>
           </select>
         </div>
+
+        {/* Avatar Selection - only show when gender is selected */}
+        {formData.gender && (
+          <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+              Profile Picture (Optional)
+            </label>
+            
+            <div className="space-y-4">
+              {/* Predefined Avatars */}
+              <div>
+                <p className="text-xs text-gray-600 dark:text-gray-400 mb-2">Choose an avatar:</p>
+                <div className="grid grid-cols-4 gap-3">
+                  {avatars[formData.gender]?.map((avatar) => (
+                    <button
+                      key={avatar}
+                      type="button"
+                      onClick={() => handleAvatarSelect(avatar)}
+                      className={`relative rounded-lg overflow-hidden border-2 transition-all ${
+                        selectedAvatar === avatar
+                          ? 'border-[#0d59f2] ring-2 ring-[#0d59f2]/50'
+                          : 'border-gray-300 dark:border-gray-600 hover:border-[#0d59f2]/50'
+                      }`}
+                    >
+                      <img
+                        src={`/avatars/${avatar}`}
+                        alt={avatar}
+                        className="w-full h-auto"
+                      />
+                      {selectedAvatar === avatar && (
+                        <div className="absolute inset-0 bg-[#0d59f2]/20 flex items-center justify-center">
+                          <span className="material-symbols-outlined text-white text-2xl">check_circle</span>
+                        </div>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Upload Custom Photo */}
+              <div className="pt-3 border-t border-gray-200 dark:border-gray-700">
+                <p className="text-xs text-gray-600 dark:text-gray-400 mb-2">Or upload your own:</p>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePhotoUpload}
+                  className="block w-full text-sm text-gray-500 dark:text-gray-400
+                    file:mr-4 file:py-2 file:px-4
+                    file:rounded-full file:border-0
+                    file:text-sm file:font-semibold
+                    file:bg-[#0d59f2]/10 file:text-[#0d59f2]
+                    hover:file:bg-[#0d59f2]/20
+                    cursor-pointer"
+                />
+                {uploadedPhoto && (
+                  <p className="mt-2 text-xs text-green-600 dark:text-green-400">
+                    ✓ {uploadedPhoto.name} selected
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
