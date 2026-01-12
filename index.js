@@ -1204,6 +1204,18 @@ app.get('/api/communities/my/:handle', authenticateToken, async (req, res) => {
   }
 });
 
+// Get user's communities (without handle parameter - uses authenticated user)
+app.get('/api/communities/my-communities', authenticateToken, async (req, res) => {
+  try {
+    const handle = req.user.handle;
+    const communities = await Community.find({ 'members.handle': handle });
+    res.json({ success: true, communities });
+  } catch (error) {
+    console.error('Error fetching user communities:', error);
+    res.status(500).json({ success: false, message: 'Failed to fetch communities' });
+  }
+});
+
 // Discover communities
 app.get('/api/communities/discover', authenticateToken, async (req, res) => {
   try {
