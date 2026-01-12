@@ -1,327 +1,382 @@
-import { useState } from 'react';
-import { useSelector, useDispatch } from 'react-redux';
-import { logout } from '../store/slices/authSlice';
-import { useNavigate } from 'react-router-dom';
-import { useTheme } from '../contexts/ThemeContext';
+import { useState, useEffect } from 'react'
+import { useSelector, useDispatch } from 'react-redux'
+import MainLayout from '../components/layouts/MainLayout'
+import { logout } from '../store/slices/authSlice'
+import { useNavigate } from 'react-router-dom'
+import axios from 'axios'
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
 export default function Settings() {
-  const dispatch = useDispatch();
-  const navigate = useNavigate();
-  const { user } = useSelector((state) => state.auth);
-  const { theme, toggleTheme, isDark } = useTheme();
-  const [activeSection, setActiveSection] = useState('account');
-
-  const [accountSettings, setAccountSettings] = useState({
+  const dispatch = useDispatch()
+  const navigate = useNavigate()
+  const { user, token } = useSelector((state) => state.auth)
+  const [activeSection, setActiveSection] = useState('account')
+  const [isDarkMode, setIsDarkMode] = useState(true)
+  const [formData, setFormData] = useState({
+    fullName: user?.fullName || '',
+    username: user?.username || '',
     email: user?.email || '',
-    phone: user?.phone || '',
-    twoFactorEnabled: false,
-  });
-
+    bio: user?.bio || '',
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: ''
+  })
   const [privacySettings, setPrivacySettings] = useState({
     profileVisibility: 'public',
-    storyVisibility: 'friends',
-    lastSeenVisibility: 'everyone',
-    readReceipts: true,
-    onlineStatus: true,
-  });
-
+    showOnlineStatus: true,
+    showLastSeen: true,
+    allowMessages: 'everyone'
+  })
   const [notificationSettings, setNotificationSettings] = useState({
+    pushNotifications: true,
+    emailNotifications: true,
     messageNotifications: true,
     commentNotifications: true,
-    likeNotifications: true,
-    followNotifications: true,
-    storyNotifications: true,
-    emailNotifications: false,
-    pushNotifications: true,
-  });
+    likeNotifications: true
+  })
+
+  useEffect(() => {
+    loadSettings()
+  }, [token])
+
+  const loadSettings = async () => {
+    try {
+      const headers = { Authorization: `Bearer ${token}` }
+      const response = await axios.get(`${API_URL}/api/users/settings`, { headers })
+      if (response.data.success) {
+        const settings = response.data.settings
+        if (settings.privacy) setPrivacySettings(settings.privacy)
+        if (settings.notifications) setNotificationSettings(settings.notifications)
+      }
+    } catch (error) {
+      console.error('Failed to load settings:', error)
+    }
+  }
+
+  const handleUpdateProfile = async () => {
+    try {
+      const headers = { Authorization: `Bearer ${token}` }
+      const response = await axios.put(`${API_URL}/api/users/update-profile`, {
+        fullName: formData.fullName,
+        username: formData.username,
+        bio: formData.bio
+      }, { headers })
+      if (response.data.success) {
+        alert('Profile updated successfully')
+      }
+    } catch (error) {
+      console.error('Failed to update profile:', error)
+      alert(error.response?.data?.message || 'Failed to update profile')
+    }
+  }
+
+  const handleChangePassword = async () => {
+    if (formData.newPassword !== formData.confirmPassword) {
+      alert('New passwords do not match')
+      return
+    }
+    try {
+      const headers = { Authorization: `Bearer ${token}` }
+      const response = await axios.put(`${API_URL}/api/users/change-password`, {
+        currentPassword: formData.currentPassword,
+        newPassword: formData.newPassword
+      }, { headers })
+      if (response.data.success) {
+        alert('Password changed successfully')
+        setFormData({ ...formData, currentPassword: '', newPassword: '', confirmPassword: '' })
+      }
+    } catch (error) {
+      console.error('Failed to change password:', error)
+      alert(error.response?.data?.message || 'Failed to change password')
+    }
+  }
+
+  const handleUpdatePrivacy = async () => {
+    try {
+      const headers = { Authorization: `Bearer ${token}` }
+      await axios.put(`${API_URL}/api/users/update-settings`, {
+        privacy: privacySettings
+      }, { headers })
+      alert('Privacy settings updated')
+    } catch (error) {
+      console.error('Failed to update privacy:', error)
+    }
+  }
+
+  const handleUpdateNotifications = async () => {
+    try {
+      const headers = { Authorization: `Bearer ${token}` }
+      await axios.put(`${API_URL}/api/users/update-settings`, {
+        notifications: notificationSettings
+      }, { headers })
+      alert('Notification settings updated')
+    } catch (error) {
+      console.error('Failed to update notifications:', error)
+    }
+  }
 
   const handleLogout = () => {
-    dispatch(logout());
-    navigate('/login');
-  };
+    dispatch(logout())
+    navigate('/login')
+  }
 
-  const handleSaveAccount = () => {
-    console.log('Save account settings:', accountSettings);
-  };
-
-  const handleSavePrivacy = () => {
-    console.log('Save privacy settings:', privacySettings);
-  };
-
-  const handleSaveNotifications = () => {
-    console.log('Save notification settings:', notificationSettings);
-  };
+  const handleDeleteAccount = async () => {
+    if (confirm('Are you sure you want to delete your account? This action cannot be undone.')) {
+      try {
+        const headers = { Authorization: `Bearer ${token}` }
+        await axios.delete(`${API_URL}/api/users/delete-account`, { headers })
+        dispatch(logout())
+        navigate('/register')
+      } catch (error) {
+        console.error('Failed to delete account:', error)
+        alert('Failed to delete account')
+      }
+    }
+  }
 
   const sections = [
-    { id: 'account', label: 'Account', icon: '👤' },
-    { id: 'appearance', label: 'Appearance', icon: '🎨' },
-    { id: 'privacy', label: 'Privacy', icon: '🔒' },
-    { id: 'notifications', label: 'Notifications', icon: '🔔' },
-    { id: 'security', label: 'Security', icon: '🛡️' },
-    { id: 'blocked', label: 'Blocked Users', icon: '🚫' },
-  ];
+    { id: 'account', name: 'Account', icon: 'person' },
+    { id: 'privacy', name: 'Privacy', icon: 'lock' },
+    { id: 'notifications', name: 'Notifications', icon: 'notifications' },
+    { id: 'appearance', name: 'Appearance', icon: 'palette' },
+    { id: 'security', name: 'Security', icon: 'security' }
+  ]
 
   return (
-    <div className="max-w-6xl mx-auto p-6">
-      <h1 className="text-3xl font-bold mb-6 text-gray-900 dark:text-white">Settings</h1>
-
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        {/* Sidebar */}
-        <div className="md:col-span-1">
-          <div className="card">
-            <nav className="space-y-1">
-              {sections.map((section) => (
-                <button
-                  key={section.id}
-                  onClick={() => setActiveSection(section.id)}
-                  className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-left transition-colors ${
-                    activeSection === section.id
-                      ? 'bg-[#0d59f2]/20 dark:bg-[#0d59f2]/30 text-[#0d59f2] dark:text-white font-medium'
-                      : 'text-gray-700 dark:text-gray-300 hover:bg-white/10 dark:hover:bg-white/5'
-                  }`}
-                >
-                  <span className="text-xl">{section.icon}</span>
-                  <span>{section.label}</span>
-                </button>
-              ))}
-              <button
-                onClick={handleLogout}
-                className="w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-left text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
-              >
-                <span className="text-xl">🚪</span>
-                <span>Logout</span>
-              </button>
-            </nav>
+    <MainLayout>
+      <div className="min-h-screen bg-background-light dark:bg-background-dark p-8">
+        <div className="max-w-6xl mx-auto">
+          {/* Header */}
+          <div className="mb-8">
+            <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">Settings</h1>
+            <p className="text-slate-600 dark:text-slate-400">Manage your account and preferences</p>
           </div>
-        </div>
 
-        {/* Content */}
-        <div className="md:col-span-3">
-          <div className="card">
-            {/* Appearance Settings */}
-            {activeSection === 'appearance' && (
-              <div>
-                <h2 className="text-2xl font-bold mb-6 text-gray-900 dark:text-white">Appearance</h2>
-                
-                <div className="space-y-6">
-                  <div className="flex items-center justify-between p-4 bg-white/5 dark:bg-white/[0.02] rounded-lg">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            {/* Sidebar */}
+            <div className="md:col-span-1">
+              <div className="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-2 border border-white/10">
+                {sections.map((section) => (
+                  <button
+                    key={section.id}
+                    onClick={() => setActiveSection(section.id)}
+                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl mb-1 transition-colors ${
+                      activeSection === section.id
+                        ? 'bg-[#0d59f2] text-white'
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-white/50 dark:hover:bg-white/10'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined">{section.icon}</span>
+                    <span className="font-medium">{section.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Content */}
+            <div className="md:col-span-3">
+              <div className="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-white/10">
+                {activeSection === 'account' && (
+                  <div className="space-y-6">
+                    <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-4">Account Settings</h2>
                     <div>
-                      <h3 className="font-medium text-gray-900 dark:text-white">Theme</h3>
-                      <p className="text-sm text-gray-600 dark:text-gray-400">
-                        Choose between light and dark theme
-                      </p>
+                      <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">Full Name</label>
+                      <input
+                        type="text"
+                        value={formData.fullName}
+                        onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                        className="w-full px-4 py-2 rounded-lg bg-white/50 dark:bg-white/10 border border-white/20 text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">Username</label>
+                      <input
+                        type="text"
+                        value={formData.username}
+                        onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                        className="w-full px-4 py-2 rounded-lg bg-white/50 dark:bg-white/10 border border-white/20 text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">Email</label>
+                      <input
+                        type="email"
+                        value={formData.email}
+                        disabled
+                        className="w-full px-4 py-2 rounded-lg bg-white/30 dark:bg-white/5 border border-white/20 text-slate-600 dark:text-slate-400 cursor-not-allowed"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">Bio</label>
+                      <textarea
+                        rows="3"
+                        value={formData.bio}
+                        onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
+                        className="w-full px-4 py-2 rounded-lg bg-white/50 dark:bg-white/10 border border-white/20 text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]"
+                        placeholder="Tell us about yourself"
+                      />
                     </div>
                     <button
-                      onClick={toggleTheme}
-                      className="flex items-center gap-2 px-4 py-2 bg-[#0d59f2]/20 dark:bg-[#0d59f2]/30 rounded-lg hover:bg-[#0d59f2]/30 dark:hover:bg-[#0d59f2]/40 transition-colors"
+                      onClick={handleUpdateProfile}
+                      className="px-6 py-3 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-lg font-semibold transition-colors"
                     >
-                      <span className="material-symbols-outlined">
-                        {isDark ? 'dark_mode' : 'light_mode'}
-                      </span>
-                      <span className="font-medium text-gray-900 dark:text-white">
-                        {isDark ? 'Dark' : 'Light'}
-                      </span>
+                      Save Changes
                     </button>
                   </div>
+                )}
 
-                  <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
-                    <p className="text-sm text-blue-800 dark:text-blue-300">
-                      💡 Your theme preference is automatically saved and will be applied across all your devices.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Account Settings */}
-            {activeSection === 'account' && (
-              <div>
-                <h2 className="text-xl font-bold mb-4">Account Settings</h2>
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
-                    <input
-                      type="email"
-                      value={accountSettings.email}
-                      onChange={(e) => setAccountSettings({ ...accountSettings, email: e.target.value })}
-                      className="input-field"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Phone Number</label>
-                    <input
-                      type="tel"
-                      value={accountSettings.phone}
-                      onChange={(e) => setAccountSettings({ ...accountSettings, phone: e.target.value })}
-                      className="input-field"
-                      placeholder="+1 (555) 123-4567"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                {activeSection === 'privacy' && (
+                  <div className="space-y-6">
+                    <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-4">Privacy Settings</h2>
                     <div>
-                      <h4 className="font-medium">Two-Factor Authentication</h4>
-                      <p className="text-sm text-gray-600">Add an extra layer of security</p>
+                      <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">Profile Visibility</label>
+                      <select
+                        value={privacySettings.profileVisibility}
+                        onChange={(e) => setPrivacySettings({ ...privacySettings, profileVisibility: e.target.value })}
+                        className="w-full px-4 py-2 rounded-lg bg-white/50 dark:bg-white/10 border border-white/20 text-slate-900 dark:text-white focus:outline-none focus:border-[#0d59f2]"
+                      >
+                        <option value="public" className="bg-[#101622]">Public</option>
+                        <option value="friends" className="bg-[#101622]">Friends Only</option>
+                        <option value="private" className="bg-[#101622]">Private</option>
+                      </select>
                     </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={accountSettings.twoFactorEnabled}
-                        onChange={(e) => setAccountSettings({ ...accountSettings, twoFactorEnabled: e.target.checked })}
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
-                    </label>
-                  </div>
-                  <button onClick={handleSaveAccount} className="btn-primary">
-                    Save Changes
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Privacy Settings */}
-            {activeSection === 'privacy' && (
-              <div>
-                <h2 className="text-xl font-bold mb-4">Privacy Settings</h2>
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Profile Visibility</label>
-                    <select
-                      value={privacySettings.profileVisibility}
-                      onChange={(e) => setPrivacySettings({ ...privacySettings, profileVisibility: e.target.value })}
-                      className="input-field"
+                    <div>
+                      <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">Who can message you?</label>
+                      <select
+                        value={privacySettings.allowMessages}
+                        onChange={(e) => setPrivacySettings({ ...privacySettings, allowMessages: e.target.value })}
+                        className="w-full px-4 py-2 rounded-lg bg-white/50 dark:bg-white/10 border border-white/20 text-slate-900 dark:text-white focus:outline-none focus:border-[#0d59f2]"
+                      >
+                        <option value="everyone" className="bg-[#101622]">Everyone</option>
+                        <option value="friends" className="bg-[#101622]">Friends Only</option>
+                        <option value="nobody" className="bg-[#101622]">Nobody</option>
+                      </select>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-900 dark:text-white">Show Online Status</span>
+                      <button
+                        onClick={() => setPrivacySettings({ ...privacySettings, showOnlineStatus: !privacySettings.showOnlineStatus })}
+                        className={`w-12 h-6 rounded-full transition-colors ${privacySettings.showOnlineStatus ? 'bg-[#0d59f2]' : 'bg-slate-300 dark:bg-slate-600'}`}
+                      >
+                        <div className={`w-5 h-5 bg-white rounded-full transition-transform ${privacySettings.showOnlineStatus ? 'translate-x-6' : 'translate-x-1'}`} />
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-900 dark:text-white">Show Last Seen</span>
+                      <button
+                        onClick={() => setPrivacySettings({ ...privacySettings, showLastSeen: !privacySettings.showLastSeen })}
+                        className={`w-12 h-6 rounded-full transition-colors ${privacySettings.showLastSeen ? 'bg-[#0d59f2]' : 'bg-slate-300 dark:bg-slate-600'}`}
+                      >
+                        <div className={`w-5 h-5 bg-white rounded-full transition-transform ${privacySettings.showLastSeen ? 'translate-x-6' : 'translate-x-1'}`} />
+                      </button>
+                    </div>
+                    <button
+                      onClick={handleUpdatePrivacy}
+                      className="px-6 py-3 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-lg font-semibold transition-colors"
                     >
-                      <option value="public">Public</option>
-                      <option value="friends">Friends Only</option>
-                      <option value="private">Private</option>
-                    </select>
+                      Save Privacy Settings
+                    </button>
                   </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Story Visibility</label>
-                    <select
-                      value={privacySettings.storyVisibility}
-                      onChange={(e) => setPrivacySettings({ ...privacySettings, storyVisibility: e.target.value })}
-                      className="input-field"
-                    >
-                      <option value="public">Public</option>
-                      <option value="friends">Friends</option>
-                      <option value="close_friends">Close Friends</option>
-                    </select>
-                  </div>
-                  <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-                    <div>
-                      <h4 className="font-medium">Show Online Status</h4>
-                      <p className="text-sm text-gray-600">Let others see when you're online</p>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={privacySettings.onlineStatus}
-                        onChange={(e) => setPrivacySettings({ ...privacySettings, onlineStatus: e.target.checked })}
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
-                    </label>
-                  </div>
-                  <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-                    <div>
-                      <h4 className="font-medium">Read Receipts</h4>
-                      <p className="text-sm text-gray-600">Show when you've read messages</p>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={privacySettings.readReceipts}
-                        onChange={(e) => setPrivacySettings({ ...privacySettings, readReceipts: e.target.checked })}
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
-                    </label>
-                  </div>
-                  <button onClick={handleSavePrivacy} className="btn-primary">
-                    Save Changes
-                  </button>
-                </div>
-              </div>
-            )}
+                )}
 
-            {/* Notification Settings */}
-            {activeSection === 'notifications' && (
-              <div>
-                <h2 className="text-xl font-bold mb-4">Notification Settings</h2>
-                <div className="space-y-3">
-                  {Object.entries(notificationSettings).map(([key, value]) => (
-                    <div key={key} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-                      <div>
-                        <h4 className="font-medium capitalize">
-                          {key.replace(/([A-Z])/g, ' $1').replace(/Notifications/g, '')}
-                        </h4>
+                {activeSection === 'notifications' && (
+                  <div className="space-y-6">
+                    <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-4">Notification Settings</h2>
+                    {Object.entries(notificationSettings).map(([key, value]) => (
+                      <div key={key} className="flex items-center justify-between">
+                        <span className="text-slate-900 dark:text-white capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}</span>
+                        <button
+                          onClick={() => setNotificationSettings({ ...notificationSettings, [key]: !value })}
+                          className={`w-12 h-6 rounded-full transition-colors ${value ? 'bg-[#0d59f2]' : 'bg-slate-300 dark:bg-slate-600'}`}
+                        >
+                          <div className={`w-5 h-5 bg-white rounded-full transition-transform ${value ? 'translate-x-6' : 'translate-x-1'}`} />
+                        </button>
                       </div>
-                      <label className="relative inline-flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={value}
-                          onChange={(e) => setNotificationSettings({ ...notificationSettings, [key]: e.target.checked })}
-                          className="sr-only peer"
-                        />
-                        <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
-                      </label>
-                    </div>
-                  ))}
-                  <button onClick={handleSaveNotifications} className="btn-primary">
-                    Save Changes
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Security Settings */}
-            {activeSection === 'security' && (
-              <div>
-                <h2 className="text-xl font-bold mb-4">Security</h2>
-                <div className="space-y-4">
-                  <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-                    <h4 className="font-medium text-yellow-800 mb-2">Change Password</h4>
-                    <p className="text-sm text-yellow-700 mb-3">
-                      It's recommended to change your password regularly
-                    </p>
-                    <button className="btn-secondary text-sm">Change Password</button>
-                  </div>
-                  <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
-                    <h4 className="font-medium text-blue-800 mb-2">Active Sessions</h4>
-                    <p className="text-sm text-blue-700 mb-3">
-                      View and manage devices where you're logged in
-                    </p>
-                    <button className="btn-secondary text-sm">Manage Sessions</button>
-                  </div>
-                  <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-                    <h4 className="font-medium text-red-800 mb-2">Delete Account</h4>
-                    <p className="text-sm text-red-700 mb-3">
-                      Permanently delete your account and all data
-                    </p>
-                    <button className="text-sm text-red-600 hover:text-red-700 font-medium">
-                      Delete Account
+                    ))}
+                    <button
+                      onClick={handleUpdateNotifications}
+                      className="px-6 py-3 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-lg font-semibold transition-colors"
+                    >
+                      Save Notification Settings
                     </button>
                   </div>
-                </div>
-              </div>
-            )}
+                )}
 
-            {/* Blocked Users */}
-            {activeSection === 'blocked' && (
-              <div>
-                <h2 className="text-xl font-bold mb-4">Blocked Users</h2>
-                <div className="text-center py-12">
-                  <svg className="w-16 h-16 mx-auto mb-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                  </svg>
-                  <p className="text-gray-600">No blocked users</p>
-                </div>
+                {activeSection === 'appearance' && (
+                  <div className="space-y-6">
+                    <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-4">Appearance Settings</h2>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="text-slate-900 dark:text-white font-medium">Dark Mode</h3>
+                        <p className="text-sm text-slate-600 dark:text-slate-400">Toggle between light and dark theme</p>
+                      </div>
+                      <button
+                        onClick={() => {
+                          setIsDarkMode(!isDarkMode)
+                          document.documentElement.classList.toggle('dark')
+                        }}
+                        className={`w-12 h-6 rounded-full transition-colors ${isDarkMode ? 'bg-[#0d59f2]' : 'bg-slate-300'}`}
+                      >
+                        <div className={`w-5 h-5 bg-white rounded-full transition-transform ${isDarkMode ? 'translate-x-6' : 'translate-x-1'}`} />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {activeSection === 'security' && (
+                  <div className="space-y-6">
+                    <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-4">Security Settings</h2>
+                    <div>
+                      <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">Current Password</label>
+                      <input
+                        type="password"
+                        value={formData.currentPassword}
+                        onChange={(e) => setFormData({ ...formData, currentPassword: e.target.value })}
+                        className="w-full px-4 py-2 rounded-lg bg-white/50 dark:bg-white/10 border border-white/20 text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">New Password</label>
+                      <input
+                        type="password"
+                        value={formData.newPassword}
+                        onChange={(e) => setFormData({ ...formData, newPassword: e.target.value })}
+                        className="w-full px-4 py-2 rounded-lg bg-white/50 dark:bg-white/10 border border-white/20 text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">Confirm New Password</label>
+                      <input
+                        type="password"
+                        value={formData.confirmPassword}
+                        onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
+                        className="w-full px-4 py-2 rounded-lg bg-white/50 dark:bg-white/10 border border-white/20 text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]"
+                      />
+                    </div>
+                    <button
+                      onClick={handleChangePassword}
+                      className="px-6 py-3 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-lg font-semibold transition-colors"
+                    >
+                      Change Password
+                    </button>
+                    <div className="border-t border-white/10 pt-6 mt-6">
+                      <h3 className="text-lg font-bold text-red-500 mb-2">Danger Zone</h3>
+                      <p className="text-slate-600 dark:text-slate-400 mb-4">Once you delete your account, there is no going back. Please be certain.</p>
+                      <button
+                        onClick={handleDeleteAccount}
+                        className="px-6 py-3 bg-red-500 hover:bg-red-600 text-white rounded-lg font-semibold transition-colors"
+                      >
+                        Delete Account
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
+            </div>
           </div>
         </div>
       </div>
-    </div>
-  );
+    </MainLayout>
+  )
 }

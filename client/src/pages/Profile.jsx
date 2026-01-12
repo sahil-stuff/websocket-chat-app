@@ -1,168 +1,207 @@
-import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
-import { useSelector, useDispatch } from 'react-redux';
-import { fetchUserProfile, followUser, unfollowUser } from '../store/slices/userSlice';
-import ProfileHeader from '../components/profile/ProfileHeader';
-import ProfileTabs from '../components/profile/ProfileTabs';
-import ProfilePosts from '../components/profile/ProfilePosts';
-import ProfileEdit from '../components/profile/ProfileEdit';
-import UserList from '../components/profile/UserList';
+import { useState, useEffect } from 'react'
+import { useParams } from 'react-router-dom'
+import { useSelector } from 'react-redux'
+import MainLayout from '../components/layouts/MainLayout'
+import axios from 'axios'
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
 export default function Profile() {
-  const { userId } = useParams();
-  const dispatch = useDispatch();
-  const { user: currentUser } = useSelector((state) => state.auth);
-  const { currentProfile, loading, error } = useSelector((state) => state.user);
-  const [activeTab, setActiveTab] = useState('posts');
-  const [isEditOpen, setIsEditOpen] = useState(false);
+  const { userId } = useParams()
+  const { user: currentUser, token } = useSelector((state) => state.auth)
+  const [profile, setProfile] = useState(null)
+  const [posts, setPosts] = useState([])
+  const [friends, setFriends] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [activeTab, setActiveTab] = useState('posts') // posts, friends, photos
 
-  const isOwn = !userId || userId === currentUser._id;
-  const profileUser = isOwn ? currentUser : currentProfile;
+  const isOwn = !userId || userId === currentUser._id
 
   useEffect(() => {
-    if (!isOwn && userId) {
-      dispatch(fetchUserProfile(userId));
-    }
-  }, [userId, isOwn, dispatch]);
+    loadProfile()
+  }, [userId, token])
 
-  const handleFollow = async () => {
-    if (!profileUser) return;
-    
+  const loadProfile = async () => {
     try {
-      if (profileUser.isFollowing) {
-        await dispatch(unfollowUser(profileUser._id)).unwrap();
-      } else {
-        await dispatch(followUser(profileUser._id)).unwrap();
+      const headers = { Authorization: `Bearer ${token}` }
+      const targetId = userId || currentUser._id
+
+      const [profileRes, postsRes, friendsRes] = await Promise.allSettled([
+        axios.get(`${API_URL}/api/users/${targetId}`, { headers }),
+        axios.get(`${API_URL}/api/users/${targetId}/posts`, { headers }),
+        axios.get(`${API_URL}/api/users/${targetId}/friends`, { headers })
+      ])
+
+      if (profileRes.status === 'fulfilled' && profileRes.value.data.success) {
+        setProfile(profileRes.value.data.user)
       }
-      // Reload profile to get updated stats
-      if (userId) {
-        dispatch(fetchUserProfile(userId));
+      if (postsRes.status === 'fulfilled' && postsRes.value.data.success) {
+        setPosts(postsRes.value.data.posts || [])
+      }
+      if (friendsRes.status === 'fulfilled' && friendsRes.value.data.success) {
+        setFriends(friendsRes.value.data.friends || [])
       }
     } catch (error) {
-      console.error('Failed to toggle follow:', error);
+      console.error('Failed to load profile:', error)
+    } finally {
+      setLoading(false)
     }
-  };
-
-  const handleSaveProfile = () => {
-    // Profile is updated via ProfileEdit component
-    // Reload to get fresh data
-    if (!isOwn && userId) {
-      dispatch(fetchUserProfile(userId));
-    }
-  };
-
-  const tabs = [
-    {
-      id: 'posts',
-      label: 'Posts',
-      count: profileUser?.postsCount || 0,
-      icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-        </svg>
-      ),
-    },
-    {
-      id: 'followers',
-      label: 'Followers',
-      count: profileUser?.followersCount || 0,
-      icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-        </svg>
-      ),
-    },
-    {
-      id: 'following',
-      label: 'Following',
-      count: profileUser?.followingCount || 0,
-      icon: (
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-        </svg>
-      ),
-    },
-  ];
+  }
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-      </div>
-    );
+      <MainLayout>
+        <div className="flex items-center justify-center min-h-screen">
+          <span className="material-symbols-outlined text-[#0d59f2] text-4xl animate-spin">refresh</span>
+        </div>
+      </MainLayout>
+    )
   }
 
-  if (error) {
-    return (
-      <div className="flex flex-col items-center justify-center h-screen space-y-4">
-        <p className="text-red-600">Failed to load profile: {error}</p>
-        <button
-          onClick={() => userId && dispatch(fetchUserProfile(userId))}
-          className="btn-primary"
-        >
-          Retry
-        </button>
-      </div>
-    );
-  }
-
-  if (!profileUser) {
-    return (
-      <div className="flex items-center justify-center h-screen">
-        <p className="text-gray-600">Profile not found</p>
-      </div>
-    );
-  }
+  const profileData = isOwn ? currentUser : profile
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <ProfileHeader
-        user={profileUser}
-        isOwn={isOwn}
-        onEdit={() => setIsEditOpen(true)}
-        onFollow={handleFollow}
-      />
+    <MainLayout>
+      <div className="min-h-screen bg-background-light dark:bg-background-dark">
+        {/* Cover Photo */}
+        <div className="h-64 bg-gradient-to-r from-[#667eea] to-[#764ba2] relative">
+          <div className="absolute inset-0 bg-black/20" />
+        </div>
 
-      <div className="mt-6">
-        <ProfileTabs
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
-          tabs={tabs}
-        />
+        {/* Profile Header */}
+        <div className="max-w-7xl mx-auto px-8 -mt-24 relative z-10">
+          <div className="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-white/10">
+            <div className="flex flex-col md:flex-row items-center md:items-end gap-6">
+              {/* Avatar */}
+              <div className="w-32 h-32 rounded-full bg-cover bg-center ring-4 ring-white dark:ring-background-dark"
+                style={{
+                  backgroundImage: profileData?.photo
+                    ? `url(${API_URL}/${profileData.photo})`
+                    : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(profileData?.name || 'User')}&size=128)`
+                }}
+              />
 
-        {activeTab === 'posts' && (
-          <ProfilePosts
-            posts={[]}
-            isLoading={false}
-          />
-        )}
+              {/* Info */}
+              <div className="flex-1 text-center md:text-left">
+                <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-1">
+                  {profileData?.name || 'User'}
+                </h1>
+                <p className="text-slate-600 dark:text-slate-400 mb-3">@{profileData?.handle || 'user'}</p>
+                <div className="flex flex-wrap justify-center md:justify-start gap-6 text-sm">
+                  <div>
+                    <span className="font-bold text-slate-900 dark:text-white">{posts.length}</span>
+                    <span className="text-slate-600 dark:text-slate-400 ml-1">Posts</span>
+                  </div>
+                  <div>
+                    <span className="font-bold text-slate-900 dark:text-white">{friends.length}</span>
+                    <span className="text-slate-600 dark:text-slate-400 ml-1">Friends</span>
+                  </div>
+                  <div>
+                    <span className="font-bold text-slate-900 dark:text-white">0</span>
+                    <span className="text-slate-600 dark:text-slate-400 ml-1">Followers</span>
+                  </div>
+                </div>
+              </div>
 
-        {activeTab === 'followers' && (
-          <UserList
-            users={[]}
-            title="Followers"
-            isLoading={false}
-            onFollow={handleFollow}
-          />
-        )}
+              {/* Actions */}
+              <div className="flex gap-3">
+                {isOwn ? (
+                  <button className="px-6 py-2 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-full font-semibold transition-colors">
+                    Edit Profile
+                  </button>
+                ) : (
+                  <>
+                    <button className="px-6 py-2 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-full font-semibold transition-colors">
+                      Add Friend
+                    </button>
+                    <button className="px-6 py-2 bg-white/10 hover:bg-white/20 text-slate-900 dark:text-white rounded-full font-semibold transition-colors">
+                      Message
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
 
-        {activeTab === 'following' && (
-          <UserList
-            users={[]}
-            title="Following"
-            isLoading={false}
-            onFollow={handleFollow}
-          />
-        )}
+          {/* Tabs */}
+          <div className="flex gap-2 mt-6 border-b border-white/10">
+            {['posts', 'friends', 'photos'].map((tab) => (
+              <button
+                key={tab}
+                onClick={() => setActiveTab(tab)}
+                className={`px-6 py-3 font-semibold capitalize transition-colors ${
+                  activeTab === tab
+                    ? 'text-[#0d59f2] border-b-2 border-[#0d59f2]'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+
+          {/* Content */}
+          <div className="mt-6 pb-12">
+            {activeTab === 'posts' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {posts.length === 0 ? (
+                  <div className="col-span-full text-center py-20">
+                    <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-slate-500/20 flex items-center justify-center">
+                      <span className="material-symbols-outlined text-slate-400 text-5xl">post_add</span>
+                    </div>
+                    <p className="text-slate-400">No posts yet</p>
+                  </div>
+                ) : (
+                  posts.map((post) => (
+                    <div key={post._id} className="aspect-square rounded-2xl bg-white/70 dark:bg-white/5 backdrop-blur-lg border border-white/10 p-4">
+                      <p className="text-slate-900 dark:text-white">{post.content}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {activeTab === 'friends' && (
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                {friends.length === 0 ? (
+                  <div className="col-span-full text-center py-20">
+                    <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-slate-500/20 flex items-center justify-center">
+                      <span className="material-symbols-outlined text-slate-400 text-5xl">group</span>
+                    </div>
+                    <p className="text-slate-400">No friends yet</p>
+                  </div>
+                ) : (
+                  friends.map((friend) => (
+                    <div key={friend._id} className="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-4 border border-white/10 text-center">
+                      <div
+                        className="w-20 h-20 mx-auto mb-3 rounded-full bg-cover bg-center"
+                        style={{
+                          backgroundImage: friend.photo
+                            ? `url(${API_URL}/${friend.photo})`
+                            : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(friend.name || 'User')})`
+                        }}
+                      />
+                      <h3 className="font-semibold text-slate-900 dark:text-white">{friend.name}</h3>
+                      <p className="text-sm text-slate-600 dark:text-slate-400">@{friend.handle}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {activeTab === 'photos' && (
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                <div className="col-span-full text-center py-20">
+                  <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-slate-500/20 flex items-center justify-center">
+                    <span className="material-symbols-outlined text-slate-400 text-5xl">photo_library</span>
+                  </div>
+                  <p className="text-slate-400">No photos yet</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
-
-      {isEditOpen && (
-        <ProfileEdit
-          user={profileUser}
-          onClose={() => setIsEditOpen(false)}
-          onSave={handleSaveProfile}
-        />
-      )}
-    </div>
-  );
+    </MainLayout>
+  )
 }
