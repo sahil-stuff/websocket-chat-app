@@ -22,7 +22,7 @@
 
 @layer components {
   .btn-primary {
-    @apply px-4 py-2 bg-primary text-white rounded-full hover:bg-primary/90 transition-colors font-medium;
+    @apply px-4 py-2 bg-[#0d59f2] text-white rounded-full hover:bg-[#0d59f2]/90 transition-colors font-medium;
   }
   
   .btn-secondary {
@@ -30,7 +30,7 @@
   }
   
   .input-field {
-    @apply w-full px-4 py-2.5 bg-white/5 dark:bg-white/[0.02] border border-white/10 dark:border-white/5 rounded-lg focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none text-white placeholder:text-white/50;
+    @apply w-full px-4 py-2.5 bg-white/5 dark:bg-white/[0.02] border border-white/10 dark:border-white/5 rounded-lg focus:ring-2 focus:ring-[#0d59f2]/50 focus:border-[#0d59f2] outline-none text-white placeholder:text-white/50;
   }
   
   .card {
@@ -42,7 +42,7 @@
   }
   
   .chat-bubble-sent {
-    @apply bg-primary text-white ml-auto;
+    @apply bg-[#0d59f2] text-white ml-auto;
   }
   
   .chat-bubble-received {
@@ -54,7 +54,7 @@
   }
   
   .sidebar-link-active {
-    @apply bg-primary/20 dark:bg-primary/30;
+    @apply bg-[#0d59f2]/20 dark:bg-[#0d59f2]/30;
   }
 }
 

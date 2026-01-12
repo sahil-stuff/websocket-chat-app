@@ -76,7 +76,7 @@ export default function Settings() {
                   onClick={() => setActiveSection(section.id)}
                   className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-left transition-colors ${
                     activeSection === section.id
-                      ? 'bg-primary/20 dark:bg-primary/30 text-primary dark:text-white font-medium'
+                      ? 'bg-[#0d59f2]/20 dark:bg-[#0d59f2]/30 text-[#0d59f2] dark:text-white font-medium'
                       : 'text-gray-700 dark:text-gray-300 hover:bg-white/10 dark:hover:bg-white/5'
                   }`}
                 >
@@ -113,7 +113,7 @@ export default function Settings() {
                     </div>
                     <button
                       onClick={toggleTheme}
-                      className="flex items-center gap-2 px-4 py-2 bg-primary/20 dark:bg-primary/30 rounded-lg hover:bg-primary/30 dark:hover:bg-primary/40 transition-colors"
+                      className="flex items-center gap-2 px-4 py-2 bg-[#0d59f2]/20 dark:bg-[#0d59f2]/30 rounded-lg hover:bg-[#0d59f2]/30 dark:hover:bg-[#0d59f2]/40 transition-colors"
                     >
                       <span className="material-symbols-outlined">
                         {isDark ? 'dark_mode' : 'light_mode'}

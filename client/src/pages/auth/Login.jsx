@@ -81,7 +81,7 @@ export default function Login() {
 
       <p className="mt-4 text-center text-sm text-gray-600 dark:text-gray-400">
         Don't have an account?{' '}
-        <Link to="/register" className="text-primary hover:text-primary/80 font-medium">
+        <Link to="/register" className="text-[#0d59f2] hover:text-[#0d59f2]/80 font-medium">
           Register
         </Link>
       </p>
