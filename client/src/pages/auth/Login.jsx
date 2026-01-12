@@ -9,7 +9,7 @@ export default function Login() {
   const { isLoading, error } = useSelector((state) => state.auth)
 
   const [formData, setFormData] = useState({
-    identifier: '',
+    email: '',
     password: '',
   })
 
@@ -43,14 +43,14 @@ export default function Login() {
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Email or Username
+            Email
           </label>
           <input
-            type="text"
-            name="identifier"
-            value={formData.identifier}
+            type="email"
+            name="email"
+            value={formData.email}
             onChange={handleChange}
-            placeholder="Enter email or @username"
+            placeholder="Enter your email"
             className="input-field"
             required
           />
