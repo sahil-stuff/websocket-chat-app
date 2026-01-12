@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import MainLayout from '../components/layouts/MainLayout'
 import axios from 'axios'
+import storyService from '../services/storyService'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
@@ -23,6 +24,14 @@ export default function Home() {
   const [loading, setLoading] = useState(true)
   const [contactModalOpen, setContactModalOpen] = useState(false)
   const [helpModalOpen, setHelpModalOpen] = useState(false)
+  
+  // Post creation modal state
+  const [createPostModalOpen, setCreatePostModalOpen] = useState(false)
+  const [postContent, setPostContent] = useState('')
+  const [postImage, setPostImage] = useState(null)
+  const [postImagePreview, setPostImagePreview] = useState(null)
+  const [creatingPost, setCreatingPost] = useState(false)
+  const [postError, setPostError] = useState(null)
 
   // Public landing page for non-authenticated users
   if (!isAuthenticated) {
@@ -222,6 +231,68 @@ export default function Home() {
     lifestyle: 'indigo-500'
   }
 
+  // Handle image selection
+  const handleImageSelect = (e) => {
+    const file = e.target.files[0]
+    if (file) {
+      setPostImage(file)
+      const reader = new FileReader()
+      reader.onloadend = () => {
+        setPostImagePreview(reader.result)
+      }
+      reader.readAsDataURL(file)
+    }
+  }
+
+  // Handle post creation
+  const handleCreatePost = async () => {
+    if (!postContent.trim()) {
+      setPostError('Please enter some content for your post')
+      return
+    }
+
+    setCreatingPost(true)
+    setPostError(null)
+
+    try {
+      const formData = new FormData()
+      formData.append('content', postContent)
+      if (postImage) {
+        formData.append('media', postImage)
+      }
+
+      const response = await storyService.createPost(formData)
+      
+      if (response.data.success) {
+        // Add new post to the beginning of trending posts
+        setTrendingPosts(prev => [response.data.post, ...prev])
+        
+        // Reset form
+        setPostContent('')
+        setPostImage(null)
+        setPostImagePreview(null)
+        setCreatePostModalOpen(false)
+        
+        // Show success message (optional)
+        alert('Post created successfully!')
+      }
+    } catch (error) {
+      console.error('Failed to create post:', error)
+      setPostError(error.response?.data?.error || 'Failed to create post. Please try again.')
+    } finally {
+      setCreatingPost(false)
+    }
+  }
+
+  // Handle cancel post creation
+  const handleCancelPost = () => {
+    setCreatePostModalOpen(false)
+    setPostContent('')
+    setPostImage(null)
+    setPostImagePreview(null)
+    setPostError(null)
+  }
+
   // Authenticated user dashboard
   return (
     <MainLayout>
@@ -317,6 +388,13 @@ export default function Home() {
                 <span className="material-symbols-outlined text-orange-500">trending_up</span>
                 Trending Now
               </h2>
+              <button 
+                onClick={() => setCreatePostModalOpen(true)}
+                className="px-4 py-2 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-xl font-semibold transition-colors flex items-center gap-2"
+              >
+                <span className="material-symbols-outlined">add</span>
+                Create Post
+              </button>
             </div>
             
             {/* Trending Hashtags */}
@@ -625,6 +703,116 @@ export default function Home() {
                   <h4 className="font-semibold text-white mb-2">Privacy & Security</h4>
                   <p className="text-slate-400 text-sm">Keep your account secure</p>
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create Post Modal */}
+      {createPostModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={handleCancelPost}>
+          <div className="bg-[#101622] rounded-2xl p-6 max-w-lg w-full mx-4 border border-white/10" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-xl font-bold text-white flex items-center gap-2">
+                <span className="material-symbols-outlined text-[#0d59f2]">add_circle</span>
+                Create New Post
+              </h3>
+              <button onClick={handleCancelPost} className="text-white/60 hover:text-white transition-colors">
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+
+            {postError && (
+              <div className="mb-4 p-3 rounded-lg bg-red-500/20 border border-red-500/50 text-red-400 text-sm">
+                {postError}
+              </div>
+            )}
+
+            <div className="space-y-4">
+              {/* Post Content */}
+              <div>
+                <label className="block text-sm font-medium text-white mb-2">What's on your mind?</label>
+                <textarea 
+                  value={postContent}
+                  onChange={(e) => setPostContent(e.target.value)}
+                  rows="4" 
+                  className="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20 text-white placeholder-slate-400 focus:outline-none focus:border-[#0d59f2] focus:ring-2 focus:ring-[#0d59f2]/20 transition-all resize-none" 
+                  placeholder="Share your thoughts, ideas, or updates..."
+                  disabled={creatingPost}
+                />
+                <p className="text-xs text-slate-400 mt-1">{postContent.length} characters</p>
+              </div>
+
+              {/* Image Upload */}
+              <div>
+                <label className="block text-sm font-medium text-white mb-2">Add Image (Optional)</label>
+                <div className="relative">
+                  <input 
+                    type="file" 
+                    accept="image/*"
+                    onChange={handleImageSelect}
+                    className="hidden" 
+                    id="post-image-upload"
+                    disabled={creatingPost}
+                  />
+                  <label 
+                    htmlFor="post-image-upload" 
+                    className="flex items-center justify-center gap-2 w-full px-4 py-3 rounded-lg bg-white/5 border-2 border-dashed border-white/20 hover:border-[#0d59f2]/50 text-white cursor-pointer transition-all"
+                  >
+                    <span className="material-symbols-outlined">add_photo_alternate</span>
+                    <span className="text-sm">{postImage ? postImage.name : 'Choose an image'}</span>
+                  </label>
+                </div>
+
+                {/* Image Preview */}
+                {postImagePreview && (
+                  <div className="mt-3 relative">
+                    <img 
+                      src={postImagePreview} 
+                      alt="Preview" 
+                      className="w-full h-48 object-cover rounded-lg border border-white/10"
+                    />
+                    <button 
+                      onClick={() => {
+                        setPostImage(null)
+                        setPostImagePreview(null)
+                      }}
+                      className="absolute top-2 right-2 p-2 bg-red-500 hover:bg-red-600 rounded-full text-white transition-colors"
+                      disabled={creatingPost}
+                    >
+                      <span className="material-symbols-outlined text-sm">close</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex gap-3 pt-2">
+                <button 
+                  onClick={handleCancelPost}
+                  className="flex-1 px-4 py-3 bg-white/10 hover:bg-white/20 text-white rounded-lg font-semibold transition-colors border border-white/10"
+                  disabled={creatingPost}
+                >
+                  Cancel
+                </button>
+                <button 
+                  onClick={handleCreatePost}
+                  className="flex-1 px-4 py-3 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-lg font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  disabled={creatingPost || !postContent.trim()}
+                >
+                  {creatingPost ? (
+                    <>
+                      <span className="material-symbols-outlined animate-spin">refresh</span>
+                      Posting...
+                    </>
+                  ) : (
+                    <>
+                      <span className="material-symbols-outlined">send</span>
+                      Post
+                    </>
+                  )}
+                </button>
               </div>
             </div>
           </div>
