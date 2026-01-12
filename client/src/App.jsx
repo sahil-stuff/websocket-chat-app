@@ -17,6 +17,7 @@ import Communities from './pages/Communities'
 import CommunityDetail from './pages/CommunityDetail'
 import CommunityChannel from './pages/CommunityChannel'
 import VideoCall from './pages/VideoCall'
+import Friends from './pages/Friends'
 import NotFound from './pages/NotFound'
 
 // Protected Route Component
@@ -118,6 +119,14 @@ function App() {
         <ProtectedRoute>
           <MainLayout>
             <CommunityChannel />
+          </MainLayout>
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/friends" element={
+        <ProtectedRoute>
+          <MainLayout>
+            <Friends />
           </MainLayout>
         </ProtectedRoute>
       } />

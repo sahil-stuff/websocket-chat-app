@@ -3,12 +3,17 @@ import { useSelector, useDispatch } from 'react-redux'
 import { NavLink, useNavigate } from 'react-router-dom'
 import socketService from '../../services/socketService'
 import { logout } from '../../store/slices/authSlice'
+import NotificationsPanel from '../notifications/NotificationsPanel'
+import GlobalSearch from '../search/GlobalSearch'
 
 export default function MainLayout({ children }) {
   const { token, user } = useSelector((state) => state.auth)
+  const { unreadCount } = useSelector((state) => state.notifications)
   const dispatch = useDispatch()
   const navigate = useNavigate()
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
+  const [isSearchOpen, setIsSearchOpen] = useState(false)
 
   useEffect(() => {
     if (token) {
@@ -38,12 +43,24 @@ export default function MainLayout({ children }) {
     { to: '/chat', icon: 'chat', label: 'Chats', fill: true },
     { to: '/stories', icon: 'auto_awesome', label: 'Stories' },
     { to: '/communities', icon: 'diversity_3', label: 'Communities' },
+    { to: '/friends', icon: 'group', label: 'Friends' },
     { to: '/profile', icon: 'person', label: 'Profile' },
     { to: '/settings', icon: 'settings', label: 'Settings' },
   ]
 
   return (
     <div className="flex h-screen w-full bg-background-light dark:bg-background-dark">
+      {/* Notifications Panel */}
+      <NotificationsPanel 
+        isOpen={isNotificationsOpen} 
+        onClose={() => setIsNotificationsOpen(false)} 
+      />
+
+      {/* Global Search */}
+      <GlobalSearch 
+        isOpen={isSearchOpen} 
+        onClose={() => setIsSearchOpen(false)} 
+      />
       {/* Mobile Overlay */}
       <div
         className={`fixed inset-0 bg-black/50 z-[999] md:hidden transition-opacity ${
@@ -142,7 +159,51 @@ export default function MainLayout({ children }) {
               ChatApp
             </span>
           </div>
-          <div className="w-10" /> {/* Spacer for centering */}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setIsSearchOpen(true)}
+              className="p-2 rounded-full text-slate-900 dark:text-white hover:bg-white/10 transition-colors"
+            >
+              <span className="material-symbols-outlined">search</span>
+            </button>
+            <button
+              onClick={() => setIsNotificationsOpen(true)}
+              className="p-2 rounded-full text-slate-900 dark:text-white hover:bg-white/10 transition-colors relative"
+            >
+              <span className="material-symbols-outlined">notifications</span>
+              {unreadCount > 0 && (
+                <span className="absolute top-0 right-0 w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full flex items-center justify-center">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+          </div>
+        </header>
+
+        {/* Desktop Top Bar */}
+        <header className="hidden md:flex flex-shrink-0 items-center justify-between p-4 border-b border-white/10 dark:border-white/5 bg-background-light dark:bg-background-dark">
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => setIsSearchOpen(true)}
+              className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 dark:bg-white/5 text-slate-600 dark:text-slate-400 hover:bg-white/20 dark:hover:bg-white/10 transition-colors"
+            >
+              <span className="material-symbols-outlined">search</span>
+              <span className="text-sm">Search</span>
+            </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setIsNotificationsOpen(true)}
+              className="p-2 rounded-full text-slate-900 dark:text-white hover:bg-white/10 transition-colors relative"
+            >
+              <span className="material-symbols-outlined">notifications</span>
+              {unreadCount > 0 && (
+                <span className="absolute top-0 right-0 w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full flex items-center justify-center">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+          </div>
         </header>
 
         {/* Main Content */}
