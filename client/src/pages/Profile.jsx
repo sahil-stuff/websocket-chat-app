@@ -14,7 +14,7 @@ export default function Profile() {
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState('posts') // posts, friends, photos
 
-  const isOwn = !userId || userId === currentUser._id
+  const isOwn = !userId || userId === currentUser.handle
 
   useEffect(() => {
     loadProfile()
@@ -23,25 +23,55 @@ export default function Profile() {
   const loadProfile = async () => {
     try {
       const headers = { Authorization: `Bearer ${token}` }
-      const targetId = userId || currentUser._id
+      const targetHandle = userId || currentUser.handle
+      
+      console.log('=== Profile Loading Debug ===')
+      console.log('Current user:', currentUser)
+      console.log('Target handle:', targetHandle)
+      console.log('User ID from params:', userId)
 
+      // Backend uses handle-based routes, not ID-based
       const [profileRes, postsRes, friendsRes] = await Promise.allSettled([
-        axios.get(`${API_URL}/api/users/${targetId}`, { headers }),
-        axios.get(`${API_URL}/api/users/${targetId}/posts`, { headers }),
-        axios.get(`${API_URL}/api/users/${targetId}/friends`, { headers })
+        axios.get(`${API_URL}/api/profile/${targetHandle}`, { headers }),
+        axios.get(`${API_URL}/api/posts/${targetHandle}`, { headers }),
+        axios.get(`${API_URL}/api/friends`, { headers })
       ])
 
+      console.log('Profile response:', profileRes)
+      console.log('Posts response:', postsRes)
+      console.log('Friends response:', friendsRes)
+
       if (profileRes.status === 'fulfilled' && profileRes.value.data.success) {
-        setProfile(profileRes.value.data.user)
+        const user = profileRes.value.data.user
+        console.log('Profile user:', user)
+        setProfile(user)
       }
+      
       if (postsRes.status === 'fulfilled' && postsRes.value.data.success) {
-        setPosts(postsRes.value.data.posts || [])
+        const postsData = postsRes.value.data.posts || []
+        console.log('Posts data:', postsData)
+        console.log('Number of posts:', postsData.length)
+        setPosts(postsData)
       }
+      
       if (friendsRes.status === 'fulfilled' && friendsRes.value.data.success) {
-        setFriends(friendsRes.value.data.friends || [])
+        const friendsData = friendsRes.value.data.friends || []
+        console.log('Friends data:', friendsData)
+        console.log('Number of friends:', friendsData.length)
+        // Filter friends to show only the target user's friends
+        // Note: /api/friends returns current user's friends, need different logic for other users
+        if (userId && userId !== currentUser.handle) {
+          // For other users, we need a different approach or accept showing empty for now
+          setFriends([])
+        } else {
+          setFriends(friendsData)
+        }
       }
+      
+      console.log('=== Profile Loading Complete ===')
     } catch (error) {
       console.error('Failed to load profile:', error)
+      console.error('Error details:', error.response?.data)
     } finally {
       setLoading(false)
     }
@@ -73,16 +103,16 @@ export default function Profile() {
                 style={{
                   backgroundImage: profileData?.photo
                     ? `url(${API_URL}/${profileData.photo})`
-                    : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(profileData?.fullName || 'User')}&size=128)`
+                    : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(profileData?.name || 'User')}&size=128)`
                 }}
               />
 
               {/* Info */}
               <div className="flex-1 text-center md:text-left">
                 <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-1">
-                  {profileData?.fullName || 'User'}
+                  {profileData?.name || 'User'}
                 </h1>
-                <p className="text-slate-600 dark:text-slate-400 mb-3">@{profileData?.username || 'user'}</p>
+                <p className="text-slate-600 dark:text-slate-400 mb-3">@{profileData?.handle || 'user'}</p>
                 <div className="flex flex-wrap justify-center md:justify-start gap-6 text-sm">
                   <div>
                     <span className="font-bold text-slate-900 dark:text-white">{posts.length}</span>
@@ -174,11 +204,11 @@ export default function Profile() {
                         style={{
                           backgroundImage: friend.photo
                             ? `url(${API_URL}/${friend.photo})`
-                            : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(friend.fullName || 'User')})`
+                            : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(friend.name || 'User')})`
                         }}
                       />
-                      <h3 className="font-semibold text-slate-900 dark:text-white">{friend.fullName}</h3>
-                      <p className="text-sm text-slate-600 dark:text-slate-400">@{friend.username}</p>
+                      <h3 className="font-semibold text-slate-900 dark:text-white">{friend.name}</h3>
+                      <p className="text-sm text-slate-600 dark:text-slate-400">@{friend.handle}</p>
                     </div>
                   ))
                 )}
