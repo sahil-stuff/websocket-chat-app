@@ -1,9 +1,14 @@
-import { useEffect } from 'react'
-import { useSelector } from 'react-redux'
+import { useEffect, useState } from 'react'
+import { useSelector, useDispatch } from 'react-redux'
+import { NavLink, useNavigate } from 'react-router-dom'
 import socketService from '../../services/socketService'
+import { logout } from '../../store/slices/authSlice'
 
 export default function MainLayout({ children }) {
-  const { token } = useSelector((state) => state.auth)
+  const { token, user } = useSelector((state) => state.auth)
+  const dispatch = useDispatch()
+  const navigate = useNavigate()
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false)
 
   useEffect(() => {
     if (token) {
@@ -15,26 +20,134 @@ export default function MainLayout({ children }) {
     }
   }, [token])
 
+  const handleLogout = () => {
+    dispatch(logout())
+    navigate('/login')
+  }
+
+  const toggleSidebar = () => {
+    setIsSidebarOpen(!isSidebarOpen)
+  }
+
+  const closeSidebar = () => {
+    setIsSidebarOpen(false)
+  }
+
+  const navItems = [
+    { to: '/', icon: 'home', label: 'Home', exact: true },
+    { to: '/chat', icon: 'chat', label: 'Chats', fill: true },
+    { to: '/stories', icon: 'auto_awesome', label: 'Stories' },
+    { to: '/communities', icon: 'diversity_3', label: 'Communities' },
+    { to: '/profile', icon: 'person', label: 'Profile' },
+    { to: '/settings', icon: 'settings', label: 'Settings' },
+  ]
+
   return (
-    <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white shadow-sm border-b sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
-            <div className="flex items-center">
-              <h1 className="text-2xl font-bold text-primary-600">WebSocket Chat</h1>
-            </div>
-            <div className="flex items-center space-x-4">
-              <a href="/" className="text-gray-700 hover:text-primary-600">Home</a>
-              <a href="/chat" className="text-gray-700 hover:text-primary-600">Chats</a>
-              <a href="/stories" className="text-gray-700 hover:text-primary-600">Stories</a>
-              <a href="/profile" className="text-gray-700 hover:text-primary-600">Profile</a>
+    <div className="flex h-screen w-full bg-background-light dark:bg-background-dark">
+      {/* Mobile Overlay */}
+      <div
+        className={`fixed inset-0 bg-black/50 z-[999] md:hidden transition-opacity ${
+          isSidebarOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
+        }`}
+        onClick={closeSidebar}
+      />
+
+      {/* Left Sidebar */}
+      <aside
+        className={`fixed md:relative w-80 h-screen bg-white/5 dark:bg-white/[0.02] flex flex-col p-4 border-r border-white/10 dark:border-white/5 z-[1000] transition-transform md:translate-x-0 ${
+          isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="flex flex-col gap-4">
+          {/* User Info */}
+          <div className="flex items-center gap-3 px-2">
+            <div
+              className="bg-center bg-no-repeat aspect-square bg-cover rounded-full w-10 h-10"
+              style={{
+                backgroundImage: user?.avatar
+                  ? `url(${user.avatar})`
+                  : `url(https://ui-avatars.com/api/?name=${user?.name || 'User'})`,
+              }}
+            />
+            <div className="flex flex-col">
+              <h1 className="text-white text-base font-medium leading-normal">
+                {user?.name || 'User'}
+              </h1>
+              <div className="flex items-center gap-1">
+                <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+                <span className="text-xs text-slate-400">Online</span>
+              </div>
             </div>
           </div>
+
+          {/* Navigation Links */}
+          <div className="flex flex-col gap-1">
+            {navItems.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.exact}
+                onClick={closeSidebar}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 px-3 py-2 rounded-full transition-colors ${
+                    isActive
+                      ? 'bg-[#0d59f2]/20 dark:bg-[#0d59f2]/30'
+                      : 'hover:bg-white/10'
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <span
+                      className="material-symbols-outlined text-white"
+                      style={{
+                        fontVariationSettings: item.fill && isActive ? "'FILL' 1" : "'FILL' 0",
+                      }}
+                    >
+                      {item.icon}
+                    </span>
+                    <p className="text-white text-sm font-medium leading-normal">{item.label}</p>
+                  </>
+                )}
+              </NavLink>
+            ))}
+          </div>
         </div>
-      </nav>
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {children}
-      </main>
+
+        {/* Logout Button */}
+        <div className="mt-auto pt-4 border-t border-white/10">
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-3 px-3 py-2 rounded-full hover:bg-red-500/20 transition-colors w-full text-left"
+          >
+            <span className="material-symbols-outlined text-red-400">logout</span>
+            <p className="text-red-400 text-sm font-medium leading-normal">Logout</p>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-h-0">
+        {/* Mobile Header with Hamburger */}
+        <header className="md:hidden flex-shrink-0 flex items-center justify-between p-4 border-b border-white/10 dark:border-white/5 bg-background-light dark:bg-background-dark">
+          <button
+            onClick={toggleSidebar}
+            className="p-2 rounded-full text-slate-900 dark:text-white hover:bg-white/10 transition-colors"
+          >
+            <span className="material-symbols-outlined">menu</span>
+          </button>
+          <div className="flex items-center gap-2">
+            <span className="material-symbols-outlined text-[#0d59f2] text-3xl">chat_bubble</span>
+            <span className="font-display text-xl font-bold text-slate-900 dark:text-white">
+              ChatApp
+            </span>
+          </div>
+          <div className="w-10" /> {/* Spacer for centering */}
+        </header>
+
+        {/* Main Content */}
+        <main className="flex-1 overflow-auto">{children}</main>
+      </div>
     </div>
   )
 }
