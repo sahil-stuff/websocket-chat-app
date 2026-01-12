@@ -1034,19 +1034,9 @@ const vlogSchema = new mongoose.Schema({
 vlogSchema.index({ creator: 1, category: 1, hashtags: 1, createdAt: -1 });
 const Vlog = mongoose.model('Vlog', vlogSchema);
 
-// Location Schema
-const locationSchema = new mongoose.Schema({
-  handle: { type: String, required: true },
-  latitude: { type: Number, required: true },
-  longitude: { type: Number, required: true },
-  accuracy: Number,
-  isSharing: { type: Boolean, default: true },
-  expiresAt: Date,
-  createdAt: { type: Date, default: Date.now }
-});
-locationSchema.index({ handle: 1, createdAt: -1 });
-locationSchema.index({ latitude: 1, longitude: 1 });
-const Location = mongoose.model('Location', locationSchema);
+// Location Model - Use new model from src/models
+// Old schema commented out - using new enhanced Location model
+const Location = require('./src/models/Location');
 
 // Local Event Schema
 const localEventSchema = new mongoose.Schema({
@@ -1480,19 +1470,46 @@ app.post('/api/location/stop', authenticateToken, async (req, res) => {
 // Update location
 app.post('/api/location/update', authenticateToken, async (req, res) => {
   try {
-    const { handle, location } = req.body;
-    await Location.updateOne(
-      { handle },
+    const { coordinates, accuracy } = req.body;
+    const userId = req.user.id;
+
+    if (!coordinates || !coordinates.latitude || !coordinates.longitude) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Coordinates are required' 
+      });
+    }
+
+    // Create or update location
+    const location = await Location.findOneAndUpdate(
+      { user: userId, type: 'static' },
       {
-        latitude: location.latitude,
-        longitude: location.longitude,
-        accuracy: location.accuracy
-      }
+        user: userId,
+        coordinates: {
+          type: 'Point',
+          coordinates: [coordinates.longitude, coordinates.latitude]
+        },
+        latitude: coordinates.latitude,
+        longitude: coordinates.longitude,
+        accuracy: accuracy || 0,
+        timestamp: new Date(),
+        type: 'static'
+      },
+      { upsert: true, new: true }
     );
-    res.json({ success: true });
+
+    res.json({
+      success: true,
+      message: 'Location updated successfully',
+      location
+    });
   } catch (error) {
     console.error('Error updating location:', error);
-    res.status(500).json({ success: false, message: 'Failed to update location' });
+    res.status(500).json({ 
+      success: false, 
+      message: 'Failed to update location',
+      error: error.message 
+    });
   }
 });
 
@@ -1519,50 +1536,99 @@ app.get('/api/location/status/:handle', authenticateToken, async (req, res) => {
 });
 
 // Get nearby users
-app.get('/api/location/nearby-users/:handle', authenticateToken, async (req, res) => {
+app.get('/api/location/nearby-users', authenticateToken, async (req, res) => {
   try {
+    const userId = req.user.id;
+    const radius = parseFloat(req.query.radius) || 10; // Default 10km
+
+    // Get current user's location
     const userLocation = await Location.findOne({ 
-      handle: req.params.handle,
-      expiresAt: { $gt: new Date() }
-    });
-    
+      user: userId, 
+      type: 'static' 
+    }).sort({ timestamp: -1 });
+
     if (!userLocation) {
-      return res.json({ success: true, users: [] });
+      return res.json({
+        success: true,
+        users: [],
+        message: 'No location data available. Please enable location sharing.'
+      });
     }
-    
-    // Find other users sharing location (simplified - in production use geospatial queries)
-    const nearbyUsers = await Location.find({
-      handle: { $ne: req.params.handle },
-      expiresAt: { $gt: new Date() }
-    }).limit(20);
-    
-    // Calculate distances and filter
-    const usersWithDistance = nearbyUsers.map(user => {
-      const distance = calculateDistance(
-        userLocation.latitude, userLocation.longitude,
-        user.latitude, user.longitude
-      );
-      return {
-        handle: user.handle,
-        distance: distance
-      };
-    }).filter(user => user.distance <= 10); // Within 10km
-    
-    res.json({ success: true, users: usersWithDistance });
+
+    // Get current user's friends
+    const currentUser = await User.findById(userId).select('friends');
+    const friendIds = currentUser?.friends || [];
+
+    // Find nearby locations using geospatial query
+    const nearbyLocations = await Location.find({
+      user: { $ne: userId },
+      type: 'static',
+      ghostMode: { $ne: true },
+      timestamp: { $gte: new Date(Date.now() - 60 * 60 * 1000) }, // Last hour
+      coordinates: {
+        $near: {
+          $geometry: userLocation.coordinates,
+          $maxDistance: radius * 1000 // Convert km to meters
+        }
+      }
+    }).limit(50).populate('user', 'handle name photo');
+
+    // Format response
+    const users = nearbyLocations.map(loc => ({
+      handle: loc.user.handle,
+      name: loc.user.name,
+      photo: loc.user.photo,
+      coordinates: {
+        latitude: loc.latitude,
+        longitude: loc.longitude
+      },
+      isFriend: friendIds.includes(loc.user._id.toString()),
+      lastUpdate: loc.timestamp
+    }));
+
+    res.json({
+      success: true,
+      users
+    });
   } catch (error) {
     console.error('Error finding nearby users:', error);
-    res.status(500).json({ success: false, message: 'Failed to find nearby users' });
+    res.status(500).json({ 
+      success: false, 
+      message: 'Failed to find nearby users',
+      error: error.message 
+    });
   }
 });
 
-// Get local groups (placeholder - would integrate with existing groups)
-app.get('/api/location/local-groups/:handle', authenticateToken, async (req, res) => {
+// Get nearby communities
+app.get('/api/location/nearby-communities', authenticateToken, async (req, res) => {
   try {
-    // For now, return empty array - would need to add location to groups
-    res.json({ success: true, groups: [] });
+    const userId = req.user.id;
+    const radius = parseFloat(req.query.radius) || 10;
+
+    // Get current user's location
+    const userLocation = await Location.findOne({ 
+      user: userId, 
+      type: 'static' 
+    }).sort({ timestamp: -1 });
+
+    if (!userLocation) {
+      return res.json({
+        success: true,
+        communities: [],
+        message: 'No location data available.'
+      });
+    }
+
+    // For now, return empty array - would need to add geolocation to Community model
+    res.json({ success: true, communities: [] });
   } catch (error) {
-    console.error('Error finding local groups:', error);
-    res.status(500).json({ success: false, message: 'Failed to find local groups' });
+    console.error('Error finding nearby communities:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Failed to find nearby communities',
+      error: error.message 
+    });
   }
 });
 
@@ -1579,23 +1645,164 @@ app.post('/api/location/events', authenticateToken, async (req, res) => {
   }
 });
 
-// Get local events
-app.get('/api/location/local-events/:handle', authenticateToken, async (req, res) => {
+// Get nearby events
+app.get('/api/location/nearby-events', authenticateToken, async (req, res) => {
   try {
+    const userId = req.user.id;
+    const radius = parseFloat(req.query.radius) || 10;
+
+    // Get current user's location
     const userLocation = await Location.findOne({ 
-      handle: req.params.handle,
-      expiresAt: { $gt: new Date() }
-    });
-    
-    // For now, return all events - would filter by location in production
-    const events = await LocalEvent.find({})
-      .sort({ date: 1 })
-      .limit(20);
-    
-    res.json({ success: true, events });
+      user: userId, 
+      type: 'static' 
+    }).sort({ timestamp: -1 });
+
+    if (!userLocation) {
+      return res.json({
+        success: true,
+        events: [],
+        message: 'No location data available.'
+      });
+    }
+
+    // For now, return empty array - would need LocalEvent model
+    res.json({ success: true, events: [] });
   } catch (error) {
-    console.error('Error finding local events:', error);
-    res.status(500).json({ success: false, message: 'Failed to find local events' });
+    console.error('Error finding nearby events:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Failed to find nearby events',
+      error: error.message 
+    });
+  }
+});
+
+// Get location history
+app.get('/api/location/history', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    // Get recent location history
+    const history = await Location.find({ 
+      user: userId 
+    })
+      .sort({ timestamp: -1 })
+      .limit(100);
+
+    res.json({
+      success: true,
+      history
+    });
+  } catch (error) {
+    console.error('Error fetching location history:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Failed to fetch location history',
+      error: error.message 
+    });
+  }
+});
+
+// Delete location history
+app.delete('/api/location/history', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    // Delete all location history for user
+    await Location.deleteMany({ user: userId });
+
+    res.json({
+      success: true,
+      message: 'Location history cleared successfully'
+    });
+  } catch (error) {
+    console.error('Error clearing location history:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Failed to clear location history',
+      error: error.message 
+    });
+  }
+});
+
+// Get location privacy settings
+app.get('/api/location/privacy', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    // Get user's location settings
+    const user = await User.findById(userId).select('locationPrivacy');
+
+    res.json({
+      success: true,
+      settings: user?.locationPrivacy || {
+        visibility: 'friends',
+        ghostMode: false,
+        shareStories: true,
+        shareCommunities: true
+      }
+    });
+  } catch (error) {
+    console.error('Error fetching privacy settings:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Failed to fetch privacy settings',
+      error: error.message 
+    });
+  }
+});
+
+// Update location privacy settings
+app.put('/api/location/privacy', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const settings = req.body;
+
+    // Update user's location privacy settings
+    await User.findByIdAndUpdate(userId, {
+      locationPrivacy: settings
+    });
+
+    res.json({
+      success: true,
+      message: 'Privacy settings updated successfully',
+      settings
+    });
+  } catch (error) {
+    console.error('Error updating privacy settings:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Failed to update privacy settings',
+      error: error.message 
+    });
+  }
+});
+
+// Get location settings
+app.get('/api/location/settings', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    const location = await Location.findOne({ 
+      user: userId, 
+      type: 'static' 
+    }).sort({ timestamp: -1 });
+
+    res.json({
+      success: true,
+      settings: {
+        sharingEnabled: !!location,
+        lastUpdate: location?.timestamp,
+        accuracy: location?.accuracy
+      }
+    });
+  } catch (error) {
+    console.error('Error fetching location settings:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Failed to fetch location settings',
+      error: error.message 
+    });
   }
 });
 

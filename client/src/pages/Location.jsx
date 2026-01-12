@@ -79,14 +79,14 @@ function Location() {
   // Fetch nearby data
   const fetchNearbyData = async () => {
     try {
-      const [users, groups, events] = await Promise.all([
+      const [usersRes, groupsRes, eventsRes] = await Promise.all([
         locationService.getNearbyUsers(10),
         locationService.getNearbyCommunities(10),
         locationService.getNearbyEvents(10)
       ])
-      setNearbyUsers(users.users || [])
-      setLocalGroups(groups.communities || [])
-      setLocalEvents(events.events || [])
+      setNearbyUsers(usersRes?.users || [])
+      setLocalGroups(groupsRes?.communities || [])
+      setLocalEvents(eventsRes?.events || [])
     } catch (error) {
       console.error('Error fetching nearby data:', error)
     }

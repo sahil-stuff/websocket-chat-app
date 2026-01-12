@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head><title>Location Test</title></head>
+<body>
+<h1>Location API Test</h1>
+<button onclick="testLocation()">Test Location Update</button>
+<pre id="output"></pre>
+<script>
+async function testLocation() {
+  const output = document.getElementById('output');
+  output.textContent = 'Testing...\n';
+  
+  try {
+    // Get token from localStorage
+    const token = localStorage.getItem('token');
+    if (!token) {
+      output.textContent += 'ERROR: No token in localStorage\n';
+      return;
+    }
+    output.textContent += 'Token found: ' + token.substring(0, 20) + '...\n';
+    
+    // Test location update
+    const response = await fetch('http://localhost:4000/api/location/update', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + token
+      },
+      body: JSON.stringify({
+        coordinates: { latitude: 40.7128, longitude: -74.0060 },
+        accuracy: 10
+      })
+    });
+    
+    const data = await response.json();
+    output.textContent += '\nResponse (' + response.status + '):\n';
+    output.textContent += JSON.stringify(data, null, 2);
+  } catch (error) {
+    output.textContent += '\nError: ' + error.message;
+  }
+}
+</script>
+</body>
+</html>
