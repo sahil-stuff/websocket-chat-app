@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit'
 import authService from '../../services/authService'
+import { isTokenValid, clearAuthData } from '../../utils/tokenValidator'
 
 // Load user from localStorage with error handling
 let user = null
@@ -7,14 +8,21 @@ let token = null
 
 try {
   const userStr = localStorage.getItem('user')
-  if (userStr && userStr !== 'undefined') {
-    user = JSON.parse(userStr)
+  const storedToken = localStorage.getItem('token')
+  
+  // Validate token
+  if (storedToken && isTokenValid(storedToken)) {
+    if (userStr && userStr !== 'undefined') {
+      user = JSON.parse(userStr)
+      token = storedToken
+    }
+  } else {
+    // Clear invalid/expired token
+    clearAuthData()
   }
-  token = localStorage.getItem('token')
 } catch (error) {
   console.error('Error loading user from localStorage:', error)
-  localStorage.removeItem('user')
-  localStorage.removeItem('token')
+  clearAuthData()
 }
 
 const initialState = {
@@ -131,6 +139,7 @@ const authSlice = createSlice({
         state.user = null
         state.token = null
         state.isAuthenticated = false
+        clearAuthData()
       })
       
       // Get current user

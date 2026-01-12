@@ -24,7 +24,7 @@ function ProtectedRoute({ children }) {
   const { isAuthenticated } = useSelector((state) => state.auth)
   
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />
+    return <Navigate to="/" replace />
   }
   
   return children
@@ -61,13 +61,9 @@ function App() {
         </PublicRoute>
       } />
 
-      {/* Protected Routes */}
+      {/* Public/Protected Routes */}
       <Route path="/" element={
-        <ProtectedRoute>
-          <MainLayout>
-            <Home />
-          </MainLayout>
-        </ProtectedRoute>
+        <Home />
       } />
       
       <Route path="/chat/:chatId?" element={
