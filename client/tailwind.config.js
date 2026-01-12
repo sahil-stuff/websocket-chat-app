@@ -21,8 +21,10 @@ export default {
           800: '#1e40af',
           900: '#1e3a8a',
         },
-        'background-light': '#f5f6f8',
-        'background-dark': '#101622',
+        background: {
+          light: '#f5f6f8',
+          dark: '#101622',
+        },
       },
       fontFamily: {
         display: ['Spline Sans', 'sans-serif'],
