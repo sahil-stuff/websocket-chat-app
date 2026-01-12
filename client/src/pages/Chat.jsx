@@ -1,21 +1,24 @@
-import { useParams } from 'react-router-dom';
-import ChatList from '../components/chat/ChatList';
-import ChatWindow from '../components/chat/ChatWindow';
+import { useParams } from 'react-router-dom'
+import ChatList from '../components/chat/ChatList'
+import ChatWindow from '../components/chat/ChatWindow'
+import MainLayout from '../components/layouts/MainLayout'
 
 export default function Chat() {
-  const { chatId } = useParams();
+  const { chatId } = useParams()
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] bg-gray-100">
-      {/* Chat List - Hidden on mobile when chat is open */}
-      <div className={`w-full lg:w-96 border-r border-gray-200 ${chatId ? 'hidden lg:block' : 'block'}`}>
-        <ChatList />
-      </div>
+    <MainLayout>
+      <div className="flex h-[calc(100vh-64px)] bg-background-light dark:bg-background-dark">
+        {/* Chat List - Hidden on mobile when chat is open */}
+        <div className={`w-full md:w-96 border-r border-white/10 ${chatId ? 'hidden md:block' : 'block'}`}>
+          <ChatList />
+        </div>
 
-      {/* Chat Window - Takes full width on mobile, remaining space on desktop */}
-      <div className={`flex-1 ${!chatId ? 'hidden lg:flex' : 'flex'}`}>
-        <ChatWindow />
+        {/* Chat Window - Takes full width on mobile, remaining space on desktop */}
+        <div className={`flex-1 ${!chatId ? 'hidden md:flex' : 'flex'}`}>
+          <ChatWindow />
+        </div>
       </div>
-    </div>
-  );
+    </MainLayout>
+  )
 }
