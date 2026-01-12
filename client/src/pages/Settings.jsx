@@ -146,12 +146,12 @@ export default function Settings() {
     <div className="min-h-screen bg-background-light dark:bg-background-dark p-8">
       <div className="max-w-6xl mx-auto">
         {/* Header */}
-          <div className="mb-8">
-            <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">Settings</h1>
-            <p className="text-slate-600 dark:text-slate-400">Manage your account and preferences</p>
-          </div>
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">Settings</h1>
+          <p className="text-slate-600 dark:text-slate-400">Manage your account and preferences</p>
+        </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
             {/* Sidebar */}
             <div className="md:col-span-1">
               <div className="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-2 border border-white/10">
@@ -375,6 +375,5 @@ export default function Settings() {
           </div>
         </div>
       </div>
-    </div>
   )
 }
