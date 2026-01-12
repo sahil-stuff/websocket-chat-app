@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
 import { useSelector } from 'react-redux'
-import MainLayout from '../components/layouts/MainLayout'
 import StoryViewer from '../components/stories/StoryViewer'
 import StoryCreator from '../components/stories/StoryCreator'
 import axios from 'axios'
@@ -44,10 +43,9 @@ export default function Stories() {
   }
 
   return (
-    <MainLayout>
-      <div className="min-h-screen bg-background-light dark:bg-background-dark p-8">
-        <div className="max-w-7xl mx-auto">
-          {/* Header */}
+    <div className="min-h-screen bg-background-light dark:bg-background-dark p-8">
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
           <div className="flex items-center justify-between mb-8">
             <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Stories</h1>
             <button
@@ -144,6 +142,6 @@ export default function Stories() {
           onSuccess={handleCreateStory}
         />
       )}
-    </MainLayout>
+    </div>
   )
 }

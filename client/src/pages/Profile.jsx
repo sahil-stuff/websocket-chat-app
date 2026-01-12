@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useParams } from 'react-router-dom'
 import { useSelector } from 'react-redux'
-import MainLayout from '../components/layouts/MainLayout'
 import axios from 'axios'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
@@ -61,19 +60,18 @@ export default function Profile() {
   const profileData = isOwn ? currentUser : profile
 
   return (
-    <MainLayout>
-      <div className="min-h-screen bg-background-light dark:bg-background-dark">
-        {/* Cover Photo */}
-        <div className="h-64 bg-gradient-to-r from-[#667eea] to-[#764ba2] relative">
-          <div className="absolute inset-0 bg-black/20" />
-        </div>
+    <div className="min-h-screen bg-background-light dark:bg-background-dark">
+      {/* Cover Photo */}
+      <div className="h-64 bg-gradient-to-r from-[#667eea] to-[#764ba2] relative">
+        <div className="absolute inset-0 bg-black/20" />
+      </div>
 
-        {/* Profile Header */}
-        <div className="max-w-7xl mx-auto px-8 -mt-24 relative z-10">
-          <div className="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-white/10">
-            <div className="flex flex-col md:flex-row items-center md:items-end gap-6">
-              {/* Avatar */}
-              <div className="w-32 h-32 rounded-full bg-cover bg-center ring-4 ring-white dark:ring-background-dark"
+      {/* Profile Header */}
+      <div className="max-w-7xl mx-auto px-8 -mt-24 relative z-10">
+        <div className="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-white/10">
+          <div className="flex flex-col md:flex-row items-center md:items-end gap-6">
+            {/* Avatar */}
+            <div className="w-32 h-32 rounded-full bg-cover bg-center ring-4 ring-white dark:ring-background-dark"
                 style={{
                   backgroundImage: profileData?.photo
                     ? `url(${API_URL}/${profileData.photo})`
@@ -202,6 +200,6 @@ export default function Profile() {
           </div>
         </div>
       </div>
-    </MainLayout>
+    </div>
   )
 }

@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
-import MainLayout from '../components/layouts/MainLayout'
 import axios from 'axios'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
@@ -99,16 +98,15 @@ export default function Communities() {
   )
 
   return (
-    <MainLayout>
-      <div className="min-h-screen bg-background-light dark:bg-background-dark p-8">
-        <div className="max-w-7xl mx-auto">
-          {/* Header */}
-          <div className="flex items-center justify-between mb-8">
-            <div>
-              <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">Communities</h1>
-              <p className="text-slate-600 dark:text-slate-400">Discover and join communities</p>
-            </div>
-            <button
+    <div className="min-h-screen bg-background-light dark:bg-background-dark p-8">
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-8">
+          <div>
+            <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">Communities</h1>
+            <p className="text-slate-600 dark:text-slate-400">Discover and join communities</p>
+          </div>
+          <button
               onClick={() => setCreateModalOpen(true)}
               className="px-6 py-3 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-full font-semibold transition-colors flex items-center gap-2"
             >
@@ -270,6 +268,6 @@ export default function Communities() {
           </div>
         </div>
       )}
-    </MainLayout>
+    </div>
   )
 }

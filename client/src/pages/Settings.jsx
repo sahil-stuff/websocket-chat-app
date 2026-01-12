@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
-import MainLayout from '../components/layouts/MainLayout'
 import { logout } from '../store/slices/authSlice'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
@@ -144,10 +143,9 @@ export default function Settings() {
   ]
 
   return (
-    <MainLayout>
-      <div className="min-h-screen bg-background-light dark:bg-background-dark p-8">
-        <div className="max-w-6xl mx-auto">
-          {/* Header */}
+    <div className="min-h-screen bg-background-light dark:bg-background-dark p-8">
+      <div className="max-w-6xl mx-auto">
+        {/* Header */}
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">Settings</h1>
             <p className="text-slate-600 dark:text-slate-400">Manage your account and preferences</p>
@@ -377,6 +375,6 @@ export default function Settings() {
           </div>
         </div>
       </div>
-    </MainLayout>
+    </div>
   )
 }
