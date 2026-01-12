@@ -234,7 +234,7 @@ export default function PostCard({ post, currentUser, onDelete, onLike, onEdit }
         <MediaCarousel media={post.media} />
       )}
 
-      {/* Post Actions */}
+      {/* Post ActiCount
       <PostActions
         likes={likes.length}
         isLiked={likes.includes(currentUser?.handle)}
