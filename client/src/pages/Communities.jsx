@@ -98,7 +98,8 @@ export default function Communities() {
   )
 
   return (
-    <div className="min-h-screen bg-background-light dark:bg-background-dark p-8">
+    <>
+      <div className="min-h-screen bg-background-light dark:bg-background-dark p-8">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
@@ -113,10 +114,10 @@ export default function Communities() {
               <span className="material-symbols-outlined">add</span>
               Create Community
             </button>
-          </div>
+        </div>
 
-          {/* Tabs */}
-          <div className="flex gap-2 mb-6">
+        {/* Tabs */}
+        <div className="flex gap-2 mb-6">
             {['discover', 'my'].map((tab) => (
               <button
                 key={tab}
@@ -130,10 +131,10 @@ export default function Communities() {
                 {tab === 'my' ? 'My Communities' : 'Discover'}
               </button>
             ))}
-          </div>
+        </div>
 
-          {/* Search */}
-          <div className="mb-6">
+        {/* Search */}
+        <div className="mb-6">
             <div className="flex w-full max-w-md h-12 rounded-full">
               <div className="text-slate-500 dark:text-slate-400 flex bg-slate-200/60 dark:bg-background-dark items-center justify-center pl-4 rounded-l-full">
                 <span className="material-symbols-outlined text-2xl">search</span>
@@ -145,33 +146,33 @@ export default function Communities() {
                 placeholder="Search communities..."
               />
             </div>
-          </div>
+        </div>
 
-          {/* Communities Grid */}
-          {loading ? (
-            <div className="flex items-center justify-center py-20">
-              <span className="material-symbols-outlined text-[#0d59f2] text-4xl animate-spin">refresh</span>
+        {/* Communities Grid */}
+        {loading ? (
+          <div className="flex items-center justify-center py-20">
+            <span className="material-symbols-outlined text-[#0d59f2] text-4xl animate-spin">refresh</span>
+          </div>
+        ) : filteredCommunities.length === 0 ? (
+          <div className="text-center py-20">
+            <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-emerald-500/20 flex items-center justify-center">
+              <span className="material-symbols-outlined text-emerald-400 text-5xl">diversity_3</span>
             </div>
-          ) : filteredCommunities.length === 0 ? (
-            <div className="text-center py-20">
-              <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-emerald-500/20 flex items-center justify-center">
-                <span className="material-symbols-outlined text-emerald-400 text-5xl">diversity_3</span>
-              </div>
-              <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">No communities found</h2>
-              <p className="text-slate-600 dark:text-slate-400 mb-6">
-                {activeTab === 'my' ? "You haven't joined any communities yet" : 'No communities match your search'}
-              </p>
-              {activeTab === 'discover' && (
-                <button
-                  onClick={() => setCreateModalOpen(true)}
-                  className="px-6 py-3 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-full font-semibold transition-colors"
-                >
-                  Create First Community
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">No communities found</h2>
+            <p className="text-slate-600 dark:text-slate-400 mb-6">
+              {activeTab === 'my' ? "You haven't joined any communities yet" : 'No communities match your search'}
+            </p>
+            {activeTab === 'discover' && (
+              <button
+                onClick={() => setCreateModalOpen(true)}
+                className="px-6 py-3 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-full font-semibold transition-colors"
+              >
+                Create First Community
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredCommunities.map((community) => {
                 const icon = categoryIcons[community.category] || 'diversity_3'
                 const color = categoryColors[community.category] || 'blue-500'
@@ -208,13 +209,13 @@ export default function Communities() {
                   </div>
                 )
               })}
-            </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
+    </div>
 
-      {/* Create Community Modal */}
-      {createModalOpen && (
+    {/* Create Community Modal */}
+    {createModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={() => setCreateModalOpen(false)}>
           <div className="bg-[#101622] rounded-2xl p-6 max-w-md w-full mx-4 border border-white/10" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-6">
@@ -268,6 +269,6 @@ export default function Communities() {
           </div>
         </div>
       )}
-    </div>
+    </>
   )
 }

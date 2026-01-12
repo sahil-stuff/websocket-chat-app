@@ -43,10 +43,11 @@ export default function Stories() {
   }
 
   return (
-    <div className="min-h-screen bg-background-light dark:bg-background-dark p-8">
+    <>
+      <div className="min-h-screen bg-background-light dark:bg-background-dark p-8">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-          <div className="flex items-center justify-between mb-8">
+        <div className="flex items-center justify-between mb-8">
             <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Stories</h1>
             <button
               onClick={() => setCreatorOpen(true)}
@@ -55,20 +56,20 @@ export default function Stories() {
               <span className="material-symbols-outlined">add</span>
               Create Story
             </button>
-          </div>
+        </div>
 
-          {/* Stories Grid */}
-          {loading ? (
-            <div className="flex items-center justify-center py-20">
-              <span className="material-symbols-outlined text-[#0d59f2] text-4xl animate-spin">refresh</span>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-              {/* Your Story */}
-              <div
-                onClick={() => setCreatorOpen(true)}
-                className="aspect-[9/16] rounded-2xl bg-gradient-to-br from-purple-500 to-pink-500 cursor-pointer hover:scale-105 transition-transform relative overflow-hidden group"
-              >
+        {/* Stories Grid */}
+        {loading ? (
+          <div className="flex items-center justify-center py-20">
+            <span className="material-symbols-outlined text-[#0d59f2] text-4xl animate-spin">refresh</span>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+            {/* Your Story */}
+            <div
+              onClick={() => setCreatorOpen(true)}
+              className="aspect-[9/16] rounded-2xl bg-gradient-to-br from-purple-500 to-pink-500 cursor-pointer hover:scale-105 transition-transform relative overflow-hidden group"
+            >
                 <div className="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition-colors" />
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-white">
                   <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center mb-2">
@@ -76,10 +77,10 @@ export default function Stories() {
                   </div>
                   <p className="font-semibold">Create Story</p>
                 </div>
-              </div>
+            </div>
 
-              {/* Other Stories */}
-              {stories.map((story) => (
+            {/* Other Stories */}
+            {stories.map((story) => (
                 <div
                   key={story._id}
                   onClick={() => handleStoryClick(story)}
@@ -122,26 +123,26 @@ export default function Stories() {
               </button>
             </div>
           )}
-        </div>
       </div>
-
-      {/* Modals */}
-      {viewerOpen && selectedStory && (
-        <StoryViewer
-          story={selectedStory}
-          onClose={() => {
-            setViewerOpen(false)
-            setSelectedStory(null)
-          }}
-        />
-      )}
-
-      {creatorOpen && (
-        <StoryCreator
-          onClose={() => setCreatorOpen(false)}
-          onSuccess={handleCreateStory}
-        />
-      )}
     </div>
+
+    {/* Modals */}
+    {viewerOpen && selectedStory && (
+      <StoryViewer
+        story={selectedStory}
+        onClose={() => {
+          setViewerOpen(false)
+          setSelectedStory(null)
+        }}
+      />
+    )}
+
+    {creatorOpen && (
+      <StoryCreator
+        onClose={() => setCreatorOpen(false)}
+        onSuccess={handleCreateStory}
+      />
+    )}
+    </>
   )
 }

@@ -49,11 +49,9 @@ export default function Profile() {
 
   if (loading) {
     return (
-      <MainLayout>
-        <div className="flex items-center justify-center min-h-screen">
-          <span className="material-symbols-outlined text-[#0d59f2] text-4xl animate-spin">refresh</span>
-        </div>
-      </MainLayout>
+      <div className="flex items-center justify-center min-h-screen">
+        <span className="material-symbols-outlined text-[#0d59f2] text-4xl animate-spin">refresh</span>
+      </div>
     )
   }
 

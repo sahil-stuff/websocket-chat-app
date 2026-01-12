@@ -112,7 +112,7 @@ export default function Friends() {
         </div>
 
         {/* Tabs */}
-          <div className="flex gap-2 mb-6">
+        <div className="flex gap-2 mb-6">
             {[
               { id: 'all', label: 'All Friends', count: friends.length },
               { id: 'pending', label: 'Requests', count: requests.length },
@@ -137,10 +137,10 @@ export default function Friends() {
                 )}
               </button>
             ))}
-          </div>
+        </div>
 
-          {/* Search */}
-          <div className="mb-6">
+        {/* Search */}
+        <div className="mb-6">
             <div className="flex w-full max-w-md h-12 rounded-full">
               <div className="text-slate-500 dark:text-slate-400 flex bg-slate-200/60 dark:bg-background-dark items-center justify-center pl-4 rounded-l-full">
                 <span className="material-symbols-outlined text-2xl">search</span>
@@ -152,25 +152,25 @@ export default function Friends() {
                 placeholder="Search friends..."
               />
             </div>
-          </div>
+        </div>
 
-          {/* Friends List */}
-          {loading ? (
-            <div className="flex items-center justify-center py-20">
-              <span className="material-symbols-outlined text-[#0d59f2] text-4xl animate-spin">refresh</span>
+        {/* Friends List */}
+        {loading ? (
+          <div className="flex items-center justify-center py-20">
+            <span className="material-symbols-outlined text-[#0d59f2] text-4xl animate-spin">refresh</span>
+          </div>
+        ) : filteredData().length === 0 ? (
+          <div className="text-center py-20">
+            <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-[#0d59f2]/20 flex items-center justify-center">
+              <span className="material-symbols-outlined text-[#0d59f2] text-5xl">group</span>
             </div>
-          ) : filteredData().length === 0 ? (
-            <div className="text-center py-20">
-              <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-[#0d59f2]/20 flex items-center justify-center">
-                <span className="material-symbols-outlined text-[#0d59f2] text-5xl">group</span>
-              </div>
-              <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">No {activeTab === 'all' ? 'friends' : activeTab} found</h2>
-              <p className="text-slate-600 dark:text-slate-400">
-                {activeTab === 'suggestions' ? 'Check back later for friend suggestions' : 'Your list is empty'}
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">No {activeTab === 'all' ? 'friends' : activeTab} found</h2>
+            <p className="text-slate-600 dark:text-slate-400">
+              {activeTab === 'suggestions' ? 'Check back later for friend suggestions' : 'Your list is empty'}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredData().map((item) => {
                 const person = item.sender || item.receiver || item
                 const isRequest = activeTab === 'pending'
@@ -247,10 +247,9 @@ export default function Friends() {
                   </div>
                 )
               })}
-            </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
-    </MainLayout>
+    </div>
   )
 }
