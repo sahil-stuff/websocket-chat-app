@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
-import { fetchNotifications, markAsRead, markAllAsRead } from '../store/slices/notificationSlice'
+import { fetchNotifications, markAsRead, markAllAsRead } from '../../store/slices/notificationSlice'
 import { formatDistanceToNow } from 'date-fns'
 
 export default function NotificationsPanel({ isOpen, onClose }) {
