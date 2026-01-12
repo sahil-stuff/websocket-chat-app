@@ -1,9 +1,21 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit'
 import authService from '../../services/authService'
 
-// Load user from localStorage
-const user = JSON.parse(localStorage.getItem('user'))
-const token = localStorage.getItem('token')
+// Load user from localStorage with error handling
+let user = null
+let token = null
+
+try {
+  const userStr = localStorage.getItem('user')
+  if (userStr && userStr !== 'undefined') {
+    user = JSON.parse(userStr)
+  }
+  token = localStorage.getItem('token')
+} catch (error) {
+  console.error('Error loading user from localStorage:', error)
+  localStorage.removeItem('user')
+  localStorage.removeItem('token')
+}
 
 const initialState = {
   user: user || null,
