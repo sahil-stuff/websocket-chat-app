@@ -1,8 +1,24 @@
-import { createSlice } from '@reduxjs/toolkit'
+import { createSlice, createAsyncThunk } from '@reduxjs/toolkit'
+import axios from 'axios'
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
+
+// Async thunk to fetch notifications
+export const fetchNotifications = createAsyncThunk(
+  'notifications/fetch',
+  async (_, { getState }) => {
+    const { token } = getState().auth
+    const response = await axios.get(`${API_URL}/api/notifications`, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+    return response.data.notifications || []
+  }
+)
 
 const initialState = {
   notifications: [],
   unreadCount: 0,
+  loading: false,
 }
 
 const notificationSlice = createSlice({
@@ -30,6 +46,20 @@ const notificationSlice = createSlice({
       state.notifications = action.payload
       state.unreadCount = action.payload.filter(n => !n.read).length
     },
+  },
+  extraReducers: (builder) => {
+    builder
+      .addCase(fetchNotifications.pending, (state) => {
+        state.loading = true
+      })
+      .addCase(fetchNotifications.fulfilled, (state, action) => {
+        state.notifications = action.payload
+        state.unreadCount = action.payload.filter(n => !n.read).length
+        state.loading = false
+      })
+      .addCase(fetchNotifications.rejected, (state) => {
+        state.loading = false
+      })
   },
 })
 

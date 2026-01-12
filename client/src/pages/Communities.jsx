@@ -10,7 +10,7 @@ export default function Communities() {
   const navigate = useNavigate()
   const { token } = useSelector((state) => state.auth)
   const [communities, setCommunities] = useState([])
-  const [myCommun ities, setMyCommunities] = useState([])
+  const [myCommunities, setMyCommunities] = useState([])
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState('discover') // discover, my
   const [searchQuery, setSearchQuery] = useState('')

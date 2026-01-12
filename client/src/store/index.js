@@ -14,7 +14,7 @@ export const store = configureStore({
     message: messageReducer,
     story: storyReducer,
     user: userReducer,
-    notification: notificationReducer,
+    notifications: notificationReducer,
     community: communityReducer,
   },
   middleware: (getDefaultMiddleware) =>
