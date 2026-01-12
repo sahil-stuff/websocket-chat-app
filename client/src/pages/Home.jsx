@@ -89,32 +89,32 @@ export default function Home() {
       <div>
         <h1 className="text-3xl font-bold mb-6 text-gray-900 dark:text-white">Welcome, {user?.name}!</h1>
       
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Link to="/chat" className="card hover:shadow-md transition-shadow cursor-pointer">
-          <div className="flex items-center gap-3 mb-3">
-            <span className="material-symbols-outlined text-[#0d59f2] text-3xl">chat</span>
-            <h3 className="text-xl font-semibold text-gray-900 dark:text-white">Chats</h3>
-          </div>
-          <p className="text-gray-600 dark:text-gray-400">Start conversations with friends</p>
-        </Link>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <Link to="/chat" className="card hover:shadow-md transition-shadow cursor-pointer">
+            <div className="flex items-center gap-3 mb-3">
+              <span className="material-symbols-outlined text-[#0d59f2] text-3xl">chat</span>
+              <h3 className="text-xl font-semibold text-gray-900 dark:text-white">Chats</h3>
+            </div>
+            <p className="text-gray-600 dark:text-gray-400">Start conversations with friends</p>
+          </Link>
 
-        <Link to="/stories" className="card hover:shadow-md transition-shadow cursor-pointer">
-          <div className="flex items-center gap-3 mb-3">
-            <span className="material-symbols-outlined text-[#0d59f2] text-3xl">auto_stories</span>
-            <h3 className="text-xl font-semibold text-gray-900 dark:text-white">Stories</h3>
-          </div>
-          <p className="text-gray-600 dark:text-gray-400">Share your moments</p>
-        </Link>
+          <Link to="/stories" className="card hover:shadow-md transition-shadow cursor-pointer">
+            <div className="flex items-center gap-3 mb-3">
+              <span className="material-symbols-outlined text-[#0d59f2] text-3xl">auto_stories</span>
+              <h3 className="text-xl font-semibold text-gray-900 dark:text-white">Stories</h3>
+            </div>
+            <p className="text-gray-600 dark:text-gray-400">Share your moments</p>
+          </Link>
 
-        <Link to="/communities" className="card hover:shadow-md transition-shadow cursor-pointer">
-          <div className="flex items-center gap-3 mb-3">
-            <span className="material-symbols-outlined text-[#0d59f2] text-3xl">groups</span>
-            <h3 className="text-xl font-semibold text-gray-900 dark:text-white">Communities</h3>
-          </div>
-          <p className="text-gray-600 dark:text-gray-400">Join group discussions</p>
-        </Link>
+          <Link to="/communities" className="card hover:shadow-md transition-shadow cursor-pointer">
+            <div className="flex items-center gap-3 mb-3">
+              <span className="material-symbols-outlined text-[#0d59f2] text-3xl">groups</span>
+              <h3 className="text-xl font-semibold text-gray-900 dark:text-white">Communities</h3>
+            </div>
+            <p className="text-gray-600 dark:text-gray-400">Join group discussions</p>
+          </Link>
+        </div>
       </div>
     </MainLayout>
-    </div>
   )
 }
