@@ -98,32 +98,6 @@ const userService = {
   // Get online users
   getOnlineUsers: async () => {
     return api.get('/online-users')
-  }
-  },
-
-  // Get blocked users
-  getBlockedUsers: async () => {
-    return api.get('/users/blocked')
-  },
-
-  // Update privacy settings
-  updatePrivacySettings: async (settings) => {
-    return api.put('/users/privacy', settings)
-  },
-
-  // Update notification settings
-  updateNotificationSettings: async (settings) => {
-    return api.put('/users/notifications', settings)
-  },
-
-  // Get online status
-  getOnlineStatus: async (userId) => {
-    return api.get(`/users/${userId}/status`)
-  },
-
-  // Update status
-  updateStatus: async (status) => {
-    return api.put('/users/status', status)
   },
 }
 
