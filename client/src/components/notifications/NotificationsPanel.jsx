@@ -108,9 +108,9 @@ export default function NotificationsPanel({ isOpen, onClose }) {
       />
 
       {/* Panel */}
-      <div className="fixed top-0 right-0 h-full w-full max-w-md z-50 bg-background-light dark:bg-[#101622] shadow-2xl border-l border-white/10 flex flex-col animate-slideInRight">
+      <div className="fixed top-0 right-0 h-full w-full max-w-md z-50 bg-background-light dark:bg-[#101622] shadow-2xl border-l border-slate-200 dark:border-white/10 flex flex-col animate-slideInRight">
         {/* Header */}
-        <div className="p-6 border-b border-white/10">
+        <div className="p-6 border-b border-slate-200 dark:border-white/10">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <h2 className="text-2xl font-bold text-slate-900 dark:text-white">Notifications</h2>
@@ -174,7 +174,7 @@ export default function NotificationsPanel({ isOpen, onClose }) {
               <p className="text-slate-600 dark:text-slate-400">You're all caught up!</p>
             </div>
           ) : (
-            <div className="divide-y divide-white/10">
+            <div className="divide-y divide-slate-200 dark:divide-white/10">
               {filteredNotifications.map((notification) => {
                 const icon = getNotificationIcon(notification.type)
                 const color = getNotificationColor(notification.type)
@@ -183,7 +183,7 @@ export default function NotificationsPanel({ isOpen, onClose }) {
                   <div
                     key={notification._id}
                     onClick={() => handleNotificationClick(notification)}
-                    className={`p-4 cursor-pointer transition-colors hover:bg-white/10 dark:hover:bg-white/5 ${
+                    className={`p-4 cursor-pointer transition-colors hover:bg-slate-100 dark:hover:bg-white/5 ${
                       !notification.read ? 'bg-[#0d59f2]/10' : ''
                     }`}
                   >

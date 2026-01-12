@@ -1,62 +1,58 @@
-import { useState } from 'react';
-import { useSelector } from 'react-redux';
-import { formatDistanceToNow } from 'date-fns';
+import { useSelector } from 'react-redux'
+import { formatDistanceToNow } from 'date-fns'
 
-export default function StoryRing({ story, onClick }) {
-  const { user } = useSelector((state) => state.auth);
-  const isOwn = story.user._id === user._id;
-  const viewed = story.viewedBy?.some(v => v.user === user._id);
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
+
+export default function StoryRing({ storyGroup, onClick }) {
+  const { user } = useSelector((state) => state.auth)
+  
+  const isOwn = storyGroup.isOwn || storyGroup.user._id === user._id
+  const hasUnviewed = storyGroup.hasUnviewed
+  const latestStory = storyGroup.stories[storyGroup.stories.length - 1]
 
   return (
     <div
       onClick={onClick}
-      className="flex flex-col items-center space-y-2 cursor-pointer group"
+      className="flex flex-col items-center gap-2 cursor-pointer flex-shrink-0 group"
     >
-      {/* Story Ring */}
-      <div className="relative">
-        {/* Gradient Ring */}
-        <div className={`w-20 h-20 rounded-full p-[3px] ${
-          viewed 
-            ? 'bg-gray-300' 
-            : 'bg-gradient-to-tr from-yellow-400 via-red-500 to-purple-600'
-        }`}>
-          <div className="w-full h-full bg-white rounded-full p-[3px]">
-            <img
-              src={story.user.avatar || '/default-avatar.png'}
-              alt={story.user.name}
-              className="w-full h-full rounded-full object-cover group-hover:opacity-90 transition-opacity"
-            />
+      {/* Story Ring with Gradient Border */}
+      <div className={`w-20 h-20 rounded-full p-[2px] ${
+        hasUnviewed 
+          ? 'bg-gradient-to-tr from-yellow-400 via-red-500 to-purple-600' 
+          : 'bg-gray-300 dark:bg-gray-600'
+      }`}>
+        {/* White/Dark Ring */}
+        <div className="w-full h-full bg-white dark:bg-slate-800 rounded-full p-[2px]">
+          {/* Avatar */}
+          <div className="w-full h-full rounded-full overflow-hidden">
+            {storyGroup.user?.photo ? (
+              <img
+                src={`${API_URL}/${storyGroup.user.photo}`}
+                alt={storyGroup.user.name}
+                className="w-full h-full object-cover group-hover:opacity-90 transition-opacity"
+              />
+            ) : (
+              <div className="w-full h-full bg-gradient-to-br from-blue-400 to-purple-500 flex items-center justify-center">
+                <span className="text-white text-2xl font-bold">
+                  {storyGroup.user?.name?.charAt(0).toUpperCase()}
+                </span>
+              </div>
+            )}
           </div>
         </div>
-
-        {/* Add Story Plus Icon (for own stories) */}
-        {isOwn && story.isFirst && (
-          <div className="absolute bottom-0 right-0 w-6 h-6 bg-primary-600 rounded-full flex items-center justify-center border-2 border-white">
-            <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-            </svg>
-          </div>
-        )}
-
-        {/* Story Count Badge (for multiple stories) */}
-        {story.count > 1 && (
-          <div className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">
-            {story.count}
-          </div>
-        )}
       </div>
 
-      {/* User Name */}
-      <span className="text-xs text-center max-w-[80px] truncate">
-        {isOwn ? 'Your Story' : story.user.name}
+      {/* Username */}
+      <span className="text-xs text-slate-900 dark:text-white font-medium max-w-[80px] truncate text-center">
+        {isOwn ? 'Your Story' : storyGroup.user.name}
       </span>
 
-      {/* Time */}
-      {story.createdAt && (
-        <span className="text-xs text-gray-500">
-          {formatDistanceToNow(new Date(story.createdAt), { addSuffix: true })}
+      {/* Time ago (subtle) */}
+      {latestStory?.createdAt && (
+        <span className="text-[10px] text-slate-500 dark:text-slate-400">
+          {formatDistanceToNow(new Date(latestStory.createdAt), { addSuffix: false })}
         </span>
       )}
     </div>
-  );
+  )
 }

@@ -1,90 +1,185 @@
-import { useState, useEffect } from 'react';
-import { useSelector } from 'react-redux';
-import { formatDistanceToNow } from 'date-fns';
+import { useState, useEffect, useRef } from 'react'
+import { useSelector } from 'react-redux'
+import { formatDistanceToNow } from 'date-fns'
+import storyService from '../../services/storyService'
 
-export default function StoryViewer({ stories, initialIndex = 0, onClose }) {
-  const [currentStoryIndex, setCurrentStoryIndex] = useState(initialIndex);
-  const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const { user } = useSelector((state) => state.auth);
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
-  const currentStory = stories[currentStoryIndex];
-  const currentSlide = currentStory?.slides?.[currentSlideIndex];
-  const isOwn = currentStory?.user._id === user._id;
+export default function StoryViewer({ storyGroups, initialGroupIndex = 0, onClose }) {
+  const [currentGroupIndex, setCurrentGroupIndex] = useState(initialGroupIndex)
+  const [currentStoryIndex, setCurrentStoryIndex] = useState(0)
+  const [isPaused, setIsPaused] = useState(false)
+  const [progress, setProgress] = useState(0)
+  const [isMuted, setIsMuted] = useState(false)
+  const [replyText, setReplyText] = useState('')
+  const [touchStart, setTouchStart] = useState(null)
+  const [showViewers, setShowViewers] = useState(false)
+  
+  const { user } = useSelector((state) => state.auth)
+  const progressInterval = useRef(null)
+  const videoRef = useRef(null)
 
-  const STORY_DURATION = 5000; // 5 seconds per slide
+  const currentGroup = storyGroups[currentGroupIndex]
+  const currentStory = currentGroup?.stories[currentStoryIndex]
+  const isOwn = currentGroup?.user._id === user._id
 
+  const STORY_DURATION = 5000 // 5 seconds
+
+  // Progress timer
   useEffect(() => {
-    if (!currentSlide || isPaused) return;
+    if (!currentStory || isPaused) {
+      if (progressInterval.current) {
+        clearInterval(progressInterval.current)
+      }
+      return
+    }
 
-    const interval = setInterval(() => {
+    setProgress(0)
+    
+    progressInterval.current = setInterval(() => {
       setProgress((prev) => {
         if (prev >= 100) {
-          handleNext();
-          return 0;
+          handleNext()
+          return 0
         }
-        return prev + (100 / (STORY_DURATION / 100));
-      });
-    }, 100);
+        return prev + (100 / (STORY_DURATION / 100))
+      })
+    }, 100)
 
-    return () => clearInterval(interval);
-  }, [currentSlide, isPaused]);
+    return () => {
+      if (progressInterval.current) {
+        clearInterval(progressInterval.current)
+      }
+    }
+  }, [currentStory, isPaused, currentGroupIndex, currentStoryIndex])
+
+  // Mark story as viewed
+  useEffect(() => {
+    if (currentStory && !isOwn) {
+      storyService.viewStory(currentStory._id).catch(err => 
+        console.error('Failed to mark story as viewed:', err)
+      )
+    }
+  }, [currentStory?._id, isOwn])
 
   const handleNext = () => {
-    if (currentSlideIndex < currentStory.slides.length - 1) {
-      setCurrentSlideIndex(currentSlideIndex + 1);
-      setProgress(0);
-    } else if (currentStoryIndex < stories.length - 1) {
-      setCurrentStoryIndex(currentStoryIndex + 1);
-      setCurrentSlideIndex(0);
-      setProgress(0);
-    } else {
-      onClose();
+    // Next story in current group
+    if (currentStoryIndex < currentGroup.stories.length - 1) {
+      setCurrentStoryIndex(currentStoryIndex + 1)
+      setProgress(0)
+    } 
+    // Next group
+    else if (currentGroupIndex < storyGroups.length - 1) {
+      setCurrentGroupIndex(currentGroupIndex + 1)
+      setCurrentStoryIndex(0)
+      setProgress(0)
+    } 
+    // No more stories
+    else {
+      onClose()
     }
-  };
+  }
 
   const handlePrevious = () => {
-    if (currentSlideIndex > 0) {
-      setCurrentSlideIndex(currentSlideIndex - 1);
-      setProgress(0);
-    } else if (currentStoryIndex > 0) {
-      setCurrentStoryIndex(currentStoryIndex - 1);
-      setCurrentSlideIndex(stories[currentStoryIndex - 1].slides.length - 1);
-      setProgress(0);
+    // Previous story in current group
+    if (currentStoryIndex > 0) {
+      setCurrentStoryIndex(currentStoryIndex - 1)
+      setProgress(0)
+    } 
+    // Previous group
+    else if (currentGroupIndex > 0) {
+      const prevGroupIndex = currentGroupIndex - 1
+      setCurrentGroupIndex(prevGroupIndex)
+      setCurrentStoryIndex(storyGroups[prevGroupIndex].stories.length - 1)
+      setProgress(0)
     }
-  };
+  }
 
-  const handleClickLeft = () => {
-    handlePrevious();
-  };
+  const handleTapLeft = () => {
+    handlePrevious()
+  }
 
-  const handleClickRight = () => {
-    handleNext();
-  };
+  const handleTapRight = () => {
+    handleNext()
+  }
 
-  if (!currentStory || !currentSlide) return null;
+  const handleTouchStart = (e) => {
+    setTouchStart(e.touches[0].clientX)
+  }
+
+  const handleTouchEnd = (e) => {
+    if (!touchStart) return
+    
+    const touchEnd = e.changedTouches[0].clientX
+    const diff = touchStart - touchEnd
+
+    // Swipe left (next group)
+    if (diff > 50 && currentGroupIndex < storyGroups.length - 1) {
+      setCurrentGroupIndex(currentGroupIndex + 1)
+      setCurrentStoryIndex(0)
+      setProgress(0)
+    }
+    // Swipe right (previous group)
+    else if (diff < -50 && currentGroupIndex > 0) {
+      setCurrentGroupIndex(currentGroupIndex - 1)
+      setCurrentStoryIndex(0)
+      setProgress(0)
+    }
+
+    setTouchStart(null)
+  }
+
+  const handleReply = async () => {
+    if (!replyText.trim()) return
+    
+    try {
+      // await storyService.replyToStory(currentStory._id, replyText)
+      setReplyText('')
+      // Show success feedback
+    } catch (error) {
+      console.error('Failed to send reply:', error)
+    }
+  }
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'ArrowRight') handleNext()
+    else if (e.key === 'ArrowLeft') handlePrevious()
+    else if (e.key === 'Escape') onClose()
+  }
+
+  useEffect(() => {
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [currentGroupIndex, currentStoryIndex])
+
+  if (!currentGroup || !currentStory) return null
 
   return (
-    <div className="fixed inset-0 bg-black z-50 flex items-center justify-center">
+    <div 
+      className="fixed inset-0 bg-black z-50 flex items-center justify-center"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
       {/* Close Button */}
       <button
         onClick={onClose}
-        className="absolute top-4 right-4 z-50 text-white hover:bg-white/20 rounded-full p-2"
+        className="absolute top-4 right-4 z-50 text-white hover:bg-white/20 rounded-full p-2 transition-colors"
       >
-        <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-        </svg>
+        <span className="material-symbols-outlined text-3xl">close</span>
       </button>
 
       {/* Progress Bars */}
-      <div className="absolute top-0 left-0 right-0 z-40 flex space-x-1 p-2">
-        {currentStory.slides.map((_, index) => (
-          <div key={index} className="flex-1 h-1 bg-white/30 rounded-full overflow-hidden">
+      <div className="absolute top-0 left-0 right-0 z-40 flex gap-1 p-2">
+        {currentGroup.stories.map((_, index) => (
+          <div key={index} className="flex-1 h-0.5 bg-white/30 rounded-full overflow-hidden">
             <div
               className="h-full bg-white transition-all duration-100"
               style={{
-                width: index < currentSlideIndex ? '100%' : index === currentSlideIndex ? `${progress}%` : '0%'
+                width: index < currentStoryIndex 
+                  ? '100%' 
+                  : index === currentStoryIndex 
+                    ? `${progress}%` 
+                    : '0%'
               }}
             />
           </div>
@@ -92,26 +187,42 @@ export default function StoryViewer({ stories, initialIndex = 0, onClose }) {
       </div>
 
       {/* Header */}
-      <div className="absolute top-6 left-0 right-0 z-40 flex items-center justify-between px-4">
-        <div className="flex items-center space-x-3">
-          <img
-            src={currentStory.user.avatar || '/default-avatar.png'}
-            alt={currentStory.user.name}
-            className="w-10 h-10 rounded-full object-cover border-2 border-white"
-          />
+      <div className="absolute top-4 left-0 right-0 z-40 px-4 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          {/* User Avatar */}
+          <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-white">
+            {currentGroup.user?.photo ? (
+              <img
+                src={`${API_URL}/${currentGroup.user.photo}`}
+                alt={currentGroup.user.name}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="w-full h-full bg-gradient-to-br from-blue-400 to-purple-500 flex items-center justify-center">
+                <span className="text-white text-lg font-bold">
+                  {currentGroup.user?.name?.charAt(0).toUpperCase()}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* User Info */}
           <div>
-            <p className="text-white font-semibold">{currentStory.user.name}</p>
-            <p className="text-white/80 text-sm">
-              {formatDistanceToNow(new Date(currentSlide.createdAt), { addSuffix: true })}
+            <p className="text-white font-semibold text-sm">{currentGroup.user.name}</p>
+            <p className="text-white/80 text-xs">
+              {formatDistanceToNow(new Date(currentStory.createdAt), { addSuffix: true })}
             </p>
           </div>
         </div>
 
-        {/* More Options */}
-        <button className="text-white hover:bg-white/20 rounded-full p-2">
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
-          </svg>
+        {/* Mute/Unmute Button */}
+        <button
+          onClick={() => setIsMuted(!isMuted)}
+          className="text-white hover:bg-white/20 rounded-full p-2 transition-colors"
+        >
+          <span className="material-symbols-outlined">
+            {isMuted ? 'volume_off' : 'volume_up'}
+          </span>
         </button>
       </div>
 
@@ -120,86 +231,155 @@ export default function StoryViewer({ stories, initialIndex = 0, onClose }) {
         className="relative w-full h-full max-w-lg flex items-center justify-center"
         onMouseDown={() => setIsPaused(true)}
         onMouseUp={() => setIsPaused(false)}
-        onTouchStart={() => setIsPaused(true)}
-        onTouchEnd={() => setIsPaused(false)}
+        onTouchStart={(e) => {
+          setIsPaused(true)
+          handleTouchStart(e)
+        }}
+        onTouchEnd={(e) => {
+          setIsPaused(false)
+          handleTouchEnd(e)
+        }}
       >
-        {/* Navigation Areas */}
+        {/* Navigation Areas - Tap left/right */}
         <div className="absolute inset-0 flex z-30">
-          <div className="w-1/3 h-full cursor-pointer" onClick={handleClickLeft} />
+          <div className="w-1/3 h-full cursor-pointer" onClick={handleTapLeft} />
           <div className="w-1/3 h-full" />
-          <div className="w-1/3 h-full cursor-pointer" onClick={handleClickRight} />
+          <div className="w-1/3 h-full cursor-pointer" onClick={handleTapRight} />
         </div>
 
-        {/* Content */}
-        {currentSlide.mediaType === 'image' ? (
-          <img
-            src={currentSlide.media}
-            alt="Story"
-            className="max-h-full max-w-full object-contain"
-          />
-        ) : currentSlide.mediaType === 'video' ? (
-          <video
-            src={currentSlide.media}
-            className="max-h-full max-w-full object-contain"
-            autoPlay
-            loop={false}
-            onEnded={handleNext}
-          />
-        ) : null}
-
-        {/* Text Overlay */}
-        {currentSlide.text && (
-          <div className="absolute bottom-20 left-0 right-0 px-6">
-            <p
-              className="text-white text-center text-lg font-medium drop-shadow-lg"
-              style={{
-                textShadow: '0 0 10px rgba(0,0,0,0.5), 0 0 20px rgba(0,0,0,0.3)'
-              }}
+        {/* Media Content */}
+        <div className="relative w-full h-full flex items-center justify-center">
+          {currentStory.type === 'image' || currentStory.media?.[0]?.endsWith('.jpg') || currentStory.media?.[0]?.endsWith('.png') ? (
+            <img
+              src={currentStory.media?.[0] ? `${API_URL}/${currentStory.media[0]}` : ''}
+              alt="Story"
+              className="max-h-full max-w-full object-contain"
+            />
+          ) : currentStory.type === 'video' ? (
+            <video
+              ref={videoRef}
+              src={currentStory.media?.[0] ? `${API_URL}/${currentStory.media[0]}` : ''}
+              className="max-h-full max-w-full object-contain"
+              autoPlay
+              muted={isMuted}
+              loop={false}
+              onEnded={handleNext}
+            />
+          ) : currentStory.type === 'text' ? (
+            <div
+              className="w-full h-full flex items-center justify-center p-8"
+              style={{ backgroundColor: currentStory.backgroundColor || '#000' }}
             >
-              {currentSlide.text}
-            </p>
-          </div>
-        )}
+              <p className="text-white text-2xl md:text-4xl font-bold text-center max-w-md">
+                {currentStory.content}
+              </p>
+            </div>
+          ) : null}
+
+          {/* Text Overlay (for image/video stories with text) */}
+          {currentStory.content && currentStory.type !== 'text' && (
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <p
+                className="text-white text-xl md:text-2xl font-bold text-center px-6 max-w-md"
+                style={{
+                  textShadow: '0 2px 8px rgba(0,0,0,0.8), 0 0 20px rgba(0,0,0,0.5)'
+                }}
+              >
+                {currentStory.content}
+              </p>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Footer Actions */}
       <div className="absolute bottom-0 left-0 right-0 z-40 p-4">
-        <div className="max-w-lg mx-auto flex items-center space-x-3">
-          {/* Reply Input */}
-          <input
-            type="text"
-            placeholder="Reply to story..."
-            className="flex-1 px-4 py-3 bg-transparent border border-white/50 rounded-full text-white placeholder-white/70 focus:outline-none focus:border-white"
-          />
+        <div className="max-w-lg mx-auto">
+          {isOwn ? (
+            /* View Count for Own Stories */
+            <button
+              onClick={() => setShowViewers(!showViewers)}
+              className="w-full px-4 py-3 bg-white/10 backdrop-blur-sm border border-white/30 rounded-full text-white flex items-center justify-center gap-2 hover:bg-white/20 transition-colors"
+            >
+              <span className="material-symbols-outlined">visibility</span>
+              <span className="font-medium">
+                {currentStory.viewedBy?.length || 0} {currentStory.viewedBy?.length === 1 ? 'view' : 'views'}
+              </span>
+            </button>
+          ) : (
+            /* Reply Input for Others' Stories */
+            <div className="flex items-center gap-3">
+              <input
+                type="text"
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+                onKeyPress={(e) => e.key === 'Enter' && handleReply()}
+                placeholder="Send message..."
+                className="flex-1 px-4 py-3 bg-transparent border border-white/50 rounded-full text-white placeholder-white/70 focus:outline-none focus:border-white"
+              />
+              
+              <button className="text-white hover:scale-110 transition-transform">
+                <span className="material-symbols-outlined text-3xl">favorite</span>
+              </button>
 
-          {/* Like Button */}
-          <button className="text-white hover:scale-110 transition-transform">
-            <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-            </svg>
-          </button>
-
-          {/* Share Button */}
-          <button className="text-white hover:scale-110 transition-transform">
-            <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
-            </svg>
-          </button>
+              <button 
+                onClick={handleReply}
+                className="text-white hover:scale-110 transition-transform"
+              >
+                <span className="material-symbols-outlined text-3xl">send</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* View Count (for own stories) */}
-      {isOwn && currentSlide.viewCount > 0 && (
-        <div className="absolute bottom-20 right-4 z-40">
-          <div className="bg-black/50 rounded-full px-3 py-1 flex items-center space-x-1 text-white text-sm">
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-            </svg>
-            <span>{currentSlide.viewCount}</span>
+      {/* Viewers List Modal (for own stories) */}
+      {showViewers && isOwn && (
+        <div className="absolute inset-0 bg-black/90 z-50 flex items-end justify-center p-4">
+          <div className="bg-white dark:bg-slate-800 rounded-t-3xl w-full max-w-lg max-h-[70vh] overflow-hidden">
+            <div className="p-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                Viewers ({currentStory.viewedBy?.length || 0})
+              </h3>
+              <button
+                onClick={() => setShowViewers(false)}
+                className="text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+              >
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+            <div className="overflow-y-auto max-h-[60vh]">
+              {currentStory.viewedBy?.map((view, index) => (
+                <div key={index} className="px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-400 to-purple-500 flex items-center justify-center">
+                    <span className="text-white font-bold">
+                      {view.user?.name?.charAt(0).toUpperCase() || 'U'}
+                    </span>
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-medium text-slate-900 dark:text-white">{view.user?.name || 'User'}</p>
+                    <p className="text-xs text-slate-500">
+                      {view.viewedAt ? formatDistanceToNow(new Date(view.viewedAt), { addSuffix: true }) : 'Recently'}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}
+
+      {/* Story Reactions (Instagram Style) */}
+      <div className="absolute bottom-24 right-4 z-40 flex flex-col gap-3">
+        {['❤️', '😂', '😮', '😢', '👏'].map((emoji) => (
+          <button
+            key={emoji}
+            className="text-3xl hover:scale-125 transition-transform filter drop-shadow-lg"
+          >
+            {emoji}
+          </button>
+        ))}
+      </div>
     </div>
-  );
+  )
 }

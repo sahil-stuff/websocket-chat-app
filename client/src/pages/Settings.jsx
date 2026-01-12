@@ -240,9 +240,9 @@ export default function Settings() {
                         onChange={(e) => setPrivacySettings({ ...privacySettings, profileVisibility: e.target.value })}
                         className="w-full px-4 py-2 rounded-lg bg-white/50 dark:bg-white/10 border border-white/20 text-slate-900 dark:text-white focus:outline-none focus:border-[#0d59f2]"
                       >
-                        <option value="public" className="bg-[#101622]">Public</option>
-                        <option value="friends" className="bg-[#101622]">Friends Only</option>
-                        <option value="private" className="bg-[#101622]">Private</option>
+                        <option value="public" className="bg-white dark:bg-[#101622]">Public</option>
+                        <option value="friends" className="bg-white dark:bg-[#101622]">Friends Only</option>
+                        <option value="private" className="bg-white dark:bg-[#101622]">Private</option>
                       </select>
                     </div>
                     <div>
@@ -252,9 +252,9 @@ export default function Settings() {
                         onChange={(e) => setPrivacySettings({ ...privacySettings, allowMessages: e.target.value })}
                         className="w-full px-4 py-2 rounded-lg bg-white/50 dark:bg-white/10 border border-white/20 text-slate-900 dark:text-white focus:outline-none focus:border-[#0d59f2]"
                       >
-                        <option value="everyone" className="bg-[#101622]">Everyone</option>
-                        <option value="friends" className="bg-[#101622]">Friends Only</option>
-                        <option value="nobody" className="bg-[#101622]">Nobody</option>
+                        <option value="everyone" className="bg-white dark:bg-[#101622]">Everyone</option>
+                        <option value="friends" className="bg-white dark:bg-[#101622]">Friends Only</option>
+                        <option value="nobody" className="bg-white dark:bg-[#101622]">Nobody</option>
                       </select>
                     </div>
                     <div className="flex items-center justify-between">

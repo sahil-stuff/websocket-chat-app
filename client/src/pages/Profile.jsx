@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react'
 import { useParams } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import axios from 'axios'
+import PostCard from '../components/posts/PostCard'
+import PostCreator from '../components/posts/PostCreator'
+import storyService from '../services/storyService'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
@@ -13,6 +16,7 @@ export default function Profile() {
   const [friends, setFriends] = useState([])
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState('posts') // posts, friends, photos
+  const [viewMode, setViewMode] = useState('list') // list or grid
 
   const isOwn = !userId || userId === currentUser.handle
 
@@ -74,6 +78,49 @@ export default function Profile() {
       console.error('Error details:', error.response?.data)
     } finally {
       setLoading(false)
+    }
+  }
+
+  // Handle post creation
+  const handlePostCreated = (newPost) => {
+    setPosts([newPost, ...posts])
+  }
+
+  // Handle post delete
+  const handleDeletePost = async (postId) => {
+    if (!window.confirm('Are you sure you want to delete this post?')) return
+    
+    try {
+      await storyService.deletePost(postId)
+      setPosts(posts.filter(p => p._id !== postId))
+    } catch (error) {
+      console.error('Failed to delete post:', error)
+      alert('Failed to delete post. Please try again.')
+    }
+  }
+
+  // Handle post like
+  const handleLikePost = async (postId) => {
+    try {
+      await storyService.likePost(postId)
+      // Refresh posts to get updated like count
+      loadProfile()
+    } catch (error) {
+      console.error('Failed to like post:', error)
+    }
+  }
+
+  // Handle post edit
+  const handleEditPost = async (postId, newContent) => {
+    try {
+      // TODO: Add edit endpoint to storyService
+      console.log('Edit post:', postId, newContent)
+      // For now, just update locally
+      setPosts(posts.map(p => 
+        p._id === postId ? { ...p, content: newContent } : p
+      ))
+    } catch (error) {
+      console.error('Failed to edit post:', error)
     }
   }
 
@@ -151,38 +198,110 @@ export default function Profile() {
 
           {/* Tabs */}
           <div className="flex gap-2 mt-6 border-b border-white/10">
-            {['posts', 'friends', 'photos'].map((tab) => (
-              <button
-                key={tab}
-                onClick={() => setActiveTab(tab)}
-                className={`px-6 py-3 font-semibold capitalize transition-colors ${
-                  activeTab === tab
-                    ? 'text-[#0d59f2] border-b-2 border-[#0d59f2]'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {tab}
-              </button>
-            ))}
+            <div className="flex-1 flex gap-2">
+              {['posts', 'friends', 'photos'].map((tab) => (
+                <button
+                  key={tab}
+                  onClick={() => setActiveTab(tab)}
+                  className={`px-6 py-3 font-semibold capitalize transition-colors ${
+                    activeTab === tab
+                      ? 'text-[#0d59f2] border-b-2 border-[#0d59f2]'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+            
+            {/* View Mode Toggle (only for posts tab) */}
+            {activeTab === 'posts' && posts.length > 0 && (
+              <div className="flex gap-2 items-center">
+                <button
+                  onClick={() => setViewMode('list')}
+                  className={`p-2 rounded-lg transition-colors ${
+                    viewMode === 'list'
+                      ? 'bg-[#0d59f2] text-white'
+                      : 'text-slate-600 dark:text-slate-400 hover:bg-white/10'
+                  }`}
+                  title="List view"
+                >
+                  <span className="material-symbols-outlined">view_agenda</span>
+                </button>
+                <button
+                  onClick={() => setViewMode('grid')}
+                  className={`p-2 rounded-lg transition-colors ${
+                    viewMode === 'grid'
+                      ? 'bg-[#0d59f2] text-white'
+                      : 'text-slate-600 dark:text-slate-400 hover:bg-white/10'
+                  }`}
+                  title="Grid view"
+                >
+                  <span className="material-symbols-outlined">grid_view</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Content */}
           <div className="mt-6 pb-12">
             {activeTab === 'posts' && (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="space-y-6">
+                {/* Post Creator (only for own profile) */}
+                {isOwn && (
+                  <PostCreator onPostCreated={handlePostCreated} />
+                )}
+
+                {/* Posts Display */}
                 {posts.length === 0 ? (
-                  <div className="col-span-full text-center py-20">
+                  <div className="text-center py-20">
                     <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-slate-500/20 flex items-center justify-center">
                       <span className="material-symbols-outlined text-slate-400 text-5xl">post_add</span>
                     </div>
-                    <p className="text-slate-400">No posts yet</p>
+                    <p className="text-slate-400 mb-4">No posts yet</p>
+                    {isOwn && (
+                      <p className="text-slate-500 text-sm">Share your first post above!</p>
+                    )}
+                  </div>
+                ) : viewMode === 'list' ? (
+                  // List View - Instagram/Facebook style
+                  <div className="max-w-2xl mx-auto space-y-6">
+                    {posts.map((post) => (
+                      <PostCard
+                        key={post._id}
+                        post={post}
+                        currentUser={currentUser}
+                        onDelete={handleDeletePost}
+                        onLike={handleLikePost}
+                        onEdit={handleEditPost}
+                      />
+                    ))}
                   </div>
                 ) : (
-                  posts.map((post) => (
-                    <div key={post._id} className="aspect-square rounded-2xl bg-white/70 dark:bg-white/5 backdrop-blur-lg border border-white/10 p-4">
-                      <p className="text-slate-900 dark:text-white">{post.content}</p>
-                    </div>
-                  ))
+                  // Grid View - Compact
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {posts.map((post) => (
+                      <div
+                        key={post._id}
+                        className="aspect-square rounded-2xl bg-white/70 dark:bg-white/5 backdrop-blur-lg border border-white/10 p-4 hover:border-[#0d59f2]/50 transition-colors cursor-pointer"
+                        onClick={() => setViewMode('list')}
+                      >
+                        {post.media?.path && (
+                          <div
+                            className="w-full h-32 mb-3 rounded-lg bg-cover bg-center"
+                            style={{
+                              backgroundImage: `url(${API_URL}/${post.media.path})`
+                            }}
+                          />
+                        )}
+                        <p className="text-slate-900 dark:text-white line-clamp-3">{post.content}</p>
+                        <div className="mt-2 flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
+                          <span>❤️ {post.likes?.length || 0}</span>
+                          <span>💬 {post.comments?.length || 0}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
             )}

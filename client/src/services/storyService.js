@@ -23,6 +23,16 @@ const storyService = {
     return api.post(`/stories/${storyId}/view`)
   },
 
+  // Get story views - who viewed the story
+  getStoryViews: async (storyId) => {
+    return api.get(`/stories/${storyId}/views`)
+  },
+
+  // Reply to story
+  replyToStory: async (storyId, message) => {
+    return api.post(`/stories/${storyId}/reply`, { message })
+  },
+
   // Delete story - backend uses /api/stories/delete
   deleteStory: async (storyId) => {
     return api.post('/stories/delete', { storyId })
@@ -31,6 +41,23 @@ const storyService = {
   // Get stories map
   getStoriesMap: async (handle) => {
     return api.get(`/stories/map/${handle}`)
+  },
+
+  // Story Highlights
+  getHighlights: async (userId) => {
+    return api.get(`/stories/highlights/${userId}`)
+  },
+
+  createHighlight: async (highlightData) => {
+    return api.post('/stories/highlights', highlightData)
+  },
+
+  addStoryToHighlight: async (highlightId, storyId) => {
+    return api.post(`/stories/highlights/${highlightId}/add`, { storyId })
+  },
+
+  deleteHighlight: async (highlightId) => {
+    return api.delete(`/stories/highlights/${highlightId}`)
   },
 
   // Create post - backend uses /api/posts/create

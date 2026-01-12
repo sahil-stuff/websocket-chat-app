@@ -1,0 +1,80 @@
+/**
+ * Location Routes
+ * 
+ * Defines API endpoints for location-based features
+ * 
+ * @module routes/location
+ */
+
+const express = require('express')
+const router = express.Router()
+const locationController = require('../controllers/locationController')
+const { authenticate } = require('../middleware/auth')
+
+// All routes require authentication
+router.use(authenticate)
+
+/**
+ * @route   POST /api/location/update
+ * @desc    Update user's current location
+ * @access  Private
+ */
+router.post('/update', locationController.updateLocation)
+
+/**
+ * @route   GET /api/location/nearby-users
+ * @desc    Get nearby users within radius
+ * @access  Private
+ */
+router.get('/nearby-users', locationController.getNearbyUsers)
+
+/**
+ * @route   GET /api/location/map-data
+ * @desc    Get map data (users, communities, events)
+ * @access  Private
+ */
+router.get('/map-data', locationController.getMapData)
+
+/**
+ * @route   GET /api/location/nearby-communities
+ * @desc    Get nearby communities
+ * @access  Private
+ */
+router.get('/nearby-communities', locationController.getNearbyCommunities)
+
+/**
+ * @route   GET /api/location/nearby-events
+ * @desc    Get nearby events
+ * @access  Private
+ */
+router.get('/nearby-events', locationController.getNearbyEvents)
+
+/**
+ * @route   PUT /api/location/privacy
+ * @desc    Update location privacy settings
+ * @access  Private
+ */
+router.put('/privacy', locationController.updatePrivacySettings)
+
+/**
+ * @route   GET /api/location/history
+ * @desc    Get location history
+ * @access  Private
+ */
+router.get('/history', locationController.getLocationHistory)
+
+/**
+ * @route   DELETE /api/location/history
+ * @desc    Clear location history
+ * @access  Private
+ */
+router.delete('/history', locationController.clearLocationHistory)
+
+/**
+ * @route   GET /api/location/settings
+ * @desc    Get current location settings
+ * @access  Private
+ */
+router.get('/settings', locationController.getLocationSettings)
+
+module.exports = router

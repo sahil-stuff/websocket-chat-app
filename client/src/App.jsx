@@ -11,6 +11,7 @@ import Register from './pages/auth/Register'
 import Home from './pages/Home'
 import Chat from './pages/Chat'
 import Stories from './pages/Stories'
+import Vlogging from './pages/Vlogging'
 import Profile from './pages/Profile'
 import Settings from './pages/Settings'
 import Communities from './pages/Communities'
@@ -18,6 +19,7 @@ import CommunityDetail from './pages/CommunityDetail'
 import CommunityChannel from './pages/CommunityChannel'
 import VideoCall from './pages/VideoCall'
 import Friends from './pages/Friends'
+import Location from './pages/Location'
 import NotFound from './pages/NotFound'
 
 // Protected Route Component
@@ -83,6 +85,14 @@ function App() {
         </ProtectedRoute>
       } />
       
+      <Route path="/vlogging" element={
+        <ProtectedRoute>
+          <MainLayout>
+            <Vlogging />
+          </MainLayout>
+        </ProtectedRoute>
+      } />
+      
       <Route path="/profile/:userId?" element={
         <ProtectedRoute>
           <MainLayout>
@@ -127,6 +137,14 @@ function App() {
         <ProtectedRoute>
           <MainLayout>
             <Friends />
+          </MainLayout>
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/location" element={
+        <ProtectedRoute>
+          <MainLayout>
+            <Location />
           </MainLayout>
         </ProtectedRoute>
       } />

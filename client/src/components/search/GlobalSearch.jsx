@@ -98,9 +98,9 @@ export default function GlobalSearch({ isOpen, onClose }) {
 
       {/* Search Modal */}
       <div className="fixed top-20 left-1/2 -translate-x-1/2 w-full max-w-2xl z-50 px-4">
-        <div className="bg-[#101622] rounded-2xl shadow-2xl border border-white/10 overflow-hidden">
+        <div className="bg-white dark:bg-[#101622] rounded-2xl shadow-2xl border border-slate-200 dark:border-white/10 overflow-hidden">
           {/* Search Input */}
-          <div className="p-4 border-b border-white/10">
+          <div className="p-4 border-b border-slate-200 dark:border-white/10">
             <div className="flex items-center gap-3">
               <span className="material-symbols-outlined text-slate-400 text-2xl">search</span>
               <input
@@ -109,10 +109,10 @@ export default function GlobalSearch({ isOpen, onClose }) {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search for users, posts, communities, hashtags..."
-                className="flex-1 bg-transparent text-white placeholder-slate-400 outline-none text-lg"
+                className="flex-1 bg-transparent text-slate-900 dark:text-white placeholder-slate-400 outline-none text-lg"
               />
               {query && (
-                <button onClick={() => setQuery('')} className="text-slate-400 hover:text-white">
+                <button onClick={() => setQuery('')} className="text-slate-400 hover:text-slate-900 dark:hover:text-white">
                   <span className="material-symbols-outlined">close</span>
                 </button>
               )}
@@ -128,7 +128,7 @@ export default function GlobalSearch({ isOpen, onClose }) {
           {query.length > 2 && (
             <>
               {/* Tabs */}
-              <div className="flex gap-2 p-4 border-b border-white/10 overflow-x-auto">
+              <div className="flex gap-2 p-4 border-b border-slate-200 dark:border-white/10 overflow-x-auto">
                 {tabs.map((tab) => (
                   <button
                     key={tab.id}
@@ -151,7 +151,7 @@ export default function GlobalSearch({ isOpen, onClose }) {
                     <span className="material-symbols-outlined text-[#0d59f2] text-4xl animate-spin">refresh</span>
                   </div>
                 ) : (
-                  <div className="divide-y divide-white/10">
+                  <div className="divide-y divide-slate-200 dark:divide-white/10">
                     {/* Users */}
                     {getFilteredResults().users?.length > 0 && (
                       <div className="p-4">
@@ -169,7 +169,7 @@ export default function GlobalSearch({ isOpen, onClose }) {
                                 className="w-12 h-12 rounded-full object-cover"
                               />
                               <div className="flex-1 min-w-0">
-                                <p className="font-semibold text-white truncate">{user.fullName}</p>
+                                <p className="font-semibold text-slate-900 dark:text-white truncate">{user.fullName}</p>
                                 <p className="text-sm text-slate-400 truncate">@{user.username}</p>
                               </div>
                               <span className="material-symbols-outlined text-slate-400">chevron_right</span>
@@ -196,8 +196,8 @@ export default function GlobalSearch({ isOpen, onClose }) {
                                 className="w-12 h-12 rounded-full object-cover"
                               />
                               <div className="flex-1 min-w-0">
-                                <p className="font-semibold text-white text-sm mb-1">{post.userId?.fullName}</p>
-                                <p className="text-slate-300 text-sm line-clamp-2">{post.content}</p>
+                                <p className="font-semibold text-slate-900 dark:text-white text-sm mb-1">{post.userId?.fullName}</p>
+                                <p className="text-slate-600 dark:text-slate-300 text-sm line-clamp-2">{post.content}</p>
                               </div>
                               {post.media?.[0] && (
                                 <img
@@ -227,7 +227,7 @@ export default function GlobalSearch({ isOpen, onClose }) {
                                 <span className="material-symbols-outlined text-[#0d59f2]">diversity_3</span>
                               </div>
                               <div className="flex-1 min-w-0">
-                                <p className="font-semibold text-white truncate">{community.name}</p>
+                                <p className="font-semibold text-slate-900 dark:text-white truncate">{community.name}</p>
                                 <p className="text-sm text-slate-400 truncate">{community.memberCount} members</p>
                               </div>
                               <span className="material-symbols-outlined text-slate-400">chevron_right</span>
@@ -252,7 +252,7 @@ export default function GlobalSearch({ isOpen, onClose }) {
                                 <span className="material-symbols-outlined text-purple-500">tag</span>
                               </div>
                               <div className="flex-1 min-w-0">
-                                <p className="font-semibold text-white truncate">#{hashtag.tag}</p>
+                                <p className="font-semibold text-slate-900 dark:text-white truncate">#{hashtag.tag}</p>
                                 <p className="text-sm text-slate-400 truncate">{hashtag.count} posts</p>
                               </div>
                               <span className="material-symbols-outlined text-slate-400">chevron_right</span>

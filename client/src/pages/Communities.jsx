@@ -217,43 +217,43 @@ export default function Communities() {
     {/* Create Community Modal */}
     {createModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={() => setCreateModalOpen(false)}>
-          <div className="bg-[#101622] rounded-2xl p-6 max-w-md w-full mx-4 border border-white/10" onClick={e => e.stopPropagation()}>
+          <div className="bg-white dark:bg-[#101622] rounded-2xl p-6 max-w-md w-full mx-4 border border-slate-200 dark:border-white/10" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-6">
-              <h3 className="text-xl font-bold text-white">Create Community</h3>
-              <button onClick={() => setCreateModalOpen(false)} className="text-white/60 hover:text-white">
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white">Create Community</h3>
+              <button onClick={() => setCreateModalOpen(false)} className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white">
                 <span className="material-symbols-outlined">close</span>
               </button>
             </div>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-white mb-2">Name</label>
+                <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">Name</label>
                 <input
                   type="text"
                   value={newCommunity.name}
                   onChange={(e) => setNewCommunity({ ...newCommunity, name: e.target.value })}
-                  className="w-full px-4 py-2 rounded-lg bg-white/10 border border-white/20 text-white placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]"
+                  className="w-full px-4 py-2 rounded-lg bg-slate-100 dark:bg-white/10 border border-slate-300 dark:border-white/20 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]"
                   placeholder="Community name"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-white mb-2">Description</label>
+                <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">Description</label>
                 <textarea
                   rows="3"
                   value={newCommunity.description}
                   onChange={(e) => setNewCommunity({ ...newCommunity, description: e.target.value })}
-                  className="w-full px-4 py-2 rounded-lg bg-white/10 border border-white/20 text-white placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]"
+                  className="w-full px-4 py-2 rounded-lg bg-slate-100 dark:bg-white/10 border border-slate-300 dark:border-white/20 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]"
                   placeholder="Describe your community"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-white mb-2">Category</label>
+                <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">Category</label>
                 <select
                   value={newCommunity.category}
                   onChange={(e) => setNewCommunity({ ...newCommunity, category: e.target.value })}
-                  className="w-full px-4 py-2 rounded-lg bg-white/10 border border-white/20 text-white focus:outline-none focus:border-[#0d59f2]"
+                  className="w-full px-4 py-2 rounded-lg bg-slate-100 dark:bg-white/10 border border-slate-300 dark:border-white/20 text-slate-900 dark:text-white focus:outline-none focus:border-[#0d59f2]"
                 >
                   {Object.keys(categoryIcons).map((cat) => (
-                    <option key={cat} value={cat} className="bg-[#101622]">
+                    <option key={cat} value={cat} className="bg-white dark:bg-[#101622]">
                       {cat.charAt(0).toUpperCase() + cat.slice(1)}
                     </option>
                   ))}

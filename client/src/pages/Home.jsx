@@ -577,10 +577,10 @@ export default function Home() {
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">Groups</h3>
                 </div>
               </div>
-              <div onClick={() => navigate('/stories')} className="feature-card group block hover:translate-y-[-4px] hover:scale-[1.02] transition-all cursor-pointer">
+              <div onClick={() => navigate('/vlogging')} className="feature-card group block hover:translate-y-[-4px] hover:scale-[1.02] transition-all cursor-pointer">
                 <div className="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-slate-200/50 dark:border-white/10 hover:border-red-500/50 dark:hover:border-red-500/50 hover:shadow-2xl hover:shadow-red-500/10 text-center">
                   <div className="w-12 h-12 rounded-xl bg-red-500/20 flex items-center justify-center mx-auto mb-3">
-                    <span className="material-symbols-outlined text-red-500 text-2xl">video_camera_front</span>
+                    <span className="material-symbols-outlined text-red-500 text-2xl">video_library</span>
                   </div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">Vlogging</h3>
                 </div>
@@ -651,21 +651,21 @@ export default function Home() {
       {/* Contact Modal */}
       {contactModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={() => setContactModalOpen(false)}>
-          <div className="bg-[#101622] rounded-2xl p-6 max-w-md w-full mx-4 border border-white/10" onClick={e => e.stopPropagation()}>
+          <div className="bg-white dark:bg-[#101622] rounded-2xl p-6 max-w-md w-full mx-4 border border-slate-200 dark:border-white/10" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-xl font-bold text-white">Contact Support</h3>
-              <button onClick={() => setContactModalOpen(false)} className="text-white/60 hover:text-white">
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white">Contact Support</h3>
+              <button onClick={() => setContactModalOpen(false)} className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white">
                 <span className="material-symbols-outlined">close</span>
               </button>
             </div>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-white mb-2">Email</label>
-                <input type="email" className="w-full px-4 py-2 rounded-lg bg-white/10 border border-white/20 text-white placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]" placeholder="your@email.com" />
+                <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">Email</label>
+                <input type="email" className="w-full px-4 py-2 rounded-lg bg-slate-100 dark:bg-white/10 border border-slate-300 dark:border-white/20 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]" placeholder="your@email.com" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-white mb-2">Message</label>
-                <textarea rows="4" className="w-full px-4 py-2 rounded-lg bg-white/10 border border-white/20 text-white placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]" placeholder="How can we help you?"></textarea>
+                <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">Message</label>
+                <textarea rows="4" className="w-full px-4 py-2 rounded-lg bg-slate-100 dark:bg-white/10 border border-slate-300 dark:border-white/20 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]" placeholder="How can we help you?"></textarea>
               </div>
               <button className="w-full px-4 py-2 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-lg font-semibold transition-colors">
                 Send Message
@@ -678,30 +678,30 @@ export default function Home() {
       {/* Help Modal */}
       {helpModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={() => setHelpModalOpen(false)}>
-          <div className="bg-[#101622] rounded-2xl p-6 max-w-2xl w-full mx-4 border border-white/10 max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <div className="bg-white dark:bg-[#101622] rounded-2xl p-6 max-w-2xl w-full mx-4 border border-slate-200 dark:border-white/10 max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-xl font-bold text-white">Help Center</h3>
-              <button onClick={() => setHelpModalOpen(false)} className="text-white/60 hover:text-white">
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white">Help Center</h3>
+              <button onClick={() => setHelpModalOpen(false)} className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white">
                 <span className="material-symbols-outlined">close</span>
               </button>
             </div>
             <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-4 rounded-lg bg-white/5 border border-white/10">
-                  <h4 className="font-semibold text-white mb-2">Getting Started</h4>
-                  <p className="text-slate-400 text-sm">Learn the basics of ChatApp</p>
+                <div className="p-4 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
+                  <h4 className="font-semibold text-slate-900 dark:text-white mb-2">Getting Started</h4>
+                  <p className="text-slate-600 dark:text-slate-400 text-sm">Learn the basics of ChatApp</p>
                 </div>
-                <div className="p-4 rounded-lg bg-white/5 border border-white/10">
-                  <h4 className="font-semibold text-white mb-2">Video Calls</h4>
-                  <p className="text-slate-400 text-sm">How to make video and voice calls</p>
+                <div className="p-4 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
+                  <h4 className="font-semibold text-slate-900 dark:text-white mb-2">Video Calls</h4>
+                  <p className="text-slate-600 dark:text-slate-400 text-sm">How to make video and voice calls</p>
                 </div>
-                <div className="p-4 rounded-lg bg-white/5 border border-white/10">
-                  <h4 className="font-semibold text-white mb-2">Communities</h4>
-                  <p className="text-slate-400 text-sm">Join and create communities</p>
+                <div className="p-4 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
+                  <h4 className="font-semibold text-slate-900 dark:text-white mb-2">Communities</h4>
+                  <p className="text-slate-600 dark:text-slate-400 text-sm">Join and create communities</p>
                 </div>
-                <div className="p-4 rounded-lg bg-white/5 border border-white/10">
-                  <h4 className="font-semibold text-white mb-2">Privacy & Security</h4>
-                  <p className="text-slate-400 text-sm">Keep your account secure</p>
+                <div className="p-4 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
+                  <h4 className="font-semibold text-slate-900 dark:text-white mb-2">Privacy & Security</h4>
+                  <p className="text-slate-600 dark:text-slate-400 text-sm">Keep your account secure</p>
                 </div>
               </div>
             </div>
@@ -712,13 +712,13 @@ export default function Home() {
       {/* Create Post Modal */}
       {createPostModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={handleCancelPost}>
-          <div className="bg-[#101622] rounded-2xl p-6 max-w-lg w-full mx-4 border border-white/10" onClick={e => e.stopPropagation()}>
+          <div className="bg-white dark:bg-[#101622] rounded-2xl p-6 max-w-lg w-full mx-4 border border-slate-200 dark:border-white/10" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-xl font-bold text-white flex items-center gap-2">
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <span className="material-symbols-outlined text-[#0d59f2]">add_circle</span>
                 Create New Post
               </h3>
-              <button onClick={handleCancelPost} className="text-white/60 hover:text-white transition-colors">
+              <button onClick={handleCancelPost} className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">
                 <span className="material-symbols-outlined">close</span>
               </button>
             </div>
@@ -732,21 +732,21 @@ export default function Home() {
             <div className="space-y-4">
               {/* Post Content */}
               <div>
-                <label className="block text-sm font-medium text-white mb-2">What's on your mind?</label>
+                <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">What's on your mind?</label>
                 <textarea 
                   value={postContent}
                   onChange={(e) => setPostContent(e.target.value)}
                   rows="4" 
-                  className="w-full px-4 py-3 rounded-lg bg-white/10 border border-white/20 text-white placeholder-slate-400 focus:outline-none focus:border-[#0d59f2] focus:ring-2 focus:ring-[#0d59f2]/20 transition-all resize-none" 
+                  className="w-full px-4 py-3 rounded-lg bg-slate-100 dark:bg-white/10 border border-slate-300 dark:border-white/20 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0d59f2] focus:ring-2 focus:ring-[#0d59f2]/20 transition-all resize-none" 
                   placeholder="Share your thoughts, ideas, or updates..."
                   disabled={creatingPost}
                 />
-                <p className="text-xs text-slate-400 mt-1">{postContent.length} characters</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{postContent.length} characters</p>
               </div>
 
               {/* Image Upload */}
               <div>
-                <label className="block text-sm font-medium text-white mb-2">Add Image (Optional)</label>
+                <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">Add Image (Optional)</label>
                 <div className="relative">
                   <input 
                     type="file" 
@@ -758,7 +758,7 @@ export default function Home() {
                   />
                   <label 
                     htmlFor="post-image-upload" 
-                    className="flex items-center justify-center gap-2 w-full px-4 py-3 rounded-lg bg-white/5 border-2 border-dashed border-white/20 hover:border-[#0d59f2]/50 text-white cursor-pointer transition-all"
+                    className="flex items-center justify-center gap-2 w-full px-4 py-3 rounded-lg bg-slate-100 dark:bg-white/5 border-2 border-dashed border-slate-300 dark:border-white/20 hover:border-[#0d59f2]/50 text-slate-900 dark:text-white cursor-pointer transition-all"
                   >
                     <span className="material-symbols-outlined">add_photo_alternate</span>
                     <span className="text-sm">{postImage ? postImage.name : 'Choose an image'}</span>
@@ -771,7 +771,7 @@ export default function Home() {
                     <img 
                       src={postImagePreview} 
                       alt="Preview" 
-                      className="w-full h-48 object-cover rounded-lg border border-white/10"
+                      className="w-full h-48 object-cover rounded-lg border border-slate-200 dark:border-white/10"
                     />
                     <button 
                       onClick={() => {
@@ -791,7 +791,7 @@ export default function Home() {
               <div className="flex gap-3 pt-2">
                 <button 
                   onClick={handleCancelPost}
-                  className="flex-1 px-4 py-3 bg-white/10 hover:bg-white/20 text-white rounded-lg font-semibold transition-colors border border-white/10"
+                  className="flex-1 px-4 py-3 bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 text-slate-900 dark:text-white rounded-lg font-semibold transition-colors border border-slate-300 dark:border-white/10"
                   disabled={creatingPost}
                 >
                   Cancel
