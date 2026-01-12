@@ -23,17 +23,17 @@ export default function Friends() {
     try {
       const headers = { Authorization: `Bearer ${token}` }
       if (activeTab === 'all') {
-        const response = await axios.get(`${API_URL}/api/users/${user._id}/friends`, { headers })
+        const response = await axios.get(`${API_URL}/api/friends`, { headers })
         if (response.data.success) {
           setFriends(response.data.friends || [])
         }
       } else if (activeTab === 'pending') {
-        const response = await axios.get(`${API_URL}/api/friends/requests`, { headers })
+        const response = await axios.get(`${API_URL}/api/friend-requests`, { headers })
         if (response.data.success) {
           setRequests(response.data.requests || [])
         }
       } else if (activeTab === 'suggestions') {
-        const response = await axios.get(`${API_URL}/api/friends/suggestions`, { headers })
+        const response = await axios.get(`${API_URL}/api/friend-suggestions`, { headers })
         if (response.data.success) {
           setSuggestions(response.data.suggestions || [])
         }
@@ -45,41 +45,41 @@ export default function Friends() {
     }
   }
 
-  const handleSendRequest = async (userId) => {
+  const handleSendRequest = async (userHandle) => {
     try {
       const headers = { Authorization: `Bearer ${token}` }
-      await axios.post(`${API_URL}/api/friends/request`, { receiverId: userId }, { headers })
+      await axios.post(`${API_URL}/api/friend-request/send`, { to: userHandle }, { headers })
       loadFriends()
     } catch (error) {
       console.error('Failed to send friend request:', error)
     }
   }
 
-  const handleAcceptRequest = async (requestId) => {
+  const handleAcceptRequest = async (fromHandle) => {
     try {
       const headers = { Authorization: `Bearer ${token}` }
-      await axios.post(`${API_URL}/api/friends/accept`, { requestId }, { headers })
+      await axios.post(`${API_URL}/api/friend-request/accept`, { from: fromHandle }, { headers })
       loadFriends()
     } catch (error) {
       console.error('Failed to accept request:', error)
     }
   }
 
-  const handleRejectRequest = async (requestId) => {
+  const handleRejectRequest = async (fromHandle) => {
     try {
       const headers = { Authorization: `Bearer ${token}` }
-      await axios.post(`${API_URL}/api/friends/reject`, { requestId }, { headers })
+      await axios.post(`${API_URL}/api/friend-request/decline`, { from: fromHandle }, { headers })
       loadFriends()
     } catch (error) {
       console.error('Failed to reject request:', error)
     }
   }
 
-  const handleUnfriend = async (friendId) => {
+  const handleUnfriend = async (friendHandle) => {
     if (confirm('Are you sure you want to unfriend this user?')) {
       try {
         const headers = { Authorization: `Bearer ${token}` }
-        await axios.delete(`${API_URL}/api/friends/${friendId}`, { headers })
+        await axios.post(`${API_URL}/api/friend/remove`, { friend: friendHandle }, { headers })
         loadFriends()
       } catch (error) {
         console.error('Failed to unfriend:', error)
@@ -96,9 +96,9 @@ export default function Friends() {
     if (!searchQuery) return data
 
     return data.filter(item => {
-      const u = item.sender || item.receiver || item
-      return u.fullName?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-             u.username?.toLowerCase().includes(searchQuery.toLowerCase())
+      const u = item.from || item
+      return u.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+             u.handle?.toLowerCase().includes(searchQuery.toLowerCase())
     })
   }
 
@@ -172,33 +172,30 @@ export default function Friends() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredData().map((item) => {
-                const person = item.sender || item.receiver || item
+                const person = item.from || item
                 const isRequest = activeTab === 'pending'
                 const isSuggestion = activeTab === 'suggestions'
 
                 return (
                   <div
-                    key={person._id}
+                    key={person._id || person.handle}
                     className="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-white/10"
                   >
                     <div className="flex items-center gap-4 mb-4">
                       <img
-                        src={person.avatar || `https://ui-avatars.com/api/?name=${person.fullName}`}
-                        alt={person.fullName}
+                        src={person.photo || `https://ui-avatars.com/api/?name=${person.name}`}
+                        alt={person.name}
                         className="w-16 h-16 rounded-full object-cover cursor-pointer"
-                        onClick={() => navigate(`/profile/${person._id}`)}
+                        onClick={() => navigate(`/profile/${person.handle}`)}
                       />
                       <div className="flex-1 min-w-0">
                         <h3
                           className="font-bold text-slate-900 dark:text-white text-lg truncate cursor-pointer hover:text-[#0d59f2]"
-                          onClick={() => navigate(`/profile/${person._id}`)}
+                          onClick={() => navigate(`/profile/${person.handle}`)}
                         >
-                          {person.fullName}
+                          {person.name}
                         </h3>
-                        <p className="text-sm text-slate-600 dark:text-slate-400 truncate">@{person.username}</p>
-                        {person.mutualFriends && (
-                          <p className="text-xs text-slate-500 dark:text-slate-500">{person.mutualFriends} mutual friends</p>
-                        )}
+                        <p className="text-sm text-slate-600 dark:text-slate-400 truncate">@{person.handle}</p>
                       </div>
                     </div>
 
@@ -206,13 +203,13 @@ export default function Friends() {
                       {isRequest ? (
                         <>
                           <button
-                            onClick={() => handleAcceptRequest(item._id)}
+                            onClick={() => handleAcceptRequest(person.handle)}
                             className="flex-1 px-4 py-2 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-lg font-semibold transition-colors"
                           >
                             Accept
                           </button>
                           <button
-                            onClick={() => handleRejectRequest(item._id)}
+                            onClick={() => handleRejectRequest(person.handle)}
                             className="flex-1 px-4 py-2 bg-white/10 dark:bg-white/5 hover:bg-white/20 dark:hover:bg-white/10 text-slate-900 dark:text-white rounded-lg font-semibold transition-colors"
                           >
                             Reject
@@ -220,7 +217,7 @@ export default function Friends() {
                         </>
                       ) : isSuggestion ? (
                         <button
-                          onClick={() => handleSendRequest(person._id)}
+                          onClick={() => handleSendRequest(person.handle)}
                           className="w-full px-4 py-2 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-lg font-semibold transition-colors flex items-center justify-center gap-2"
                         >
                           <span className="material-symbols-outlined text-xl">person_add</span>
@@ -229,14 +226,14 @@ export default function Friends() {
                       ) : (
                         <>
                           <button
-                            onClick={() => navigate(`/chat/${person._id}`)}
+                            onClick={() => navigate(`/chat/${person.handle}`)}
                             className="flex-1 px-4 py-2 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-lg font-semibold transition-colors flex items-center justify-center gap-2"
                           >
                             <span className="material-symbols-outlined text-xl">chat</span>
                             Message
                           </button>
                           <button
-                            onClick={() => handleUnfriend(person._id)}
+                            onClick={() => handleUnfriend(person.handle)}
                             className="px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-500 rounded-lg font-semibold transition-colors"
                           >
                             <span className="material-symbols-outlined text-xl">person_remove</span>

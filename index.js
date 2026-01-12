@@ -392,11 +392,21 @@ const userSchema = new mongoose.Schema({
   hiddenPosts: { type: [String], default: [] }, // array of hidden post IDs
   // Privacy settings
   showOnlineStatus: { type: Boolean, default: true },
+  showLastSeen: { type: Boolean, default: true },
   allowFriendRequests: { type: Boolean, default: true },
+  allowMessages: { type: String, enum: ['everyone', 'friends', 'nobody'], default: 'everyone' },
   showEmail: { type: Boolean, default: false },
   showPhone: { type: Boolean, default: false },
   phone: String,
-  dateOfBirth: Date
+  dateOfBirth: Date,
+  // Notification settings
+  notificationSettings: {
+    pushNotifications: { type: Boolean, default: true },
+    emailNotifications: { type: Boolean, default: true },
+    messageNotifications: { type: Boolean, default: true },
+    commentNotifications: { type: Boolean, default: true },
+    likeNotifications: { type: Boolean, default: true }
+  }
 });
 
 // Performance indexes for faster user lookups
@@ -676,6 +686,210 @@ app.post('/api/delete-account', authenticateToken, async (req, res) => {
   } catch (error) {
     console.error('Error deleting account:', error);
     res.json({ success: false, message: 'An error occurred while deleting account' });
+  }
+});
+
+// ========================================
+// SETTINGS PAGE ENDPOINTS
+// ========================================
+
+// Get user settings (privacy and notifications)
+app.get('/api/users/settings', authenticateToken, async (req, res) => {
+  try {
+    const handle = req.user.handle;
+    const user = await User.findOne({ handle });
+    
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+    
+    res.json({
+      success: true,
+      settings: {
+        privacy: {
+          profileVisibility: user.privacy || 'public',
+          showOnlineStatus: user.showOnlineStatus !== false,
+          showLastSeen: user.showLastSeen !== false,
+          allowMessages: user.allowMessages || 'everyone'
+        },
+        notifications: user.notificationSettings || {
+          pushNotifications: true,
+          emailNotifications: true,
+          messageNotifications: true,
+          commentNotifications: true,
+          likeNotifications: true
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Error loading settings:', error);
+    res.status(500).json({ success: false, message: 'Failed to load settings' });
+  }
+});
+
+// Update user profile (fullName, username, bio)
+app.put('/api/users/update-profile', authenticateToken, async (req, res) => {
+  try {
+    const { fullName, username, bio } = req.body;
+    const currentHandle = req.user.handle;
+    
+    const user = await User.findOne({ handle: currentHandle });
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+    
+    // Update fields
+    if (fullName !== undefined) user.name = fullName;
+    if (bio !== undefined) user.bio = bio;
+    
+    // Handle username change - be careful as handle is used throughout the app
+    if (username !== undefined && username !== currentHandle) {
+      // Check if new username is already taken
+      const existingUser = await User.findOne({ handle: username });
+      if (existingUser) {
+        return res.status(400).json({ success: false, message: 'Username already taken' });
+      }
+      user.handle = username;
+    }
+    
+    await user.save();
+    
+    res.json({ 
+      success: true, 
+      message: 'Profile updated successfully',
+      user: {
+        name: user.name,
+        handle: user.handle,
+        bio: user.bio,
+        email: user.email
+      }
+    });
+  } catch (error) {
+    console.error('Error updating profile:', error);
+    res.status(500).json({ success: false, message: 'Failed to update profile' });
+  }
+});
+
+// Update user settings (privacy and notifications)
+app.put('/api/users/update-settings', authenticateToken, async (req, res) => {
+  try {
+    const { privacy, notifications } = req.body;
+    const handle = req.user.handle;
+    
+    const user = await User.findOne({ handle });
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+    
+    // Update privacy settings
+    if (privacy) {
+      if (privacy.profileVisibility) user.privacy = privacy.profileVisibility;
+      if (privacy.showOnlineStatus !== undefined) user.showOnlineStatus = privacy.showOnlineStatus;
+      if (privacy.showLastSeen !== undefined) user.showLastSeen = privacy.showLastSeen;
+      if (privacy.allowMessages) user.allowMessages = privacy.allowMessages;
+    }
+    
+    // Update notification settings
+    if (notifications) {
+      user.notificationSettings = notifications;
+    }
+    
+    await user.save();
+    
+    res.json({ 
+      success: true, 
+      message: 'Settings updated successfully'
+    });
+  } catch (error) {
+    console.error('Error updating settings:', error);
+    res.status(500).json({ success: false, message: 'Failed to update settings' });
+  }
+});
+
+// Change password
+app.put('/api/users/change-password', authenticateToken, async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    const handle = req.user.handle;
+    
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ success: false, message: 'Current and new password required' });
+    }
+    
+    const user = await User.findOne({ handle });
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+    
+    // Verify current password
+    let isValidPassword = false;
+    if (user.isPasswordHashed) {
+      isValidPassword = await bcrypt.compare(currentPassword, user.password);
+    } else {
+      isValidPassword = currentPassword === user.password;
+    }
+    
+    if (!isValidPassword) {
+      return res.status(401).json({ success: false, message: 'Current password is incorrect' });
+    }
+    
+    // Hash and save new password
+    const saltRounds = 10;
+    user.password = await bcrypt.hash(newPassword, saltRounds);
+    user.isPasswordHashed = true;
+    await user.save();
+    
+    res.json({ 
+      success: true, 
+      message: 'Password changed successfully'
+    });
+  } catch (error) {
+    console.error('Error changing password:', error);
+    res.status(500).json({ success: false, message: 'Failed to change password' });
+  }
+});
+
+// Delete account (REST version for Settings page)
+app.delete('/api/users/delete-account', authenticateToken, async (req, res) => {
+  try {
+    const handle = req.user.handle;
+    
+    // Find user
+    const user = await User.findOne({ handle });
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+    
+    // Delete all user's messages
+    await Message.deleteMany({ sender: handle });
+    
+    // Remove user from all groups
+    await Group.updateMany(
+      { 'members.handle': handle },
+      { $pull: { members: { handle: handle } } }
+    );
+    
+    // Delete user's chats
+    await Chat.deleteMany({
+      $or: [{ user1: handle }, { user2: handle }]
+    });
+    
+    // Delete the user account
+    await User.deleteOne({ handle });
+    
+    // Remove from online users
+    delete onlineUsers[handle];
+    
+    // Remove from restrictions
+    delete restrictions[handle];
+    
+    // Emit user deletion event
+    io.emit('userDeleted', { handle });
+    
+    res.json({ success: true, message: 'Account deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting account:', error);
+    res.status(500).json({ success: false, message: 'Failed to delete account' });
   }
 });
 

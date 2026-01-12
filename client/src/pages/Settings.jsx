@@ -11,7 +11,10 @@ export default function Settings() {
   const navigate = useNavigate()
   const { user, token } = useSelector((state) => state.auth)
   const [activeSection, setActiveSection] = useState('account')
-  const [isDarkMode, setIsDarkMode] = useState(true)
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    // Initialize from localStorage
+    return localStorage.getItem('darkMode') === 'true'
+  })
   const [formData, setFormData] = useState({
     fullName: user?.fullName || '',
     username: user?.username || '',
@@ -37,6 +40,9 @@ export default function Settings() {
 
   useEffect(() => {
     loadSettings()
+    // Apply dark mode from localStorage on mount
+    const savedDarkMode = localStorage.getItem('darkMode') === 'true'
+    document.documentElement.classList.toggle('dark', savedDarkMode)
   }, [token])
 
   const loadSettings = async () => {
@@ -311,8 +317,10 @@ export default function Settings() {
                       </div>
                       <button
                         onClick={() => {
-                          setIsDarkMode(!isDarkMode)
-                          document.documentElement.classList.toggle('dark')
+                          const newValue = !isDarkMode
+                          setIsDarkMode(newValue)
+                          localStorage.setItem('darkMode', newValue)
+                          document.documentElement.classList.toggle('dark', newValue)
                         }}
                         className={`w-12 h-6 rounded-full transition-colors ${isDarkMode ? 'bg-[#0d59f2]' : 'bg-slate-300'}`}
                       >
