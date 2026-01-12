@@ -1,0 +1,29 @@
+/**
+ * Models Index
+ * 
+ * Central export point for all Mongoose models
+ * 
+ * @module models
+ */
+
+const User = require('./User');
+const Story = require('./Story');
+const Chat = require('./Chat');
+const Message = require('./Message');
+const Community = require('./Community');
+const Post = require('./Post');
+const Location = require('./Location');
+const Notification = require('./Notification');
+const CallLog = require('./CallLog');
+
+module.exports = {
+    User,
+    Story,
+    Chat,
+    Message,
+    Community,
+    Post,
+    Location,
+    Notification,
+    CallLog
+};

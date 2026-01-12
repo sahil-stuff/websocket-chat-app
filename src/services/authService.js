@@ -1,0 +1,140 @@
+/**
+ * Authentication Service
+ * 
+ * Business logic for authentication operations
+ * Token generation, password management, email verification
+ * 
+ * @module services/authService
+ */
+
+const jwt = require('jsonwebtoken');
+const bcrypt = require('bcrypt');
+const crypto = require('crypto');
+
+/**
+ * Generate access token
+ */
+exports.generateAccessToken = (user) => {
+    return jwt.sign(
+        {
+            id: user._id,
+            email: user.email,
+            handle: user.handle,
+            role: user.role
+        },
+        process.env.JWT_SECRET || 'your-secret-key',
+        { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+    );
+};
+
+/**
+ * Generate refresh token
+ */
+exports.generateRefreshToken = (user) => {
+    return jwt.sign(
+        { id: user._id, type: 'refresh' },
+        process.env.JWT_REFRESH_SECRET || 'your-refresh-secret',
+        { expiresIn: '30d' }
+    );
+};
+
+/**
+ * Generate verification token
+ */
+exports.generateVerificationToken = () => {
+    return crypto.randomBytes(32).toString('hex');
+};
+
+/**
+ * Generate password reset token
+ */
+exports.generatePasswordResetToken = () => {
+    return crypto.randomBytes(32).toString('hex');
+};
+
+/**
+ * Hash password
+ */
+exports.hashPassword = async (password) => {
+    const salt = await bcrypt.genSalt(10);
+    return bcrypt.hash(password, salt);
+};
+
+/**
+ * Compare password
+ */
+exports.comparePassword = async (password, hash) => {
+    return bcrypt.compare(password, hash);
+};
+
+/**
+ * Verify token
+ */
+exports.verifyToken = (token, secret) => {
+    try {
+        return jwt.verify(token, secret || process.env.JWT_SECRET);
+    } catch (error) {
+        throw new Error('Invalid or expired token');
+    }
+};
+
+/**
+ * Decode token without verification
+ */
+exports.decodeToken = (token) => {
+    return jwt.decode(token);
+};
+
+/**
+ * Check if password is strong enough
+ */
+exports.validatePasswordStrength = (password) => {
+    const minLength = 8;
+    const hasUpperCase = /[A-Z]/.test(password);
+    const hasLowerCase = /[a-z]/.test(password);
+    const hasNumbers = /\d/.test(password);
+    const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>]/.test(password);
+
+    const errors = [];
+
+    if (password.length < minLength) {
+        errors.push(`Password must be at least ${minLength} characters`);
+    }
+    if (!hasUpperCase) {
+        errors.push('Password must contain at least one uppercase letter');
+    }
+    if (!hasLowerCase) {
+        errors.push('Password must contain at least one lowercase letter');
+    }
+    if (!hasNumbers) {
+        errors.push('Password must contain at least one number');
+    }
+    if (!hasSpecialChar) {
+        errors.push('Password must contain at least one special character');
+    }
+
+    return {
+        isValid: errors.length === 0,
+        errors
+    };
+};
+
+/**
+ * Generate secure random string
+ */
+exports.generateSecureRandom = (length = 32) => {
+    return crypto.randomBytes(length).toString('hex');
+};
+
+/**
+ * Create token payload for user
+ */
+exports.createTokenPayload = (user) => {
+    return {
+        id: user._id,
+        email: user.email,
+        handle: user.handle,
+        role: user.role,
+        isVerified: user.emailVerified
+    };
+};

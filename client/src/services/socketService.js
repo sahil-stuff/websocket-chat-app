@@ -1,0 +1,176 @@
+import { io } from 'socket.io-client'
+import store from '../store'
+import { addMessage, updateMessage } from '../store/slices/messageSlice'
+import { incrementUnread, updateChat, setTyping } from '../store/slices/chatSlice'
+import { addNotification } from '../store/slices/notificationSlice'
+
+class SocketService {
+  constructor() {
+    this.socket = null
+    this.connected = false
+  }
+
+  connect(token) {
+    if (this.connected) return
+
+    const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:3000'
+
+    this.socket = io(SOCKET_URL, {
+      auth: { token },
+      reconnection: true,
+      reconnectionDelay: 1000,
+      reconnectionAttempts: 5,
+    })
+
+    this.socket.on('connect', () => {
+      console.log('Socket connected')
+      this.connected = true
+    })
+
+    this.socket.on('disconnect', () => {
+      console.log('Socket disconnected')
+      this.connected = false
+    })
+
+    this.setupEventListeners()
+  }
+
+  setupEventListeners() {
+    // Chat events
+    this.socket.on('chat:message', (data) => {
+      const { chatId, message } = data
+      store.dispatch(addMessage({ chatId, message }))
+      store.dispatch(incrementUnread(chatId))
+    })
+
+    this.socket.on('message:read', (data) => {
+      const { messageId, chatId, userId, readAt } = data
+      store.dispatch(updateMessage({
+        chatId,
+        messageId,
+        updates: { readBy: [{ user: userId, readAt }] }
+      }))
+    })
+
+    this.socket.on('message:reaction', (data) => {
+      const { messageId, chatId, userId, emoji } = data
+      store.dispatch(updateMessage({
+        chatId,
+        messageId,
+        updates: { reactions: [{ user: userId, emoji }] }
+      }))
+    })
+
+    this.socket.on('message:deleted', (data) => {
+      const { messageId, chatId } = data
+      store.dispatch(updateMessage({
+        chatId,
+        messageId,
+        updates: { isDeleted: true }
+      }))
+    })
+
+    this.socket.on('chat:typing', (data) => {
+      const { chatId, userId, userName, isTyping } = data
+      store.dispatch(setTyping({ chatId, userId, userName, isTyping }))
+    })
+
+    // Notification events
+    this.socket.on('notification', (notification) => {
+      store.dispatch(addNotification(notification))
+    })
+
+    // Presence events
+    this.socket.on('user:online', (data) => {
+      console.log('User online:', data.userId)
+    })
+
+    this.socket.on('user:offline', (data) => {
+      console.log('User offline:', data.userId)
+    })
+
+    // Error events
+    this.socket.on('error', (error) => {
+      console.error('Socket error:', error)
+    })
+  }
+
+  // Chat methods
+  joinChat(chatId) {
+    if (this.socket) {
+      this.socket.emit('chat:join', chatId)
+    }
+  }
+
+  leaveChat(chatId) {
+    if (this.socket) {
+      this.socket.emit('chat:leave', chatId)
+    }
+  }
+
+  sendTyping(chatId, isTyping) {
+    if (this.socket) {
+      this.socket.emit('chat:typing', { chatId, isTyping })
+    }
+  }
+
+  sendMessage(messageData) {
+    if (this.socket) {
+      this.socket.emit('chat:message', messageData)
+    }
+  }
+
+  // Presence methods
+  updatePresence(status, customMessage) {
+    if (this.socket) {
+      this.socket.emit('presence:update', { status, customMessage })
+    }
+  }
+
+  sendHeartbeat() {
+    if (this.socket) {
+      this.socket.emit('presence:heartbeat')
+    }
+  }
+
+  // Call methods
+  initiateCall(recipientId, callType, offer) {
+    if (this.socket) {
+      this.socket.emit('call:initiate', { recipientId, callType, offer })
+    }
+  }
+
+  acceptCall(callId, answer) {
+    if (this.socket) {
+      this.socket.emit('call:accept', { callId, answer })
+    }
+  }
+
+  rejectCall(callId, reason) {
+    if (this.socket) {
+      this.socket.emit('call:reject', { callId, reason })
+    }
+  }
+
+  endCall(callId) {
+    if (this.socket) {
+      this.socket.emit('call:end', { callId })
+    }
+  }
+
+  sendIceCandidate(recipientId, candidate) {
+    if (this.socket) {
+      this.socket.emit('call:ice-candidate', { recipientId, candidate })
+    }
+  }
+
+  disconnect() {
+    if (this.socket) {
+      this.socket.disconnect()
+      this.socket = null
+      this.connected = false
+    }
+  }
+}
+
+export default new SocketService()

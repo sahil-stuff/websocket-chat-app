@@ -1,0 +1,103 @@
+Backend Architecture (Node.js/Express)
+
+/src
+├── /controllers          # Route handlers
+│   ├── authController.js
+│   ├── userController.js
+│   ├── storyController.js
+│   ├── chatController.js
+│   ├── communityController.js
+│   ├── videoCallController.js
+│   └── locationController.js
+│
+├── /services            # Business logic layer
+│   ├── authService.js
+│   ├── storyService.js
+│   ├── chatService.js
+│   ├── notificationService.js
+│   ├── mediaService.js
+│   └── locationService.js
+│
+├── /models              # Database schemas
+│   ├── User.js
+│   ├── Story.js
+│   ├── Chat.js
+│   ├── Community.js
+│   ├── Post.js
+│   └── Location.js
+│
+├── /middleware          # Custom middleware
+│   ├── auth.js
+│   ├── validation.js
+│   ├── upload.js
+│   └── rateLimiting.js
+│
+├── /routes              # API routes
+│   ├── /api
+│   │   ├── auth.js
+│   │   ├── users.js
+│   │   ├── stories.js
+│   │   ├── chats.js
+│   │   └── communities.js
+│   └── index.js
+│
+├── /utils               # Helper functions
+│   ├── database.js
+│   ├── fileUpload.js
+│   ├── emailService.js
+│   └── validation.js
+│
+└── /config              # Configuration
+    ├── database.js
+    ├── cloudinary.js
+    └── environment.js
+
+
+
+
+
+Frontend Architecture (Modular)
+/public
+├── /components          # Reusable UI components
+│   ├── /common
+│   │   ├── Header.js
+│   │   ├── Navigation.js
+│   │   ├── Modal.js
+│   │   └── LoadingSpinner.js
+│   │
+│   ├── /stories
+│   │   ├── StoriesManager.js
+│   │   ├── StoryViewer.js
+│   │   ├── StoryCreator.js
+│   │   └── StoryEffects.js
+│   │
+│   ├── /chat
+│   │   ├── ChatManager.js
+│   │   ├── MessageList.js
+│   │   └── VideoCall.js
+│   │
+│   └── /profile
+│       ├── ProfileManager.js
+│       └── ProfileEditor.js
+│
+├── /pages               # Page-specific code
+│   ├── home.js
+│   ├── profile.js
+│   ├── chat.js
+│   └── communities.js
+│
+├── /services            # API communication
+│   ├── apiClient.js
+│   ├── authService.js
+│   ├── storyService.js
+│   └── chatService.js
+│
+├── /utils               # Frontend utilities
+│   ├── helpers.js
+│   ├── constants.js
+│   └── validation.js
+│
+└── /assets              # Static files
+    ├── /css
+    ├── /images
+    └── /icons

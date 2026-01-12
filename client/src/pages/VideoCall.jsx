@@ -1,0 +1,269 @@
+import { useState, useEffect, useRef } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import {
+  PhoneXMarkIcon,
+  MicrophoneIcon,
+  VideoCameraIcon,
+  VideoCameraSlashIcon,
+  SpeakerWaveIcon,
+  SpeakerXMarkIcon,
+  ArrowsPointingOutIcon,
+  ComputerDesktopIcon,
+  EllipsisVerticalIcon
+} from '@heroicons/react/24/solid';
+import useWebRTC from '../hooks/useWebRTC';
+
+const VideoCall = () => {
+  const { callId } = useParams();
+  const navigate = useNavigate();
+  const { user } = useSelector((state) => state.auth);
+  const localVideoRef = useRef(null);
+  const remoteVideoRef = useRef(null);
+  
+  const {
+    localStream,
+    remoteStream,
+    isAudioEnabled,
+    isVideoEnabled,
+    isSpeakerEnabled,
+    isScreenSharing,
+    toggleAudio,
+    toggleVideo,
+    toggleSpeaker,
+    toggleScreenShare,
+    endCall
+  } = useWebRTC(callId);
+
+  const [callDuration, setCallDuration] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showControls, setShowControls] = useState(true);
+  const [participants, setParticipants] = useState([]);
+
+  useEffect(() => {
+    if (localStream && localVideoRef.current) {
+      localVideoRef.current.srcObject = localStream;
+    }
+  }, [localStream]);
+
+  useEffect(() => {
+    if (remoteStream && remoteVideoRef.current) {
+      remoteVideoRef.current.srcObject = remoteStream;
+    }
+  }, [remoteStream]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCallDuration((prev) => prev + 1);
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    let timeout;
+    if (showControls) {
+      timeout = setTimeout(() => setShowControls(false), 3000);
+    }
+    return () => clearTimeout(timeout);
+  }, [showControls]);
+
+  const handleEndCall = () => {
+    endCall();
+    navigate(-1);
+  };
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen();
+      setIsFullscreen(true);
+    } else {
+      document.exitFullscreen();
+      setIsFullscreen(false);
+    }
+  };
+
+  const formatDuration = (seconds) => {
+    const hrs = Math.floor(seconds / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+    if (hrs > 0) {
+      return `${hrs}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    }
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  return (
+    <div 
+      className="fixed inset-0 bg-gray-900 flex flex-col"
+      onMouseMove={() => setShowControls(true)}
+    >
+      {/* Header */}
+      <div
+        className={`absolute top-0 left-0 right-0 z-20 transition-opacity duration-300 ${
+          showControls ? 'opacity-100' : 'opacity-0'
+        }`}
+      >
+        <div className="bg-gradient-to-b from-black/50 to-transparent p-4">
+          <div className="flex items-center justify-between text-white">
+            <div>
+              <h2 className="text-lg font-semibold">Video Call</h2>
+              <p className="text-sm text-gray-300">{formatDuration(callDuration)}</p>
+            </div>
+            <button className="p-2 hover:bg-white/10 rounded-full">
+              <EllipsisVerticalIcon className="w-6 h-6" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Remote Video (Main) */}
+      <div className="flex-1 relative bg-gray-800 flex items-center justify-center">
+        {remoteStream ? (
+          <video
+            ref={remoteVideoRef}
+            autoPlay
+            playsInline
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <div className="text-center">
+            <div className="w-24 h-24 bg-gray-700 rounded-full mx-auto mb-4 flex items-center justify-center">
+              <span className="text-3xl text-white font-semibold">
+                {user?.name?.[0]?.toUpperCase() || 'U'}
+              </span>
+            </div>
+            <p className="text-white text-lg">Waiting for others to join...</p>
+          </div>
+        )}
+
+        {/* Local Video (PiP) */}
+        <div className="absolute top-4 right-4 w-48 h-36 bg-gray-800 rounded-lg overflow-hidden shadow-2xl border-2 border-gray-700">
+          {localStream ? (
+            <video
+              ref={localVideoRef}
+              autoPlay
+              playsInline
+              muted
+              className="w-full h-full object-cover mirror"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center bg-gray-700">
+              <VideoCameraSlashIcon className="w-12 h-12 text-gray-400" />
+            </div>
+          )}
+          {!isVideoEnabled && (
+            <div className="absolute inset-0 bg-gray-800 flex items-center justify-center">
+              <div className="text-center">
+                <div className="w-16 h-16 bg-gray-700 rounded-full mx-auto mb-2 flex items-center justify-center">
+                  <span className="text-xl text-white font-semibold">
+                    {user?.name?.[0]?.toUpperCase() || 'Y'}
+                  </span>
+                </div>
+                <p className="text-white text-xs">Camera Off</p>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Controls */}
+      <div
+        className={`absolute bottom-0 left-0 right-0 z-20 transition-opacity duration-300 ${
+          showControls ? 'opacity-100' : 'opacity-0'
+        }`}
+      >
+        <div className="bg-gradient-to-t from-black/50 to-transparent p-6">
+          <div className="flex items-center justify-center gap-4 max-w-2xl mx-auto">
+            {/* Microphone */}
+            <button
+              onClick={toggleAudio}
+              className={`p-4 rounded-full transition-colors ${
+                isAudioEnabled
+                  ? 'bg-gray-700 hover:bg-gray-600'
+                  : 'bg-red-600 hover:bg-red-500'
+              }`}
+              title={isAudioEnabled ? 'Mute' : 'Unmute'}
+            >
+              <MicrophoneIcon className="w-6 h-6 text-white" />
+            </button>
+
+            {/* Video */}
+            <button
+              onClick={toggleVideo}
+              className={`p-4 rounded-full transition-colors ${
+                isVideoEnabled
+                  ? 'bg-gray-700 hover:bg-gray-600'
+                  : 'bg-red-600 hover:bg-red-500'
+              }`}
+              title={isVideoEnabled ? 'Stop Video' : 'Start Video'}
+            >
+              {isVideoEnabled ? (
+                <VideoCameraIcon className="w-6 h-6 text-white" />
+              ) : (
+                <VideoCameraSlashIcon className="w-6 h-6 text-white" />
+              )}
+            </button>
+
+            {/* Screen Share */}
+            <button
+              onClick={toggleScreenShare}
+              className={`p-4 rounded-full transition-colors ${
+                isScreenSharing
+                  ? 'bg-blue-600 hover:bg-blue-500'
+                  : 'bg-gray-700 hover:bg-gray-600'
+              }`}
+              title={isScreenSharing ? 'Stop Sharing' : 'Share Screen'}
+            >
+              <ComputerDesktopIcon className="w-6 h-6 text-white" />
+            </button>
+
+            {/* Speaker */}
+            <button
+              onClick={toggleSpeaker}
+              className={`p-4 rounded-full transition-colors ${
+                isSpeakerEnabled
+                  ? 'bg-gray-700 hover:bg-gray-600'
+                  : 'bg-red-600 hover:bg-red-500'
+              }`}
+              title={isSpeakerEnabled ? 'Mute Speaker' : 'Unmute Speaker'}
+            >
+              {isSpeakerEnabled ? (
+                <SpeakerWaveIcon className="w-6 h-6 text-white" />
+              ) : (
+                <SpeakerXMarkIcon className="w-6 h-6 text-white" />
+              )}
+            </button>
+
+            {/* Fullscreen */}
+            <button
+              onClick={toggleFullscreen}
+              className="p-4 rounded-full bg-gray-700 hover:bg-gray-600 transition-colors"
+              title="Toggle Fullscreen"
+            >
+              <ArrowsPointingOutIcon className="w-6 h-6 text-white" />
+            </button>
+
+            {/* End Call */}
+            <button
+              onClick={handleEndCall}
+              className="p-4 px-6 rounded-full bg-red-600 hover:bg-red-500 transition-colors flex items-center gap-2"
+              title="End Call"
+            >
+              <PhoneXMarkIcon className="w-6 h-6 text-white" />
+              <span className="text-white font-medium">End</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <style jsx>{`
+        .mirror {
+          transform: scaleX(-1);
+        }
+      `}</style>
+    </div>
+  );
+};
+
+export default VideoCall;

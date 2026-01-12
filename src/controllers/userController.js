@@ -1,0 +1,573 @@
+/**
+ * User Controller
+ * 
+ * Handles user profile management, social features, and user discovery
+ * 
+ * @module controllers/userController
+ */
+
+const User = require('../models/User');
+
+/**
+ * Get user profile by handle or ID
+ * GET /api/users/:identifier
+ */
+exports.getUserProfile = async (req, res) => {
+    try {
+        const { identifier } = req.params;
+        const currentUserId = req.user?.id;
+        
+        // Find by handle or ID
+        let user;
+        if (identifier.match(/^[0-9a-fA-F]{24}$/)) {
+            user = await User.findById(identifier);
+        } else {
+            user = await User.findByHandle(identifier);
+        }
+        
+        if (!user || user.accountStatus === 'deleted') {
+            return res.status(404).json({
+                success: false,
+                message: 'User not found'
+            });
+        }
+        
+        // Check if current user can see this profile
+        if (currentUserId && !user.canSeeProfile(currentUserId)) {
+            return res.status(403).json({
+                success: false,
+                message: 'This profile is private'
+            });
+        }
+        
+        // Increment profile views
+        if (currentUserId && currentUserId !== user._id.toString()) {
+            user.stats.profileViews += 1;
+            await user.save();
+        }
+        
+        // Remove sensitive data
+        const userResponse = user.toObject();
+        delete userResponse.password;
+        delete userResponse.refreshToken;
+        delete userResponse.passwordReset;
+        delete userResponse.security;
+        
+        res.json({
+            success: true,
+            data: { user: userResponse }
+        });
+        
+    } catch (error) {
+        console.error('Get user profile error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error fetching user profile',
+            error: error.message
+        });
+    }
+};
+
+/**
+ * Update user profile
+ * PATCH /api/users/profile
+ */
+exports.updateProfile = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const updates = req.body;
+        
+        // Fields that cannot be updated
+        const restrictedFields = ['email', 'handle', 'password', 'role', 'accountStatus'];
+        restrictedFields.forEach(field => delete updates[field]);
+        
+        const user = await User.findByIdAndUpdate(
+            userId,
+            { $set: updates },
+            { new: true, runValidators: true }
+        ).select('-password -refreshToken');
+        
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: 'User not found'
+            });
+        }
+        
+        res.json({
+            success: true,
+            message: 'Profile updated successfully',
+            data: { user }
+        });
+        
+    } catch (error) {
+        console.error('Update profile error:', error);
+        
+        if (error.name === 'ValidationError') {
+            return res.status(400).json({
+                success: false,
+                message: 'Validation error',
+                errors: Object.values(error.errors).map(err => err.message)
+            });
+        }
+        
+        res.status(500).json({
+            success: false,
+            message: 'Error updating profile',
+            error: error.message
+        });
+    }
+};
+
+/**
+ * Search users
+ * GET /api/users/search?q=query&limit=20
+ */
+exports.searchUsers = async (req, res) => {
+    try {
+        const { q, limit = 20 } = req.query;
+        
+        if (!q || q.length < 2) {
+            return res.status(400).json({
+                success: false,
+                message: 'Search query must be at least 2 characters'
+            });
+        }
+        
+        const users = await User.searchUsers(q, parseInt(limit));
+        
+        res.json({
+            success: true,
+            data: { 
+                users,
+                count: users.length
+            }
+        });
+        
+    } catch (error) {
+        console.error('Search users error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error searching users',
+            error: error.message
+        });
+    }
+};
+
+/**
+ * Follow user
+ * POST /api/users/:userId/follow
+ */
+exports.followUser = async (req, res) => {
+    try {
+        const { userId } = req.params;
+        const currentUserId = req.user.id;
+        
+        if (userId === currentUserId) {
+            return res.status(400).json({
+                success: false,
+                message: 'Cannot follow yourself'
+            });
+        }
+        
+        const currentUser = await User.findById(currentUserId);
+        const targetUser = await User.findById(userId);
+        
+        if (!targetUser) {
+            return res.status(404).json({
+                success: false,
+                message: 'User not found'
+            });
+        }
+        
+        // Check if already following
+        if (currentUser.following.includes(userId)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Already following this user'
+            });
+        }
+        
+        // Follow user
+        await currentUser.follow(userId);
+        
+        res.json({
+            success: true,
+            message: 'User followed successfully'
+        });
+        
+    } catch (error) {
+        console.error('Follow user error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error following user',
+            error: error.message
+        });
+    }
+};
+
+/**
+ * Unfollow user
+ * DELETE /api/users/:userId/follow
+ */
+exports.unfollowUser = async (req, res) => {
+    try {
+        const { userId } = req.params;
+        const currentUserId = req.user.id;
+        
+        const currentUser = await User.findById(currentUserId);
+        
+        if (!currentUser.following.includes(userId)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Not following this user'
+            });
+        }
+        
+        await currentUser.unfollow(userId);
+        
+        res.json({
+            success: true,
+            message: 'User unfollowed successfully'
+        });
+        
+    } catch (error) {
+        console.error('Unfollow user error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error unfollowing user',
+            error: error.message
+        });
+    }
+};
+
+/**
+ * Get user followers
+ * GET /api/users/:userId/followers
+ */
+exports.getFollowers = async (req, res) => {
+    try {
+        const { userId } = req.params;
+        const { limit = 50, skip = 0 } = req.query;
+        
+        const user = await User.findById(userId)
+            .populate('followers', 'handle name avatar bio')
+            .select('followers');
+        
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: 'User not found'
+            });
+        }
+        
+        const followers = user.followers.slice(parseInt(skip), parseInt(skip) + parseInt(limit));
+        
+        res.json({
+            success: true,
+            data: {
+                followers,
+                total: user.followers.length
+            }
+        });
+        
+    } catch (error) {
+        console.error('Get followers error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error fetching followers',
+            error: error.message
+        });
+    }
+};
+
+/**
+ * Get user following
+ * GET /api/users/:userId/following
+ */
+exports.getFollowing = async (req, res) => {
+    try {
+        const { userId } = req.params;
+        const { limit = 50, skip = 0 } = req.query;
+        
+        const user = await User.findById(userId)
+            .populate('following', 'handle name avatar bio')
+            .select('following');
+        
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: 'User not found'
+            });
+        }
+        
+        const following = user.following.slice(parseInt(skip), parseInt(skip) + parseInt(limit));
+        
+        res.json({
+            success: true,
+            data: {
+                following,
+                total: user.following.length
+            }
+        });
+        
+    } catch (error) {
+        console.error('Get following error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error fetching following',
+            error: error.message
+        });
+    }
+};
+
+/**
+ * Block user
+ * POST /api/users/:userId/block
+ */
+exports.blockUser = async (req, res) => {
+    try {
+        const { userId } = req.params;
+        const currentUserId = req.user.id;
+        
+        if (userId === currentUserId) {
+            return res.status(400).json({
+                success: false,
+                message: 'Cannot block yourself'
+            });
+        }
+        
+        const currentUser = await User.findById(currentUserId);
+        
+        if (currentUser.blockedUsers.includes(userId)) {
+            return res.status(400).json({
+                success: false,
+                message: 'User already blocked'
+            });
+        }
+        
+        await currentUser.blockUser(userId);
+        
+        res.json({
+            success: true,
+            message: 'User blocked successfully'
+        });
+        
+    } catch (error) {
+        console.error('Block user error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error blocking user',
+            error: error.message
+        });
+    }
+};
+
+/**
+ * Unblock user
+ * DELETE /api/users/:userId/block
+ */
+exports.unblockUser = async (req, res) => {
+    try {
+        const { userId } = req.params;
+        const currentUserId = req.user.id;
+        
+        const currentUser = await User.findById(currentUserId);
+        
+        if (!currentUser.isBlocked(userId)) {
+            return res.status(400).json({
+                success: false,
+                message: 'User is not blocked'
+            });
+        }
+        
+        await currentUser.unblockUser(userId);
+        
+        res.json({
+            success: true,
+            message: 'User unblocked successfully'
+        });
+        
+    } catch (error) {
+        console.error('Unblock user error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error unblocking user',
+            error: error.message
+        });
+    }
+};
+
+/**
+ * Get user statistics
+ * GET /api/users/:userId/stats
+ */
+exports.getUserStats = async (req, res) => {
+    try {
+        const { userId } = req.params;
+        
+        const stats = await User.getUserStats(userId);
+        
+        if (!stats) {
+            return res.status(404).json({
+                success: false,
+                message: 'User not found'
+            });
+        }
+        
+        res.json({
+            success: true,
+            data: { stats }
+        });
+        
+    } catch (error) {
+        console.error('Get user stats error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error fetching user statistics',
+            error: error.message
+        });
+    }
+};
+
+/**
+ * Update user settings
+ * PATCH /api/users/settings
+ */
+exports.updateSettings = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const settings = req.body;
+        
+        const user = await User.findById(userId);
+        
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: 'User not found'
+            });
+        }
+        
+        // Update allowed settings
+        if (settings.privacy) Object.assign(user.privacy, settings.privacy);
+        if (settings.notifications) Object.assign(user.notifications, settings.notifications);
+        if (settings.preferences) Object.assign(user.preferences, settings.preferences);
+        
+        await user.save();
+        
+        res.json({
+            success: true,
+            message: 'Settings updated successfully',
+            data: {
+                privacy: user.privacy,
+                notifications: user.notifications,
+                preferences: user.preferences
+            }
+        });
+        
+    } catch (error) {
+        console.error('Update settings error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error updating settings',
+            error: error.message
+        });
+    }
+};
+
+/**
+ * Deactivate account
+ * POST /api/users/deactivate
+ */
+exports.deactivateAccount = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const { password } = req.body;
+        
+        if (!password) {
+            return res.status(400).json({
+                success: false,
+                message: 'Password required for account deactivation'
+            });
+        }
+        
+        const user = await User.findById(userId).select('+password');
+        
+        const isValid = await user.comparePassword(password);
+        if (!isValid) {
+            return res.status(401).json({
+                success: false,
+                message: 'Invalid password'
+            });
+        }
+        
+        user.accountStatus = 'deactivated';
+        user.status.isOnline = false;
+        await user.save();
+        
+        res.json({
+            success: true,
+            message: 'Account deactivated successfully'
+        });
+        
+    } catch (error) {
+        console.error('Deactivate account error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error deactivating account',
+            error: error.message
+        });
+    }
+};
+
+/**
+ * Delete account (permanent)
+ * DELETE /api/users/account
+ */
+exports.deleteAccount = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const { password, confirmation } = req.body;
+        
+        if (!password || confirmation !== 'DELETE') {
+            return res.status(400).json({
+                success: false,
+                message: 'Password and confirmation ("DELETE") required'
+            });
+        }
+        
+        const user = await User.findById(userId).select('+password');
+        
+        const isValid = await user.comparePassword(password);
+        if (!isValid) {
+            return res.status(401).json({
+                success: false,
+                message: 'Invalid password'
+            });
+        }
+        
+        // Soft delete
+        user.accountStatus = 'deleted';
+        user.deletedAt = new Date();
+        user.status.isOnline = false;
+        await user.save();
+        
+        // TODO: Schedule permanent deletion after 30 days
+        // TODO: Cleanup user data (messages, stories, etc.)
+        
+        res.json({
+            success: true,
+            message: 'Account deleted. You have 30 days to recover it.'
+        });
+        
+    } catch (error) {
+        console.error('Delete account error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error deleting account',
+            error: error.message
+        });
+    }
+};
+
+module.exports = exports;

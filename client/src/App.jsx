@@ -1,0 +1,141 @@
+import { Routes, Route, Navigate } from 'react-router-dom'
+import { useSelector } from 'react-redux'
+
+// Layouts
+import MainLayout from './components/layouts/MainLayout'
+import AuthLayout from './components/layouts/AuthLayout'
+
+// Pages
+import Login from './pages/auth/Login'
+import Register from './pages/auth/Register'
+import Home from './pages/Home'
+import Chat from './pages/Chat'
+import Stories from './pages/Stories'
+import Profile from './pages/Profile'
+import Settings from './pages/Settings'
+import Communities from './pages/Communities'
+import CommunityDetail from './pages/CommunityDetail'
+import CommunityChannel from './pages/CommunityChannel'
+import VideoCall from './pages/VideoCall'
+import NotFound from './pages/NotFound'
+
+// Protected Route Component
+function ProtectedRoute({ children }) {
+  const { isAuthenticated } = useSelector((state) => state.auth)
+  
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />
+  }
+  
+  return children
+}
+
+// Public Route Component (redirect to home if authenticated)
+function PublicRoute({ children }) {
+  const { isAuthenticated } = useSelector((state) => state.auth)
+  
+  if (isAuthenticated) {
+    return <Navigate to="/" replace />
+  }
+  
+  return children
+}
+
+function App() {
+  return (
+    <Routes>
+      {/* Public Routes */}
+      <Route path="/login" element={
+        <PublicRoute>
+          <AuthLayout>
+            <Login />
+          </AuthLayout>
+        </PublicRoute>
+      } />
+      
+      <Route path="/register" element={
+        <PublicRoute>
+          <AuthLayout>
+            <Register />
+          </AuthLayout>
+        </PublicRoute>
+      } />
+
+      {/* Protected Routes */}
+      <Route path="/" element={
+        <ProtectedRoute>
+          <MainLayout>
+            <Home />
+          </MainLayout>
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/chat/:chatId?" element={
+        <ProtectedRoute>
+          <MainLayout>
+            <Chat />
+          </MainLayout>
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/stories" element={
+        <ProtectedRoute>
+          <MainLayout>
+            <Stories />
+          </MainLayout>
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/profile/:userId?" element={
+        <ProtectedRoute>
+          <MainLayout>
+            <Profile />
+          </MainLayout>
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/settings" element={
+        <ProtectedRoute>
+          <MainLayout>
+            <Settings />
+          </MainLayout>
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/communities" element={
+        <ProtectedRoute>
+          <MainLayout>
+            <Communities />
+          </MainLayout>
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/communities/:communityId" element={
+        <ProtectedRoute>
+          <MainLayout>
+            <CommunityDetail />
+          </MainLayout>
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/communities/:communityId/channels/:channelId" element={
+        <ProtectedRoute>
+          <MainLayout>
+            <CommunityChannel />
+          </MainLayout>
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/call/:callId?" element={
+        <ProtectedRoute>
+          <VideoCall />
+        </ProtectedRoute>
+      } />
+
+      {/* 404 */}
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+  )
+}
+
+export default App
