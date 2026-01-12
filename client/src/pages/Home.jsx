@@ -491,7 +491,7 @@ export default function Home() {
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">Messages</h3>
                 </div>
               </Link>
-              <div className="feature-card group block hover:translate-y-[-4px] hover:scale-[1.02] transition-all cursor-pointer">
+              <div onClick={() => navigate('/communities')} className="feature-card group block hover:translate-y-[-4px] hover:scale-[1.02] transition-all cursor-pointer">
                 <div className="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-slate-200/50 dark:border-white/10 hover:border-purple-500/50 dark:hover:border-purple-500/50 hover:shadow-2xl hover:shadow-purple-500/10 text-center">
                   <div className="w-12 h-12 rounded-xl bg-purple-500/20 flex items-center justify-center mx-auto mb-3">
                     <span className="material-symbols-outlined text-purple-500 text-2xl">groups</span>
@@ -499,7 +499,7 @@ export default function Home() {
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">Groups</h3>
                 </div>
               </div>
-              <div className="feature-card group block hover:translate-y-[-4px] hover:scale-[1.02] transition-all cursor-pointer">
+              <div onClick={() => navigate('/stories')} className="feature-card group block hover:translate-y-[-4px] hover:scale-[1.02] transition-all cursor-pointer">
                 <div className="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-slate-200/50 dark:border-white/10 hover:border-red-500/50 dark:hover:border-red-500/50 hover:shadow-2xl hover:shadow-red-500/10 text-center">
                   <div className="w-12 h-12 rounded-xl bg-red-500/20 flex items-center justify-center mx-auto mb-3">
                     <span className="material-symbols-outlined text-red-500 text-2xl">video_camera_front</span>
@@ -507,7 +507,7 @@ export default function Home() {
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">Vlogging</h3>
                 </div>
               </div>
-              <div className="feature-card group block hover:translate-y-[-4px] hover:scale-[1.02] transition-all cursor-pointer">
+              <div onClick={() => alert('🗺️ Location sharing feature coming soon!')} className="feature-card group block hover:translate-y-[-4px] hover:scale-[1.02] transition-all cursor-pointer">
                 <div className="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-slate-200/50 dark:border-white/10 hover:border-cyan-500/50 dark:hover:border-cyan-500/50 hover:shadow-2xl hover:shadow-cyan-500/10 text-center">
                   <div className="w-12 h-12 rounded-xl bg-cyan-500/20 flex items-center justify-center mx-auto mb-3">
                     <span className="material-symbols-outlined text-cyan-500 text-2xl">location_on</span>
@@ -531,7 +531,7 @@ export default function Home() {
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">Settings</h3>
                 </div>
               </Link>
-              <div className="feature-card group block hover:translate-y-[-4px] hover:scale-[1.02] transition-all cursor-pointer">
+              <div onClick={() => alert('🗺️ Snap Map feature coming soon!')} className="feature-card group block hover:translate-y-[-4px] hover:scale-[1.02] transition-all cursor-pointer">
                 <div className="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-slate-200/50 dark:border-white/10 hover:border-yellow-500/50 dark:hover:border-yellow-500/50 hover:shadow-2xl hover:shadow-yellow-500/10 text-center">
                   <div className="w-12 h-12 rounded-xl bg-yellow-500/20 flex items-center justify-center mx-auto mb-3">
                     <span className="material-symbols-outlined text-yellow-500 text-2xl">map</span>

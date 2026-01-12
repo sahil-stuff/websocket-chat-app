@@ -73,16 +73,16 @@ export default function Profile() {
                 style={{
                   backgroundImage: profileData?.photo
                     ? `url(${API_URL}/${profileData.photo})`
-                    : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(profileData?.name || 'User')}&size=128)`
+                    : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(profileData?.fullName || 'User')}&size=128)`
                 }}
               />
 
               {/* Info */}
               <div className="flex-1 text-center md:text-left">
                 <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-1">
-                  {profileData?.name || 'User'}
+                  {profileData?.fullName || 'User'}
                 </h1>
-                <p className="text-slate-600 dark:text-slate-400 mb-3">@{profileData?.handle || 'user'}</p>
+                <p className="text-slate-600 dark:text-slate-400 mb-3">@{profileData?.username || 'user'}</p>
                 <div className="flex flex-wrap justify-center md:justify-start gap-6 text-sm">
                   <div>
                     <span className="font-bold text-slate-900 dark:text-white">{posts.length}</span>
@@ -174,11 +174,11 @@ export default function Profile() {
                         style={{
                           backgroundImage: friend.photo
                             ? `url(${API_URL}/${friend.photo})`
-                            : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(friend.name || 'User')})`
+                            : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(friend.fullName || 'User')})`
                         }}
                       />
-                      <h3 className="font-semibold text-slate-900 dark:text-white">{friend.name}</h3>
-                      <p className="text-sm text-slate-600 dark:text-slate-400">@{friend.handle}</p>
+                      <h3 className="font-semibold text-slate-900 dark:text-white">{friend.fullName}</h3>
+                      <p className="text-sm text-slate-600 dark:text-slate-400">@{friend.username}</p>
                     </div>
                   ))
                 )}
