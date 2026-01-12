@@ -14,7 +14,12 @@ export default function Register() {
     handle: '',
     password: '',
     confirmPassword: '',
-    dateOfBirth: '',
+    dob: '',
+    gender: '',
+    securityQuestion1: '',
+    securityAnswer1: '',
+    securityQuestion2: '',
+    securityAnswer2: '',
   })
 
   const handleChange = (e) => {
@@ -33,7 +38,20 @@ export default function Register() {
       return
     }
 
-    const { confirmPassword, ...registerData } = formData
+    if (!formData.securityQuestion1 || !formData.securityAnswer1 || !formData.securityQuestion2 || !formData.securityAnswer2) {
+      alert('Please answer both security questions')
+      return
+    }
+
+    const { confirmPassword, securityQuestion1, securityAnswer1, securityQuestion2, securityAnswer2, ...baseData } = formData
+    
+    const registerData = {
+      ...baseData,
+      securityQuestions: [
+        { question: securityQuestion1, answer: securityAnswer1 },
+        { question: securityQuestion2, answer: securityAnswer2 }
+      ]
+    }
     
     const result = await dispatch(register(registerData))
     if (result.type === 'auth/register/fulfilled') {
@@ -100,12 +118,30 @@ export default function Register() {
           </label>
           <input
             type="date"
-            name="dateOfBirth"
-            value={formData.dateOfBirth}
+            name="dob"
+            value={formData.dob}
             onChange={handleChange}
             className="input-field"
             required
           />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            Gender
+          </label>
+          <select
+            name="gender"
+            value={formData.gender}
+            onChange={handleChange}
+            className="input-field"
+            required
+          >
+            <option value="">Select Gender</option>
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+            <option value="other">Other</option>
+          </select>
         </div>
 
         <div>
@@ -134,6 +170,69 @@ export default function Register() {
             className="input-field"
             required
           />
+        </div>
+
+        {/* Security Questions */}
+        <div className="border-t border-gray-200 dark:border-gray-700 pt-4 mt-4">
+          <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Security Questions</h3>
+          
+          <div className="space-y-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Question 1
+              </label>
+              <select
+                name="securityQuestion1"
+                value={formData.securityQuestion1}
+                onChange={handleChange}
+                className="input-field mb-2"
+                required
+              >
+                <option value="">Select a question</option>
+                <option value="What was your childhood nickname?">What was your childhood nickname?</option>
+                <option value="What is your mother's maiden name?">What is your mother's maiden name?</option>
+                <option value="What was the name of your first pet?">What was the name of your first pet?</option>
+                <option value="What city were you born in?">What city were you born in?</option>
+              </select>
+              <input
+                type="text"
+                name="securityAnswer1"
+                value={formData.securityAnswer1}
+                onChange={handleChange}
+                placeholder="Your answer"
+                className="input-field"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Question 2
+              </label>
+              <select
+                name="securityQuestion2"
+                value={formData.securityQuestion2}
+                onChange={handleChange}
+                className="input-field mb-2"
+                required
+              >
+                <option value="">Select a question</option>
+                <option value="What is your favorite book?">What is your favorite book?</option>
+                <option value="What was your first car?">What was your first car?</option>
+                <option value="What is your favorite food?">What is your favorite food?</option>
+                <option value="What is your favorite movie?">What is your favorite movie?</option>
+              </select>
+              <input
+                type="text"
+                name="securityAnswer2"
+                value={formData.securityAnswer2}
+                onChange={handleChange}
+                placeholder="Your answer"
+                className="input-field"
+                required
+              />
+            </div>
+          </div>
         </div>
 
         <button
