@@ -16,7 +16,12 @@ export default function PostCard({ post, currentUser, onDelete, onLike, onEdit }
   )
   const [commentCount] = useState(post.comments?.length || 0)
 
-  const isOwner = currentUser?.handle === post.author
+  // Handle author as both string (handle) and object {handle, name, photo}
+  const authorHandle = typeof post.author === 'string' ? post.author : post.author?.handle
+  const authorName = post.author?.name || post.authorData?.name || authorHandle
+  const authorPhoto = post.author?.photo || post.authorData?.photo
+  
+  const isOwner = currentUser?.handle === authorHandle
 
   // Format timestamp
   const getTimeAgo = (timestamp) => {
@@ -90,9 +95,9 @@ export default function PostCard({ post, currentUser, onDelete, onLike, onEdit }
   }
 
   // Get user avatar
-  const userAvatar = post.authorData?.photo
-    ? `${API_URL}/${post.authorData.photo}`
-    : `https://ui-avatars.com/api/?name=${encodeURIComponent(post.authorData?.name || post.author)}&size=128`
+  const userAvatar = authorPhoto
+    ? `${API_URL}/${authorPhoto}`
+    : `https://ui-avatars.com/api/?name=${encodeURIComponent(authorName)}&size=128`
 
   return (
     <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-gray-700 overflow-hidden shadow-sm hover:shadow-md transition-shadow">
@@ -100,7 +105,7 @@ export default function PostCard({ post, currentUser, onDelete, onLike, onEdit }
       <div className="p-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
           {/* Avatar */}
-          <Link to={`/profile/${post.author}`}>
+          <Link to={`/profile/${authorHandle}`}>
             <div
               className="w-12 h-12 rounded-full bg-cover bg-center ring-2 ring-white dark:ring-gray-800 cursor-pointer hover:opacity-90 transition-opacity"
               style={{ backgroundImage: `url(${userAvatar})` }}
@@ -109,13 +114,13 @@ export default function PostCard({ post, currentUser, onDelete, onLike, onEdit }
 
           {/* User Info */}
           <div>
-            <Link to={`/profile/${post.author}`} className="hover:underline">
+            <Link to={`/profile/${authorHandle}`} className="hover:underline">
               <h3 className="font-semibold text-slate-900 dark:text-white">
-                {post.authorData?.name || post.author}
+                {authorName}
               </h3>
             </Link>
             <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
-              <span>@{post.author}</span>
+              <span>@{authorHandle}</span>
               <span>•</span>
               <span>{getTimeAgo(post.createdAt)}</span>
             </div>
