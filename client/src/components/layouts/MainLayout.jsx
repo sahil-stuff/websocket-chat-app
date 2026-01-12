@@ -3,6 +3,7 @@ import { useSelector, useDispatch } from 'react-redux'
 import { NavLink, useNavigate } from 'react-router-dom'
 import socketService from '../../services/socketService'
 import { logout } from '../../store/slices/authSlice'
+import { useOnlinePresence } from '../../hooks/useSocket'
 import NotificationsPanel from '../notifications/NotificationsPanel'
 import GlobalSearch from '../search/GlobalSearch'
 
@@ -14,6 +15,9 @@ export default function MainLayout({ children }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
   const [isSearchOpen, setIsSearchOpen] = useState(false)
+
+  // Initialize socket connection and online presence
+  useOnlinePresence()
 
   useEffect(() => {
     if (token) {

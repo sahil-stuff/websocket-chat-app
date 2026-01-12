@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useSelector, useDispatch } from 'react-redux'
 import { fetchMessages } from '../../store/slices/messageSlice'
-import socketService from '../../services/socketService'
+import { useChatRoom, useTypingIndicator, useReadReceipts, useSocketEvent } from '../../hooks/useSocket'
 import MessageBubble from './MessageBubble'
 import MessageInput from './MessageInput'
 import TypingIndicator from './TypingIndicator'
@@ -17,24 +17,48 @@ export default function ChatWindow() {
   const messagesEndRef = useRef(null)
   const [replyTo, setReplyTo] = useState(null)
   const [activeChat, setActiveChat] = useState(null)
-  const [isTyping, setIsTyping] = useState(false)
+  const [typingUsers, setTypingUsers] = useState([])
 
   const { user, token } = useSelector((state) => state.auth)
   const { messages, isLoading: messagesLoading } = useSelector((state) => state.message)
 
   const chatMessages = messages[chatId] || []
 
+  // Socket hooks
+  useChatRoom(chatId)
+  const sendTyping = useTypingIndicator(chatId)
+  useReadReceipts(chatId, chatMessages)
+
+  // Listen for typing events
+  useSocketEvent('chat:typing', (data) => {
+    if (data.chatId === chatId && data.userId !== user._id) {
+      if (data.isTyping) {
+        setTypingUsers(prev => [...prev.filter(u => u.userId !== data.userId), data])
+      } else {
+        setTypingUsers(prev => prev.filter(u => u.userId !== data.userId))
+      }
+    }
+  }, [chatId, user._id])
+
+  // Listen for online status updates
+  useSocketEvent('user:status', (data) => {
+    if (activeChat && !activeChat.isGroup) {
+      const otherParticipant = activeChat.participants?.find(p => p._id !== user._id)
+      if (otherParticipant?._id === data.userId) {
+        setActiveChat(prev => ({
+          ...prev,
+          participants: prev.participants.map(p =>
+            p._id === data.userId ? { ...p, isOnline: data.status === 'online' } : p
+          )
+        }))
+      }
+    }
+  }, [activeChat, user._id])
+
   useEffect(() => {
     if (chatId && token) {
       loadChatDetails()
       dispatch(fetchMessages(chatId))
-      socketService.joinChat(chatId)
-    }
-
-    return () => {
-      if (chatId) {
-        socketService.leaveChat(chatId)
-      }
     }
   }, [chatId, dispatch, token])
 
