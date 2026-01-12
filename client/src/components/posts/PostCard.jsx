@@ -9,7 +9,11 @@ export default function PostCard({ post, currentUser, onDelete, onLike, onEdit }
   const [showMenu, setShowMenu] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [editedContent, setEditedContent] = useState(post.content)
-  const [likes, setLikes] = useState(post.likes || [])
+  // Handle both number (like count) and array (liked user handles) formats
+  const [likes, setLikes] = useState(Array.isArray(post.likes) ? post.likes : [])
+  const [likeCount, setLikeCount] = useState(
+    typeof post.likes === 'number' ? post.likes : (post.likes?.length || 0)
+  )
   const [commentCount] = useState(post.comments?.length || 0)
 
   const isOwner = currentUser?.handle === post.author
@@ -37,8 +41,10 @@ export default function PostCard({ post, currentUser, onDelete, onLike, onEdit }
     // Optimistic update
     if (wasLiked) {
       setLikes(likes.filter(h => h !== currentUser?.handle))
+      setLikeCount(prev => Math.max(0, prev - 1))
     } else {
       setLikes([...likes, currentUser?.handle])
+      setLikeCount(prev => prev + 1)
     }
     
     // Call parent handler
