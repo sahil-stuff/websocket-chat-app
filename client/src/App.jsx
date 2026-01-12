@@ -13,6 +13,7 @@ import Chat from './pages/Chat'
 import Stories from './pages/Stories'
 import Vlogging from './pages/Vlogging'
 import Profile from './pages/Profile'
+import SocialProfile from './pages/SocialProfile'
 import Settings from './pages/Settings'
 import Communities from './pages/Communities'
 import CommunityDetail from './pages/CommunityDetail'
@@ -97,6 +98,14 @@ function App() {
         <ProtectedRoute>
           <MainLayout>
             <Profile />
+          </MainLayout>
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/social-profile/:userId?" element={
+        <ProtectedRoute>
+          <MainLayout>
+            <SocialProfile />
           </MainLayout>
         </ProtectedRoute>
       } />
