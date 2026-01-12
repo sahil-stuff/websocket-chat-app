@@ -54,11 +54,10 @@ export default function Register() {
     setFormData(prev => ({ ...prev, avatar: `avatars/${avatar}` }))
   }
 
-  const handlePhotoUpload = (e) => {avatar, ...baseData } = formData
-    
-    const registerData = {
-      ...baseData,
-      avatar: avatar || 'avatars/default.png', // Use selected avatar or defaulthoto(file)
+  const handlePhotoUpload = (e) => {
+    const file = e.target.files[0]
+    if (file) {
+      setUploadedPhoto(file)
       setSelectedAvatar('')
       // Will be handled by backend upload
     }
@@ -78,10 +77,11 @@ export default function Register() {
       return
     }
 
-    const { confirmPassword, securityQuestion1, securityAnswer1, securityQuestion2, securityAnswer2, ...baseData } = formData
+    const { confirmPassword, securityQuestion1, securityAnswer1, securityQuestion2, securityAnswer2, avatar, ...baseData } = formData
     
     const registerData = {
       ...baseData,
+      avatar: avatar || 'avatars/default.png', // Use selected avatar or default
       securityQuestions: [
         { question: securityQuestion1, answer: securityAnswer1 },
         { question: securityQuestion2, answer: securityAnswer2 }
