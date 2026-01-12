@@ -2,16 +2,18 @@ import { useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { logout } from '../store/slices/authSlice';
 import { useNavigate } from 'react-router-dom';
+import { useTheme } from '../contexts/ThemeContext';
 
 export default function Settings() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
+  const { theme, toggleTheme, isDark } = useTheme();
   const [activeSection, setActiveSection] = useState('account');
 
   const [accountSettings, setAccountSettings] = useState({
-    email: user.email || '',
-    phone: user.phone || '',
+    email: user?.email || '',
+    phone: user?.phone || '',
     twoFactorEnabled: false,
   });
 
@@ -52,6 +54,7 @@ export default function Settings() {
 
   const sections = [
     { id: 'account', label: 'Account', icon: '👤' },
+    { id: 'appearance', label: 'Appearance', icon: '🎨' },
     { id: 'privacy', label: 'Privacy', icon: '🔒' },
     { id: 'notifications', label: 'Notifications', icon: '🔔' },
     { id: 'security', label: 'Security', icon: '🛡️' },
@@ -59,13 +62,13 @@ export default function Settings() {
   ];
 
   return (
-    <div className="max-w-6xl mx-auto">
-      <h1 className="text-3xl font-bold mb-6">Settings</h1>
+    <div className="max-w-6xl mx-auto p-6">
+      <h1 className="text-3xl font-bold mb-6 text-gray-900 dark:text-white">Settings</h1>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         {/* Sidebar */}
         <div className="md:col-span-1">
-          <div className="bg-white rounded-lg shadow-sm p-4">
+          <div className="card">
             <nav className="space-y-1">
               {sections.map((section) => (
                 <button
@@ -73,8 +76,8 @@ export default function Settings() {
                   onClick={() => setActiveSection(section.id)}
                   className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-left transition-colors ${
                     activeSection === section.id
-                      ? 'bg-primary-50 text-primary-700 font-medium'
-                      : 'text-gray-700 hover:bg-gray-50'
+                      ? 'bg-primary/20 dark:bg-primary/30 text-primary dark:text-white font-medium'
+                      : 'text-gray-700 dark:text-gray-300 hover:bg-white/10 dark:hover:bg-white/5'
                   }`}
                 >
                   <span className="text-xl">{section.icon}</span>
@@ -83,7 +86,7 @@ export default function Settings() {
               ))}
               <button
                 onClick={handleLogout}
-                className="w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-left text-red-600 hover:bg-red-50 transition-colors"
+                className="w-full flex items-center space-x-3 px-4 py-3 rounded-lg text-left text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
               >
                 <span className="text-xl">🚪</span>
                 <span>Logout</span>
@@ -94,7 +97,42 @@ export default function Settings() {
 
         {/* Content */}
         <div className="md:col-span-3">
-          <div className="bg-white rounded-lg shadow-sm p-6">
+          <div className="card">
+            {/* Appearance Settings */}
+            {activeSection === 'appearance' && (
+              <div>
+                <h2 className="text-2xl font-bold mb-6 text-gray-900 dark:text-white">Appearance</h2>
+                
+                <div className="space-y-6">
+                  <div className="flex items-center justify-between p-4 bg-white/5 dark:bg-white/[0.02] rounded-lg">
+                    <div>
+                      <h3 className="font-medium text-gray-900 dark:text-white">Theme</h3>
+                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                        Choose between light and dark theme
+                      </p>
+                    </div>
+                    <button
+                      onClick={toggleTheme}
+                      className="flex items-center gap-2 px-4 py-2 bg-primary/20 dark:bg-primary/30 rounded-lg hover:bg-primary/30 dark:hover:bg-primary/40 transition-colors"
+                    >
+                      <span className="material-symbols-outlined">
+                        {isDark ? 'dark_mode' : 'light_mode'}
+                      </span>
+                      <span className="font-medium text-gray-900 dark:text-white">
+                        {isDark ? 'Dark' : 'Light'}
+                      </span>
+                    </button>
+                  </div>
+
+                  <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+                    <p className="text-sm text-blue-800 dark:text-blue-300">
+                      💡 Your theme preference is automatically saved and will be applied across all your devices.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Account Settings */}
             {activeSection === 'account' && (
               <div>
