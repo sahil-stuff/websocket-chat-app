@@ -43,8 +43,6 @@ export default function Register() {
 
   return (
     <div>
-  return (
-    <div>
       <h2 className="text-2xl font-bold text-center mb-6 text-gray-900 dark:text-white">Create Account</h2>
       
       {error && (
