@@ -1,10 +1,8 @@
 import { useState, useRef } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
-import { createStory } from '../../store/slices/storySlice';
-import uploadService from '../../services/uploadService';
+import { useSelector } from 'react-redux';
+import storyService from '../../services/storyService';
 
 export default function StoryCreator({ onClose, onCreate }) {
-  const dispatch = useDispatch();
   const { user } = useSelector((state) => state.auth);
   const [mediaFile, setMediaFile] = useState(null);
   const [mediaPreview, setMediaPreview] = useState(null);
@@ -40,33 +38,40 @@ export default function StoryCreator({ onClose, onCreate }) {
     try {
       setIsCreating(true);
       
-      let storyData = {
-        type: isTextMode ? 'text' : mediaType,
-        privacy,
-      };
-
-      // Upload media if not text mode
-      if (!isTextMode && mediaFile) {
-        const uploadedMedia = await uploadService.uploadFile(mediaFile, 'stories');
-        storyData.mediaUrl = uploadedMedia.data.url;
-      }
-
-      // Add text story properties
-      if (isTextMode) {
-        storyData.content = text;
-        storyData.backgroundColor = backgroundColor;
-      } else if (text) {
-        storyData.caption = text;
-      }
-
-      // Dispatch create story action
-      const result = await dispatch(createStory(storyData)).unwrap();
+      const formData = new FormData();
       
-      if (onCreate) onCreate(result);
+      // Add media file if not text mode
+      if (!isTextMode && mediaFile) {
+        formData.append('media', mediaFile);
+        formData.append('type', mediaType);
+      } else {
+        formData.append('type', 'text');
+      }
+
+      // Add content/caption
+      if (text) {
+        formData.append('content', text);
+      }
+
+      // Add privacy
+      formData.append('privacy', privacy);
+
+      // Add background color for text mode
+      if (isTextMode) {
+        formData.append('backgroundColor', backgroundColor);
+      }
+
+      // Create story via service
+      const response = await storyService.createStory(formData);
+      
+      if (response.data.success && onCreate) {
+        onCreate(response.data.story);
+      }
+      
       onClose();
     } catch (error) {
       console.error('Failed to create story:', error);
-      alert(error || 'Failed to create story');
+      alert(error.response?.data?.message || 'Failed to create story');
     } finally {
       setIsCreating(false);
     }

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useSelector } from 'react-redux'
 import StoryViewer from '../components/stories/StoryViewer'
 import StoryCreator from '../components/stories/StoryCreator'
-import axios from 'axios'
+import storyService from '../services/storyService'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
@@ -20,8 +20,7 @@ export default function Stories() {
 
   const loadStories = async () => {
     try {
-      const headers = { Authorization: `Bearer ${token}` }
-      const response = await axios.get(`${API_URL}/api/stories`, { headers })
+      const response = await storyService.getStories()
       if (response.data.success) {
         setStories(response.data.stories || [])
       }

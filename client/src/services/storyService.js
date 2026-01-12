@@ -1,6 +1,11 @@
 import api from './api'
 
 const storyService = {
+  // Get all stories - backend uses /api/stories
+  getStories: async () => {
+    return api.get('/stories')
+  },
+
   // Create story - backend uses /api/stories/create
   createStory: async (storyFormData) => {
     return api.post('/stories/create', storyFormData, {

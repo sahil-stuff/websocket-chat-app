@@ -1418,6 +1418,60 @@ app.delete('/api/location/history/:handle', authenticateToken, async (req, res) 
 });
 
 // Get user stories for map
+// Get all users' stories (feed)
+app.get('/api/stories', authenticateToken, async (req, res) => {
+  try {
+    const currentUser = req.user ? req.user.handle : null;
+    
+    // Get all non-expired stories, grouped by author
+    const stories = await Story.find({ 
+      expiresAt: { $gt: new Date() }
+    })
+    .sort({ createdAt: -1 })
+    .lean();
+    
+    // Group stories by author
+    const storyMap = {};
+    for (const story of stories) {
+      if (!storyMap[story.author]) {
+        const author = await User.findOne({ handle: story.author });
+        if (author) {
+          storyMap[story.author] = {
+            _id: story.author,
+            user: {
+              _id: author._id,
+              handle: author.handle,
+              name: author.name,
+              avatar: author.photo,
+              photo: author.photo
+            },
+            slides: []
+          };
+        }
+      }
+      
+      if (storyMap[story.author]) {
+        storyMap[story.author].slides.push({
+          _id: story._id,
+          mediaType: story.type,
+          media: story.media && story.media.path ? `/${story.media.path}` : null,
+          text: story.content,
+          createdAt: story.createdAt,
+          viewCount: story.viewers ? story.viewers.length : 0
+        });
+      }
+    }
+    
+    // Convert to array
+    const storiesArray = Object.values(storyMap);
+    
+    res.json({ success: true, stories: storiesArray });
+  } catch (error) {
+    console.error('Error fetching stories:', error);
+    res.status(500).json({ success: false, message: 'Failed to fetch stories' });
+  }
+});
+
 app.get('/api/stories/map/:handle', authenticateToken, async (req, res) => {
   try {
     // For now, return empty array - would get user stories

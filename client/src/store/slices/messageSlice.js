@@ -24,7 +24,8 @@ export const sendMessage = createAsyncThunk(
   'message/sendMessage',
   async (messageData, { rejectWithValue }) => {
     try {
-      const data = await messageService.sendMessage(messageData)
+      const { chatId, ...msgData } = messageData
+      const data = await messageService.sendMessage(chatId, msgData)
       return data
     } catch (error) {
       return rejectWithValue(error.response?.data?.message || 'Failed to send message')

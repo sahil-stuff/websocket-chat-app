@@ -23,6 +23,7 @@ export default function ChatWindow() {
   const { messages, isLoading: messagesLoading } = useSelector((state) => state.message)
 
   const chatMessages = messages[chatId] || []
+  const isTyping = typingUsers.some(tu => tu.chatId === chatId)
 
   // Socket hooks
   useChatRoom(chatId)
