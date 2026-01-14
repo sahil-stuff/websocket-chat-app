@@ -14,7 +14,7 @@
     "test:controllers": "jest src/tests/controllers",
     "test:services": "jest src/tests/services",
     "start": "node index.js",
-    "build": "cd client && npm install && npm run build",
+    "build": "cd client && npm install --legacy-peer-deps && npm run build",
     "tunnel": "node start-tunnel.js",
     "dev": "node start-app.js",
     "local": "node index.js",
