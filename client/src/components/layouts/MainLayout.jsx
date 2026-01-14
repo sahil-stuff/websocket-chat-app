@@ -15,6 +15,16 @@ export default function MainLayout({ children }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
   const [isSearchOpen, setIsSearchOpen] = useState(false)
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    return localStorage.getItem('darkMode') === 'true'
+  })
+
+  const toggleDarkMode = () => {
+    const newValue = !isDarkMode
+    setIsDarkMode(newValue)
+    localStorage.setItem('darkMode', newValue)
+    document.documentElement.classList.toggle('dark', newValue)
+  }
 
   // Initialize socket connection and online presence
   useOnlinePresence()
