@@ -14,6 +14,16 @@
     font-family: 'Spline Sans', system-ui, sans-serif;
   }
   
+  /* Global text color standards */
+  p, span, div, a, label, input, textarea, button {
+    @apply text-gray-900 dark:text-white;
+  }
+  
+  /* Ensure all text elements are visible */
+  .text-black {
+    @apply text-gray-900 dark:text-white !important;
+  }
+  
   .material-symbols-outlined {
     font-variation-settings:
       'FILL' 0,
@@ -58,7 +68,7 @@
   }
   
   .chat-bubble-received {
-    @apply bg-white/10 dark:bg-white/5 text-white;
+    @apply bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-white;
   }
   
   .sidebar-link {

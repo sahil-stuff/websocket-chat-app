@@ -95,7 +95,7 @@ export default function MessageBubble({ message, isOwn }) {
         {Object.entries(reactionCounts).map(([emoji, count]) => (
           <span
             key={emoji}
-            className="text-xs bg-gray-100 px-2 py-0.5 rounded-full"
+            className="text-xs bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white px-2 py-0.5 rounded-full"
           >
             {emoji} {count > 1 && count}
           </span>
@@ -123,7 +123,7 @@ export default function MessageBubble({ message, isOwn }) {
         <div className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'}`}>
           {/* Sender name (for group chats) */}
           {!isOwn && message.chat?.isGroup && (
-            <span className="text-xs text-gray-500 mb-1 px-3">
+            <span className="text-xs text-gray-500 dark:text-gray-400 mb-1 px-3">
               {message.sender?.name}
             </span>
           )}
@@ -133,16 +133,16 @@ export default function MessageBubble({ message, isOwn }) {
             className={`px-4 py-2 rounded-2xl ${
               isOwn
                 ? 'bg-primary-600 text-white rounded-br-sm'
-                : 'bg-gray-200 text-gray-900 rounded-bl-sm'
+                : 'bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-white rounded-bl-sm'
             }`}
           >
             {/* Reply to message */}
             {message.replyTo && (
-              <div className={`mb-2 p-2 rounded border-l-2 text-sm opacity-75 ${
-                isOwn ? 'border-white bg-primary-700' : 'border-gray-400 bg-gray-300'
+              <div className={`mb-2 p-2 rounded border-l-2 text-sm opacity-90 ${
+                isOwn ? 'border-white bg-primary-700 text-white' : 'border-gray-400 dark:border-gray-600 bg-gray-300 dark:bg-gray-700 text-gray-900 dark:text-white'
               }`}>
-                <p className="font-medium text-xs">{message.replyTo.sender?.name}</p>
-                <p className="truncate">{message.replyTo.content}</p>
+                <p className="font-medium text-xs text-inherit">{message.replyTo.sender?.name}</p>
+                <p className="truncate text-inherit">{message.replyTo.content}</p>
               </div>
             )}
 
