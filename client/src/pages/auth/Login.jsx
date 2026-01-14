@@ -31,11 +31,11 @@ export default function Login() {
   }
 
   return (
-    <div>
-      <h2 className="text-2xl font-bold text-center mb-6 text-gray-900 dark:text-white">Welcome Back</h2>
+    <div className="px-4 sm:px-0">
+      <h2 className="text-xl sm:text-2xl font-bold text-center mb-4 sm:mb-6 text-gray-900 dark:text-white">Welcome Back</h2>
       
       {error && (
-        <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 rounded-lg">
+        <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 rounded-lg text-sm">
           {error}
         </div>
       )}
@@ -73,7 +73,7 @@ export default function Login() {
         <button
           type="submit"
           disabled={isLoading}
-          className="w-full btn-primary disabled:opacity-50"
+          className="w-full btn-primary disabled:opacity-50 min-h-[44px] sm:min-h-[48px]"
         >
           {isLoading ? 'Logging in...' : 'Login'}
         </button>

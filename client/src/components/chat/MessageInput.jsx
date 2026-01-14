@@ -89,7 +89,7 @@ export default function MessageInput({ chatId, replyTo, onCancelReply }) {
   const emojis = ['😀', '😂', '❤️', '👍', '🎉', '😍', '🔥', '💯', '👏', '🙏'];
 
   return (
-    <div className="border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4">
+    <div className="border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-3 sm:p-4 pb-safe">
       {/* Reply Preview */}
       {replyTo && (
         <div className="mb-2 p-2 bg-gray-100 dark:bg-gray-700 rounded-lg flex items-center justify-between">

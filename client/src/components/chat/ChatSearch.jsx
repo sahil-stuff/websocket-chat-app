@@ -48,19 +48,19 @@ const ChatSearch = ({ chatId, onResultClick, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 bg-white z-50 flex flex-col">
+    <div className="fixed inset-0 bg-white dark:bg-gray-900 z-50 flex flex-col">
       {/* Header */}
-      <div className="flex items-center gap-3 p-4 border-b border-gray-200">
+      <div className="flex items-center gap-3 p-4 border-b border-gray-200 dark:border-gray-700">
         <button
           onClick={onClose}
-          className="p-2 hover:bg-gray-100 rounded-full"
+          className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full"
         >
-          <XMarkIcon className="w-5 h-5 text-gray-600" />
+          <XMarkIcon className="w-5 h-5 text-gray-600 dark:text-gray-400" />
         </button>
         
         <form onSubmit={handleSearch} className="flex-1">
           <div className="relative">
-            <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 dark:text-gray-500" />
             <input
               type="text"
               value={searchQuery}
@@ -76,9 +76,9 @@ const ChatSearch = ({ chatId, onResultClick, onClose }) => {
                   setSearchQuery('');
                   setSearchResults([]);
                 }}
-                className="absolute right-3 top-1/2 transform -translate-y-1/2 p-1 hover:bg-gray-200 rounded-full"
+                className="absolute right-3 top-1/2 transform -translate-y-1/2 p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-full"
               >
-                <XMarkIcon className="w-4 h-4 text-gray-500" />
+                <XMarkIcon className="w-4 h-4 text-gray-500 dark:text-gray-400" />
               </button>
             )}
           </div>
@@ -92,12 +92,12 @@ const ChatSearch = ({ chatId, onResultClick, onClose }) => {
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
           </div>
         ) : searchResults.length > 0 ? (
-          <div className="divide-y divide-gray-200">
+          <div className="divide-y divide-gray-200 dark:divide-gray-700">
             {searchResults.map((message) => (
               <button
                 key={message._id}
                 onClick={() => onResultClick(message)}
-                className="w-full p-4 text-left hover:bg-gray-50 transition-colors"
+                className="w-full p-4 text-left hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
               >
                 <div className="flex items-start gap-3">
                   <img
@@ -107,14 +107,14 @@ const ChatSearch = ({ chatId, onResultClick, onClose }) => {
                   />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-baseline justify-between mb-1">
-                      <span className="font-medium text-gray-900">
+                      <span className="font-medium text-gray-900 dark:text-white">
                         {message.sender?.name || 'Unknown'}
                       </span>
-                      <span className="text-xs text-gray-500">
+                      <span className="text-xs text-gray-500 dark:text-gray-400">
                         {formatDistanceToNow(new Date(message.createdAt), { addSuffix: true })}
                       </span>
                     </div>
-                    <p className="text-sm text-gray-700 line-clamp-2">
+                    <p className="text-sm text-gray-700 dark:text-gray-300 line-clamp-2">
                       {highlightQuery(message.content, searchQuery)}
                     </p>
                   </div>
@@ -124,9 +124,9 @@ const ChatSearch = ({ chatId, onResultClick, onClose }) => {
           </div>
         ) : searchQuery ? (
           <div className="flex flex-col items-center justify-center h-64 text-center px-4">
-            <MagnifyingGlassIcon className="w-16 h-16 text-gray-300 mb-4" />
-            <h3 className="text-lg font-medium text-gray-900 mb-1">No results found</h3>
-            <p className="text-sm text-gray-500">
+            <MagnifyingGlassIcon className="w-16 h-16 text-gray-300 dark:text-gray-600 mb-4" />
+            <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-1">No results found</h3>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
               Try different keywords or check your spelling
             </p>
           </div>
@@ -135,10 +135,10 @@ const ChatSearch = ({ chatId, onResultClick, onClose }) => {
             {recentSearches.length > 0 && (
               <>
                 <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-sm font-medium text-gray-900">Recent Searches</h3>
+                  <h3 className="text-sm font-medium text-gray-900 dark:text-white">Recent Searches</h3>
                   <button
                     onClick={clearRecentSearches}
-                    className="text-xs text-blue-600 hover:text-blue-700"
+                    className="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300"
                   >
                     Clear
                   </button>
@@ -148,10 +148,10 @@ const ChatSearch = ({ chatId, onResultClick, onClose }) => {
                     <button
                       key={index}
                       onClick={() => handleRecentSearch(query)}
-                      className="w-full flex items-center gap-3 p-2 hover:bg-gray-50 rounded-lg text-left"
+                      className="w-full flex items-center gap-3 p-2 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg text-left"
                     >
-                      <ClockIcon className="w-4 h-4 text-gray-400 flex-shrink-0" />
-                      <span className="text-sm text-gray-700">{query}</span>
+                      <ClockIcon className="w-4 h-4 text-gray-400 dark:text-gray-500 flex-shrink-0" />
+                      <span className="text-sm text-gray-700 dark:text-gray-300">{query}</span>
                     </button>
                   ))}
                 </div>
@@ -170,7 +170,7 @@ const highlightQuery = (text, query) => {
   const parts = text.split(new RegExp(`(${query})`, 'gi'));
   return parts.map((part, index) =>
     part.toLowerCase() === query.toLowerCase() ? (
-      <mark key={index} className="bg-yellow-200">{part}</mark>
+      <mark key={index} className="bg-yellow-200 dark:bg-yellow-500/40">{part}</mark>
     ) : (
       part
     )

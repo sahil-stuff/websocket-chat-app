@@ -15,6 +15,27 @@
     font-family: 'Spline Sans', system-ui, sans-serif;
   }
   
+  /* iOS safe area support */
+  @supports (padding: max(0px)) {
+    body {
+      padding-left: max(0px, env(safe-area-inset-left));
+      padding-right: max(0px, env(safe-area-inset-right));
+    }
+  }
+  
+  /* Prevent zoom on input focus (iOS) */
+  @media screen and (max-width: 767px) {
+    input[type="text"],
+    input[type="email"],
+    input[type="password"],
+    input[type="date"],
+    input[type="url"],
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+  
   /* Force all text elements to be theme-aware */
   * {
     color: inherit;
@@ -46,15 +67,15 @@
 
 @layer components {
   .btn-primary {
-    @apply px-4 py-2 bg-[#0d59f2] text-white rounded-full hover:bg-[#0d59f2]/90 transition-colors font-medium;
+    @apply px-4 py-2 bg-[#0d59f2] text-white rounded-full hover:bg-[#0d59f2]/90 transition-colors font-medium min-h-[44px];
   }
   
   .btn-secondary {
-    @apply px-4 py-2 bg-white/10 dark:bg-white/5 text-white rounded-full hover:bg-white/20 dark:hover:bg-white/10 transition-colors;
+    @apply px-4 py-2 bg-white/10 dark:bg-white/5 text-white rounded-full hover:bg-white/20 dark:hover:bg-white/10 transition-colors min-h-[44px];
   }
   
   .input-field {
-    @apply w-full px-4 py-2.5 bg-white/5 dark:bg-white/[0.02] border border-white/10 dark:border-white/5 rounded-lg focus:ring-2 focus:ring-[#0d59f2]/50 focus:border-[#0d59f2] outline-none text-white placeholder:text-white/50;
+    @apply w-full px-4 py-2.5 bg-white/5 dark:bg-white/[0.02] border border-white/10 dark:border-white/5 rounded-lg focus:ring-2 focus:ring-[#0d59f2]/50 focus:border-[#0d59f2] outline-none text-white placeholder:text-white/50 min-h-[44px] text-base;
   }
   
   .card {

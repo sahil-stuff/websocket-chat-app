@@ -104,26 +104,26 @@ const GroupManagement = ({ group, onClose, onUpdate }) => {
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] flex flex-col">
+      <div className="bg-white dark:bg-gray-800 rounded-lg max-w-2xl w-full max-h-[90vh] flex flex-col border dark:border-gray-700">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-200">
-          <h2 className="text-xl font-bold text-gray-900">Group Management</h2>
+        <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
+          <h2 className="text-xl font-bold text-gray-900 dark:text-white">Group Management</h2>
           <button
             onClick={onClose}
-            className="p-2 hover:bg-gray-100 rounded-full"
+            className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full"
           >
-            <XMarkIcon className="w-5 h-5 text-gray-600" />
+            <XMarkIcon className="w-5 h-5 text-gray-600 dark:text-gray-400" />
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-gray-200">
+        <div className="flex border-b border-gray-200 dark:border-gray-700">
           <button
             onClick={() => setActiveTab('members')}
             className={`flex-1 py-3 text-sm font-medium ${
               activeTab === 'members'
-                ? 'text-blue-600 border-b-2 border-blue-600'
-                : 'text-gray-500 hover:text-gray-700'
+                ? 'text-blue-600 dark:text-blue-400 border-b-2 border-blue-600 dark:border-blue-400'
+                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
             }`}
           >
             Members ({group.participants?.length || 0})
@@ -134,8 +134,8 @@ const GroupManagement = ({ group, onClose, onUpdate }) => {
                 onClick={() => setActiveTab('add')}
                 className={`flex-1 py-3 text-sm font-medium ${
                   activeTab === 'add'
-                    ? 'text-blue-600 border-b-2 border-blue-600'
-                    : 'text-gray-500 hover:text-gray-700'
+                    ? 'text-blue-600 dark:text-blue-400 border-b-2 border-blue-600 dark:border-blue-400'
+                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
                 }`}
               >
                 Add Members
@@ -144,8 +144,8 @@ const GroupManagement = ({ group, onClose, onUpdate }) => {
                 onClick={() => setActiveTab('settings')}
                 className={`flex-1 py-3 text-sm font-medium ${
                   activeTab === 'settings'
-                    ? 'text-blue-600 border-b-2 border-blue-600'
-                    : 'text-gray-500 hover:text-gray-700'
+                    ? 'text-blue-600 dark:text-blue-400 border-b-2 border-blue-600 dark:border-blue-400'
+                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
                 }`}
               >
                 Settings
@@ -194,7 +194,7 @@ const MembersTab = ({ group, isAdmin, onRemove, onMakeAdmin }) => {
         return (
           <div
             key={member._id}
-            className="flex items-center justify-between p-3 hover:bg-gray-50 rounded-lg"
+            className="flex items-center justify-between p-3 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg"
           >
             <div className="flex items-center gap-3">
               <img
@@ -203,8 +203,8 @@ const MembersTab = ({ group, isAdmin, onRemove, onMakeAdmin }) => {
                 className="w-10 h-10 rounded-full"
               />
               <div>
-                <h3 className="font-medium text-gray-900">{member.name}</h3>
-                <p className="text-sm text-gray-500">
+                <h3 className="font-medium text-gray-900 dark:text-white">{member.name}</h3>
+                <p className="text-sm text-gray-500 dark:text-gray-400">
                   {isCreator ? 'Creator' : isGroupAdmin ? 'Admin' : 'Member'}
                 </p>
               </div>
@@ -215,18 +215,18 @@ const MembersTab = ({ group, isAdmin, onRemove, onMakeAdmin }) => {
                 {!isGroupAdmin && (
                   <button
                     onClick={() => onMakeAdmin(member._id)}
-                    className="p-2 hover:bg-gray-200 rounded-full"
+                    className="p-2 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-full"
                     title="Make Admin"
                   >
-                    <ShieldCheckIcon className="w-5 h-5 text-gray-600" />
+                    <ShieldCheckIcon className="w-5 h-5 text-gray-600 dark:text-gray-400" />
                   </button>
                 )}
                 <button
                   onClick={() => onRemove(member._id)}
-                  className="p-2 hover:bg-red-100 rounded-full"
+                  className="p-2 hover:bg-red-100 dark:hover:bg-red-900/30 rounded-full"
                   title="Remove Member"
                 >
-                  <UserMinusIcon className="w-5 h-5 text-red-600" />
+                  <UserMinusIcon className="w-5 h-5 text-red-600 dark:text-red-400" />
                 </button>
               </div>
             )}
@@ -275,7 +275,7 @@ const AddMembersTab = ({ selectedUsers, onSelect, onAdd, loading }) => {
     <div className="space-y-4">
       {/* Search */}
       <div className="relative">
-        <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+        <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 dark:text-gray-500" />
         <input
           type="text"
           value={searchQuery}
@@ -290,13 +290,13 @@ const AddMembersTab = ({ selectedUsers, onSelect, onAdd, loading }) => {
         {filteredFriends.map((friend) => (
           <label
             key={friend._id}
-            className="flex items-center gap-3 p-3 hover:bg-gray-50 rounded-lg cursor-pointer"
+            className="flex items-center gap-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg cursor-pointer"
           >
             <input
               type="checkbox"
               checked={selectedUsers.includes(friend._id)}
               onChange={() => toggleSelection(friend._id)}
-              className="rounded border-gray-300"
+              className="rounded border-gray-300 dark:border-gray-600"
             />
             <img
               src={friend.avatar || '/default-avatar.png'}
@@ -304,8 +304,8 @@ const AddMembersTab = ({ selectedUsers, onSelect, onAdd, loading }) => {
               className="w-10 h-10 rounded-full"
             />
             <div className="flex-1">
-              <h3 className="font-medium text-gray-900">{friend.name}</h3>
-              <p className="text-sm text-gray-500">@{friend.handle || friend.username}</p>
+              <h3 className="font-medium text-gray-900 dark:text-white">{friend.name}</h3>
+              <p className="text-sm text-gray-500 dark:text-gray-400">@{friend.handle || friend.username}</p>
             </div>
           </label>
         ))}
@@ -339,7 +339,7 @@ const SettingsTab = ({ group, onUpdate }) => {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
           Group Name
         </label>
         <input
@@ -352,7 +352,7 @@ const SettingsTab = ({ group, onUpdate }) => {
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
           Description
         </label>
         <textarea
@@ -369,9 +369,9 @@ const SettingsTab = ({ group, onUpdate }) => {
             type="checkbox"
             checked={settings.allowMemberInvites}
             onChange={(e) => setSettings({ ...settings, allowMemberInvites: e.target.checked })}
-            className="rounded border-gray-300"
+            className="rounded border-gray-300 dark:border-gray-600"
           />
-          <span className="text-sm text-gray-700">Allow members to invite others</span>
+          <span className="text-sm text-gray-700 dark:text-gray-300">Allow members to invite others</span>
         </label>
 
         <label className="flex items-center gap-2">
@@ -379,9 +379,9 @@ const SettingsTab = ({ group, onUpdate }) => {
             type="checkbox"
             checked={settings.onlyAdminsCanPost}
             onChange={(e) => setSettings({ ...settings, onlyAdminsCanPost: e.target.checked })}
-            className="rounded border-gray-300"
+            className="rounded border-gray-300 dark:border-gray-600"
           />
-          <span className="text-sm text-gray-700">Only admins can send messages</span>
+          <span className="text-sm text-gray-700 dark:text-gray-300">Only admins can send messages</span>
         </label>
       </div>
 

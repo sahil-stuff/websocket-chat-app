@@ -48,15 +48,15 @@ export default function MessageStatusIndicator({ message }) {
       case 'read':
         return (
           <div className="flex -space-x-1">
-            <span className="material-symbols-outlined text-[#0d59f2] text-sm">done_all</span>
+            <span className="material-symbols-outlined text-[#0d59f2] dark:text-blue-400 text-sm">done_all</span>
           </div>
         )
       case 'delivered':
-        return <span className="material-symbols-outlined text-slate-400 text-sm">done_all</span>
+        return <span className="material-symbols-outlined text-slate-400 dark:text-slate-500 text-sm">done_all</span>
       case 'sent':
-        return <span className="material-symbols-outlined text-slate-400 text-sm">done</span>
+        return <span className="material-symbols-outlined text-slate-400 dark:text-slate-500 text-sm">done</span>
       default:
-        return <span className="material-symbols-outlined text-slate-400 text-sm">schedule</span>
+        return <span className="material-symbols-outlined text-slate-400 dark:text-slate-500 text-sm">schedule</span>
     }
   }
 

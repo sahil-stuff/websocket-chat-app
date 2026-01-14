@@ -127,9 +127,9 @@ export default function ChatWindow() {
   return (
     <div className="flex flex-col h-full bg-background-dark">
       {/* Chat Header */}
-      <header className="flex-shrink-0 flex items-center justify-between p-4 border-b border-white/10 dark:border-white/5">
-        <div className="flex items-center gap-4">
-          <button onClick={() => navigate('/chat')} className="md:hidden p-2 rounded-full text-white hover:bg-white/10">
+      <header className="flex-shrink-0 flex items-center justify-between p-3 sm:p-4 border-b border-white/10 dark:border-white/5">
+        <div className="flex items-center gap-3 sm:gap-4">
+          <button onClick={() => navigate('/chat')} className="md:hidden p-2 rounded-full text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center">
             <span className="material-symbols-outlined">arrow_back</span>
           </button>
           <div className="relative">
@@ -148,14 +148,14 @@ export default function ChatWindow() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <button className="p-2 rounded-full text-white hover:bg-white/10">
+        <div className="flex items-center gap-1 sm:gap-2">
+          <button className="p-2 rounded-full text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center">
             <span className="material-symbols-outlined">call</span>
           </button>
-          <button className="p-2 rounded-full text-white hover:bg-white/10">
+          <button className="p-2 rounded-full text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center">
             <span className="material-symbols-outlined">videocam</span>
           </button>
-          <button className="p-2 rounded-full text-white hover:bg-white/10">
+          <button className="p-2 rounded-full text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center">
             <span className="material-symbols-outlined">more_vert</span>
           </button>
         </div>

@@ -144,9 +144,9 @@ export default function VlogPlayer({ vlog, isOpen, onClose, onLike, onDelete }) 
           {/* Close Button */}
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 z-10 p-3 bg-black/50 hover:bg-black/70 rounded-full transition-colors"
+            className="absolute top-4 right-4 z-10 p-3 bg-black/50 hover:bg-black/70 text-white rounded-full transition-colors"
           >
-            <span className="material-symbols-outlined text-white text-2xl">close</span>
+            <span className="material-symbols-outlined text-2xl">close</span>
           </button>
 
           {/* Video Player */}
@@ -162,7 +162,7 @@ export default function VlogPlayer({ vlog, isOpen, onClose, onLike, onDelete }) 
           </div>
 
           {/* Video Info (Mobile) */}
-          <div className="lg:hidden p-4 bg-slate-900 text-white">
+          <div className="lg:hidden p-4 bg-slate-900 dark:bg-slate-950 text-white">
             <h1 className="text-xl font-bold mb-2">{vlog.title}</h1>
             <div className="flex items-center gap-4 text-sm text-slate-300 mb-4">
               <span>{formatViews(vlog.views || 0)} views</span>
@@ -342,14 +342,14 @@ export default function VlogPlayer({ vlog, isOpen, onClose, onLike, onDelete }) 
                     value={newComment}
                     onChange={(e) => setNewComment(e.target.value)}
                     placeholder="Add a comment..."
-                    className="w-full px-3 py-2 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0d59f2] text-sm"
+                    className="w-full px-3 py-2 bg-slate-100 dark:bg-white/5 text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 border border-slate-200 dark:border-white/10 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0d59f2] text-sm"
                   />
                   {newComment && (
                     <div className="flex gap-2 mt-2">
                       <button
                         type="button"
                         onClick={() => setNewComment('')}
-                        className="px-3 py-1 text-sm text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 rounded"
+                        className="px-3 py-1 text-sm text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 rounded transition-colors"
                       >
                         Cancel
                       </button>

@@ -111,47 +111,47 @@ export default function StoryCreator({ onClose, onCreate }) {
   return (
     <div className="fixed inset-0 bg-black z-50 flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between p-4 text-white border-b border-white/10">
+      <div className="flex items-center justify-between p-3 sm:p-4 text-white border-b border-white/10">
         <button
           onClick={onClose}
-          className="hover:bg-white/20 rounded-full p-2 transition-colors"
+          className="text-white hover:bg-white/20 rounded-full p-2 transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
           disabled={isCreating}
         >
           <span className="material-symbols-outlined">close</span>
         </button>
         
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
           {/* Privacy Selector */}
           <select
             value={privacy}
             onChange={(e) => setPrivacy(e.target.value)}
-            className="bg-white/10 text-white px-3 py-1.5 rounded-full text-sm focus:outline-none focus:bg-white/20 border border-white/20"
+            className="bg-white/10 text-white px-2 sm:px-3 py-2 sm:py-1.5 rounded-full text-xs sm:text-sm focus:outline-none focus:bg-white/20 border border-white/20 min-h-[40px]"
           >
-            <option value="public" className="text-black">🌍 Public</option>
-            <option value="friends" className="text-black">👥 Friends</option>
-            <option value="close_friends" className="text-black">⭐ Close Friends</option>
+            <option value="public" className="text-black dark:text-slate-900">🌍 Public</option>
+            <option value="friends" className="text-black dark:text-slate-900">👥 Friends</option>
+            <option value="close_friends" className="text-black dark:text-slate-900">⭐ Close Friends</option>
           </select>
 
           {/* Post Button */}
           <button
             onClick={handleCreate}
             disabled={(!mediaPreview && !isTextMode) || isCreating}
-            className={`px-4 py-1.5 rounded-full font-semibold text-sm transition-colors ${
+            className={`px-3 sm:px-4 py-2 sm:py-1.5 rounded-full font-semibold text-xs sm:text-sm transition-colors min-h-[40px] ${
               (mediaPreview || isTextMode) && !isCreating
                 ? 'bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white'
                 : 'bg-gray-600 cursor-not-allowed text-gray-400'
             }`}
           >
-            {isCreating ? 'Sharing...' : 'Share to Story'}
+            {isCreating ? 'Sharing...' : 'Share'}
           </button>
         </div>
       </div>
 
       {/* Tabs - Post/Story/Live */}
-      <div className="flex justify-center gap-8 p-4 border-b border-white/10">
+      <div className="flex justify-center gap-4 sm:gap-8 p-3 sm:p-4 border-b border-white/10">
         <button
           onClick={() => setActiveTab('post')}
-          className={`px-4 py-2 font-medium transition-colors ${
+          className={`px-4 py-2 font-medium transition-colors min-h-[44px] ${
             activeTab === 'post' 
               ? 'text-white border-b-2 border-white' 
               : 'text-white/50'
@@ -161,7 +161,7 @@ export default function StoryCreator({ onClose, onCreate }) {
         </button>
         <button
           onClick={() => setActiveTab('story')}
-          className={`px-4 py-2 font-medium transition-colors ${
+          className={`px-4 py-2 font-medium transition-colors min-h-[44px] ${
             activeTab === 'story' 
               ? 'text-white border-b-2 border-white' 
               : 'text-white/50'
@@ -171,7 +171,7 @@ export default function StoryCreator({ onClose, onCreate }) {
         </button>
         <button
           onClick={() => setActiveTab('live')}
-          className={`px-4 py-2 font-medium transition-colors ${
+          className={`px-4 py-2 font-medium transition-colors min-h-[44px] ${
             activeTab === 'live' 
               ? 'text-white border-b-2 border-white' 
               : 'text-white/50'
@@ -183,10 +183,10 @@ export default function StoryCreator({ onClose, onCreate }) {
       </div>
 
       {/* Mode Selector */}
-      <div className="flex justify-center gap-4 p-4">
+      <div className="flex justify-center gap-3 sm:gap-4 p-3 sm:p-4">
         <button
           onClick={() => setIsTextMode(false)}
-          className={`px-6 py-2 rounded-full font-medium transition-colors ${
+          className={`px-4 sm:px-6 py-2 rounded-full font-medium transition-colors min-h-[44px] ${
             !isTextMode 
               ? 'bg-white text-black' 
               : 'bg-white/10 text-white hover:bg-white/20'
@@ -196,7 +196,7 @@ export default function StoryCreator({ onClose, onCreate }) {
         </button>
         <button
           onClick={() => setIsTextMode(true)}
-          className={`px-6 py-2 rounded-full font-medium transition-colors ${
+          className={`px-4 sm:px-6 py-2 rounded-full font-medium transition-colors min-h-[44px] ${
             isTextMode 
               ? 'bg-white text-black' 
               : 'bg-white/10 text-white hover:bg-white/20'

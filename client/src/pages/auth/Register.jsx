@@ -95,16 +95,16 @@ export default function Register() {
   }
 
   return (
-    <div>
-      <h2 className="text-2xl font-bold text-center mb-6 text-gray-900 dark:text-white">Create Account</h2>
+    <div className="px-4 sm:px-0 max-h-[85vh] overflow-y-auto">
+      <h2 className="text-xl sm:text-2xl font-bold text-center mb-4 sm:mb-6 text-gray-900 dark:text-white">Create Account</h2>
       
       {error && (
-        <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 rounded-lg">
+        <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 rounded-lg text-sm">
           {error}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
             Full Name
@@ -190,7 +190,7 @@ export default function Register() {
               {/* Predefined Avatars */}
               <div>
                 <p className="text-xs text-gray-600 dark:text-gray-400 mb-2">Choose an avatar:</p>
-                <div className="grid grid-cols-4 gap-3">
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-3">
                   {avatars[formData.gender]?.map((avatar) => (
                     <button
                       key={avatar}
@@ -336,7 +336,7 @@ export default function Register() {
         <button
           type="submit"
           disabled={isLoading}
-          className="w-full btn-primary disabled:opacity-50"
+          className="w-full btn-primary disabled:opacity-50 min-h-[44px] sm:min-h-[48px]"
         >
           {isLoading ? 'Creating account...' : 'Register'}
         </button>

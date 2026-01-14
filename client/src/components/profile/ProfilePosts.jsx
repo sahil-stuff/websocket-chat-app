@@ -11,11 +11,11 @@ export default function ProfilePosts({ posts, isLoading }) {
 
   if (!posts || posts.length === 0) {
     return (
-      <div className="bg-white rounded-lg shadow-sm p-12 text-center">
+      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-12 text-center">
         <svg className="w-16 h-16 mx-auto mb-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
         </svg>
-        <p className="text-gray-600 text-lg">No posts yet</p>
+        <p className="text-gray-600 dark:text-gray-400 text-lg">No posts yet</p>
       </div>
     );
   }
@@ -23,7 +23,7 @@ export default function ProfilePosts({ posts, isLoading }) {
   return (
     <div className="space-y-4">
       {posts.map((post) => (
-        <div key={post._id} className="bg-white rounded-lg shadow-sm p-6">
+        <div key={post._id} className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6">
           {/* Post Header */}
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center space-x-3">
@@ -33,13 +33,13 @@ export default function ProfilePosts({ posts, isLoading }) {
                 className="w-10 h-10 rounded-full object-cover"
               />
               <div>
-                <h4 className="font-semibold">{post.author?.name}</h4>
-                <p className="text-sm text-gray-600">
+                <h4 className="font-semibold dark:text-white">{post.author?.name}</h4>
+                <p className="text-sm text-gray-600 dark:text-gray-400">
                   {formatDistanceToNow(new Date(post.createdAt), { addSuffix: true })}
                 </p>
               </div>
             </div>
-            <button className="p-2 hover:bg-gray-100 rounded-full">
+            <button className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full dark:text-white">
               <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
               </svg>
@@ -48,7 +48,7 @@ export default function ProfilePosts({ posts, isLoading }) {
 
           {/* Post Content */}
           <div className="mb-4">
-            <p className="text-gray-800 whitespace-pre-wrap">{post.content}</p>
+            <p className="text-gray-800 dark:text-gray-200 whitespace-pre-wrap">{post.content}</p>
           </div>
 
           {/* Post Media */}
@@ -79,7 +79,7 @@ export default function ProfilePosts({ posts, isLoading }) {
           )}
 
           {/* Post Actions */}
-          <div className="flex items-center justify-between pt-4 border-t border-gray-200">
+          <div className="flex items-center justify-between pt-4 border-t border-gray-200 dark:border-gray-700">
             <div className="flex items-center space-x-6">
               <button className="flex items-center space-x-2 text-gray-600 hover:text-red-500">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

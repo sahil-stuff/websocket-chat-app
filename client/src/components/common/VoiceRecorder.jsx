@@ -138,24 +138,24 @@ const VoiceRecorder = ({ onSend, onCancel }) => {
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg p-6 max-w-md w-full">
+      <div className="bg-white dark:bg-gray-800 rounded-lg p-6 max-w-md w-full border dark:border-gray-700">
         <div className="text-center mb-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
             {audioBlob ? 'Preview Recording' : 'Recording Voice Message'}
           </h3>
-          <p className="text-3xl font-mono text-blue-600">
+          <p className="text-3xl font-mono text-blue-600 dark:text-blue-400">
             {formatTime(recordingTime)}
           </p>
         </div>
 
         {/* Waveform Visualization (Placeholder) */}
-        <div className="mb-6 h-20 bg-gray-100 rounded-lg flex items-center justify-center">
+        <div className="mb-6 h-20 bg-gray-100 dark:bg-gray-700 rounded-lg flex items-center justify-center">
           {isRecording && !isPaused ? (
             <div className="flex items-center gap-1">
               {[...Array(20)].map((_, i) => (
                 <div
                   key={i}
-                  className="w-1 bg-blue-500 rounded-full animate-pulse"
+                  className="w-1 bg-blue-500 dark:bg-blue-400 rounded-full animate-pulse"
                   style={{
                     height: `${Math.random() * 60 + 20}px`,
                     animationDelay: `${i * 0.1}s`
@@ -171,7 +171,7 @@ const VoiceRecorder = ({ onSend, onCancel }) => {
               className="w-full"
             />
           ) : (
-            <div className="text-gray-400 text-sm">Recording paused</div>
+            <div className="text-gray-400 dark:text-gray-500 text-sm">Recording paused</div>
           )}
         </div>
 
@@ -183,13 +183,13 @@ const VoiceRecorder = ({ onSend, onCancel }) => {
               {isRecording && (
                 <button
                   onClick={isPaused ? resumeRecording : pauseRecording}
-                  className="p-4 rounded-full bg-gray-200 hover:bg-gray-300 transition-colors"
+                  className="p-4 rounded-full bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
                   title={isPaused ? 'Resume' : 'Pause'}
                 >
                   {isPaused ? (
-                    <PlayIcon className="w-6 h-6 text-gray-700" />
+                    <PlayIcon className="w-6 h-6 text-gray-700 dark:text-gray-300" />
                   ) : (
-                    <PauseIcon className="w-6 h-6 text-gray-700" />
+                    <PauseIcon className="w-6 h-6 text-gray-700 dark:text-gray-300" />
                   )}
                 </button>
               )}
@@ -244,7 +244,7 @@ const VoiceRecorder = ({ onSend, onCancel }) => {
 
         {/* Instructions */}
         {!audioBlob && (
-          <p className="text-xs text-gray-500 text-center mt-4">
+          <p className="text-xs text-gray-500 dark:text-gray-400 text-center mt-4">
             {isRecording
               ? 'Click stop when you\'re done recording'
               : 'Recording will start automatically'}

@@ -88,9 +88,9 @@ export default function ChatList() {
   return (
     <div className="flex flex-col h-full bg-white/50 dark:bg-black/10">
       {/* Header */}
-      <div className="flex h-20 flex-shrink-0 items-center justify-between px-6 border-b border-white/10">
-        <div className="flex items-center gap-3">
-          <button onClick={() => navigate('/')} className="flex h-10 w-10 items-center justify-center rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10">
+      <div className="flex h-16 sm:h-20 flex-shrink-0 items-center justify-between px-4 sm:px-6 border-b border-white/10">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <button onClick={() => navigate('/')} className="flex h-10 w-10 items-center justify-center rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10 min-h-[44px] min-w-[44px]">
             <span className="material-symbols-outlined text-2xl">arrow_back</span>
           </button>
           <div className="flex items-center gap-3">

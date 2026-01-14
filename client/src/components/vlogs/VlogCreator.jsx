@@ -182,7 +182,7 @@ export default function VlogCreator({ isOpen, onClose, onVlogCreated }) {
           <button
             onClick={handleClose}
             disabled={uploading}
-            className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors disabled:opacity-50"
+            className="text-slate-900 dark:text-white p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 transition-colors disabled:opacity-50"
           >
             <span className="material-symbols-outlined">close</span>
           </button>
@@ -276,7 +276,7 @@ export default function VlogCreator({ isOpen, onClose, onVlogCreated }) {
                   <button
                     type="button"
                     onClick={captureThumbnail}
-                    className="px-4 py-2 bg-slate-100 dark:bg-white/10 rounded-lg text-sm font-medium hover:bg-slate-200 dark:hover:bg-white/20"
+                    className="px-4 py-2 bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white rounded-lg text-sm font-medium hover:bg-slate-200 dark:hover:bg-white/20"
                   >
                     Capture from video
                   </button>
@@ -294,7 +294,7 @@ export default function VlogCreator({ isOpen, onClose, onVlogCreated }) {
                   onChange={(e) => setTitle(e.target.value.slice(0, 100))}
                   placeholder="Enter vlog title"
                   required
-                  className="w-full px-4 py-3 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0d59f2]"
+                  className="w-full px-4 py-3 bg-slate-100 dark:bg-white/5 text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 border border-slate-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0d59f2]"
                 />
                 <div className="text-xs text-slate-500 mt-1">{title.length}/100</div>
               </div>
@@ -309,7 +309,7 @@ export default function VlogCreator({ isOpen, onClose, onVlogCreated }) {
                   onChange={(e) => setDescription(e.target.value.slice(0, 5000))}
                   placeholder="Tell viewers about your vlog"
                   rows={4}
-                  className="w-full px-4 py-3 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0d59f2] resize-none"
+                  className="w-full px-4 py-3 bg-slate-100 dark:bg-white/5 text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 border border-slate-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0d59f2] resize-none"
                 />
                 <div className="text-xs text-slate-500 mt-1">{description.length}/5000</div>
               </div>
@@ -322,7 +322,7 @@ export default function VlogCreator({ isOpen, onClose, onVlogCreated }) {
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="w-full px-4 py-3 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0d59f2]"
+                  className="w-full px-4 py-3 bg-slate-100 dark:bg-white/5 text-slate-900 dark:text-white border border-slate-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0d59f2]"
                 >
                   {CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
@@ -342,7 +342,7 @@ export default function VlogCreator({ isOpen, onClose, onVlogCreated }) {
                   value={tags}
                   onChange={(e) => setTags(e.target.value)}
                   placeholder="tech, tutorial, coding"
-                  className="w-full px-4 py-3 bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0d59f2]"
+                  className="w-full px-4 py-3 bg-slate-100 dark:bg-white/5 text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 border border-slate-200 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0d59f2]"
                 />
               </div>
 
@@ -369,7 +369,7 @@ export default function VlogCreator({ isOpen, onClose, onVlogCreated }) {
                         onChange={(e) => setPrivacy(e.target.value)}
                         className="sr-only"
                       />
-                      <span className="material-symbols-outlined text-2xl">
+                      <span className="material-symbols-outlined text-slate-900 dark:text-white text-2xl">
                         {option.icon}
                       </span>
                       <div className="flex-1">
@@ -417,7 +417,7 @@ export default function VlogCreator({ isOpen, onClose, onVlogCreated }) {
                   type="button"
                   onClick={() => setStep(1)}
                   disabled={uploading}
-                  className="px-6 py-3 bg-slate-100 dark:bg-white/10 rounded-xl font-semibold hover:bg-slate-200 dark:hover:bg-white/20 transition-colors disabled:opacity-50"
+                  className="px-6 py-3 bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white rounded-xl font-semibold hover:bg-slate-200 dark:hover:bg-white/20 transition-colors disabled:opacity-50"
                 >
                   Back
                 </button>

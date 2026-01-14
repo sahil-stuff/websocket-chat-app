@@ -95,7 +95,7 @@ const VideoCall = () => {
 
   return (
     <div 
-      className="fixed inset-0 bg-gray-900 flex flex-col"
+      className="fixed inset-0 bg-gray-900 dark:bg-black flex flex-col"
       onMouseMove={() => setShowControls(true)}
     >
       {/* Header */}
@@ -104,13 +104,13 @@ const VideoCall = () => {
           showControls ? 'opacity-100' : 'opacity-0'
         }`}
       >
-        <div className="bg-gradient-to-b from-black/50 to-transparent p-4">
+        <div className="bg-gradient-to-b from-black/50 dark:from-black/70 to-transparent p-4">
           <div className="flex items-center justify-between text-white">
             <div>
               <h2 className="text-lg font-semibold">Video Call</h2>
-              <p className="text-sm text-gray-300">{formatDuration(callDuration)}</p>
+              <p className="text-sm text-gray-300 dark:text-gray-400">{formatDuration(callDuration)}</p>
             </div>
-            <button className="p-2 hover:bg-white/10 rounded-full">
+            <button className="p-2 hover:bg-white/10 dark:hover:bg-white/20 rounded-full">
               <EllipsisVerticalIcon className="w-6 h-6" />
             </button>
           </div>
@@ -118,7 +118,7 @@ const VideoCall = () => {
       </div>
 
       {/* Remote Video (Main) */}
-      <div className="flex-1 relative bg-gray-800 flex items-center justify-center">
+      <div className="flex-1 relative bg-gray-800 dark:bg-gray-950 flex items-center justify-center">
         {remoteStream ? (
           <video
             ref={remoteVideoRef}
@@ -128,7 +128,7 @@ const VideoCall = () => {
           />
         ) : (
           <div className="text-center">
-            <div className="w-24 h-24 bg-gray-700 rounded-full mx-auto mb-4 flex items-center justify-center">
+            <div className="w-24 h-24 bg-gray-700 dark:bg-gray-800 rounded-full mx-auto mb-4 flex items-center justify-center">
               <span className="text-3xl text-white font-semibold">
                 {user?.name?.[0]?.toUpperCase() || 'U'}
               </span>
@@ -138,7 +138,7 @@ const VideoCall = () => {
         )}
 
         {/* Local Video (PiP) */}
-        <div className="absolute top-4 right-4 w-48 h-36 bg-gray-800 rounded-lg overflow-hidden shadow-2xl border-2 border-gray-700">
+        <div className="absolute top-4 right-4 w-48 h-36 bg-gray-800 dark:bg-gray-900 rounded-lg overflow-hidden shadow-2xl border-2 border-gray-700 dark:border-gray-600">
           {localStream ? (
             <video
               ref={localVideoRef}
@@ -148,14 +148,14 @@ const VideoCall = () => {
               className="w-full h-full object-cover mirror"
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center bg-gray-700">
-              <VideoCameraSlashIcon className="w-12 h-12 text-gray-400" />
+            <div className="w-full h-full flex items-center justify-center bg-gray-700 dark:bg-gray-800">
+              <VideoCameraSlashIcon className="w-12 h-12 text-gray-400 dark:text-gray-500" />
             </div>
           )}
           {!isVideoEnabled && (
-            <div className="absolute inset-0 bg-gray-800 flex items-center justify-center">
+            <div className="absolute inset-0 bg-gray-800 dark:bg-gray-900 flex items-center justify-center">
               <div className="text-center">
-                <div className="w-16 h-16 bg-gray-700 rounded-full mx-auto mb-2 flex items-center justify-center">
+                <div className="w-16 h-16 bg-gray-700 dark:bg-gray-800 rounded-full mx-auto mb-2 flex items-center justify-center">
                   <span className="text-xl text-white font-semibold">
                     {user?.name?.[0]?.toUpperCase() || 'Y'}
                   </span>
@@ -173,15 +173,15 @@ const VideoCall = () => {
           showControls ? 'opacity-100' : 'opacity-0'
         }`}
       >
-        <div className="bg-gradient-to-t from-black/50 to-transparent p-6">
+        <div className="bg-gradient-to-t from-black/50 dark:from-black/70 to-transparent p-6">
           <div className="flex items-center justify-center gap-4 max-w-2xl mx-auto">
             {/* Microphone */}
             <button
               onClick={toggleAudio}
               className={`p-4 rounded-full transition-colors ${
                 isAudioEnabled
-                  ? 'bg-gray-700 hover:bg-gray-600'
-                  : 'bg-red-600 hover:bg-red-500'
+                  ? 'bg-gray-700 dark:bg-gray-800 hover:bg-gray-600 dark:hover:bg-gray-700'
+                  : 'bg-red-600 dark:bg-red-700 hover:bg-red-500 dark:hover:bg-red-600'
               }`}
               title={isAudioEnabled ? 'Mute' : 'Unmute'}
             >
@@ -193,8 +193,8 @@ const VideoCall = () => {
               onClick={toggleVideo}
               className={`p-4 rounded-full transition-colors ${
                 isVideoEnabled
-                  ? 'bg-gray-700 hover:bg-gray-600'
-                  : 'bg-red-600 hover:bg-red-500'
+                  ? 'bg-gray-700 dark:bg-gray-800 hover:bg-gray-600 dark:hover:bg-gray-700'
+                  : 'bg-red-600 dark:bg-red-700 hover:bg-red-500 dark:hover:bg-red-600'
               }`}
               title={isVideoEnabled ? 'Stop Video' : 'Start Video'}
             >
@@ -210,8 +210,8 @@ const VideoCall = () => {
               onClick={toggleScreenShare}
               className={`p-4 rounded-full transition-colors ${
                 isScreenSharing
-                  ? 'bg-blue-600 hover:bg-blue-500'
-                  : 'bg-gray-700 hover:bg-gray-600'
+                  ? 'bg-blue-600 dark:bg-blue-700 hover:bg-blue-500 dark:hover:bg-blue-600'
+                  : 'bg-gray-700 dark:bg-gray-800 hover:bg-gray-600 dark:hover:bg-gray-700'
               }`}
               title={isScreenSharing ? 'Stop Sharing' : 'Share Screen'}
             >
@@ -223,8 +223,8 @@ const VideoCall = () => {
               onClick={toggleSpeaker}
               className={`p-4 rounded-full transition-colors ${
                 isSpeakerEnabled
-                  ? 'bg-gray-700 hover:bg-gray-600'
-                  : 'bg-red-600 hover:bg-red-500'
+                  ? 'bg-gray-700 dark:bg-gray-800 hover:bg-gray-600 dark:hover:bg-gray-700'
+                  : 'bg-red-600 dark:bg-red-700 hover:bg-red-500 dark:hover:bg-red-600'
               }`}
               title={isSpeakerEnabled ? 'Mute Speaker' : 'Unmute Speaker'}
             >
@@ -238,7 +238,7 @@ const VideoCall = () => {
             {/* Fullscreen */}
             <button
               onClick={toggleFullscreen}
-              className="p-4 rounded-full bg-gray-700 hover:bg-gray-600 transition-colors"
+              className="p-4 rounded-full bg-gray-700 dark:bg-gray-800 hover:bg-gray-600 dark:hover:bg-gray-700 transition-colors"
               title="Toggle Fullscreen"
             >
               <ArrowsPointingOutIcon className="w-6 h-6 text-white" />
@@ -247,7 +247,7 @@ const VideoCall = () => {
             {/* End Call */}
             <button
               onClick={handleEndCall}
-              className="p-4 px-6 rounded-full bg-red-600 hover:bg-red-500 transition-colors flex items-center gap-2"
+              className="p-4 px-6 rounded-full bg-red-600 dark:bg-red-700 hover:bg-red-500 dark:hover:bg-red-600 transition-colors flex items-center gap-2"
               title="End Call"
             >
               <PhoneXMarkIcon className="w-6 h-6 text-white" />
