@@ -45,7 +45,6 @@
   select, option {
     @apply bg-white dark:bg-gray-800 text-gray-900 dark:text-white;
   }
-}
   
   .material-symbols-outlined {
     font-variation-settings:

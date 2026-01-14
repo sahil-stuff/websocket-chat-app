@@ -177,6 +177,15 @@ export default function MainLayout({ children }) {
           </div>
           <div className="flex items-center gap-1">
             <button
+              onClick={toggleDarkMode}
+              className="p-2 rounded-full text-slate-900 dark:text-white hover:bg-white/10 transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
+              title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            >
+              <span className="material-symbols-outlined">
+                {isDarkMode ? 'light_mode' : 'dark_mode'}
+              </span>
+            </button>
+            <button
               onClick={() => setIsSearchOpen(true)}
               className="p-2 rounded-full text-slate-900 dark:text-white hover:bg-white/10 transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
             >
