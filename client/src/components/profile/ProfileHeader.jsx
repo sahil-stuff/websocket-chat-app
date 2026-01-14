@@ -12,17 +12,17 @@ export default function ProfileHeader({ user, isOwn, onEdit, onFollow }) {
   };
 
   return (
-    <div className="bg-white rounded-lg shadow-sm p-6">
+    <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6">
       <div className="flex flex-col md:flex-row items-center md:items-start space-y-4 md:space-y-0 md:space-x-6">
         {/* Avatar */}
         <div className="relative flex-shrink-0">
           <img
             src={user.avatar || '/default-avatar.png'}
             alt={user.name}
-            className="w-32 h-32 rounded-full object-cover border-4 border-gray-200"
+            className="w-32 h-32 rounded-full object-cover border-4 border-gray-200 dark:border-gray-700"
           />
           {user.isOnline && (
-            <div className="absolute bottom-2 right-2 w-6 h-6 bg-green-500 border-4 border-white rounded-full"></div>
+            <div className="absolute bottom-2 right-2 w-6 h-6 bg-green-500 border-4 border-white dark:border-gray-800 rounded-full"></div>
           )}
         </div>
 
@@ -31,8 +31,8 @@ export default function ProfileHeader({ user, isOwn, onEdit, onFollow }) {
           {/* Name and Actions */}
           <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-4">
             <div>
-              <h1 className="text-2xl font-bold">{user.name}</h1>
-              <p className="text-gray-600">@{user.handle}</p>
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{user.name}</h1>
+              <p className="text-gray-600 dark:text-gray-400">@{user.handle}</p>
             </div>
 
             {/* Action Buttons */}
@@ -61,8 +61,8 @@ export default function ProfileHeader({ user, isOwn, onEdit, onFollow }) {
                     onClick={onFollow}
                     className={`px-6 py-2 rounded-lg font-medium ${
                       user.isFollowing
-                        ? 'bg-gray-200 text-gray-900 hover:bg-gray-300'
-                        : 'bg-primary-600 text-white hover:bg-primary-700'
+                        ? 'bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-white hover:bg-gray-300 dark:hover:bg-gray-600'
+                        : 'bg-primary-600 text-white hover:bg-primary-700 dark:hover:bg-primary-500'
                     }`}
                   >
                     {user.isFollowing ? 'Following' : 'Follow'}
@@ -70,7 +70,7 @@ export default function ProfileHeader({ user, isOwn, onEdit, onFollow }) {
                   <button className="btn-secondary">Message</button>
                   <button
                     onClick={() => setShowMenu(!showMenu)}
-                    className="p-2 hover:bg-gray-100 rounded-full relative"
+                    className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full relative text-gray-700 dark:text-gray-300"
                   >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
@@ -78,11 +78,11 @@ export default function ProfileHeader({ user, isOwn, onEdit, onFollow }) {
 
                     {/* Dropdown Menu */}
                     {showMenu && (
-                      <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg py-2 z-10">
-                        <button className="w-full text-left px-4 py-2 hover:bg-gray-100 text-red-600">
+                      <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 py-2 z-10">
+                        <button className="w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 text-red-600">
                           Block User
                         </button>
-                        <button className="w-full text-left px-4 py-2 hover:bg-gray-100">
+                        <button className="w-full text-left px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-white">
                           Report
                         </button>
                       </div>
@@ -96,29 +96,29 @@ export default function ProfileHeader({ user, isOwn, onEdit, onFollow }) {
           {/* Stats */}
           <div className="flex justify-center md:justify-start space-x-6 mb-4">
             <div className="text-center">
-              <div className="text-xl font-bold">{stats.posts}</div>
-              <div className="text-sm text-gray-600">Posts</div>
+              <div className="text-xl font-bold text-gray-900 dark:text-white">{stats.posts}</div>
+              <div className="text-sm text-gray-600 dark:text-gray-400">Posts</div>
             </div>
             <div className="text-center cursor-pointer hover:opacity-80">
-              <div className="text-xl font-bold">{stats.followers}</div>
-              <div className="text-sm text-gray-600">Followers</div>
+              <div className="text-xl font-bold text-gray-900 dark:text-white">{stats.followers}</div>
+              <div className="text-sm text-gray-600 dark:text-gray-400">Followers</div>
             </div>
             <div className="text-center cursor-pointer hover:opacity-80">
-              <div className="text-xl font-bold">{stats.following}</div>
-              <div className="text-sm text-gray-600">Following</div>
+              <div className="text-xl font-bold text-gray-900 dark:text-white">{stats.following}</div>
+              <div className="text-sm text-gray-600 dark:text-gray-400">Following</div>
             </div>
           </div>
 
           {/* Bio */}
           {user.bio && (
-            <p className="text-gray-700 mb-3">{user.bio}</p>
+            <p className="text-gray-700 dark:text-gray-300 mb-3">{user.bio}</p>
           )}
 
           {/* Additional Info */}
-          <div className="flex flex-wrap gap-4 text-sm text-gray-600">
+          <div className="flex flex-wrap gap-4 text-sm text-gray-600 dark:text-gray-400">
             {user.location && (
               <div className="flex items-center">
-                <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-4 h-4 mr-1 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>

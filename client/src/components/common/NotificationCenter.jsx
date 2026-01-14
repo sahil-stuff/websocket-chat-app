@@ -85,31 +85,31 @@ const NotificationCenter = ({ isOpen, onClose }) => {
     <div className="fixed inset-0 z-50 overflow-hidden">
       {/* Backdrop */}
       <div 
-        className="absolute inset-0 bg-black bg-opacity-30"
+        className="absolute inset-0 bg-black bg-opacity-30 dark:bg-opacity-50"
         onClick={onClose}
       />
 
       {/* Panel */}
-      <div className="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl flex flex-col">
+      <div className="absolute right-0 top-0 h-full w-full max-w-md bg-white dark:bg-gray-800 shadow-2xl flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-200">
-          <h2 className="text-xl font-bold text-gray-900">Notifications</h2>
+        <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
+          <h2 className="text-xl font-bold text-gray-900 dark:text-white">Notifications</h2>
           <button
             onClick={onClose}
-            className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+            className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-colors"
           >
-            <XMarkIcon className="w-6 h-6 text-gray-500" />
+            <XMarkIcon className="w-6 h-6 text-gray-500 dark:text-gray-400" />
           </button>
         </div>
 
         {/* Filters */}
-        <div className="flex items-center gap-2 p-4 border-b border-gray-200">
+        <div className="flex items-center gap-2 p-4 border-b border-gray-200 dark:border-gray-700">
           <button
             onClick={() => setFilter('all')}
             className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
               filter === 'all'
                 ? 'bg-blue-500 text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
             }`}
           >
             All
@@ -119,7 +119,7 @@ const NotificationCenter = ({ isOpen, onClose }) => {
             className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
               filter === 'unread'
                 ? 'bg-blue-500 text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
             }`}
           >
             Unread
@@ -129,7 +129,7 @@ const NotificationCenter = ({ isOpen, onClose }) => {
             className={`px-3 py-1 rounded-full text-sm font-medium transition-colors ${
               filter === 'read'
                 ? 'bg-blue-500 text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
             }`}
           >
             Read
@@ -138,7 +138,7 @@ const NotificationCenter = ({ isOpen, onClose }) => {
           {notifications.some(n => !n.read) && (
             <button
               onClick={markAllAsRead}
-              className="ml-auto text-sm text-blue-600 hover:text-blue-700 font-medium"
+              className="ml-auto text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium"
             >
               Mark all as read
             </button>
@@ -153,16 +153,16 @@ const NotificationCenter = ({ isOpen, onClose }) => {
             </div>
           ) : notifications.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-64 text-center px-4">
-              <BellIcon className="w-16 h-16 text-gray-300 mb-4" />
-              <h3 className="text-lg font-medium text-gray-900 mb-1">No notifications</h3>
-              <p className="text-sm text-gray-500">
+              <BellIcon className="w-16 h-16 text-gray-300 dark:text-gray-600 mb-4" />
+              <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-1">No notifications</h3>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
                 {filter === 'all'
                   ? "You're all caught up!"
                   : `No ${filter} notifications`}
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-gray-200">
+            <div className="divide-y divide-gray-200 dark:divide-gray-700">
               {notifications.map((notification) => (
                 <NotificationItem
                   key={notification._id}
