@@ -13,6 +13,7 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const dns = require('dns').promises;
 const helmet = require('helmet');
+const { sendSuccess, sendError } = require('./utils/responseHelpers');
 // Email packages removed - no longer needed (email service not available)
 
 // JWT Configuration - CRITICAL: Must be set in .env
@@ -539,21 +540,24 @@ app.post('/api/unrestrict', authenticateToken, async (req, res) => {
 });
 
 // API to get all restricted users for current user
+// ✅ STANDARDIZED - Example of handling empty results consistently
 app.get('/api/restricted', authenticateToken, async (req, res) => {
   try {
     const currentUser = req.query.handle;
     if (!currentUser) {
-      return res.json([]);
+      return sendSuccess(res, { restrictedUsers: [] });
     }
     
     const user = await User.findOne({ handle: currentUser }).lean();
     if (!user) {
-      return res.json([]);
+      return sendSuccess(res, { restrictedUsers: [] });
     }
     
-    res.json(user.blockedUsers.map(h => ({ handle: h, type: 'blocked' })));
+    const restrictedUsers = user.blockedUsers.map(h => ({ handle: h, type: 'blocked' }));
+    sendSuccess(res, { restrictedUsers });
   } catch (err) {
-    res.json([]);
+    console.error('Get restricted users error:', err);
+    sendError(res, 'Failed to get restricted users', 'SERVER_ERROR', 500);
   }
 });
 
@@ -3518,19 +3522,20 @@ app.get('/api/debug/online-users', authenticateToken, (req, res) => {
 });
 
 // Email verification endpoint
+// ✅ STANDARDIZED - Example of new response format with error codes
 app.post('/api/verify-email', async (req, res) => {
   try {
     const { email } = req.body;
     
     if (!email) {
-      return res.json({ valid: false, message: 'Email is required' });
+      return sendError(res, 'Email is required', 'VALIDATION_MISSING_FIELD', 400);
     }
     
     // Extract domain
     const domain = email.split('@')[1];
     
     if (!domain) {
-      return res.json({ valid: false, message: 'Invalid email format' });
+      return sendError(res, 'Invalid email format', 'VALIDATION_INVALID_EMAIL', 400);
     }
     
     // Check for common free email providers (these are always valid)
@@ -3541,7 +3546,10 @@ app.post('/api/verify-email', async (req, res) => {
     ];
     
     if (trustedDomains.includes(domain.toLowerCase())) {
-      return res.json({ valid: true, message: 'Email domain is valid' });
+      return sendSuccess(res, { 
+        valid: true, 
+        message: 'Email domain is valid' 
+      });
     }
     
     // For other domains, check if they have MX records (can receive email)
@@ -3550,25 +3558,31 @@ app.post('/api/verify-email', async (req, res) => {
       
       if (addresses && addresses.length > 0) {
         console.log(`✅ Email domain ${domain} has valid MX records`);
-        return res.json({ valid: true, message: 'Email domain is valid' });
+        return sendSuccess(res, { 
+          valid: true, 
+          message: 'Email domain is valid' 
+        });
       } else {
         console.log(`❌ Email domain ${domain} has no MX records`);
-        return res.json({ valid: false, message: 'Email domain cannot receive emails' });
+        return sendError(res, 'Email domain cannot receive emails', 'VALIDATION_INVALID_EMAIL', 400);
       }
     } catch (err) {
       console.log(`❌ Email domain ${domain} lookup failed:`, err.code);
       
       // Check if domain exists at all
       if (err.code === 'ENOTFOUND' || err.code === 'ENODATA') {
-        return res.json({ valid: false, message: 'Email domain does not exist' });
+        return sendError(res, 'Email domain does not exist', 'VALIDATION_INVALID_EMAIL', 400);
       }
       
       // For other DNS errors, be lenient
-      return res.json({ valid: true, message: 'Email format is valid' });
+      return sendSuccess(res, { 
+        valid: true, 
+        message: 'Email format is valid' 
+      });
     }
   } catch (err) {
     console.error('Email verification error:', err);
-    return res.json({ valid: false, message: 'Error verifying email' });
+    return sendError(res, 'Error verifying email', 'SERVER_ERROR', 500);
   }
 });
 
@@ -3790,8 +3804,9 @@ app.post('/api/register', upload.single('photo'), async (req, res) => {
 // ==================================================
 // HEALTH CHECK ENDPOINT (Public - No JWT Required)
 // ==================================================
+// ✅ STANDARDIZED - Example of new response format
 app.get('/api/health', (req, res) => {
-  res.json({
+  sendSuccess(res, {
     status: 'ok',
     timestamp: Date.now(),
     environment: process.env.NODE_ENV || 'development',
