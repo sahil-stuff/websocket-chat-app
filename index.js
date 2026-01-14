@@ -12,10 +12,18 @@ const path = require('path');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const dns = require('dns').promises;
+const helmet = require('helmet');
 // Email packages removed - no longer needed (email service not available)
 
-// JWT Configuration
-const JWT_SECRET = process.env.JWT_SECRET || 'your-super-secret-jwt-key-change-in-production-2024';
+// JWT Configuration - CRITICAL: Must be set in .env
+if (!process.env.JWT_SECRET) {
+  console.error('🚨 FATAL ERROR: JWT_SECRET environment variable is not set!');
+  console.error('   Application cannot start without a secure JWT secret.');
+  console.error('   Please add JWT_SECRET to your .env file.');
+  process.exit(1);
+}
+
+const JWT_SECRET = process.env.JWT_SECRET;
 const JWT_EXPIRES_IN = '7d'; // Token expires in 7 days
 
 // JWT Middleware - Verify token for protected routes
@@ -117,13 +125,20 @@ app.use(cors({
   credentials: true
 }));
 
-// Security headers for Render deployment
+// Security headers with helmet
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", "data:", "blob:", "https:", "http:"],
+      imgSrc: ["'self'", "data:", "blob:", "https:", "http:"],
+      fontSrc: ["'self'", "data:", "https:", "http:"]
+    }
+  },
+  crossOriginEmbedderPolicy: false // Allow cross-origin requests for development
+}));
+
+// Additional security headers for Render deployment
 app.use((req, res, next) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  res.setHeader('X-XSS-Protection', '1; mode=block');
-  // More permissive CSP for development
-  res.setHeader('Content-Security-Policy', "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https: http:; img-src 'self' data: blob: https: http:; font-src 'self' data: https: http:;");
   // Allow upgrade to HTTPS
   if (req.headers['x-forwarded-proto'] === 'http') {
     return res.redirect('https://' + req.headers.host + req.url);
@@ -3770,6 +3785,18 @@ app.post('/api/register', upload.single('photo'), async (req, res) => {
     console.error('Registration error:', err);
     return res.status(500).json({ success: false, message: 'Error registering user.' });
   }
+});
+
+// ==================================================
+// HEALTH CHECK ENDPOINT (Public - No JWT Required)
+// ==================================================
+app.get('/api/health', (req, res) => {
+  res.json({
+    status: 'ok',
+    timestamp: Date.now(),
+    environment: process.env.NODE_ENV || 'development',
+    version: '1.0.0'
+  });
 });
 
 // Login route - supports both hashed and plain text passwords
