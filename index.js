@@ -132,6 +132,13 @@ app.use((req, res, next) => {
 });
 
 app.use(express.static('public'));
+
+// Serve React app in production
+if (process.env.NODE_ENV === 'production') {
+  // Serve static files from React build
+  app.use(express.static(path.join(__dirname, 'client/dist')));
+}
+
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 
@@ -4995,10 +5002,12 @@ io.on('connection', (socket) => {
   });
 });
 
-
-
-
-
+// Serve React app for all other routes (must be LAST)
+if (process.env.NODE_ENV === 'production') {
+  app.get('*', (req, res) => {
+    res.sendFile(path.join(__dirname, 'client/dist/index.html'));
+  });
+}
 
 
 

@@ -2,7 +2,7 @@ services:
   - type: web
     name: websocket-chat
     runtime: node
-    buildCommand: npm install
+    buildCommand: npm install && npm run build
     startCommand: node index.js
     envVars:
       - key: NODE_ENV
