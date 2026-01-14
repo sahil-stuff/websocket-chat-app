@@ -155,7 +155,7 @@ export default function MessageBubble({ message, isOwn }) {
 
             {/* Message status and timestamp */}
             <div className={`flex items-center justify-end mt-1 space-x-1 text-xs ${
-              isOwn ? 'text-white opacity-75' : 'text-gray-500'
+              isOwn ? 'text-white/70' : 'text-gray-600 dark:text-gray-300'
             }`}>
               <span>{formatDistanceToNow(new Date(message.createdAt), { addSuffix: true })}</span>
               
