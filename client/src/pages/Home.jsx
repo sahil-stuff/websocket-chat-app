@@ -614,7 +614,7 @@ export default function Home() {
                   <div className="w-12 h-12 rounded-xl bg-yellow-500/20 flex items-center justify-center mx-auto mb-3">
                     <span className="material-symbols-outlined text-yellow-500 text-2xl">map</span>
                   </div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Snap Map</h3>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Location</h3>
                 </div>
               </div>
             </div>
