@@ -1,9 +1,9 @@
+/* Leaflet CSS */
+@import 'leaflet/dist/leaflet.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-/* Leaflet CSS */
-@import 'leaflet/dist/leaflet.css';
 
 @layer base {
   * {
@@ -250,11 +250,11 @@
 /* CRITICAL: Override ALL Tailwind text color utilities to be theme-aware */
 @layer utilities {
   .text-black {
-    @apply text-gray-900 !important;
+    color: rgb(17 24 39) !important;
   }
   
   .dark .text-black {
-    @apply text-white !important;
+    color: rgb(255 255 255) !important;
   }
   
   .text-gray-500 {
