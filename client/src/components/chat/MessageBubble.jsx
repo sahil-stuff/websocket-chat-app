@@ -139,12 +139,16 @@ export default function MessageBubble({ message, isOwn }) {
             {/* Reply to message */}
             {message.replyTo && (
               <div className={`mb-2 p-2 rounded border-l-2 text-sm ${
-                isOwn ? 'border-white/50 bg-white/10 text-white' : 'border-gray-400 dark:border-gray-500 bg-gray-300 dark:bg-gray-600/50 text-gray-900 dark:text-gray-200'
+                isOwn ? 'border-white/50 bg-white/10' : 'border-gray-400 dark:border-gray-500 bg-gray-300 dark:bg-gray-600/50'
               }`}>
-                <p className="font-medium text-xs opacity-90 mb-0.5">
+                <p className={`font-medium text-xs mb-0.5 ${
+                  isOwn ? 'text-white' : 'text-gray-900 dark:text-gray-100'
+                }`}>
                   Reply to @{message.replyTo.sender?.handle || message.replyTo.sender?.name}:
                 </p>
-                <p className="truncate opacity-80">{message.replyTo.content}</p>
+                <p className={`truncate text-xs ${
+                  isOwn ? 'text-white/90' : 'text-gray-800 dark:text-gray-200'
+                }`}>{message.replyTo.content}</p>
               </div>
             )}
 
