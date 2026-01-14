@@ -131,7 +131,9 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.static('public'));
+// Serve uploaded files only
+app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
+app.use('/avatars', express.static(path.join(__dirname, 'public/avatars')));
 
 // Serve React app in production
 if (process.env.NODE_ENV === 'production') {
@@ -2391,30 +2393,6 @@ app.post('/api/posts/hide', authenticateToken, async (req, res) => {
   }
 });
 
-// Archive post
-app.post('/api/posts/archive', authenticateToken, async (req, res) => {
-  try {
-    const { postId } = req.body;
-    const handle = req.user.handle;
-    
-    const post = await Post.findById(postId);
-    if (!post) {
-      return res.status(404).json({ success: false, message: 'Post not found' });
-    }
-    
-    if (post.author !== handle) {
-      return res.status(403).json({ success: false, message: 'You can only archive your own posts' });
-    }
-    
-    await Post.updateOne({ _id: postId }, { archived: true });
-    
-    res.json({ success: true, message: 'Post archived successfully' });
-  } catch (error) {
-    console.error('Error archiving post:', error);
-    res.status(500).json({ success: false, message: 'Failed to archive post' });
-  }
-});
-
 // Stories API Endpoints
 
 // Story Schema
@@ -3483,24 +3461,6 @@ app.post('/api/chat', authenticateToken, async (req, res) => {
   }
 });
 
-// API to create or resume a chat between two users
-app.post('/api/chat', authenticateToken, async (req, res) => {
-  const { participants } = req.body;
-  if (!participants || !Array.isArray(participants) || participants.length !== 2) {
-    return res.status(400).json({ success: false, message: 'Invalid participants.' });
-  }
-  try {
-    let chat = await Chat.findOne({ participants: { $all: participants, $size: 2 } });
-    if (!chat) {
-      chat = new Chat({ participants });
-      await chat.save();
-    }
-    res.json({ success: true, chatId: chat._id });
-  } catch (err) {
-    res.status(500).json({ success: false, message: 'Error creating chat.' });
-  }
-});
-
 // API to get user profile by handle
 app.get('/api/profile/:handle', authenticateToken, async (req, res) => {
   try {
@@ -4094,60 +4054,6 @@ app.post('/api/update-security-questions', authenticateToken, async (req, res) =
     console.error('Update security questions error:', err);
     res.status(500).json({ success: false, message: 'Error updating security questions' });
   }
-});
-
-// Serve static pages for login, register, home, profile, groups, and group chat
-app.get('/login', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'login.html'));
-});
-app.get('/register', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'register.html'));
-});
-app.get('/home', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'home.html'));
-});
-// Make home page the root URL
-app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'home.html'));
-});
-app.get('/profile', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'profile.html'));
-});
-app.get('/profile-social', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'profile-social.html'));
-});
-app.get('/profile-social.html', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'profile-social.html'));
-});
-app.get('/profile-test', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'profile-test.html'));
-});
-app.get('/profile-test.html', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'profile-test.html'));
-});
-app.get('/profile-debug', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'profile-debug.html'));
-});
-app.get('/profile-debug.html', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'profile-debug.html'));
-});
-app.get('/friends', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'friends.html'));
-});
-app.get('/groups', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'groups.html'));
-});
-app.get('/group-chat', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'group-chat.html'));
-});
-app.get('/reset-password', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'reset-password.html'));
-});
-app.get('/security-questions', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'security-questions.html'));
-});
-app.get('/video-call', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'video-call.html'));
 });
 
 // Get missed calls for a user
