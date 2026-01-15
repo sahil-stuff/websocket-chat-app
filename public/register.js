@@ -45,18 +45,18 @@ async function validateEmail(email) {
     
     // Verify email with backend API
     try {
-        const response = await fetch('/api/verify-email', {
+        const response = await fetch('/api/validate-email', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email })
         });
         const data = await response.json();
         
-        if (!data.valid) {
-            return { valid: false, message: data.message || 'Email validation failed' };
+        if (!data.valid || !data.available) {
+            return { valid: false, message: data.message || 'Email is not available' };
         }
         
-        return { valid: true, message: 'Email is valid' };
+        return { valid: true, message: 'Email is available' };
     } catch (err) {
         console.error('Email verification error:', err);
         // If API fails, at least format is valid

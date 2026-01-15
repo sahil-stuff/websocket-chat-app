@@ -18,8 +18,11 @@ const locationRoutes = require('./location');
  * Register all routes with Express app
  */
 function registerRoutes(app) {
-    // API routes
-    app.use('/api/auth', authRoutes);
+    // API routes - flat structure to match frontend expectations
+    // Auth routes at root level
+    app.use('/api', authRoutes);
+    
+    // Other routes with prefixes
     app.use('/api/users', userRoutes);
     app.use('/api/chats', chatRoutes);
     app.use('/api/messages', messageRoutes);
@@ -33,6 +36,24 @@ function registerRoutes(app) {
             success: true,
             message: 'Server is running',
             timestamp: new Date().toISOString()
+        });
+    });
+    
+    // API info endpoint
+    app.get('/api', (req, res) => {
+        res.json({
+            success: true,
+            message: 'WebSocket Chat API',
+            version: '1.0.0',
+            endpoints: {
+                auth: '/api/login, /api/register, /api/logout',
+                users: '/api/users/*',
+                chats: '/api/chats/*',
+                messages: '/api/messages/*',
+                stories: '/api/stories/*',
+                communities: '/api/communities/*',
+                location: '/api/location/*'
+            }
         });
     });
 }

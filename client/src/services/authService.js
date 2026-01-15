@@ -16,6 +16,7 @@ const authService = {
 
   // Login - backend expects {email, password}
   login: async (credentials) => {
+    console.log(credentials)
     return api.post('/login', credentials)
   },
 

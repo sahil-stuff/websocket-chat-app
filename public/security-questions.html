@@ -214,11 +214,14 @@
       }
       
       try {
+        const token = localStorage.getItem('token');
         const response = await fetch('/api/set-security-questions', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
           body: JSON.stringify({
-            handle,
             questions: [
               { question: question1, answer: answer1 },
               { question: question2, answer: answer2 }
