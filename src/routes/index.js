@@ -13,14 +13,17 @@ const messageRoutes = require('./message.routes');
 const storyRoutes = require('./story.routes');
 const communityRoutes = require('./community.routes');
 const locationRoutes = require('./location');
+const postRoutes = require('./post.routes');
+const friendRoutes = require('./friend.routes');
+const groupRoutes = require('./group.routes');
 
 /**
  * Register all routes with Express app
  */
 function registerRoutes(app) {
     // API routes - flat structure to match frontend expectations
-    // Auth routes at root level
-    app.use('/api', authRoutes);
+    // Auth routes at /api/auth
+    app.use('/api/auth', authRoutes);
     
     // Other routes with prefixes
     app.use('/api/users', userRoutes);
@@ -29,6 +32,9 @@ function registerRoutes(app) {
     app.use('/api/stories', storyRoutes);
     app.use('/api/communities', communityRoutes);
     app.use('/api/location', locationRoutes);
+    app.use('/api/posts', postRoutes);
+    app.use('/api/friends', friendRoutes);
+    app.use('/api/groups', groupRoutes);
     
     // Health check
     app.get('/health', (req, res) => {

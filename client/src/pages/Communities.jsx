@@ -28,12 +28,12 @@ export default function Communities() {
     try {
       const headers = { Authorization: `Bearer ${token}` }
       if (activeTab === 'discover') {
-        const response = await axios.get(`${API_URL}/api/communities/discover`, { headers })
+        const response = await axios.get(`${API_URL}/communities/discover`, { headers })
         if (response.data.success) {
           setCommunities(response.data.communities || [])
         }
       } else {
-        const response = await axios.get(`${API_URL}/api/communities/my-communities`, { headers })
+        const response = await axios.get(`${API_URL}/communities/my`, { headers })
         if (response.data.success) {
           setMyCommunities(response.data.communities || [])
         }
@@ -48,7 +48,7 @@ export default function Communities() {
   const handleCreateCommunity = async () => {
     try {
       const headers = { Authorization: `Bearer ${token}` }
-      const response = await axios.post(`${API_URL}/api/communities`, newCommunity, { headers })
+      const response = await axios.post(`${API_URL}/communities`, newCommunity, { headers })
       if (response.data.success) {
         setCreateModalOpen(false)
         setNewCommunity({ name: '', description: '', category: 'technology' })
@@ -62,7 +62,7 @@ export default function Communities() {
   const handleJoinCommunity = async (communityId) => {
     try {
       const headers = { Authorization: `Bearer ${token}` }
-      await axios.post(`${API_URL}/api/communities/${communityId}/join`, {}, { headers })
+      await axios.post(`${API_URL}/communities/${communityId}/join`, {}, { headers })
       loadCommunities()
     } catch (error) {
       console.error('Failed to join community:', error)

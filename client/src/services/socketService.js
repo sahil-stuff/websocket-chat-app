@@ -23,12 +23,10 @@ class SocketService {
     })
 
     this.socket.on('connect', () => {
-      console.log('Socket connected')
       this.connected = true
     })
 
     this.socket.on('disconnect', () => {
-      console.log('Socket disconnected')
       this.connected = false
     })
 
@@ -75,6 +73,34 @@ class SocketService {
       store.dispatch(setTyping({ chatId, userId, userName, isTyping }))
     })
 
+    // Group events
+    this.socket.on('group:message', (data) => {
+      const { groupId, message } = data
+      store.dispatch(addMessage({ chatId: groupId, message }))
+      store.dispatch(incrementUnread(groupId))
+    })
+
+    this.socket.on('group:typing', (data) => {
+      const { groupId, userId, userName, isTyping } = data
+      store.dispatch(setTyping({ chatId: groupId, userId, userName, isTyping }))
+    })
+
+    this.socket.on('group:user-joined', (data) => {
+      const { groupId, user } = data
+      store.dispatch(updateChat({ 
+        chatId: groupId, 
+        updates: { lastActivity: new Date().toISOString() }
+      }))
+    })
+
+    this.socket.on('group:user-left', (data) => {
+      const { groupId, userId } = data
+      store.dispatch(updateChat({ 
+        chatId: groupId, 
+        updates: { lastActivity: new Date().toISOString() }
+      }))
+    })
+
     // Notification events
     this.socket.on('notification', (notification) => {
       store.dispatch(addNotification(notification))
@@ -82,11 +108,11 @@ class SocketService {
 
     // Presence events
     this.socket.on('user:online', (data) => {
-      console.log('User online:', data.userId)
+      // User online event received
     })
 
     this.socket.on('user:offline', (data) => {
-      console.log('User offline:', data.userId)
+      // User offline event received
     })
 
     // Error events
@@ -117,6 +143,31 @@ class SocketService {
   sendMessage(messageData) {
     if (this.socket) {
       this.socket.emit('chat:message', messageData)
+    }
+  }
+
+  // Group methods
+  joinGroup(groupId) {
+    if (this.socket) {
+      this.socket.emit('join-group', groupId)
+    }
+  }
+
+  leaveGroup(groupId) {
+    if (this.socket) {
+      this.socket.emit('leave-group', groupId)
+    }
+  }
+
+  sendGroupTyping(groupId, isTyping) {
+    if (this.socket) {
+      this.socket.emit('group:typing', { groupId, isTyping })
+    }
+  }
+
+  sendGroupMessage(messageData) {
+    if (this.socket) {
+      this.socket.emit('group:message', messageData)
     }
   }
 

@@ -9,7 +9,7 @@ import ConnectionsTab from '../components/profile/ConnectionsTab'
 import MutualFriendsTab from '../components/profile/MutualFriendsTab'
 import ActivityTab from '../components/profile/ActivityTab'
 import FriendSuggestions from '../components/profile/FriendSuggestions'
-import storyService from '../services/storyService'
+import { storyService } from '../services'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
@@ -34,9 +34,9 @@ export default function SocialProfile() {
       const targetHandle = userId || currentUser.handle
 
       const [profileRes, postsRes, friendsRes] = await Promise.allSettled([
-        axios.get(`${API_URL}/api/profile/${targetHandle}`, { headers }),
-        axios.get(`${API_URL}/api/posts/${targetHandle}`, { headers }),
-        axios.get(`${API_URL}/api/friends`, { headers })
+        axios.get(`${API_URL}/users/${targetHandle}`, { headers }),
+        axios.get(`${API_URL}/posts/${targetHandle}`, { headers }),
+        axios.get(`${API_URL}/friends`, { headers })
       ])
 
       if (profileRes.status === 'fulfilled' && profileRes.value.data.success) {
@@ -89,7 +89,6 @@ export default function SocialProfile() {
 
   const handleEditPost = async (postId, newContent) => {
     try {
-      console.log('Edit post:', postId, newContent)
       setPosts(posts.map(p => 
         p._id === postId ? { ...p, content: newContent } : p
       ))
@@ -138,8 +137,8 @@ export default function SocialProfile() {
           <div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 translate-y-1/2">
             <div className="w-40 h-40 rounded-full ring-6 ring-white dark:ring-slate-900 bg-cover bg-center shadow-xl"
               style={{
-                backgroundImage: profileData?.photo
-                  ? `url(${API_URL}/${profileData.photo})`
+                backgroundImage: profileData?.avatar
+                  ? `url(${API_URL}/${profileData.avatar})`
                   : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(profileData?.name || 'User')}&size=160&background=0d59f2&color=fff)`
               }}
             />

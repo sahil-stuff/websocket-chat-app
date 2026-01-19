@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useSelector } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
-import axios from 'axios'
+import { vlogService } from '../services'
 import VlogCard from '../components/vlogs/VlogCard'
 import VlogGrid from '../components/vlogs/VlogGrid'
 import VlogPlayer from '../components/vlogs/VlogPlayer'
@@ -66,11 +66,8 @@ export default function Vlogging() {
 
   const loadVlogById = async (vlogId) => {
     try {
-      const response = await axios.get(
-        `${import.meta.env.VITE_API_URL}/api/vlogs/${vlogId}`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      )
-      setSelectedVlog(response.data.vlog)
+      const data = await vlogService.getVlogById(vlogId)
+      setSelectedVlog(data.vlog)
       setShowPlayer(true)
     } catch (err) {
       console.error('Failed to load vlog:', err)
@@ -85,33 +82,22 @@ export default function Vlogging() {
     setLoading(true)
     try {
       const currentPage = reset ? 1 : page
-      const endpoint = activeTab === 'my-vlogs' 
-        ? `/api/vlogs/my-vlogs/${user.handle}`
-        : '/api/vlogs/discover'
+      const limit = 12
       
-      const params = {
-        page: currentPage,
-        limit: 12,
-        sort: sortBy,
-      }
-      
-      if (selectedCategory !== 'All') {
-        params.category = selectedCategory
-      }
-      
-      if (searchQuery) {
-        params.search = searchQuery
+      let data
+      if (activeTab === 'my-vlogs') {
+        data = await vlogService.getMyVlogs(user.handle, currentPage, limit)
+      } else {
+        data = await vlogService.getDiscoverVlogs(
+          currentPage,
+          limit,
+          selectedCategory,
+          sortBy,
+          searchQuery
+        )
       }
 
-      const response = await axios.get(
-        `${import.meta.env.VITE_API_URL}${endpoint}`,
-        { 
-          params,
-          headers: { Authorization: `Bearer ${token}` } 
-        }
-      )
-
-      const newVlogs = response.data.vlogs || []
+      const newVlogs = data.vlogs || []
       
       if (reset) {
         setVlogs(newVlogs)
@@ -119,7 +105,7 @@ export default function Vlogging() {
         setVlogs([...vlogs, ...newVlogs])
       }
       
-      setHasMore(newVlogs.length === params.limit)
+      setHasMore(newVlogs.length === limit)
       setPage(currentPage + 1)
     } catch (err) {
       console.error('Failed to load vlogs:', err)
@@ -136,10 +122,7 @@ export default function Vlogging() {
 
   const handleVlogDeleted = async (vlogId) => {
     try {
-      await axios.delete(
-        `${import.meta.env.VITE_API_URL}/api/vlogs/${vlogId}`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      )
+      await vlogService.deleteVlog(vlogId)
       setVlogs(vlogs.filter(v => v._id !== vlogId))
     } catch (err) {
       console.error('Failed to delete vlog:', err)

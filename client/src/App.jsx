@@ -8,11 +8,13 @@ import AuthLayout from './components/layouts/AuthLayout'
 // Pages
 import Login from './pages/auth/Login'
 import Register from './pages/auth/Register'
+import ResetPassword from './pages/auth/ResetPassword'
 import Home from './pages/Home'
 import Chat from './pages/Chat'
 import Stories from './pages/Stories'
 import Vlogging from './pages/Vlogging'
 import Profile from './pages/Profile'
+import ProfileEdit from './pages/ProfileEdit'
 import SocialProfile from './pages/SocialProfile'
 import Settings from './pages/Settings'
 import Communities from './pages/Communities'
@@ -21,6 +23,9 @@ import CommunityChannel from './pages/CommunityChannel'
 import VideoCall from './pages/VideoCall'
 import Friends from './pages/Friends'
 import Location from './pages/Location'
+import Groups from './pages/groups/Groups'
+import GroupChat from './pages/groups/GroupChat'
+import VoiceRoom from './pages/voice/VoiceRoom'
 import NotFound from './pages/NotFound'
 
 // Protected Route Component
@@ -64,6 +69,14 @@ function App() {
           </AuthLayout>
         </PublicRoute>
       } />
+      
+      <Route path="/reset-password" element={
+        <PublicRoute>
+          <AuthLayout>
+            <ResetPassword />
+          </AuthLayout>
+        </PublicRoute>
+      } />
 
       {/* Public/Protected Routes */}
       <Route path="/" element={
@@ -90,6 +103,14 @@ function App() {
         <ProtectedRoute>
           <MainLayout>
             <Vlogging />
+          </MainLayout>
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/profile/edit" element={
+        <ProtectedRoute>
+          <MainLayout>
+            <ProfileEdit />
           </MainLayout>
         </ProtectedRoute>
       } />
@@ -150,6 +171,22 @@ function App() {
         </ProtectedRoute>
       } />
       
+      <Route path="/groups" element={
+        <ProtectedRoute>
+          <MainLayout>
+            <Groups />
+          </MainLayout>
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/groups/:groupId" element={
+        <ProtectedRoute>
+          <MainLayout>
+            <GroupChat />
+          </MainLayout>
+        </ProtectedRoute>
+      } />
+      
       <Route path="/location" element={
         <ProtectedRoute>
           <MainLayout>
@@ -161,6 +198,12 @@ function App() {
       <Route path="/call/:callId?" element={
         <ProtectedRoute>
           <VideoCall />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/voice/:channelId" element={
+        <ProtectedRoute>
+          <VoiceRoom />
         </ProtectedRoute>
       } />
 

@@ -22,6 +22,21 @@ export default function ChatWindow() {
   const { user, token } = useSelector((state) => state.auth)
   const { messages, isLoading: messagesLoading } = useSelector((state) => state.message)
 
+  // Early return if no chatId - prevents undefined API calls
+  if (!chatId) {
+    return (
+      <div className="flex h-full items-center justify-center bg-gray-900 text-gray-400">
+        <div className="text-center">
+          <svg className="mx-auto h-12 w-12 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+          </svg>
+          <h3 className="mt-4 text-lg font-medium">No Chat Selected</h3>
+          <p className="mt-2 text-sm">Select a chat to start messaging</p>
+        </div>
+      </div>
+    )
+  }
+
   const chatMessages = messages[chatId] || []
   const isTyping = typingUsers.some(tu => tu.chatId === chatId)
 
@@ -70,7 +85,7 @@ export default function ChatWindow() {
   const loadChatDetails = async () => {
     try {
       const headers = { Authorization: `Bearer ${token}` }
-      const response = await axios.get(`${API_URL}/api/chats/${chatId}`, { headers })
+      const response = await axios.get(`${API_URL}/chats/${chatId}`, { headers })
       if (response.data.success) {
         setActiveChat(response.data.chat)
       }
@@ -87,7 +102,7 @@ export default function ChatWindow() {
     if (!activeChat) return 'Chat'
     if (activeChat.isGroup) return activeChat.name || 'Unnamed Group'
     const otherParticipant = activeChat.participants?.find(p => p._id !== user._id)
-    return otherParticipant?.name || otherParticipant?.handle || 'Unknown User'
+    return otherParticipant?.handle || otherParticipant?.name || 'Unknown User'
   }
 
   const getChatAvatar = () => {
@@ -96,10 +111,10 @@ export default function ChatWindow() {
       return activeChat.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(activeChat.name)}`
     }
     const otherParticipant = activeChat.participants?.find(p => p._id !== user._id)
-    if (otherParticipant?.photo) {
-      return otherParticipant.photo.startsWith('http') 
-        ? otherParticipant.photo 
-        : `${API_URL}/${otherParticipant.photo}`
+    if (otherParticipant?.avatar) {
+      return otherParticipant.avatar.startsWith('http') 
+        ? otherParticipant.avatar 
+        : `${API_URL}/${otherParticipant.avatar}`
     }
     return `https://ui-avatars.com/api/?name=${encodeURIComponent(otherParticipant?.name || 'User')}`
   }

@@ -49,7 +49,18 @@ const generateRefreshToken = (user) => {
  */
 exports.register = async (req, res) => {
     try {
-        const { handle, name, email, password, dateOfBirth } = req.body;
+        const { handle, name, email, password, dateOfBirth, gender, avatar, securityQuestions } = req.body;
+        
+        console.log('Registration attempt:', {
+            handle,
+            name,
+            email,
+            passwordLength: password?.length,
+            dateOfBirth,
+            gender,
+            avatar,
+            hasSecurityQuestions: !!securityQuestions
+        });
         
         // Validate required fields
         if (!handle || !name || !email || !password || !dateOfBirth) {
@@ -76,14 +87,30 @@ exports.register = async (req, res) => {
             });
         }
         
-        // Create new user
-        const user = await User.create({
+        // Prepare user data
+        const userData = {
             handle: handle.toLowerCase(),
             name,
             email: email.toLowerCase(),
             password,
             dateOfBirth: new Date(dateOfBirth)
-        });
+        };
+        
+        // Add optional fields if provided
+        if (gender) userData.gender = gender;
+        if (avatar) userData.avatar = avatar;
+        if (securityQuestions && Array.isArray(securityQuestions)) {
+            // Hash security question answers
+            userData.securityQuestions = await Promise.all(
+                securityQuestions.map(async (sq) => ({
+                    question: sq.question,
+                    answerHash: await bcrypt.hash(sq.answer.toLowerCase().trim(), 10)
+                }))
+            );
+        }
+        
+        // Create new user
+        const user = await User.create(userData);
         
         // Generate tokens
         const token = generateToken(user);
@@ -133,9 +160,9 @@ exports.register = async (req, res) => {
  */
 exports.login = async (req, res) => {
     try {
-        const { identifier, password } = req.body;
+        const { email, password } = req.body;
         
-        if (!identifier || !password) {
+        if (!email || !password) {
             return res.status(400).json({
                 success: false,
                 message: 'Please provide email/handle and password'
@@ -145,8 +172,8 @@ exports.login = async (req, res) => {
         // Find user by email or handle
         const user = await User.findOne({
             $or: [
-                { email: identifier.toLowerCase() },
-                { handle: identifier.toLowerCase() }
+                { email: email.toLowerCase() },
+                { handle: email.toLowerCase() }
             ]
         }).select('+password');
         
@@ -195,7 +222,7 @@ exports.login = async (req, res) => {
         // Update last active and online status
         user.lastActive = new Date();
         user.isOnline = true;
-        await user.save();
+        await user.save({ validateBeforeSave: false });
         
         // Generate tokens
         const token = generateToken(user);
@@ -203,7 +230,7 @@ exports.login = async (req, res) => {
         
         // Save refresh token
         user.refreshToken = refreshToken;
-        await user.save();
+        await user.save({ validateBeforeSave: false });
         
         // Prepare response
         const userResponse = user.toObject();

@@ -3,21 +3,30 @@ import api from './api'
 const authService = {
   // Register  
   register: async (userData) => {
-    const formData = new FormData()
-    Object.keys(userData).forEach(key => {
-      if (userData[key] !== null && userData[key] !== undefined) {
-        formData.append(key, userData[key])
-      }
-    })
-    return api.post('/register', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
-    })
+    // Prepare data for backend
+    const registerData = {
+      handle: userData.handle,
+      name: userData.name,
+      email: userData.email,
+      password: userData.password,
+      dateOfBirth: userData.dateOfBirth
+    }
+    
+    // Add optional fields if provided
+    if (userData.gender) registerData.gender = userData.gender
+    if (userData.avatar) registerData.avatar = userData.avatar
+    if (userData.securityQuestions) registerData.securityQuestions = userData.securityQuestions
+    
+    return api.post('/auth/register', registerData)
   },
 
   // Login - backend expects {email, password}
   login: async (credentials) => {
-    console.log(credentials)
-    return api.post('/login', credentials)
+    const loginData = {
+      email: credentials.email,
+      password: credentials.password
+    }
+    return api.post('/auth/login', loginData)
   },
 
   // Logout - not implemented in backend, just clear local storage
@@ -27,13 +36,10 @@ const authService = {
     return Promise.resolve({ success: true })
   },
 
-  // Get current user - use profile endpoint
+  // Get current user - use /auth/me endpoint or users endpoint
   getCurrentUser: async () => {
-    const user = JSON.parse(localStorage.getItem('user') || '{}')
-    if (user.handle) {
-      return api.get(`/profile/${user.handle}`)
-    }
-    return Promise.reject(new Error('No user logged in'))
+    // Use the /auth/me endpoint which returns current authenticated user
+    return api.get('/auth/me')
   },
 
   // Security questions for password reset

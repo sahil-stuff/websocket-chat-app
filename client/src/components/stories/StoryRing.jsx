@@ -25,9 +25,9 @@ export default function StoryRing({ storyGroup, onClick }) {
         <div className="w-full h-full bg-white dark:bg-slate-800 rounded-full p-[2px]">
           {/* Avatar */}
           <div className="w-full h-full rounded-full overflow-hidden">
-            {storyGroup.user?.photo ? (
+            {storyGroup.user?.avatar ? (
               <img
-                src={`${API_URL}/${storyGroup.user.photo}`}
+                src={`${API_URL}/${storyGroup.user.avatar}`}
                 alt={storyGroup.user.name}
                 className="w-full h-full object-cover group-hover:opacity-90 transition-opacity"
               />

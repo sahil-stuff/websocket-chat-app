@@ -7,7 +7,7 @@ import {
   ClockIcon,
   ShieldCheckIcon
 } from '@heroicons/react/24/outline'
-import locationService from '../../services/locationService'
+import { locationService } from '../../services'
 
 function LocationPrivacy({ onClose }) {
   const [settings, setSettings] = useState({

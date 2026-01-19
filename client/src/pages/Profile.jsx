@@ -1,15 +1,16 @@
 import { useState, useEffect } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useNavigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import axios from 'axios'
 import PostCard from '../components/posts/PostCard'
 import PostCreator from '../components/posts/PostCreator'
-import storyService from '../services/storyService'
+import { storyService } from '../services'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
 export default function Profile() {
   const { userId } = useParams()
+  const navigate = useNavigate()
   const { user: currentUser, token } = useSelector((state) => state.auth)
   const [profile, setProfile] = useState(null)
   const [posts, setPosts] = useState([])
@@ -28,40 +29,26 @@ export default function Profile() {
     try {
       const headers = { Authorization: `Bearer ${token}` }
       const targetHandle = userId || currentUser.handle
-      
-      console.log('=== Profile Loading Debug ===')
-      console.log('Current user:', currentUser)
-      console.log('Target handle:', targetHandle)
-      console.log('User ID from params:', userId)
 
       // Backend uses handle-based routes, not ID-based
       const [profileRes, postsRes, friendsRes] = await Promise.allSettled([
-        axios.get(`${API_URL}/api/profile/${targetHandle}`, { headers }),
-        axios.get(`${API_URL}/api/posts/${targetHandle}`, { headers }),
-        axios.get(`${API_URL}/api/friends`, { headers })
+        axios.get(`${API_URL}/users/${targetHandle}`, { headers }),
+        axios.get(`${API_URL}/posts/${targetHandle}`, { headers }),
+        axios.get(`${API_URL}/friends`, { headers })
       ])
-
-      console.log('Profile response:', profileRes)
-      console.log('Posts response:', postsRes)
-      console.log('Friends response:', friendsRes)
 
       if (profileRes.status === 'fulfilled' && profileRes.value.data.success) {
         const user = profileRes.value.data.user
-        console.log('Profile user:', user)
         setProfile(user)
       }
       
       if (postsRes.status === 'fulfilled' && postsRes.value.data.success) {
         const postsData = postsRes.value.data.posts || []
-        console.log('Posts data:', postsData)
-        console.log('Number of posts:', postsData.length)
         setPosts(postsData)
       }
       
       if (friendsRes.status === 'fulfilled' && friendsRes.value.data.success) {
         const friendsData = friendsRes.value.data.friends || []
-        console.log('Friends data:', friendsData)
-        console.log('Number of friends:', friendsData.length)
         // Filter friends to show only the target user's friends
         // Note: /api/friends returns current user's friends, need different logic for other users
         if (userId && userId !== currentUser.handle) {
@@ -71,8 +58,6 @@ export default function Profile() {
           setFriends(friendsData)
         }
       }
-      
-      console.log('=== Profile Loading Complete ===')
     } catch (error) {
       console.error('Failed to load profile:', error)
       console.error('Error details:', error.response?.data)
@@ -114,7 +99,6 @@ export default function Profile() {
   const handleEditPost = async (postId, newContent) => {
     try {
       // TODO: Add edit endpoint to storyService
-      console.log('Edit post:', postId, newContent)
       // For now, just update locally
       setPosts(posts.map(p => 
         p._id === postId ? { ...p, content: newContent } : p
@@ -148,8 +132,8 @@ export default function Profile() {
             {/* Avatar */}
             <div className="w-32 h-32 rounded-full bg-cover bg-center ring-4 ring-white dark:ring-background-dark"
                 style={{
-                  backgroundImage: profileData?.photo
-                    ? `url(${API_URL}/${profileData.photo})`
+                  backgroundImage: profileData?.avatar
+                    ? `url(${API_URL}/${profileData.avatar})`
                     : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(profileData?.name || 'User')}&size=128)`
                 }}
               />
@@ -179,7 +163,10 @@ export default function Profile() {
               {/* Actions */}
               <div className="flex gap-3">
                 {isOwn ? (
-                  <button className="px-6 py-2 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-full font-semibold transition-colors">
+                  <button 
+                    onClick={() => navigate('/profile/edit')}
+                    className="px-6 py-2 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-full font-semibold transition-colors"
+                  >
                     Edit Profile
                   </button>
                 ) : (
@@ -321,8 +308,8 @@ export default function Profile() {
                       <div
                         className="w-20 h-20 mx-auto mb-3 rounded-full bg-cover bg-center"
                         style={{
-                          backgroundImage: friend.photo
-                            ? `url(${API_URL}/${friend.photo})`
+                          backgroundImage: friend.avatar
+                            ? `url(${API_URL}/${friend.avatar})`
                             : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(friend.name || 'User')})`
                         }}
                       />

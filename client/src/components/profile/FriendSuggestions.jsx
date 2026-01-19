@@ -71,7 +71,6 @@ export default function FriendSuggestions({ currentUserId }) {
   const handleAddFriend = async (friendId) => {
     try {
       // API call to add friend
-      console.log('Add friend:', friendId)
       // Remove from suggestions after adding
       setSuggestions(suggestions.filter(s => s._id !== friendId))
     } catch (error) {
@@ -129,8 +128,8 @@ export default function FriendSuggestions({ currentUserId }) {
                   className="w-12 h-12 rounded-full bg-cover bg-center ring-2 ring-slate-200 dark:ring-slate-600 flex-shrink-0 cursor-pointer"
                   onClick={() => handleViewProfile(suggestion.handle)}
                   style={{
-                    backgroundImage: suggestion.photo
-                      ? `url(${API_URL}/${suggestion.photo})`
+                    backgroundImage: suggestion.avatar
+                      ? `url(${API_URL}/${suggestion.avatar})`
                       : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(suggestion.name)}&size=48&background=0d59f2&color=fff)`
                   }}
                 />

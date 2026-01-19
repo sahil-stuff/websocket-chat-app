@@ -5,7 +5,7 @@ import NearbyUsers from '../components/location/NearbyUsers'
 import LocalGroups from '../components/location/LocalGroups'
 import LocalEvents from '../components/location/LocalEvents'
 import LocationPrivacy from '../components/location/LocationPrivacy'
-import locationService from '../services/locationService'
+import { locationService } from '../services'
 
 function Location() {
   const [userLocation, setUserLocation] = useState(null)

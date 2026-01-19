@@ -1,61 +1,55 @@
 import api from './api'
 
 const userService = {
-  // Get user profile - backend uses /api/profile/:handle
+  // Get user profile - backend uses /api/users/:identifier
   getUserProfile: async (handle) => {
-    return api.get(`/profile/${handle}`)
+    return api.get(`/users/${handle}`)
   },
 
-  // Get public profile
+  // Get public profile (backend uses same endpoint with optionalAuth middleware)
   getPublicProfile: async (handle) => {
-    return api.get(`/profile-public/${handle}`)
+    return api.get(`/users/${handle}`)
   },
 
-  // Get social profile
+  // Get social profile (use main profile endpoint)
   getSocialProfile: async (handle) => {
-    return api.get(`/profile-social/${handle}`)
+    return api.get(`/users/${handle}`)
   },
 
-  // Update profile - backend uses /api/profile-update
-  updateProfile: async (formData) => {
-    return api.post('/profile-update', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
-    })
+  // Update profile - backend uses PATCH /api/users/profile
+  updateProfile: async (profileData) => {
+    return api.patch('/users/profile', profileData)
   },
 
-  // Update profile picture
-  updateAvatar: async (file) => {
-    const formData = new FormData()
-    formData.append('photo', file)
-    return api.post('/profile-picture/update', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
-    })
+  // Update profile picture (use main profile update endpoint)
+  updateAvatar: async (avatarUrl) => {
+    return api.patch('/users/profile', { avatar: avatarUrl })
   },
 
-  // Update social profile
+  // Update social profile (use main profile update)
   updateSocialProfile: async (data) => {
-    return api.post('/profile-social/update', data)
+    return api.patch('/users/profile', data)
   },
 
   // Friend requests - backend endpoints
   sendFriendRequest: async (toHandle) => {
-    return api.post('/friend-request/send', { toHandle })
+    return api.post('/friends/request', { toHandle })
   },
 
   acceptFriendRequest: async (fromHandle) => {
-    return api.post('/friend-request/accept', { fromHandle })
+    return api.post('/friends/accept', { fromHandle })
   },
 
   declineFriendRequest: async (fromHandle) => {
-    return api.post('/friend-request/decline', { fromHandle })
+    return api.post('/friends/reject', { fromHandle })
   },
 
   cancelFriendRequest: async (toHandle) => {
-    return api.post('/friend-request/cancel', { toHandle })
+    return api.post('/friends/cancel', { toHandle })
   },
 
   removeFriend: async (friendHandle) => {
-    return api.post('/friend/remove', { friendHandle })
+    return api.post('/friends/remove', { friendHandle })
   },
 
   // Get friends list
@@ -65,12 +59,12 @@ const userService = {
 
   // Get friend requests
   getFriendRequests: async () => {
-    return api.get('/friend-requests')
+    return api.get('/friends/requests')
   },
 
   // Get friend suggestions
   getFriendSuggestions: async () => {
-    return api.get('/friend-suggestions')
+    return api.get('/friends/suggestions')
   },
 
   // Block/Unblock
@@ -90,9 +84,11 @@ const userService = {
     return api.get(`/blocking-status?otherHandle=${otherHandle}`)
   },
 
-  // Delete account
+  // Delete account - backend uses DELETE /users/account
   deleteAccount: async (password) => {
-    return api.post('/delete-account', { password })
+    return api.delete('/users/account', { 
+      data: { password, confirmation: 'DELETE' } 
+    })
   },
 
   // Get online users

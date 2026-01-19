@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react'
 import { useSelector } from 'react-redux'
-import storyService from '../../services/storyService'
+import { storyService } from '../../services'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
@@ -167,8 +167,8 @@ export default function PostCreator({ onPostCreated, onClose }) {
     }
   }
 
-  const userAvatar = user?.photo
-    ? `${API_URL}/${user.photo}`
+  const userAvatar = user?.avatar
+    ? `${API_URL}/${user.avatar}`
     : `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.name || 'User')}&size=128`
 
   return (

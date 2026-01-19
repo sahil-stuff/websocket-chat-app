@@ -3,7 +3,7 @@ import { useSelector } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import MainLayout from '../components/layouts/MainLayout'
 import axios from 'axios'
-import storyService from '../services/storyService'
+import { storyService } from '../services'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
@@ -150,35 +150,27 @@ export default function Home() {
       try {
         const headers = { Authorization: `Bearer ${token}` }
 
-        // Load stats in parallel
-        const [usersRes, communitiesRes, channelsRes, vlogsRes] = await Promise.allSettled([
-          axios.get(`${API_URL}/api/online-users`, { headers }),
-          axios.get(`${API_URL}/api/communities/discover`, { headers }),
-          axios.get(`${API_URL}/api/voice-channels`, { headers }),
-          axios.get(`${API_URL}/api/vlogs/discover`, { headers })
+        // Load stats in parallel - REMOVED: online-users, voice-channels, vlogs (backend routes don't exist yet)
+        const [communitiesRes] = await Promise.allSettled([
+          axios.get(`${API_URL}/communities/discover`, { headers })
         ])
 
         setStats({
-          users: usersRes.status === 'fulfilled' && usersRes.value.data.success ? usersRes.value.data.users.length : 0,
+          users: 0, // TODO: Backend route /api/users/online doesn't exist yet
           communities: communitiesRes.status === 'fulfilled' && communitiesRes.value.data.success ? communitiesRes.value.data.communities.length : 0,
-          channels: channelsRes.status === 'fulfilled' && channelsRes.value.data.success ? channelsRes.value.data.channels.length : 0,
-          videos: vlogsRes.status === 'fulfilled' && vlogsRes.value.data.success ? vlogsRes.value.data.vlogs.length : 0
+          channels: 0, // TODO: Backend route /api/voice/channels doesn't exist yet
+          videos: 0 // TODO: Backend route /api/vlogs doesn't exist yet
         })
 
-        // Set trending posts (vlogs)
-        if (vlogsRes.status === 'fulfilled' && vlogsRes.value.data.success) {
-          setTrendingPosts(vlogsRes.value.data.vlogs.slice(0, 6))
-        }
+        // Set trending posts - TODO: Implement when backend vlog routes exist
+        setTrendingPosts([])
 
         // Set active communities
         if (communitiesRes.status === 'fulfilled' && communitiesRes.value.data.success) {
           setActiveCommunities(communitiesRes.value.data.communities.slice(0, 6))
         }
 
-        // Set live channels
-        if (channelsRes.status === 'fulfilled' && channelsRes.value.data.success) {
-          setLiveChannels(channelsRes.value.data.channels.slice(0, 4))
-        }
+        // Live channels removed - backend doesn't support voice channels yet
 
       } catch (error) {
         console.error('Failed to load dashboard data:', error)

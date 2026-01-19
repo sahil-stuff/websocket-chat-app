@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit'
-import chatService from '../../services/chatService'
+import { chatService } from '../../services'
 
 const initialState = {
   chats: [],
@@ -15,14 +15,21 @@ export const fetchChats = createAsyncThunk(
   'chat/fetchChats',
   async (_, { rejectWithValue, getState }) => {
     try {
+      console.log('fetchChats thunk - starting')
       const { auth } = getState()
-      const handle = auth.user?.handle
-      if (!handle) {
+      console.log('fetchChats thunk - auth.user:', auth.user ? 'exists' : 'missing')
+      console.log('fetchChats thunk - auth.token:', auth.token ? 'exists' : 'missing')
+      if (!auth.user) {
+        console.log('fetchChats thunk - REJECTING: no user')
         return rejectWithValue('User not logged in')
       }
-      const data = await chatService.getUserChats(handle)
+      // Backend uses JWT token to identify user, no handle parameter needed
+      console.log('fetchChats thunk - calling chatService.getUserChats()')
+      const data = await chatService.getUserChats()
+      console.log('fetchChats thunk - got data:', data)
       return data
     } catch (error) {
+      console.log('fetchChats thunk - ERROR:', error)
       return rejectWithValue(error.response?.data?.message || 'Failed to fetch chats')
     }
   }
@@ -107,15 +114,20 @@ const chatSlice = createSlice({
     builder
       // Fetch chats
       .addCase(fetchChats.pending, (state) => {
+        console.log('chatSlice - fetchChats PENDING')
         state.isLoading = true
         state.error = null
       })
       .addCase(fetchChats.fulfilled, (state, action) => {
+        console.log('chatSlice - fetchChats FULFILLED, payload:', action.payload)
         state.isLoading = false
-        state.chats = action.payload.chats || []
-        state.unreadCount = action.payload.unreadCount || 0
+        // Backend returns { success, data: { chats, count } }
+        state.chats = action.payload.data?.chats || action.payload.chats || []
+        state.unreadCount = action.payload.data?.unreadCount || action.payload.unreadCount || 0
+        console.log('chatSlice - chats set to:', state.chats)
       })
       .addCase(fetchChats.rejected, (state, action) => {
+        console.log('chatSlice - fetchChats REJECTED, error:', action.payload)
         state.isLoading = false
         state.error = action.payload
       })

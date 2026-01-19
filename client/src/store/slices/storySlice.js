@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit'
-import storyService from '../../services/storyService'
+import { storyService } from '../../services'
 
 // Async thunks
 export const fetchStories = createAsyncThunk(

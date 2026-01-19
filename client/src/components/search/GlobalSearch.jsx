@@ -37,9 +37,10 @@ export default function GlobalSearch({ isOpen, onClose }) {
     setLoading(true)
     try {
       const headers = { Authorization: `Bearer ${token}` }
-      const response = await axios.get(`${API_URL}/api/search?q=${encodeURIComponent(query)}`, { headers })
+      // Using users search endpoint - backend doesn't have global /api/search
+      const response = await axios.get(`${API_URL}/users/search?q=${encodeURIComponent(query)}`, { headers })
       if (response.data.success) {
-        setResults(response.data.results)
+        setResults(response.data.results || response.data.users)
       }
     } catch (error) {
       console.error('Search failed:', error)

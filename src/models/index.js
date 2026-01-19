@@ -15,6 +15,15 @@ const Post = require('./Post');
 const Location = require('./Location');
 const Notification = require('./Notification');
 const CallLog = require('./CallLog');
+const Group = require('./Group');
+const VoiceChannel = require('./VoiceChannel');
+const MissedCall = require('./MissedCall');
+const Vlog = require('./Vlog');
+const LocalEvent = require('./LocalEvent');
+const FriendRequest = require('./FriendRequest');
+const Friendship = require('./Friendship');
+const Comment = require('./Comment');
+const SocialProfile = require('./SocialProfile');
 
 module.exports = {
     User,
@@ -25,5 +34,14 @@ module.exports = {
     Post,
     Location,
     Notification,
-    CallLog
+    CallLog,
+    Group,
+    VoiceChannel,
+    MissedCall,
+    Vlog,
+    LocalEvent,
+    FriendRequest,
+    Friendship,
+    Comment,
+    SocialProfile
 };

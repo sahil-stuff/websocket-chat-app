@@ -73,7 +73,7 @@ exports.getActiveStories = async (req, res) => {
             expiresAt: { $gt: new Date() }
         })
         .sort({ createdAt: -1 })
-        .populate('user', 'handle name avatar');
+        .populate('user', 'handle name photo');
         
         res.json({
             success: true,

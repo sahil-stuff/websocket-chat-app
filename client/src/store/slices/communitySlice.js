@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit'
-import communityService from '../../services/communityService'
+import { communityService } from '../../services'
 
 // Async thunks
 export const fetchCommunities = createAsyncThunk(

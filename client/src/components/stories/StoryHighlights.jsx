@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useSelector } from 'react-redux'
-import storyService from '../../services/storyService'
+import { storyService } from '../../services'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 

@@ -19,6 +19,9 @@ exports.getUserChats = async (req, res) => {
         const userId = req.user.id;
         const { archived = false } = req.query;
         
+        console.log('getUserChats - userId:', userId);
+        console.log('getUserChats - archived:', archived);
+        
         let chats;
         if (archived === 'true') {
             chats = await Chat.getArchivedChats(userId);
@@ -26,10 +29,15 @@ exports.getUserChats = async (req, res) => {
             chats = await Chat.getActiveChats(userId);
         }
         
+        console.log('getUserChats - found chats:', chats.length);
+        console.log('getUserChats - chats before populate:', chats);
+        
         await Chat.populate(chats, [
             { path: 'participants', select: 'handle name avatar status.isOnline' },
             { path: 'lastMessage', select: 'content type createdAt sender' }
         ]);
+        
+        console.log('getUserChats - chats after populate:', chats);
         
         res.json({
             success: true,

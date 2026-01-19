@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react'
 import { useSelector } from 'react-redux'
-import storyService from '../../services/storyService'
+import { storyService } from '../../services'
 
 export default function StoryCreator({ onClose, onCreate }) {
   const { user } = useSelector((state) => state.auth)

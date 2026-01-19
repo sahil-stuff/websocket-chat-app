@@ -14,7 +14,7 @@ export default function Register() {
     handle: '',
     password: '',
     confirmPassword: '',
-    dob: '',
+    dateOfBirth: '',
     gender: '',
     avatar: '',
     securityQuestion1: '',
@@ -153,8 +153,8 @@ export default function Register() {
           </label>
           <input
             type="date"
-            name="dob"
-            value={formData.dob}
+            name="dateOfBirth"
+            value={formData.dateOfBirth}
             onChange={handleChange}
             className="input-field"
             required

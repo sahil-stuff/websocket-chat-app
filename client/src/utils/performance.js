@@ -10,7 +10,6 @@ export function measureFCP() {
     const observer = new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
         if (entry.name === 'first-contentful-paint') {
-          console.log('FCP:', entry.startTime, 'ms')
           resolve(entry.startTime)
           observer.disconnect()
         }
@@ -28,7 +27,6 @@ export function measureLCP() {
     const observer = new PerformanceObserver((list) => {
       const entries = list.getEntries()
       const lastEntry = entries[entries.length - 1]
-      console.log('LCP:', lastEntry.renderTime || lastEntry.loadTime, 'ms')
       resolve(lastEntry.renderTime || lastEntry.loadTime)
     })
     observer.observe({ entryTypes: ['largest-contentful-paint'] })
@@ -46,7 +44,6 @@ export function measureCLS() {
         clsScore += entry.value
       }
     }
-    console.log('CLS:', clsScore)
   })
   observer.observe({ entryTypes: ['layout-shift'] })
   return clsScore
@@ -61,7 +58,6 @@ export function measureTTI() {
       const observer = new PerformanceObserver((list) => {
         for (const entry of list.getEntries()) {
           if (entry.name === 'first-input') {
-            console.log('TTI (FID):', entry.processingStart - entry.startTime, 'ms')
             resolve(entry.processingStart - entry.startTime)
             observer.disconnect()
           }
@@ -197,11 +193,9 @@ export function monitorBundleSize() {
     resources.forEach(resource => {
       if (resource.name.includes('.js') || resource.name.includes('.css')) {
         totalSize += resource.transferSize || 0
-        console.log(`${resource.name}: ${(resource.transferSize / 1024).toFixed(2)} KB`)
       }
     })
 
-    console.log(`Total bundle size: ${(totalSize / 1024).toFixed(2)} KB`)
     return totalSize
   }
 }

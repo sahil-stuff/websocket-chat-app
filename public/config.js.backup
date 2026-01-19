@@ -1,5 +1,0 @@
-// Auto-generated - DO NOT EDIT MANUALLY
-const TUNNEL_URL = "https://chris-specialized-performing-lookup.trycloudflare.com";
-if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { TUNNEL_URL };
-}

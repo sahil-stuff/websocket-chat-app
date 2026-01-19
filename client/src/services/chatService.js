@@ -1,9 +1,12 @@
 import api from './api'
 
 const chatService = {
-  // Get user chats - backend uses /api/chats/:handle
-  getUserChats: async (handle) => {
-    return api.get(`/chats/${handle}`)
+  // Get user chats - backend uses /api/chats (no parameter, uses JWT token)
+  getUserChats: async () => {
+    console.log('chatService.getUserChats - about to call api.get("/chats")')
+    const result = await api.get('/chats')
+    console.log('chatService.getUserChats - got result:', result)
+    return result
   },
 
   // Get chats with details
@@ -11,9 +14,9 @@ const chatService = {
     return api.get(`/chats-with-details/${handle}`)
   },
 
-  // Create chat - backend uses /api/chats/create
-  createChat: async (chatData) => {
-    return api.post('/chats/create', chatData)
+  // Create individual chat - backend uses /api/chats/individual
+  createChat: async (userId) => {
+    return api.post('/chats/individual', { userId })
   },
 
   // Create group
@@ -56,9 +59,9 @@ const chatService = {
     return api.post(`/chats/${chatId}/read`)
   },
 
-  // Delete chat - backend uses /api/chats/:chatId/delete
+  // Delete chat - backend uses DELETE /api/chats/:chatId
   deleteChat: async (chatId) => {
-    return api.post(`/chats/${chatId}/delete`)
+    return api.delete(`/chats/${chatId}`)
   },
 
   // Clear chat
@@ -66,9 +69,9 @@ const chatService = {
     return api.post(`/chats/${chatId}/clear`)
   },
 
-  // Get user groups
-  getUserGroups: async (handle) => {
-    return api.get(`/groups/${handle}`)
+  // Get user groups - backend uses /api/groups (uses JWT token)
+  getUserGroups: async () => {
+    return api.get('/groups')
   },
 }
 

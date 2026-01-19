@@ -1,9 +1,9 @@
 # Backend API Endpoints - Complete Reference
 
-**Total Endpoints:** 111  
+**Total Endpoints:** 83  
 **Base URL:** `http://localhost:4000`  
 **Production URL:** `https://your-app.onrender.com`  
-**Last Updated:** January 14, 2026
+**Last Updated:** January 16, 2026
 
 ---
 

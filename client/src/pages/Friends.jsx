@@ -23,19 +23,19 @@ export default function Friends() {
     try {
       const headers = { Authorization: `Bearer ${token}` }
       if (activeTab === 'all') {
-        const response = await axios.get(`${API_URL}/api/friends`, { headers })
+        const response = await axios.get(`${API_URL}/friends`, { headers })
         if (response.data.success) {
-          setFriends(response.data.friends || [])
+          setFriends(response.data.data?.friends || response.data.friends || [])
         }
       } else if (activeTab === 'pending') {
-        const response = await axios.get(`${API_URL}/api/friend-requests`, { headers })
+        const response = await axios.get(`${API_URL}/friends/requests`, { headers })
         if (response.data.success) {
-          setRequests(response.data.requests || [])
+          setRequests(response.data.data?.requests || response.data.requests || [])
         }
       } else if (activeTab === 'suggestions') {
-        const response = await axios.get(`${API_URL}/api/friend-suggestions`, { headers })
+        const response = await axios.get(`${API_URL}/friends/suggestions`, { headers })
         if (response.data.success) {
-          setSuggestions(response.data.suggestions || [])
+          setSuggestions(response.data.data?.suggestions || response.data.suggestions || [])
         }
       }
     } catch (error) {
@@ -48,7 +48,7 @@ export default function Friends() {
   const handleSendRequest = async (userHandle) => {
     try {
       const headers = { Authorization: `Bearer ${token}` }
-      await axios.post(`${API_URL}/api/friend-request/send`, { to: userHandle }, { headers })
+      await axios.post(`${API_URL}/friends/request`, { toHandle: userHandle }, { headers })
       loadFriends()
     } catch (error) {
       console.error('Failed to send friend request:', error)
@@ -58,7 +58,7 @@ export default function Friends() {
   const handleAcceptRequest = async (fromHandle) => {
     try {
       const headers = { Authorization: `Bearer ${token}` }
-      await axios.post(`${API_URL}/api/friend-request/accept`, { from: fromHandle }, { headers })
+      await axios.post(`${API_URL}/friends/accept`, { fromHandle }, { headers })
       loadFriends()
     } catch (error) {
       console.error('Failed to accept request:', error)
@@ -68,7 +68,7 @@ export default function Friends() {
   const handleRejectRequest = async (fromHandle) => {
     try {
       const headers = { Authorization: `Bearer ${token}` }
-      await axios.post(`${API_URL}/api/friend-request/decline`, { from: fromHandle }, { headers })
+      await axios.post(`${API_URL}/friends/reject`, { fromHandle }, { headers })
       loadFriends()
     } catch (error) {
       console.error('Failed to reject request:', error)
@@ -79,11 +79,30 @@ export default function Friends() {
     if (confirm('Are you sure you want to unfriend this user?')) {
       try {
         const headers = { Authorization: `Bearer ${token}` }
-        await axios.post(`${API_URL}/api/friend/remove`, { friend: friendHandle }, { headers })
+        await axios.post(`${API_URL}/friends/remove`, { friendHandle }, { headers })
         loadFriends()
       } catch (error) {
         console.error('Failed to unfriend:', error)
       }
+    }
+  }
+
+  const handleMessageFriend = async (friendUserId) => {
+    try {
+      const headers = { Authorization: `Bearer ${token}` }
+      // Create or get existing individual chat
+      const response = await axios.post(
+        `${API_URL}/chats/individual`,
+        { userId: friendUserId },
+        { headers }
+      )
+      if (response.data.success) {
+        const chatId = response.data.chat?._id || response.data.data?._id
+        navigate(`/chat/${chatId}`)
+      }
+    } catch (error) {
+      console.error('Failed to create chat:', error)
+      alert('Failed to open chat')
     }
   }
 
@@ -183,7 +202,7 @@ export default function Friends() {
                   >
                     <div className="flex items-center gap-4 mb-4">
                       <img
-                        src={person.photo || `https://ui-avatars.com/api/?name=${person.name}`}
+                        src={person.avatar || `https://ui-avatars.com/api/?name=${person.name}`}
                         alt={person.name}
                         className="w-16 h-16 rounded-full object-cover cursor-pointer"
                         onClick={() => navigate(`/profile/${person.handle}`)}
@@ -226,7 +245,7 @@ export default function Friends() {
                       ) : (
                         <>
                           <button
-                            onClick={() => navigate(`/chat/${person.handle}`)}
+                            onClick={() => handleMessageFriend(person._id)}
                             className="flex-1 px-4 py-2 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-lg font-semibold transition-colors flex items-center justify-center gap-2"
                           >
                             <span className="material-symbols-outlined text-xl">chat</span>

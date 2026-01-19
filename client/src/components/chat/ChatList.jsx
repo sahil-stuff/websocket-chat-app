@@ -14,7 +14,16 @@ export default function ChatList() {
   const [searchQuery, setSearchQuery] = useState('')
   const [groupChats, setGroupChats] = useState([])
 
+  // Debug logging
+  console.log('ChatList - chats:', chats)
+  console.log('ChatList - isLoading:', isLoading)
+  console.log('ChatList - user:', user)
+  console.log('ChatList - token:', token ? 'exists' : 'missing')
+
   useEffect(() => {
+    console.log('ChatList useEffect - dispatching fetchChats')
+    console.log('ChatList useEffect - user:', user)
+    console.log('ChatList useEffect - token:', token ? 'exists' : 'missing')
     dispatch(fetchChats())
     loadGroupChats()
   }, [dispatch])
@@ -22,9 +31,10 @@ export default function ChatList() {
   const loadGroupChats = async () => {
     try {
       const headers = { Authorization: `Bearer ${token}` }
-      const response = await axios.get(`${API_URL}/api/groups/my-groups`, { headers })
+      // Fixed: Use /api/groups instead of /api/groups/my-groups
+      const response = await axios.get(`${API_URL}/groups`, { headers })
       if (response.data.success) {
-        setGroupChats(response.data.groups)
+        setGroupChats(response.data.groups || response.data.data)
       }
     } catch (error) {
       console.error('Failed to load group chats:', error)
@@ -46,10 +56,10 @@ export default function ChatList() {
       return chat.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(chat.name)}`
     }
     const otherParticipant = chat.participants?.find(p => p._id !== user._id)
-    if (otherParticipant?.photo) {
-      return otherParticipant.photo.startsWith('http') 
-        ? otherParticipant.photo 
-        : `${API_URL}/${otherParticipant.photo}`
+    if (otherParticipant?.avatar) {
+      return otherParticipant.avatar.startsWith('http') 
+        ? otherParticipant.avatar 
+        : `${API_URL}/${otherParticipant.avatar}`
     }
     return `https://ui-avatars.com/api/?name=${encodeURIComponent(otherParticipant?.name || 'User')}`
   }
@@ -97,7 +107,7 @@ export default function ChatList() {
             <div className="relative">
               <div 
                 className="bg-center bg-no-repeat aspect-square bg-cover rounded-full w-10 h-10"
-                style={{ backgroundImage: user?.photo ? `url(${API_URL}/${user.photo})` : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(user?.name || 'User')})` }}
+                style={{ backgroundImage: user?.avatar ? `url(${API_URL}/${user.avatar})` : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(user?.name || 'User')})` }}
               />
               <div className="absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-white dark:border-background-dark bg-green-500"></div>
             </div>

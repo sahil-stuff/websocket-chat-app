@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { ArrowLeftIcon, HashtagIcon, UsersIcon } from '@heroicons/react/24/outline';
 import { fetchCommunityById } from '../store/slices/communitySlice';
-import communityService from '../services/communityService';
+import { communityService } from '../services';
 import socketService from '../services/socketService';
 import MessageBubble from '../components/chat/MessageBubble';
 import MessageInput from '../components/chat/MessageInput';

@@ -3,7 +3,7 @@ import { useSelector } from 'react-redux'
 import StoryViewer from '../components/stories/StoryViewer'
 import StoryCreator from '../components/stories/StoryCreator'
 import StoryRing from '../components/stories/StoryRing'
-import storyService from '../services/storyService'
+import { storyService } from '../services'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
@@ -113,9 +113,9 @@ export default function Stories() {
                   <div className="w-20 h-20 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 p-[2px]">
                     <div className="w-full h-full bg-white dark:bg-slate-800 rounded-full p-[2px] flex items-center justify-center">
                       <div className="w-full h-full rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center relative overflow-hidden">
-                        {user?.photo ? (
+                        {user?.avatar ? (
                           <img
-                            src={`${API_URL}/${user.photo}`}
+                            src={`${API_URL}/${user.avatar}`}
                             alt={user.name}
                             className="w-full h-full object-cover"
                           />

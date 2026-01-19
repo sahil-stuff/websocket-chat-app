@@ -48,11 +48,12 @@ export default function Settings() {
   const loadSettings = async () => {
     try {
       const headers = { Authorization: `Bearer ${token}` }
-      const response = await axios.get(`${API_URL}/api/users/settings`, { headers })
+      // Get settings from user profile endpoint
+      const response = await axios.get(`${API_URL}/api/users/${user?.handle || 'me'}`, { headers })
       if (response.data.success) {
-        const settings = response.data.settings
-        if (settings.privacy) setPrivacySettings(settings.privacy)
-        if (settings.notifications) setNotificationSettings(settings.notifications)
+        const userProfile = response.data.user || response.data.data
+        if (userProfile.privacy) setPrivacySettings(userProfile.privacy)
+        if (userProfile.notifications) setNotificationSettings(userProfile.notifications)
       }
     } catch (error) {
       console.error('Failed to load settings:', error)
@@ -62,9 +63,8 @@ export default function Settings() {
   const handleUpdateProfile = async () => {
     try {
       const headers = { Authorization: `Bearer ${token}` }
-      const response = await axios.put(`${API_URL}/api/users/update-profile`, {
-        fullName: formData.fullName,
-        username: formData.username,
+      const response = await axios.patch(`${API_URL}/api/users/profile`, {
+        name: formData.fullName,
         bio: formData.bio
       }, { headers })
       if (response.data.success) {
@@ -83,7 +83,7 @@ export default function Settings() {
     }
     try {
       const headers = { Authorization: `Bearer ${token}` }
-      const response = await axios.put(`${API_URL}/api/users/change-password`, {
+      const response = await axios.post(`${API_URL}/api/auth/password/change`, {
         currentPassword: formData.currentPassword,
         newPassword: formData.newPassword
       }, { headers })
@@ -100,7 +100,7 @@ export default function Settings() {
   const handleUpdatePrivacy = async () => {
     try {
       const headers = { Authorization: `Bearer ${token}` }
-      await axios.put(`${API_URL}/api/users/update-settings`, {
+      await axios.patch(`${API_URL}/api/users/settings`, {
         privacy: privacySettings
       }, { headers })
       alert('Privacy settings updated')
@@ -112,7 +112,7 @@ export default function Settings() {
   const handleUpdateNotifications = async () => {
     try {
       const headers = { Authorization: `Bearer ${token}` }
-      await axios.put(`${API_URL}/api/users/update-settings`, {
+      await axios.patch(`${API_URL}/api/users/settings`, {
         notifications: notificationSettings
       }, { headers })
       alert('Notification settings updated')
@@ -128,9 +128,15 @@ export default function Settings() {
 
   const handleDeleteAccount = async () => {
     if (confirm('Are you sure you want to delete your account? This action cannot be undone.')) {
+      const password = prompt('Please enter your password to confirm account deletion:')
+      if (!password) return
+      
       try {
         const headers = { Authorization: `Bearer ${token}` }
-        await axios.delete(`${API_URL}/api/users/delete-account`, { headers })
+        await axios.delete(`${API_URL}/api/users/account`, { 
+          headers,
+          data: { password, confirmation: 'DELETE' } 
+        })
         dispatch(logout())
         navigate('/register')
       } catch (error) {

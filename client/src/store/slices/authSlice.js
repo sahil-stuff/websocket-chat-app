@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit'
-import authService from '../../services/authService'
+import { authService } from '../../services'
 import { isTokenValid, clearAuthData } from '../../utils/tokenValidator'
 
 // Load user from localStorage with error handling
@@ -38,11 +38,23 @@ export const login = createAsyncThunk(
   'auth/login',
   async (credentials, { rejectWithValue }) => {
     try {
-      const data = await authService.login(credentials)
-      localStorage.setItem('user', JSON.stringify(data.user))
-      localStorage.setItem('token', data.token)
-      return data
+      const response = await authService.login(credentials)
+      console.log('Login response:', response)
+      
+      // Axios interceptor returns response.data directly
+      // So response = { success: true, message: "...", data: { user, token, refreshToken } }
+      const { user, token, refreshToken } = response.data
+      
+      localStorage.setItem('user', JSON.stringify(user))
+      localStorage.setItem('token', token)
+      if (refreshToken) {
+        localStorage.setItem('refreshToken', refreshToken)
+      }
+      
+      console.log('Login successful, token saved:', token.substring(0, 20) + '...')
+      return { user, token, refreshToken }
     } catch (error) {
+      console.error('Login error:', error)
       return rejectWithValue(error.response?.data?.message || 'Login failed')
     }
   }
@@ -52,10 +64,15 @@ export const register = createAsyncThunk(
   'auth/register',
   async (userData, { rejectWithValue }) => {
     try {
-      const data = await authService.register(userData)
-      localStorage.setItem('user', JSON.stringify(data.user))
-      localStorage.setItem('token', data.token)
-      return data
+      const response = await authService.register(userData)
+      // Axios interceptor returns response.data directly
+      const { user, token, refreshToken } = response.data
+      localStorage.setItem('user', JSON.stringify(user))
+      localStorage.setItem('token', token)
+      if (refreshToken) {
+        localStorage.setItem('refreshToken', refreshToken)
+      }
+      return { user, token, refreshToken }
     } catch (error) {
       return rejectWithValue(error.response?.data?.message || 'Registration failed')
     }

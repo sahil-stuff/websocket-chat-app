@@ -406,14 +406,22 @@ exports.getUserStats = async (req, res) => {
     try {
         const { userId } = req.params;
         
-        const stats = await User.getUserStats(userId);
+        // Find user by ID or handle
+        const user = await User.findOne({
+            $or: [
+                { _id: userId.match(/^[0-9a-fA-F]{24}$/) ? userId : null },
+                { handle: userId }
+            ]
+        });
         
-        if (!stats) {
+        if (!user) {
             return res.status(404).json({
                 success: false,
                 message: 'User not found'
             });
         }
+        
+        const stats = await User.getUserStats(user._id);
         
         res.json({
             success: true,

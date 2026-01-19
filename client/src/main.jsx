@@ -6,14 +6,17 @@ import App from './App.jsx'
 import './index.css'
 import store from './store'
 import { ThemeProvider } from './contexts/ThemeContext'
+import { ToastProvider } from './components/common/Toast'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <Provider store={store}>
       <ThemeProvider>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
+        <ToastProvider>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </ToastProvider>
       </ThemeProvider>
     </Provider>
   </React.StrictMode>,

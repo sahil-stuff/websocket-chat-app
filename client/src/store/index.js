@@ -6,6 +6,7 @@ import storyReducer from './slices/storySlice'
 import userReducer from './slices/userSlice'
 import notificationReducer from './slices/notificationSlice'
 import communityReducer from './slices/communitySlice'
+import groupReducer from './slices/groupSlice'
 
 export const store = configureStore({
   reducer: {
@@ -16,6 +17,7 @@ export const store = configureStore({
     user: userReducer,
     notifications: notificationReducer,
     community: communityReducer,
+    groups: groupReducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({

@@ -54,7 +54,6 @@ export default function MutualFriendsTab({ profileUserId, currentUserId }) {
   const handleAddFriend = async (friendId) => {
     try {
       // API call to add friend
-      console.log('Add friend:', friendId)
       // Refresh mutual friends
       loadMutualFriends()
     } catch (error) {
@@ -64,7 +63,6 @@ export default function MutualFriendsTab({ profileUserId, currentUserId }) {
 
   const handleMessage = (friendId) => {
     // Navigate to chat with friend
-    console.log('Message friend:', friendId)
   }
 
   if (loading) {
@@ -132,8 +130,8 @@ export default function MutualFriendsTab({ profileUserId, currentUserId }) {
                 <div
                   className="w-16 h-16 rounded-full bg-cover bg-center ring-2 ring-slate-200 dark:ring-slate-600 flex-shrink-0"
                   style={{
-                    backgroundImage: friend.photo
-                      ? `url(${API_URL}/${friend.photo})`
+                    backgroundImage: friend.avatar
+                      ? `url(${API_URL}/${friend.avatar})`
                       : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(friend.name)}&size=64&background=0d59f2&color=fff)`
                   }}
                 />

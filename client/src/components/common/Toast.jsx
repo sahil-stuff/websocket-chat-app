@@ -133,19 +133,18 @@ const Toast = ({ id, message, type, onClose }) => {
 // Helper functions for easy use
 export const showSuccessToast = (message) => {
   // This will be replaced by the hook in components
-  console.log('Success:', message);
 };
 
 export const showErrorToast = (message) => {
-  console.log('Error:', message);
+  // This will be replaced by the hook in components
 };
 
 export const showInfoToast = (message) => {
-  console.log('Info:', message);
+  // This will be replaced by the hook in components
 };
 
 export const showWarningToast = (message) => {
-  console.log('Warning:', message);
+  // This will be replaced by the hook in components
 };
 
 export default Toast;

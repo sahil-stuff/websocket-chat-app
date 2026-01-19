@@ -8,10 +8,16 @@ export const fetchNotifications = createAsyncThunk(
   'notifications/fetch',
   async (_, { getState }) => {
     const { token } = getState().auth
-    const response = await axios.get(`${API_URL}/api/notifications`, {
+    // TODO: Backend doesn't have /api/notifications endpoint yet
+    // Mocking empty notifications for now to prevent 404 error
+    return { success: true, notifications: [] }
+    
+    /* DISABLED UNTIL BACKEND IMPLEMENTS NOTIFICATIONS
+    const response = await axios.get(`${API_URL}/notifications`, {
       headers: { Authorization: `Bearer ${token}` }
     })
     return response.data.notifications || []
+    */
   }
 )
 

@@ -6,14 +6,14 @@ const communityService = {
     return api.get('/communities/discover')
   },
 
-  // Get user's communities - backend uses /api/communities/my/:handle
-  getUserCommunities: async (handle) => {
-    return api.get(`/communities/my/${handle}`)
+  // Get user's communities - backend uses /api/communities/my (uses JWT token)
+  getUserCommunities: async () => {
+    return api.get('/communities/my')
   },
 
-  // Get community details - backend uses /api/communities/:communityId/details
+  // Get community details - backend uses /api/communities/:communityId
   getCommunityDetails: async (communityId) => {
-    return api.get(`/communities/${communityId}/details`)
+    return api.get(`/communities/${communityId}`)
   },
 
   // Create community - backend uses /api/communities

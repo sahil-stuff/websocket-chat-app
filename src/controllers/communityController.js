@@ -32,7 +32,6 @@ exports.getCommunities = async (req, res, next) => {
         .sort(sort)
         .skip(skip)
         .limit(parseInt(limit))
-        .populate('creator', 'name avatar handle')
         .lean(),
       Community.countDocuments(query)
     ]);
@@ -60,7 +59,7 @@ exports.getMyCommunities = async (req, res, next) => {
     const communities = await Community.find({
       members: req.user.id
     })
-      .populate('creator', 'name avatar handle')
+      .populate('creator', 'name photo handle')
       .sort('-createdAt');
     
     res.json({
@@ -81,7 +80,7 @@ exports.discoverCommunities = async (req, res, next) => {
       members: { $ne: req.user.id },
       isPrivate: false
     })
-      .populate('creator', 'name avatar handle')
+      .populate('creator', 'name photo handle')
       .sort('-memberCount')
       .limit(20);
     

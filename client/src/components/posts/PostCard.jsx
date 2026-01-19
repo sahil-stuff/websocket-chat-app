@@ -19,7 +19,7 @@ export default function PostCard({ post, currentUser, onDelete, onLike, onEdit }
   // Handle author as both string (handle) and object {handle, name, photo}
   const authorHandle = typeof post.author === 'string' ? post.author : post.author?.handle
   const authorName = post.author?.name || post.authorData?.name || authorHandle
-  const authorPhoto = post.author?.photo || post.authorData?.photo
+  const authorPhoto = post.author?.avatar || post.authorData?.avatar
   
   const isOwner = currentUser?.handle === authorHandle
 
@@ -245,8 +245,8 @@ export default function PostCard({ post, currentUser, onDelete, onLike, onEdit }
         isLiked={likes.includes(currentUser?.handle)}
         commentCount={commentCount}
         onLike={handleLike}
-        onComment={() => console.log('Open comment modal')}
-        onShare={() => console.log('Share post')}
+        onComment={() => {}}
+        onShare={() => {}}
       />
     </div>
   )

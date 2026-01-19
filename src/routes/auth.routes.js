@@ -30,7 +30,7 @@ router.post('/register',
 router.post('/login',
     authLimiter,
     [
-        body('identifier').notEmpty().withMessage('Email or handle required'),
+        body('email').notEmpty().withMessage('Email or handle required'),
         body('password').notEmpty().withMessage('Password is required')
     ],
     validate,
