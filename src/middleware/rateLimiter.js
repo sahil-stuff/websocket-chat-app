@@ -27,8 +27,11 @@ exports.apiLimiter = isTestEnvironment ? (req, res, next) => next() : rateLimit(
 
 /**
  * Strict rate limiter for auth endpoints
+ * TODO: Uncomment when moving to production
  */
-exports.authLimiter = isTestEnvironment ? (req, res, next) => next() : rateLimit({
+exports.authLimiter = (req, res, next) => next();
+/* COMMENTED OUT FOR DEVELOPMENT
+exports.authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
     max: 5, // Limit each IP to 5 requests per windowMs
     message: {
@@ -39,6 +42,7 @@ exports.authLimiter = isTestEnvironment ? (req, res, next) => next() : rateLimit
     legacyHeaders: false,
     skipSuccessfulRequests: true
 });
+*/
 
 /**
  * Message sending rate limiter

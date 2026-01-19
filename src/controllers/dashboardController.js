@@ -1,0 +1,93 @@
+/**
+ * Dashboard Controller
+ * 
+ * Handles dashboard statistics and data endpoints
+ * Used for home page stats, trending content, etc.
+ */
+
+const { User, Community, VoiceChannel, Post, Vlog } = require('../models');
+
+/**
+ * Get online users
+ * Returns list of users currently online
+ */
+const getOnlineUsers = async (req, res) => {
+  try {
+    // Get users with isOnline = true
+    const onlineUsers = await User.find({ isOnline: true })
+      .select('_id handle email name avatar isOnline lastActive')
+      .limit(100);
+
+    return res.status(200).json({
+      success: true,
+      users: onlineUsers,
+      count: onlineUsers.length
+    });
+  } catch (error) {
+    console.error('❌ Error fetching online users:', error.message);
+    return res.status(500).json({
+      success: false,
+      message: 'Error fetching online users',
+      error: error.message
+    });
+  }
+};
+
+/**
+ * Get voice channels
+ * Returns all available voice channels
+ */
+const getVoiceChannels = async (req, res) => {
+  try {
+    const channels = await VoiceChannel.find({ active: true })
+      .select('_id name description memberCount isActive createdAt')
+      .limit(20)
+      .sort({ memberCount: -1 });
+
+    return res.status(200).json({
+      success: true,
+      channels: channels,
+      count: channels.length
+    });
+  } catch (error) {
+    console.error('❌ Error fetching voice channels:', error.message);
+    return res.status(500).json({
+      success: false,
+      message: 'Error fetching voice channels',
+      error: error.message
+    });
+  }
+};
+
+/**
+ * Get trending posts
+ * Returns trending/popular posts
+ */
+const getTrendingPosts = async (req, res) => {
+  try {
+    const posts = await Post.find({ hidden: false, archived: false })
+      .populate('author', '_id handle name avatar')
+      .select('_id title content media likes comments author createdAt')
+      .limit(10)
+      .sort({ likes: -1, createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      posts: posts,
+      count: posts.length
+    });
+  } catch (error) {
+    console.error('❌ Error fetching trending posts:', error.message);
+    return res.status(500).json({
+      success: false,
+      message: 'Error fetching trending posts',
+      error: error.message
+    });
+  }
+};
+
+module.exports = {
+  getOnlineUsers,
+  getVoiceChannels,
+  getTrendingPosts
+};

@@ -58,6 +58,7 @@ export default function MainLayout({ children }) {
     { to: '/stories', icon: 'auto_awesome', label: 'Stories' },
     { to: '/vlogging', icon: 'video_library', label: 'Vlogging' },
     { to: '/communities', icon: 'diversity_3', label: 'Communities' },
+    { to: '/groups', icon: 'groups', label: 'Groups' },
     { to: '/location', icon: 'location_on', label: 'Location' },
     { to: '/friends', icon: 'group', label: 'Friends' },
     { to: '/profile', icon: 'person', label: 'Profile' },

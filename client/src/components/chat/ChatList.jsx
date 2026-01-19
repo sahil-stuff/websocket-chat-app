@@ -31,13 +31,14 @@ export default function ChatList() {
   const loadGroupChats = async () => {
     try {
       const headers = { Authorization: `Bearer ${token}` }
-      // Fixed: Use /api/groups instead of /api/groups/my-groups
-      const response = await axios.get(`${API_URL}/groups`, { headers })
+      // Fetch user's groups
+      const response = await axios.get(`${API_URL}/api/groups`, { headers })
       if (response.data.success) {
-        setGroupChats(response.data.groups || response.data.data)
+        setGroupChats(response.data.groups || response.data.data || [])
       }
     } catch (error) {
       console.error('Failed to load group chats:', error)
+      setGroupChats([])
     }
   }
 

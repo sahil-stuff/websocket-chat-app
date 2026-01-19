@@ -143,25 +143,27 @@ export default function PostCreator({ onPostCreated, onClose }) {
 
       const response = await storyService.createPost(formData)
       
-      if (response.data.success) {
+      if (response.data?.success) {
         // Reset form
         setContent('')
         setMediaFiles([])
         setMediaPreviews([])
         
-        // Notify parent
+        // Notify parent - response structure is { success: true, data: { post } }
         if (onPostCreated) {
-          onPostCreated(response.data.post)
+          onPostCreated(response.data.data?.post || response.data.post)
         }
         
         // Close modal if in modal mode
         if (onClose) {
           onClose()
         }
+      } else {
+        setError(response.data?.message || 'Failed to create post. Please try again.')
       }
     } catch (err) {
       console.error('Failed to create post:', err)
-      setError(err.response?.data?.error || 'Failed to create post. Please try again.')
+      setError(err.response?.data?.message || err.message || 'Failed to create post. Please try again.')
     } finally {
       setIsCreating(false)
     }

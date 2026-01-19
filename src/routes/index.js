@@ -16,6 +16,8 @@ const locationRoutes = require('./location');
 const postRoutes = require('./post.routes');
 const friendRoutes = require('./friend.routes');
 const groupRoutes = require('./group.routes');
+const vlogRoutes = require('./vlog.routes');
+const dashboardRoutes = require('./dashboard.routes');
 
 /**
  * Register all routes with Express app
@@ -35,6 +37,11 @@ function registerRoutes(app) {
     app.use('/api/posts', postRoutes);
     app.use('/api/friends', friendRoutes);
     app.use('/api/groups', groupRoutes);
+    app.use('/api/vlogs', vlogRoutes);
+    
+    // Dashboard endpoints - for home page stats
+    app.get('/api/online-users', require('../middleware').authenticate, require('../controllers/dashboardController').getOnlineUsers);
+    app.get('/api/voice-channels', require('../middleware').authenticate, require('../controllers/dashboardController').getVoiceChannels);
     
     // Health check
     app.get('/health', (req, res) => {

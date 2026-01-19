@@ -60,9 +60,9 @@ const storyService = {
     return api.delete(`/stories/highlights/${highlightId}`)
   },
 
-  // Create post - backend uses /api/posts/create
+  // Create post - backend uses /api/posts
   createPost: async (postFormData) => {
-    return api.post('/posts/create', postFormData, {
+    return api.post('/posts', postFormData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     })
   },
