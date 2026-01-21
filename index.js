@@ -279,7 +279,7 @@ io.on('connection', (socketConnection) => {
     try {
       await User.updateOne(
         { handle },
-        { $set: { onlineStatus: 'online', socketId: socketConnection.id } }
+        { $set: { isOnline: true, socketId: socketConnection.id, lastSeen: new Date() } }
       );
       io.emit('user-online', { handle, socketId: socketConnection.id });
     } catch (error) {
@@ -320,18 +320,69 @@ io.on('connection', (socketConnection) => {
   socketConnection.on('group-message', async (data) => {
     try {
       const newMessage = new Message({
-        chatId: data.groupId,
+        chat: data.groupId, // Use 'chat' field to reference Chat model
         sender: data.from,
-        senderName: data.senderName,
-        text: data.message,
-        timestamp: new Date()
+        type: 'text',
+        content: data.message
       });
       
       await newMessage.save();
-      io.emit('group-message', { ...data, messageId: newMessage._id });
+      
+      // Emit to all users in the group
+      io.to(`group-${data.groupId}`).emit('group-message', { 
+        ...data, 
+        messageId: newMessage._id,
+        timestamp: newMessage.createdAt
+      });
     } catch (error) {
       console.error('Error saving group message:', error);
     }
+  });
+
+  // Join group room
+  socketConnection.on('join-group', (groupId) => {
+    try {
+      socketConnection.join(`group-${groupId}`);
+      console.log(`User ${socketConnection.handle} joined group ${groupId}`);
+      
+      // Notify other group members
+      socketConnection.to(`group-${groupId}`).emit('group:member-joined', {
+        groupId,
+        user: {
+          handle: socketConnection.handle,
+          name: socketConnection.userName || socketConnection.handle
+        }
+      });
+    } catch (error) {
+      console.error('Error joining group:', error);
+    }
+  });
+
+  // Leave group room
+  socketConnection.on('leave-group', (groupId) => {
+    try {
+      socketConnection.leave(`group-${groupId}`);
+      console.log(`User ${socketConnection.handle} left group ${groupId}`);
+      
+      // Notify other group members
+      socketConnection.to(`group-${groupId}`).emit('group:member-left', {
+        groupId,
+        user: {
+          handle: socketConnection.handle,
+          name: socketConnection.userName || socketConnection.handle
+        }
+      });
+    } catch (error) {
+      console.error('Error leaving group:', error);
+    }
+  });
+
+  // Group typing indicator
+  socketConnection.on('group-typing', (data) => {
+    socketConnection.to(`group-${data.groupId}`).emit('group:typing', {
+      ...data,
+      user: socketConnection.handle
+    });
   });
 
   // Typing indicator
@@ -405,7 +456,7 @@ io.on('connection', (socketConnection) => {
       try {
         await User.updateOne(
           { handle: socketConnection.handle },
-          { $set: { onlineStatus: 'offline', lastSeen: new Date() } }
+          { $set: { isOnline: false, lastSeen: new Date() } }
         );
         io.emit('user-offline', { handle: socketConnection.handle });
       } catch (error) {

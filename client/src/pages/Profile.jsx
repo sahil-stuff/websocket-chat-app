@@ -4,6 +4,9 @@ import { useSelector } from 'react-redux'
 import axios from 'axios'
 import PostCard from '../components/posts/PostCard'
 import PostCreator from '../components/posts/PostCreator'
+import StoryRing from '../components/stories/StoryRing'
+import StoryViewer from '../components/stories/StoryViewer'
+import EnhancedStoryCreator from '../components/stories/EnhancedStoryCreator'
 import { storyService } from '../services'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
@@ -18,12 +21,45 @@ export default function Profile() {
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState('posts') // posts, friends, photos
   const [viewMode, setViewMode] = useState('list') // list or grid
+  
+  // Stories state
+  const [stories, setStories] = useState([])
+  const [storyViewerOpen, setStoryViewerOpen] = useState(false)
+  const [storyCreatorOpen, setStoryCreatorOpen] = useState(false)
+  const [selectedStoryIndex, setSelectedStoryIndex] = useState(0)
 
   const isOwn = !userId || userId === currentUser.handle
 
   useEffect(() => {
     loadProfile()
+    loadStories()
   }, [userId, token])
+
+  const loadStories = async () => {
+    try {
+      const response = await storyService.getStories()
+      if (response.data.success) {
+        // Filter stories for this profile user
+        const targetHandle = userId || currentUser.handle
+        const userStories = response.data.stories.filter(
+          story => story.user.handle === targetHandle
+        )
+        
+        if (userStories.length > 0) {
+          setStories([{
+            user: userStories[0].user,
+            stories: userStories,
+            hasUnviewed: false,
+            isOwn: isOwn
+          }])
+        } else {
+          setStories([])
+        }
+      }
+    } catch (error) {
+      console.error('Failed to load stories:', error)
+    }
+  }
 
   const loadProfile = async () => {
     try {
@@ -108,6 +144,16 @@ export default function Profile() {
     }
   }
 
+  const handleStoryClick = (index) => {
+    setSelectedStoryIndex(index)
+    setStoryViewerOpen(true)
+  }
+
+  const handleCreateStory = () => {
+    setStoryCreatorOpen(false)
+    loadStories()
+  }
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -136,10 +182,10 @@ export default function Profile() {
                     ? `url(${API_URL}/${profileData.avatar})`
                     : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(profileData?.name || 'User')}&size=128)`
                 }}
-              />
+            />
 
-              {/* Info */}
-              <div className="flex-1 text-center md:text-left">
+            {/* Info */}
+            <div className="flex-1 text-center md:text-left">
                 <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-1">
                   {profileData?.name || 'User'}
                 </h1>
@@ -181,7 +227,52 @@ export default function Profile() {
                 )}
               </div>
             </div>
-          </div>
+
+          {/* Stories Section */}
+          {(isOwn || stories.length > 0) && (
+            <div className="mt-6 pb-4 border-b border-white/10">
+              <div className="flex items-center gap-4 overflow-x-auto scrollbar-hide">
+                {/* Create Story (only for own profile) */}
+                {isOwn && (
+                  <div
+                    onClick={() => setStoryCreatorOpen(true)}
+                    className="flex flex-col items-center gap-2 cursor-pointer flex-shrink-0 group"
+                  >
+                    <div className="w-20 h-20 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 p-[2px]">
+                      <div className="w-full h-full bg-white dark:bg-slate-800 rounded-full p-[2px] flex items-center justify-center">
+                        <div className="w-full h-full rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center relative overflow-hidden">
+                          {profileData?.avatar ? (
+                            <img
+                              src={`${API_URL}/${profileData.avatar}`}
+                              alt={profileData.name}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <span className="material-symbols-outlined text-slate-400 text-2xl">person</span>
+                          )}
+                          <div className="absolute bottom-0 right-0 w-6 h-6 bg-[#0d59f2] rounded-full flex items-center justify-center border-2 border-white dark:border-slate-800">
+                            <span className="material-symbols-outlined text-white text-sm">add</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <span className="text-xs text-slate-900 dark:text-white font-medium max-w-[80px] truncate text-center">
+                      Add Story
+                    </span>
+                  </div>
+                )}
+
+                {/* Existing Stories */}
+                {stories.map((storyGroup, index) => (
+                  <StoryRing
+                    key={storyGroup.user._id}
+                    storyGroup={storyGroup}
+                    onClick={() => handleStoryClick(index)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Tabs */}
           <div className="flex gap-2 mt-6 border-b border-white/10">
@@ -334,5 +425,26 @@ export default function Profile() {
           </div>
         </div>
       </div>
+
+      {/* Story Viewer Modal */}
+      {storyViewerOpen && stories.length > 0 && (
+        <StoryViewer
+          storyGroups={stories}
+          initialGroupIndex={selectedStoryIndex}
+          onClose={() => {
+            setStoryViewerOpen(false)
+            loadStories()
+          }}
+        />
+      )}
+
+      {/* Story Creator Modal */}
+      {storyCreatorOpen && (
+        <EnhancedStoryCreator
+          onClose={() => setStoryCreatorOpen(false)}
+          onCreate={handleCreateStory}
+        />
+      )}
+    </div>
   )
 }

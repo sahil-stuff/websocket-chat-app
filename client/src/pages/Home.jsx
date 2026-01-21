@@ -2,6 +2,13 @@ import { useState, useEffect } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import MainLayout from '../components/layouts/MainLayout'
+import Avatar from '../components/common/Avatar'
+import CreatePostModal from '../components/posts/CreatePostModal'
+import PostCard from '../components/posts/PostCard'
+import OnlineUsersModal from '../components/users/OnlineUsersModal'
+import StoryRing from '../components/stories/StoryRing'
+import StoryViewer from '../components/stories/StoryViewer'
+import EnhancedStoryCreator from '../components/stories/EnhancedStoryCreator'
 import axios from 'axios'
 import { storyService } from '../services'
 
@@ -27,11 +34,15 @@ export default function Home() {
   
   // Post creation modal state
   const [createPostModalOpen, setCreatePostModalOpen] = useState(false)
-  const [postContent, setPostContent] = useState('')
-  const [postImage, setPostImage] = useState(null)
-  const [postImagePreview, setPostImagePreview] = useState(null)
-  const [creatingPost, setCreatingPost] = useState(false)
-  const [postError, setPostError] = useState(null)
+  
+  // Online users modal state
+  const [onlineUsersModalOpen, setOnlineUsersModalOpen] = useState(false)
+  
+  // Stories state
+  const [stories, setStories] = useState([])
+  const [storyViewerOpen, setStoryViewerOpen] = useState(false)
+  const [storyCreatorOpen, setStoryCreatorOpen] = useState(false)
+  const [selectedStoryIndex, setSelectedStoryIndex] = useState(0)
 
   // Public landing page for non-authenticated users
   if (!isAuthenticated) {
@@ -150,24 +161,61 @@ export default function Home() {
       try {
         const headers = { Authorization: `Bearer ${token}` }
 
-        // Load stats in parallel - REMOVED: online-users, voice-channels, vlogs (backend routes don't exist yet)
-        const [communitiesRes] = await Promise.allSettled([
-          axios.get(`${API_URL}/communities/discover`, { headers })
+        // Load stats in parallel
+        const [onlineUsersRes, communitiesRes, vlogsRes, postsRes, trendingRes, storiesRes] = await Promise.allSettled([
+          axios.get(`${API_URL}/online-users`, { headers }),
+          axios.get(`${API_URL}/communities/discover`, { headers }),
+          axios.get(`${API_URL}/vlogs/discover`, { headers }),
+          axios.get(`${API_URL}/posts/feed`, { headers }),
+          axios.get(`${API_URL}/trending-posts`, { headers }),
+          storyService.getStories()
         ])
 
-        setStats({
-          users: 0, // TODO: Backend route /api/users/online doesn't exist yet
-          communities: communitiesRes.status === 'fulfilled' && communitiesRes.value.data.success ? communitiesRes.value.data.communities.length : 0,
-          channels: 0, // TODO: Backend route /api/voice/channels doesn't exist yet
-          videos: 0 // TODO: Backend route /api/vlogs doesn't exist yet
+        // Debug API responses
+        console.log('API Responses:', {
+          onlineUsers: onlineUsersRes,
+          communities: communitiesRes,
+          vlogs: vlogsRes,
+          posts: postsRes,
+          trending: trendingRes,
+          stories: storiesRes
         })
 
-        // Set trending posts - TODO: Implement when backend vlog routes exist
-        setTrendingPosts([])
+        setStats({
+          users: onlineUsersRes.status === 'fulfilled' && onlineUsersRes.value.data.success ? onlineUsersRes.value.data.count : 0,
+          communities: communitiesRes.status === 'fulfilled' && communitiesRes.value.data.success ? communitiesRes.value.data.communities.length : 0,
+          channels: 0, // TODO: Backend route /api/voice/channels doesn't exist yet
+          videos: vlogsRes.status === 'fulfilled' && vlogsRes.value.data.success ? vlogsRes.value.data.vlogs.length : 0
+        })
+
+        // Set trending posts from multiple sources
+        const trendingContent = []
+        if (trendingRes.status === 'fulfilled' && trendingRes.value.data.success) {
+          console.log('Trending posts loaded:', trendingRes.value.data.posts)
+          trendingContent.push(...trendingRes.value.data.posts.slice(0, 3))
+        }
+        if (vlogsRes.status === 'fulfilled' && vlogsRes.value.data.success) {
+          console.log('Vlogs loaded:', vlogsRes.value.data.vlogs)
+          trendingContent.push(...vlogsRes.value.data.vlogs.slice(0, 3))
+        }
+        if (postsRes.status === 'fulfilled' && postsRes.value.data.success) {
+          console.log('Posts feed loaded:', postsRes.value.data.posts)
+          trendingContent.push(...postsRes.value.data.posts.slice(0, 2))
+        }
+        setTrendingPosts(trendingContent.slice(0, 6))
+        
+        // Debug: Log the trending content
+        console.log('Final trending content:', trendingContent)
 
         // Set active communities
         if (communitiesRes.status === 'fulfilled' && communitiesRes.value.data.success) {
           setActiveCommunities(communitiesRes.value.data.communities.slice(0, 6))
+        }
+
+        // Load and group stories
+        if (storiesRes.status === 'fulfilled' && storiesRes.value.data.success) {
+          const storyGroups = groupStoriesByUser(storiesRes.value.data.stories || [])
+          setStories(storyGroups)
         }
 
         // Live channels removed - backend doesn't support voice channels yet
@@ -201,6 +249,72 @@ export default function Home() {
     return date.toLocaleDateString()
   }
 
+  const groupStoriesByUser = (storiesArray) => {
+    const grouped = {}
+    const userStory = []
+
+    storiesArray.forEach(story => {
+      const userId = story.user._id
+      if (userId === user._id) {
+        userStory.push(story)
+      } else {
+        if (!grouped[userId]) {
+          grouped[userId] = {
+            user: story.user,
+            stories: [],
+            hasUnviewed: false
+          }
+        }
+        grouped[userId].stories.push(story)
+        // Check if any story is unviewed
+        if (!story.viewedBy?.some(v => v.user === user._id)) {
+          grouped[userId].hasUnviewed = true
+        }
+      }
+    })
+
+    const result = []
+    
+    // Add user's own story first if exists
+    if (userStory.length > 0) {
+      result.push({
+        user: user,
+        stories: userStory,
+        hasUnviewed: false,
+        isOwn: true
+      })
+    }
+
+    // Add other users' stories, sorted by unviewed first
+    Object.values(grouped)
+      .sort((a, b) => b.hasUnviewed - a.hasUnviewed)
+      .forEach(group => result.push(group))
+
+    return result
+  }
+
+  const handleStoryClick = (index) => {
+    setSelectedStoryIndex(index)
+    setStoryViewerOpen(true)
+  }
+
+  const handleCreateStory = () => {
+    setStoryCreatorOpen(false)
+    // Reload stories
+    const loadStories = async () => {
+      try {
+        const response = await storyService.getStories()
+        if (response.data.success) {
+          const storyGroups = groupStoriesByUser(response.data.stories || [])
+          setStories(storyGroups)
+        }
+      } catch (error) {
+        console.error('Failed to reload stories:', error)
+      }
+    }
+    loadStories()
+  }
+
   const categoryIcons = {
     technology: 'computer',
     gaming: 'sports_esports',
@@ -223,66 +337,26 @@ export default function Home() {
     lifestyle: 'indigo-500'
   }
 
-  // Handle image selection
-  const handleImageSelect = (e) => {
-    const file = e.target.files[0]
-    if (file) {
-      setPostImage(file)
-      const reader = new FileReader()
-      reader.onloadend = () => {
-        setPostImagePreview(reader.result)
-      }
-      reader.readAsDataURL(file)
-    }
-  }
-
-  // Handle post creation
-  const handleCreatePost = async () => {
-    if (!postContent.trim()) {
-      setPostError('Please enter some content for your post')
-      return
-    }
-
-    setCreatingPost(true)
-    setPostError(null)
-
+  // Handle post creation with new modal
+  const handleCreatePost = async (formData) => {
     try {
-      const formData = new FormData()
-      formData.append('content', postContent)
-      if (postImage) {
-        formData.append('media', postImage)
-      }
-
       const response = await storyService.createPost(formData)
       
-      if (response.data.success) {
+      // Fix: Check response.data.success instead of response.success
+      if (response.data && response.data.success) {
         // Add new post to the beginning of trending posts
-        setTrendingPosts(prev => [response.data.post, ...prev])
+        setTrendingPosts(prev => [response.data.data.post, ...prev])
         
-        // Reset form
-        setPostContent('')
-        setPostImage(null)
-        setPostImagePreview(null)
-        setCreatePostModalOpen(false)
-        
-        // Show success message (optional)
-        alert('Post created successfully!')
+        // Show success message
+        console.log('Post created successfully!')
+        return true
+      } else {
+        throw new Error(response.data?.message || 'Failed to create post')
       }
     } catch (error) {
       console.error('Failed to create post:', error)
-      setPostError(error.response?.data?.error || 'Failed to create post. Please try again.')
-    } finally {
-      setCreatingPost(false)
+      throw error
     }
-  }
-
-  // Handle cancel post creation
-  const handleCancelPost = () => {
-    setCreatePostModalOpen(false)
-    setPostContent('')
-    setPostImage(null)
-    setPostImagePreview(null)
-    setPostError(null)
   }
 
   // Authenticated user dashboard
@@ -323,10 +397,74 @@ export default function Home() {
             </div>
           </section>
 
+          {/* Stories Section - Instagram Style */}
+          <section className="card-animate">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <span className="material-symbols-outlined text-pink-500">auto_awesome</span>
+                Stories
+              </h2>
+              <Link to="/stories" className="text-sm text-pink-500 hover:text-pink-500/80 transition-colors">
+                View All
+              </Link>
+            </div>
+            
+            <div className="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-4 border border-slate-200/50 dark:border-white/10">
+              <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
+                {/* Create Story Button */}
+                <div
+                  onClick={() => setStoryCreatorOpen(true)}
+                  className="flex flex-col items-center gap-2 cursor-pointer flex-shrink-0 group"
+                >
+                  <div className="w-20 h-20 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 p-[2px]">
+                    <div className="w-full h-full bg-white dark:bg-slate-800 rounded-full p-[2px] flex items-center justify-center">
+                      <div className="w-full h-full rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center relative overflow-hidden">
+                        {user?.avatar ? (
+                          <img
+                            src={`${API_URL}/${user.avatar}`}
+                            alt={user.name}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <span className="material-symbols-outlined text-slate-400 text-2xl">person</span>
+                        )}
+                        <div className="absolute bottom-0 right-0 w-6 h-6 bg-[#0d59f2] rounded-full flex items-center justify-center border-2 border-white dark:border-slate-800">
+                          <span className="material-symbols-outlined text-white text-sm">add</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <span className="text-xs text-slate-900 dark:text-white font-medium max-w-[80px] truncate text-center">
+                    Your Story
+                  </span>
+                </div>
+
+                {/* Story Rings */}
+                {stories.map((storyGroup, index) => (
+                  <StoryRing
+                    key={storyGroup.user._id}
+                    storyGroup={storyGroup}
+                    onClick={() => handleStoryClick(index)}
+                  />
+                ))}
+
+                {/* Empty State */}
+                {stories.length === 0 && (
+                  <div className="flex-1 flex items-center justify-center py-8">
+                    <p className="text-slate-400 text-sm">No stories yet. Be the first to share!</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+
           {/* Platform Stats */}
           <section className="card-animate">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="stats-card rounded-2xl p-4 border border-white/10 bg-gradient-to-br from-[#0d59f2]/10 to-purple-500/10">
+              <div 
+                onClick={() => setOnlineUsersModalOpen(true)}
+                className="stats-card rounded-2xl p-4 border border-white/10 bg-gradient-to-br from-[#0d59f2]/10 to-purple-500/10 cursor-pointer hover:scale-105 transition-transform"
+              >
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-slate-600 dark:text-slate-400">Active Users</p>
@@ -409,7 +547,7 @@ export default function Home() {
             </div>
 
             {/* Trending Posts/Videos */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               {loading ? (
                 <div className="col-span-full text-center py-8">
                   <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-[#0d59f2]/20 flex items-center justify-center">
@@ -418,25 +556,36 @@ export default function Home() {
                   <p className="text-slate-400">Loading trending content...</p>
                 </div>
               ) : trendingPosts.length > 0 ? (
-                trendingPosts.map(vlog => (
-                  <div key={vlog._id} className="trending-card bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-4 border border-slate-200/50 dark:border-white/10 cursor-pointer hover:translate-y-[-2px] transition-transform">
-                    <div className="flex items-center gap-3 mb-3">
-                      <div className="w-10 h-10 rounded-full bg-red-500/20 flex items-center justify-center">
-                        <span className="material-symbols-outlined text-red-500">video_camera_front</span>
+                trendingPosts.map(item => {
+                  // Check if it's a vlog or post
+                  const isVlog = item.creator !== undefined
+                  const isPost = item.author !== undefined
+                  
+                  if (isPost) {
+                    // Use PostCard for posts with full interactions
+                    return <PostCard key={item._id} post={item} onPostUpdate={() => {}} />
+                  } else if (isVlog) {
+                    // Keep simple card for vlogs
+                    return (
+                      <div key={item._id} className="trending-card bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-4 border border-slate-200/50 dark:border-white/10 cursor-pointer hover:translate-y-[-2px] transition-transform">
+                        <div className="flex items-center gap-3 mb-3">
+                          <Avatar user={{ handle: item.creator, name: item.creator }} size="sm" />
+                          <div>
+                            <p className="font-semibold text-slate-900 dark:text-white text-sm">@{item.creator}</p>
+                            <p className="text-slate-600 dark:text-slate-400 text-xs">{formatTimeAgo(item.createdAt)}</p>
+                          </div>
+                        </div>
+                        <p className="text-slate-900 dark:text-white text-sm mb-2">{item.title}</p>
+                        <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400">
+                          <span>👁️ {item.views || 0}</span>
+                          <span>❤️ {item.likes || 0}</span>
+                          <span>📹 Vlog</span>
+                        </div>
                       </div>
-                      <div>
-                        <p className="font-semibold text-slate-900 dark:text-white text-sm">@{vlog.creator}</p>
-                        <p className="text-slate-600 dark:text-slate-400 text-xs">{formatTimeAgo(vlog.createdAt)}</p>
-                      </div>
-                    </div>
-                    <p className="text-slate-900 dark:text-white text-sm mb-2">{vlog.title}</p>
-                    <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400">
-                      <span>👁️ {vlog.views || 0}</span>
-                      <span>❤️ {vlog.likes || 0}</span>
-                      <span>📹 Video</span>
-                    </div>
-                  </div>
-                ))
+                    )
+                  }
+                  return null
+                })
               ) : (
                 <div className="col-span-full text-center py-8">
                   <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-500/20 flex items-center justify-center">
@@ -701,114 +850,38 @@ export default function Home() {
         </div>
       )}
 
-      {/* Create Post Modal */}
-      {createPostModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={handleCancelPost}>
-          <div className="bg-white dark:bg-[#101622] rounded-2xl p-6 max-w-lg w-full mx-4 border border-slate-200 dark:border-white/10" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span className="material-symbols-outlined text-[#0d59f2]">add_circle</span>
-                Create New Post
-              </h3>
-              <button onClick={handleCancelPost} className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">
-                <span className="material-symbols-outlined">close</span>
-              </button>
-            </div>
+      {/* Create Post Modal - New Comprehensive Version */}
+      <CreatePostModal
+        isOpen={createPostModalOpen}
+        onClose={() => setCreatePostModalOpen(false)}
+        onPostCreated={handleCreatePost}
+      />
+      
+      {/* Online Users Modal */}
+      <OnlineUsersModal
+        isOpen={onlineUsersModalOpen}
+        onClose={() => setOnlineUsersModalOpen(false)}
+      />
 
-            {postError && (
-              <div className="mb-4 p-3 rounded-lg bg-red-500/20 border border-red-500/50 text-red-400 text-sm">
-                {postError}
-              </div>
-            )}
+      {/* Story Viewer Modal */}
+      {storyViewerOpen && stories.length > 0 && (
+        <StoryViewer
+          storyGroups={stories}
+          initialGroupIndex={selectedStoryIndex}
+          onClose={() => {
+            setStoryViewerOpen(false)
+            // Reload stories to update view counts
+            handleCreateStory()
+          }}
+        />
+      )}
 
-            <div className="space-y-4">
-              {/* Post Content */}
-              <div>
-                <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">What's on your mind?</label>
-                <textarea 
-                  value={postContent}
-                  onChange={(e) => setPostContent(e.target.value)}
-                  rows="4" 
-                  className="w-full px-4 py-3 rounded-lg bg-slate-100 dark:bg-white/10 border border-slate-300 dark:border-white/20 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0d59f2] focus:ring-2 focus:ring-[#0d59f2]/20 transition-all resize-none" 
-                  placeholder="Share your thoughts, ideas, or updates..."
-                  disabled={creatingPost}
-                />
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{postContent.length} characters</p>
-              </div>
-
-              {/* Image Upload */}
-              <div>
-                <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">Add Image (Optional)</label>
-                <div className="relative">
-                  <input 
-                    type="file" 
-                    accept="image/*"
-                    onChange={handleImageSelect}
-                    className="hidden" 
-                    id="post-image-upload"
-                    disabled={creatingPost}
-                  />
-                  <label 
-                    htmlFor="post-image-upload" 
-                    className="flex items-center justify-center gap-2 w-full px-4 py-3 rounded-lg bg-slate-100 dark:bg-white/5 border-2 border-dashed border-slate-300 dark:border-white/20 hover:border-[#0d59f2]/50 text-slate-900 dark:text-white cursor-pointer transition-all"
-                  >
-                    <span className="material-symbols-outlined">add_photo_alternate</span>
-                    <span className="text-sm">{postImage ? postImage.name : 'Choose an image'}</span>
-                  </label>
-                </div>
-
-                {/* Image Preview */}
-                {postImagePreview && (
-                  <div className="mt-3 relative">
-                    <img 
-                      src={postImagePreview} 
-                      alt="Preview" 
-                      className="w-full h-48 object-cover rounded-lg border border-slate-200 dark:border-white/10"
-                    />
-                    <button 
-                      onClick={() => {
-                        setPostImage(null)
-                        setPostImagePreview(null)
-                      }}
-                      className="absolute top-2 right-2 p-2 bg-red-500 hover:bg-red-600 rounded-full text-white transition-colors"
-                      disabled={creatingPost}
-                    >
-                      <span className="material-symbols-outlined text-sm">close</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex gap-3 pt-2">
-                <button 
-                  onClick={handleCancelPost}
-                  className="flex-1 px-4 py-3 bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 text-slate-900 dark:text-white rounded-lg font-semibold transition-colors border border-slate-300 dark:border-white/10"
-                  disabled={creatingPost}
-                >
-                  Cancel
-                </button>
-                <button 
-                  onClick={handleCreatePost}
-                  className="flex-1 px-4 py-3 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-lg font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                  disabled={creatingPost || !postContent.trim()}
-                >
-                  {creatingPost ? (
-                    <>
-                      <span className="material-symbols-outlined animate-spin">refresh</span>
-                      Posting...
-                    </>
-                  ) : (
-                    <>
-                      <span className="material-symbols-outlined">send</span>
-                      Post
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+      {/* Story Creator Modal */}
+      {storyCreatorOpen && (
+        <EnhancedStoryCreator
+          onClose={() => setStoryCreatorOpen(false)}
+          onCreate={handleCreateStory}
+        />
       )}
     </MainLayout>
   )

@@ -1,32 +1,20 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import MediaCarousel from './MediaCarousel'
-import PostActions from './PostActions'
+import Avatar from '../common/Avatar'
+import { storyService } from '../../services'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
-
-export default function PostCard({ post, currentUser, onDelete, onLike, onEdit }) {
-  const [showMenu, setShowMenu] = useState(false)
-  const [isEditing, setIsEditing] = useState(false)
-  const [editedContent, setEditedContent] = useState(post.content)
-  // Handle both number (like count) and array (liked user handles) formats
-  const [likes, setLikes] = useState(Array.isArray(post.likes) ? post.likes : [])
-  const [likeCount, setLikeCount] = useState(
-    typeof post.likes === 'number' ? post.likes : (post.likes?.length || 0)
-  )
-  const [commentCount] = useState(post.comments?.length || 0)
-
-  // Handle author as both string (handle) and object {handle, name, photo}
-  const authorHandle = typeof post.author === 'string' ? post.author : post.author?.handle
-  const authorName = post.author?.name || post.authorData?.name || authorHandle
-  const authorPhoto = post.author?.avatar || post.authorData?.avatar
+const PostCard = ({ post, onPostUpdate }) => {
+  const [isLiked, setIsLiked] = useState(false)
+  const [likeCount, setLikeCount] = useState(post.likeCount || 0)
+  const [commentCount, setCommentCount] = useState(post.commentCount || 0)
+  const [showComments, setShowComments] = useState(false)
+  const [comments, setComments] = useState([])
+  const [newComment, setNewComment] = useState('')
+  const [isSubmittingComment, setIsSubmittingComment] = useState(false)
   
-  const isOwner = currentUser?.handle === authorHandle
-
-  // Format timestamp
-  const getTimeAgo = (timestamp) => {
-    const now = new Date()
+  // Format time ago
+  const formatTimeAgo = (timestamp) => {
     const date = new Date(timestamp)
+    const now = new Date()
     const diffMs = now - date
     const diffMinutes = Math.floor(diffMs / (1000 * 60))
     const diffHours = Math.floor(diffMs / (1000 * 60 * 60))
@@ -38,216 +26,194 @@ export default function PostCard({ post, currentUser, onDelete, onLike, onEdit }
     if (diffDays < 7) return `${diffDays}d ago`
     return date.toLocaleDateString()
   }
-
+  
   // Handle like
   const handleLike = async () => {
-    const wasLiked = likes.includes(currentUser?.handle)
-    
-    // Optimistic update
-    if (wasLiked) {
-      setLikes(likes.filter(h => h !== currentUser?.handle))
-      setLikeCount(prev => Math.max(0, prev - 1))
-    } else {
-      setLikes([...likes, currentUser?.handle])
-      setLikeCount(prev => prev + 1)
-    }
-    
-    // Call parent handler
-    if (onLike) {
-      await onLike(post._id)
+    try {
+      await storyService.likePost(post._id)
+      setIsLiked(!isLiked)
+      setLikeCount(prev => isLiked ? prev - 1 : prev + 1)
+    } catch (error) {
+      console.error('Failed to like post:', error)
     }
   }
-
-  // Handle edit save
-  const handleSaveEdit = () => {
-    if (onEdit) {
-      onEdit(post._id, editedContent)
-    }
-    setIsEditing(false)
-  }
-
-  // Parse hashtags and mentions
-  const renderContent = (content) => {
-    if (!content) return null
+  
+  // Handle comment submission
+  const handleCommentSubmit = async () => {
+    if (!newComment.trim()) return
     
-    const parts = content.split(/(\s+|#\w+|@\w+)/)
-    
-    return parts.map((part, index) => {
-      if (part.startsWith('#')) {
-        return (
-          <span key={index} className="text-[#0d59f2] hover:underline cursor-pointer">
-            {part}
-          </span>
-        )
-      } else if (part.startsWith('@')) {
-        return (
-          <Link
-            key={index}
-            to={`/profile/${part.slice(1)}`}
-            className="text-[#0d59f2] hover:underline"
-          >
-            {part}
-          </Link>
-        )
+    setIsSubmittingComment(true)
+    try {
+      const response = await storyService.addComment(post._id, newComment)
+      
+      if (response.data && response.data.success) {
+        const comment = response.data.data.comment
+        setComments(prev => [comment, ...prev])
+        setCommentCount(prev => prev + 1)
+        setNewComment('')
       }
-      return <span key={index}>{part}</span>
-    })
+    } catch (error) {
+      console.error('Failed to post comment:', error)
+      alert('Failed to post comment. Please try again.')
+    } finally {
+      setIsSubmittingComment(false)
+    }
   }
-
-  // Get user avatar
-  const userAvatar = authorPhoto
-    ? `${API_URL}/${authorPhoto}`
-    : `https://ui-avatars.com/api/?name=${encodeURIComponent(authorName)}&size=128`
-
+  
+  // Handle share
+  const handleShare = () => {
+    // Copy link to clipboard
+    const postUrl = `${window.location.origin}/posts/${post._id}`
+    navigator.clipboard.writeText(postUrl)
+    alert('Link copied to clipboard!')
+  }
+  
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-gray-700 overflow-hidden shadow-sm hover:shadow-md transition-shadow">
+    <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
       {/* Post Header */}
       <div className="p-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          {/* Avatar */}
-          <Link to={`/profile/${authorHandle}`}>
-            <div
-              className="w-12 h-12 rounded-full bg-cover bg-center ring-2 ring-white dark:ring-gray-800 cursor-pointer hover:opacity-90 transition-opacity"
-              style={{ backgroundImage: `url(${userAvatar})` }}
-            />
-          </Link>
-
-          {/* User Info */}
+          <Avatar user={post.author} size="md" />
           <div>
-            <Link to={`/profile/${authorHandle}`} className="hover:underline">
-              <h3 className="font-semibold text-slate-900 dark:text-white">
-                {authorName}
-              </h3>
-            </Link>
-            <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
-              <span>@{authorHandle}</span>
-              <span>•</span>
-              <span>{getTimeAgo(post.createdAt)}</span>
-            </div>
+            <p className="font-semibold text-slate-900 dark:text-white">
+              {post.author?.name || 'Unknown User'}
+            </p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              @{post.author?.handle || 'unknown'} · {formatTimeAgo(post.createdAt)}
+            </p>
           </div>
         </div>
-
-        {/* Three-dot Menu */}
-        <div className="relative">
-          <button
-            onClick={() => setShowMenu(!showMenu)}
-            className="p-2 hover:bg-slate-100 dark:hover:bg-gray-700 rounded-full transition-colors"
-          >
-            <span className="material-symbols-outlined text-slate-600 dark:text-slate-400">
-              more_vert
-            </span>
-          </button>
-
-          {showMenu && (
-            <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-slate-200 dark:border-gray-700 py-2 z-10">
-              {isOwner ? (
-                <>
-                  <button
-                    onClick={() => {
-                      setIsEditing(true)
-                      setShowMenu(false)
-                    }}
-                    className="w-full px-4 py-2 text-left hover:bg-slate-100 dark:hover:bg-gray-700 text-slate-900 dark:text-white flex items-center gap-2"
-                  >
-                    <span className="material-symbols-outlined text-sm">edit</span>
-                    Edit Post
-                  </button>
-                  <button
-                    onClick={() => {
-                      if (onDelete) onDelete(post._id)
-                      setShowMenu(false)
-                    }}
-                    className="w-full px-4 py-2 text-left hover:bg-slate-100 dark:hover:bg-gray-700 text-red-600 flex items-center gap-2"
-                  >
-                    <span className="material-symbols-outlined text-sm">delete</span>
-                    Delete Post
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button className="w-full px-4 py-2 text-left hover:bg-slate-100 dark:hover:bg-gray-700 text-slate-900 dark:text-white flex items-center gap-2">
-                    <span className="material-symbols-outlined text-sm">flag</span>
-                    Report Post
-                  </button>
-                  <button className="w-full px-4 py-2 text-left hover:bg-slate-100 dark:hover:bg-gray-700 text-slate-900 dark:text-white flex items-center gap-2">
-                    <span className="material-symbols-outlined text-sm">block</span>
-                    Hide Post
-                  </button>
-                </>
-              )}
+        
+        {/* More Options */}
+        <button className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors">
+          <span className="material-symbols-outlined text-slate-600 dark:text-slate-400">more_horiz</span>
+        </button>
+      </div>
+      
+      {/* Post Content */}
+      <div className="px-4 pb-3">
+        <p className="text-slate-900 dark:text-white whitespace-pre-wrap">
+          {post.content}
+        </p>
+      </div>
+      
+      {/* Post Media */}
+      {post.media && post.media.length > 0 && (
+        <div className="px-4 pb-3">
+          {post.media[0].type === 'image' ? (
+            <img
+              src={post.media[0].path}
+              alt="Post media"
+              className="w-full rounded-xl object-cover max-h-96"
+            />
+          ) : (
+            <video
+              src={post.media[0].path}
+              controls
+              className="w-full rounded-xl object-cover max-h-96"
+            />
+          )}
+        </div>
+      )}
+      
+      {/* Post Stats */}
+      <div className="px-4 py-2 flex items-center justify-between text-sm text-slate-500 dark:text-slate-400 border-t border-slate-200 dark:border-slate-700">
+        <span>{likeCount} {likeCount === 1 ? 'like' : 'likes'}</span>
+        <div className="flex items-center gap-4">
+          <span>{commentCount} {commentCount === 1 ? 'comment' : 'comments'}</span>
+          <span>{post.shareCount || 0} {post.shareCount === 1 ? 'share' : 'shares'}</span>
+        </div>
+      </div>
+      
+      {/* Post Actions */}
+      <div className="px-4 py-2 flex items-center justify-around border-t border-slate-200 dark:border-slate-700">
+        {/* Like Button */}
+        <button
+          onClick={handleLike}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors ${
+            isLiked ? 'text-red-500' : 'text-slate-600 dark:text-slate-400'
+          }`}
+        >
+          <span className={`material-symbols-outlined ${isLiked ? 'fill' : ''}`}>
+            favorite
+          </span>
+          <span className="font-medium">Like</span>
+        </button>
+        
+        {/* Comment Button */}
+        <button
+          onClick={() => setShowComments(!showComments)}
+          className="flex items-center gap-2 px-4 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors text-slate-600 dark:text-slate-400"
+        >
+          <span className="material-symbols-outlined">comment</span>
+          <span className="font-medium">Comment</span>
+        </button>
+        
+        {/* Share Button */}
+        <button
+          onClick={handleShare}
+          className="flex items-center gap-2 px-4 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors text-slate-600 dark:text-slate-400"
+        >
+          <span className="material-symbols-outlined">share</span>
+          <span className="font-medium">Share</span>
+        </button>
+      </div>
+      
+      {/* Comments Section */}
+      {showComments && (
+        <div className="border-t border-slate-200 dark:border-slate-700 p-4 space-y-4">
+          {/* Comment Input */}
+          <div className="flex items-start gap-3">
+            <Avatar user={{ name: 'You' }} size="sm" />
+            <div className="flex-1">
+              <textarea
+                value={newComment}
+                onChange={(e) => setNewComment(e.target.value)}
+                placeholder="Write a comment..."
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white placeholder-slate-400"
+                rows="2"
+              />
+              <div className="flex items-center justify-end gap-2 mt-2">
+                <button
+                  onClick={handleCommentSubmit}
+                  disabled={!newComment.trim() || isSubmittingComment}
+                  className="px-4 py-1.5 bg-blue-500 hover:bg-blue-600 disabled:bg-slate-300 dark:disabled:bg-slate-600 text-white text-sm font-medium rounded-lg transition-colors disabled:cursor-not-allowed"
+                >
+                  {isSubmittingComment ? 'Posting...' : 'Post'}
+                </button>
+              </div>
+            </div>
+          </div>
+          
+          {/* Comments List */}
+          {comments.length > 0 && (
+            <div className="space-y-3">
+              {comments.map((comment) => (
+                <div key={comment.id} className="flex items-start gap-3">
+                  <Avatar user={comment.author} size="sm" />
+                  <div className="flex-1">
+                    <div className="bg-slate-50 dark:bg-slate-700 rounded-lg p-3">
+                      <p className="font-semibold text-sm text-slate-900 dark:text-white">
+                        {comment.author.name}
+                      </p>
+                      <p className="text-slate-700 dark:text-slate-300 text-sm mt-1">
+                        {comment.content}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-4 mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      <span>{formatTimeAgo(comment.createdAt)}</span>
+                      <button className="hover:underline">Like</button>
+                      <button className="hover:underline">Reply</button>
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>
-      </div>
-
-      {/* Post Content */}
-      <div className="px-4 pb-3">
-        {isEditing ? (
-          <div className="space-y-2">
-            <textarea
-              value={editedContent}
-              onChange={(e) => setEditedContent(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-slate-900 dark:text-white resize-none focus:outline-none focus:ring-2 focus:ring-[#0d59f2]"
-              rows={4}
-            />
-            <div className="flex gap-2">
-              <button
-                onClick={handleSaveEdit}
-                className="px-4 py-2 bg-[#0d59f2] text-white rounded-lg hover:bg-[#0d59f2]/90 transition-colors"
-              >
-                Save
-              </button>
-              <button
-                onClick={() => {
-                  setIsEditing(false)
-                  setEditedContent(post.content)
-                }}
-                className="px-4 py-2 bg-slate-200 dark:bg-gray-700 text-slate-900 dark:text-white rounded-lg hover:bg-slate-300 dark:hover:bg-gray-600 transition-colors"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        ) : (
-          <p className="text-slate-900 dark:text-white whitespace-pre-wrap leading-relaxed">
-            {renderContent(post.content)}
-          </p>
-        )}
-      </div>
-
-      {/* Post Media */}
-      {post.media && post.media.path && (
-        <div className="w-full">
-          {post.media.type === 'video' ? (
-            <video
-              src={`${API_URL}/${post.media.path}`}
-              controls
-              className="w-full max-h-[600px] object-contain bg-black"
-            />
-          ) : post.media.type === 'image' ? (
-            <img
-              src={`${API_URL}/${post.media.path}`}
-              alt="Post media"
-              className="w-full max-h-[600px] object-cover cursor-pointer"
-            />
-          ) : null}
-        </div>
       )}
-
-      {/* Multiple Media - Carousel */}
-      {post.media && Array.isArray(post.media) && post.media.length > 0 && (
-        <MediaCarousel media={post.media} />
-      )}
-
-      {/* Post Actions */}
-      <PostActions
-        likes={likeCount}
-        isLiked={likes.includes(currentUser?.handle)}
-        commentCount={commentCount}
-        onLike={handleLike}
-        onComment={() => {}}
-        onShare={() => {}}
-      />
     </div>
   )
 }
+
+export default PostCard

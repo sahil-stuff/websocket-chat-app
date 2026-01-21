@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useSelector } from 'react-redux'
 import StoryViewer from '../components/stories/StoryViewer'
-import StoryCreator from '../components/stories/StoryCreator'
+import EnhancedStoryCreator from '../components/stories/EnhancedStoryCreator'
 import StoryRing from '../components/stories/StoryRing'
 import { storyService } from '../services'
 
@@ -179,7 +179,7 @@ export default function Stories() {
 
       {/* Story Creator Modal */}
       {creatorOpen && (
-        <StoryCreator
+        <EnhancedStoryCreator
           onClose={() => setCreatorOpen(false)}
           onCreate={handleCreateStory}
         />

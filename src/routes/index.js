@@ -39,9 +39,8 @@ function registerRoutes(app) {
     app.use('/api/groups', groupRoutes);
     app.use('/api/vlogs', vlogRoutes);
     
-    // Dashboard endpoints - for home page stats
-    app.get('/api/online-users', require('../middleware').authenticate, require('../controllers/dashboardController').getOnlineUsers);
-    app.get('/api/voice-channels', require('../middleware').authenticate, require('../controllers/dashboardController').getVoiceChannels);
+    // Dashboard routes - for home page stats
+    app.use('/api', dashboardRoutes);
     
     // Health check
     app.get('/health', (req, res) => {

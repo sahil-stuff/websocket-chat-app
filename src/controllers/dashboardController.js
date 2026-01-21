@@ -65,11 +65,15 @@ const getVoiceChannels = async (req, res) => {
  */
 const getTrendingPosts = async (req, res) => {
   try {
-    const posts = await Post.find({ hidden: false, archived: false })
+    const posts = await Post.find({ 
+      status: 'published',
+      isDeleted: false,
+      visibility: { $in: ['public', 'members'] }
+    })
       .populate('author', '_id handle name avatar')
-      .select('_id title content media likes comments author createdAt')
+      .select('_id title content media likeCount commentCount author createdAt publishedAt')
       .limit(10)
-      .sort({ likes: -1, createdAt: -1 });
+      .sort({ likeCount: -1, createdAt: -1 });
 
     return res.status(200).json({
       success: true,

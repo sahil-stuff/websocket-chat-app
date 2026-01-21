@@ -3,6 +3,76 @@ const User = require('../models/User');
 const Friendship = require('../models/Friendship');
 
 /**
+ * Get home feed posts
+ * GET /api/posts/feed
+ */
+exports.getHomeFeed = async (req, res) => {
+    try {
+        const currentUserHandle = req.user.handle;
+        const limit = parseInt(req.query.limit) || 20;
+        const skip = parseInt(req.query.skip) || 0;
+        
+        // Get current user
+        const currentUser = await User.findOne({ handle: currentUserHandle });
+        if (!currentUser) {
+            return res.status(404).json({
+                success: false,
+                message: 'User not found'
+            });
+        }
+        
+        // Get user's friends
+        const friendships = await Friendship.find({
+            $or: [
+                { user1: currentUserHandle, status: 'accepted' },
+                { user2: currentUserHandle, status: 'accepted' }
+            ]
+        });
+        
+        const friendHandles = friendships.map(f => 
+            f.user1 === currentUserHandle ? f.user2 : f.user1
+        );
+        
+        // Get friend user IDs
+        const friends = await User.find({ 
+            handle: { $in: friendHandles } 
+        }).select('_id handle name photo');
+        
+        const friendIds = friends.map(f => f._id);
+        
+        // Include current user's posts and friends' posts
+        const authorIds = [currentUser._id, ...friendIds];
+        
+        // Get posts from friends and self, excluding hidden posts
+        const hiddenPosts = currentUser.hiddenPosts || [];
+        
+        const posts = await Post.find({
+            author: { $in: authorIds },
+            status: 'published',
+            _id: { $nin: hiddenPosts },
+            visibility: { $in: ['public', 'members'] }
+        })
+        .sort({ createdAt: -1 })
+        .limit(limit)
+        .skip(skip)
+        .populate('author', 'handle name photo')
+        .lean();
+        
+        res.json({
+            success: true,
+            data: { posts }
+        });
+    } catch (error) {
+        console.error('Error getting home feed:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Failed to get home feed',
+            error: error.message
+        });
+    }
+};
+
+/**
  * Create new post
  * POST /api/posts
  */
