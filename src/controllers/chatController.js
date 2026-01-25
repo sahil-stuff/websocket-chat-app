@@ -19,25 +19,21 @@ exports.getUserChats = async (req, res) => {
         const userId = req.user.id;
         const { archived = false } = req.query;
         
-        console.log('getUserChats - userId:', userId);
-        console.log('getUserChats - archived:', archived);
+        const query = {
+            participants: userId
+        };
         
-        let chats;
         if (archived === 'true') {
-            chats = await Chat.getArchivedChats(userId);
+            query['archivedBy'] = userId;
         } else {
-            chats = await Chat.getActiveChats(userId);
+            query['archivedBy'] = { $ne: userId };
         }
         
-        console.log('getUserChats - found chats:', chats.length);
-        console.log('getUserChats - chats before populate:', chats);
-        
-        await Chat.populate(chats, [
-            { path: 'participants', select: 'handle name avatar status.isOnline' },
-            { path: 'lastMessage', select: 'content type createdAt sender' }
-        ]);
-        
-        console.log('getUserChats - chats after populate:', chats);
+        const chats = await Chat.find(query)
+            .populate('participants', 'handle name avatar status.isOnline')
+            .populate('lastMessage', 'content type createdAt sender')
+            .sort({ updatedAt: -1 })
+            .lean();
         
         res.json({
             success: true,
@@ -60,17 +56,40 @@ exports.getUserChats = async (req, res) => {
  */
 exports.getOrCreateIndividualChat = async (req, res) => {
     try {
-        const { userId } = req.body;
+        const { userId, participantHandle } = req.body;
         const currentUserId = req.user.id;
         
-        if (!userId) {
+        console.log('getOrCreateIndividualChat - userId:', userId);
+        console.log('getOrCreateIndividualChat - participantHandle:', participantHandle);
+        console.log('getOrCreateIndividualChat - currentUserId:', currentUserId);
+        
+        let targetUserId = userId;
+        
+        // If handle provided instead of userId, look up the user
+        if (!targetUserId && participantHandle) {
+            console.log('Looking up user by handle:', participantHandle);
+            const targetUser = await User.findByHandle(participantHandle);
+            console.log('Found user:', targetUser ? targetUser._id : 'null');
+            if (!targetUser) {
+                return res.status(404).json({
+                    success: false,
+                    message: 'User not found'
+                });
+            }
+            targetUserId = targetUser._id.toString();
+        }
+        
+        console.log('Final targetUserId:', targetUserId);
+        
+        if (!targetUserId) {
             return res.status(400).json({
                 success: false,
-                message: 'User ID is required'
+                message: 'Validation failed',
+                errors: [{ message: 'Valid user ID required' }]
             });
         }
         
-        if (userId === currentUserId) {
+        if (targetUserId === currentUserId) {
             return res.status(400).json({
                 success: false,
                 message: 'Cannot create chat with yourself'
@@ -78,14 +97,14 @@ exports.getOrCreateIndividualChat = async (req, res) => {
         }
         
         // Check if chat already exists
-        let chat = await Chat.findChatByParticipants([currentUserId, userId]);
+        let chat = await Chat.findChatByParticipants([currentUserId, targetUserId]);
         
         let isNewChat = false;
         if (!chat) {
             // Create new chat
             chat = await Chat.create({
                 type: 'individual',
-                participants: [currentUserId, userId],
+                participants: [currentUserId, targetUserId],
                 creator: currentUserId
             });
             isNewChat = true;

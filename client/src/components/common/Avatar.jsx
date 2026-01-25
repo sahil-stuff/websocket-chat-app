@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { getAvatarUrl, getUserInitials } from '../../utils/avatarUtils'
 
 /**
  * Unified Avatar Component
@@ -24,36 +25,7 @@ const Avatar = ({
     '3xl': 'w-24 h-24 text-3xl'
   }
   
-  // Get avatar URL - handle both 'photo' and 'avatar' fields
-  const getAvatarUrl = () => {
-    if (!user) return null
-    
-    // Try different possible field names
-    const avatarUrl = user.avatar || user.photo || user.profilePhoto || user.image
-    
-    if (!avatarUrl || imageError) return null
-    
-    // Handle relative URLs
-    if (avatarUrl.startsWith('/')) {
-      return `${import.meta.env.VITE_API_URL || 'http://localhost:4000'}${avatarUrl}`
-    }
-    
-    return avatarUrl
-  }
-  
-  // Get user initials for fallback
-  const getInitials = () => {
-    if (!user) return '?'
-    
-    const name = user.name || user.displayName || user.handle || 'User'
-    const words = name.trim().split(' ')
-    
-    if (words.length >= 2) {
-      return (words[0][0] + words[1][0]).toUpperCase()
-    }
-    
-    return name[0]?.toUpperCase() || '?'
-  }
+  const avatarUrl = !imageError ? getAvatarUrl(user) : null
   
   // Get background color based on user ID or handle
   const getBackgroundColor = () => {
@@ -75,7 +47,6 @@ const Avatar = ({
     return colors[Math.abs(hash) % colors.length]
   }
   
-  const avatarUrl = getAvatarUrl()
   const sizeClass = sizeClasses[size] || sizeClasses.md
   
   return (
@@ -103,7 +74,7 @@ const Avatar = ({
           />
         ) : (
           <span className="select-none">
-            {getInitials()}
+            {getUserInitials(user)}
           </span>
         )}
       </div>

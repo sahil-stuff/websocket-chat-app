@@ -215,6 +215,27 @@ class SocketService {
     }
   }
 
+  // Generic emit method for custom events
+  emit(event, data) {
+    if (this.socket) {
+      this.socket.emit(event, data)
+    }
+  }
+
+  // Generic on method for listening to custom events
+  on(event, callback) {
+    if (this.socket) {
+      this.socket.on(event, callback)
+    }
+  }
+
+  // Generic off method for removing event listeners
+  off(event, callback) {
+    if (this.socket) {
+      this.socket.off(event, callback)
+    }
+  }
+
   disconnect() {
     if (this.socket) {
       this.socket.disconnect()

@@ -371,3 +371,67 @@ exports.hidePost = async (req, res) => {
         });
     }
 };
+
+/**
+ * Report post
+ * POST /api/posts/:postId/report
+ */
+exports.reportPost = async (req, res) => {
+    try {
+        const { postId } = req.params;
+        const { reason } = req.body;
+        const reporterHandle = req.user.handle;
+        
+        if (!reason || !reason.trim()) {
+            return res.status(400).json({
+                success: false,
+                message: 'Report reason is required'
+            });
+        }
+        
+        const post = await Post.findById(postId);
+        if (!post) {
+            return res.status(404).json({
+                success: false,
+                message: 'Post not found'
+            });
+        }
+        
+        // Initialize reports array if it doesn't exist
+        if (!post.reports) {
+            post.reports = [];
+        }
+        
+        // Check if user already reported this post
+        const alreadyReported = post.reports.some(
+            report => report.reporter === reporterHandle
+        );
+        
+        if (alreadyReported) {
+            return res.status(400).json({
+                success: false,
+                message: 'You have already reported this post'
+            });
+        }
+        
+        // Add report
+        post.reports.push({
+            reporter: reporterHandle,
+            reason: reason.trim(),
+            reportedAt: new Date()
+        });
+        
+        await post.save();
+        
+        res.json({
+            success: true,
+            message: 'Post reported successfully. Our team will review it.'
+        });
+    } catch (error) {
+        console.error('Error reporting post:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Failed to report post'
+        });
+    }
+};

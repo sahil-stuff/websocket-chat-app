@@ -94,17 +94,22 @@ const storyService = {
 
   // Delete post
   deletePost: async (postId) => {
-    return api.post('/posts/delete', { postId })
+    return api.delete(`/posts/${postId}`)
   },
 
   // Archive post
   archivePost: async (postId) => {
-    return api.post('/posts/archive', { postId })
+    return api.patch(`/posts/${postId}/archive`)
   },
 
   // Hide post
   hidePost: async (postId) => {
-    return api.post('/posts/hide', { postId })
+    return api.patch(`/posts/${postId}/hide`)
+  },
+  
+  // Report post
+  reportPost: async (postId, reason) => {
+    return api.post(`/posts/${postId}/report`, { reason })
   },
 }
 

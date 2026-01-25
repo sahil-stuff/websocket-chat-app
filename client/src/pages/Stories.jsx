@@ -4,6 +4,7 @@ import StoryViewer from '../components/stories/StoryViewer'
 import EnhancedStoryCreator from '../components/stories/EnhancedStoryCreator'
 import StoryRing from '../components/stories/StoryRing'
 import { storyService } from '../services'
+import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
@@ -115,7 +116,7 @@ export default function Stories() {
                       <div className="w-full h-full rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center relative overflow-hidden">
                         {user?.avatar ? (
                           <img
-                            src={`${API_URL}/${user.avatar}`}
+                            src={getAvatarUrl(user)}
                             alt={user.name}
                             className="w-full h-full object-cover"
                           />

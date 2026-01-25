@@ -1,4 +1,5 @@
 const Post = require('../models/Post');
+const Comment = require('../models/Comment');
 const User = require('../models/User');
 
 /**
@@ -26,25 +27,24 @@ exports.addComment = async (req, res) => {
             });
         }
         
-        // Add comment
-        const comment = {
+        // Create comment document
+        const comment = await Comment.create({
+            post: postId,
             user: userId,
-            content: content.trim(),
-            createdAt: new Date()
-        };
+            content: content.trim()
+        });
         
-        post.comments.push(comment);
+        // Add comment reference to post
+        post.comments.push(comment._id);
         post.commentCount = (post.commentCount || 0) + 1;
         await post.save();
         
         // Populate user info
-        await post.populate('comments.user', 'handle name avatar');
-        
-        const addedComment = post.comments[post.comments.length - 1];
+        await comment.populate('user', 'handle name avatar');
         
         res.json({
             success: true,
-            data: { comment: addedComment }
+            data: { comment }
         });
     } catch (error) {
         console.error('Error adding comment:', error);
@@ -66,9 +66,7 @@ exports.getComments = async (req, res) => {
         const limit = parseInt(req.query.limit) || 20;
         const skip = parseInt(req.query.skip) || 0;
         
-        const post = await Post.findById(postId)
-            .populate('comments.user', 'handle name avatar')
-            .select('comments');
+        const post = await Post.findById(postId);
         
         if (!post) {
             return res.status(404).json({
@@ -77,9 +75,15 @@ exports.getComments = async (req, res) => {
             });
         }
         
-        const comments = post.comments
-            .sort((a, b) => b.createdAt - a.createdAt)
-            .slice(skip, skip + limit);
+        // Get comments with populated user info
+        const comments = await Comment.find({ 
+            post: postId,
+            isDeleted: false 
+        })
+            .populate('user', 'handle name avatar')
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit);
         
         res.json({
             success: true,
@@ -112,7 +116,7 @@ exports.deleteComment = async (req, res) => {
             });
         }
         
-        const comment = post.comments.id(commentId);
+        const comment = await Comment.findById(commentId);
         if (!comment) {
             return res.status(404).json({
                 success: false,
@@ -128,7 +132,13 @@ exports.deleteComment = async (req, res) => {
             });
         }
         
-        comment.remove();
+        // Soft delete
+        comment.isDeleted = true;
+        comment.deletedAt = new Date();
+        await comment.save();
+        
+        // Remove from post's comments array
+        post.comments = post.comments.filter(id => id.toString() !== commentId);
         post.commentCount = Math.max(0, (post.commentCount || 0) - 1);
         await post.save();
         

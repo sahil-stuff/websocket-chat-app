@@ -27,6 +27,11 @@ function registerRoutes(app) {
     // Auth routes at /api/auth
     app.use('/api/auth', authRoutes);
     
+    // Friend routes MUST come before user routes to avoid conflict with /:identifier
+    app.use('/api/friends', friendRoutes);
+    // ALSO mount friend routes at /api/users/friends for frontend compatibility
+    app.use('/api/users/friends', friendRoutes);
+    
     // Other routes with prefixes
     app.use('/api/users', userRoutes);
     app.use('/api/chats', chatRoutes);
@@ -35,7 +40,6 @@ function registerRoutes(app) {
     app.use('/api/communities', communityRoutes);
     app.use('/api/location', locationRoutes);
     app.use('/api/posts', postRoutes);
-    app.use('/api/friends', friendRoutes);
     app.use('/api/groups', groupRoutes);
     app.use('/api/vlogs', vlogRoutes);
     

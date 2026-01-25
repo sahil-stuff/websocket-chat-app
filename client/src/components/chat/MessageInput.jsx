@@ -197,7 +197,7 @@ export default function MessageInput({ chatId, replyTo, onCancelReply }) {
       const messageData = {
         chatId,
         content: message,
-        messageType: attachments.length > 0 ? 'image' : 'text',
+        type: attachments.length > 0 ? 'image' : 'text',
         replyTo: replyTo?._id,
         media: mediaUrls.length > 0 ? mediaUrls : undefined
       };
@@ -319,41 +319,36 @@ export default function MessageInput({ chatId, replyTo, onCancelReply }) {
       )}
 
       {/* Input Area */}
-      <div className="flex items-end space-x-2">
-        {/* Action Buttons */}
-        <div className="flex items-center space-x-1">
-          <button
-            onClick={() => setShowEmojiPicker(!showEmojiPicker)}
-            className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-colors"
-            title="Emoji"
-          >
-            <svg className="w-6 h-6 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          </button>
+      <div className="flex items-center gap-2">
+        {/* Emoji Button */}
+        <button
+          onClick={() => setShowEmojiPicker(!showEmojiPicker)}
+          className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-colors flex-shrink-0"
+          title="Emoji"
+        >
+          <span className="material-symbols-outlined text-gray-500 dark:text-gray-400">emoji_emotions</span>
+        </button>
 
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-colors"
-            title="Attach file"
-          >
-            <svg className="w-6 h-6 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
-            </svg>
-          </button>
+        {/* Attach Button */}
+        <button
+          onClick={() => fileInputRef.current?.click()}
+          className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-colors flex-shrink-0"
+          title="Attach file"
+        >
+          <span className="material-symbols-outlined text-gray-500 dark:text-gray-400">attach_file</span>
+        </button>
 
-          <input
-            type="file"
-            ref={fileInputRef}
-            onChange={handleFileSelect}
-            className="hidden"
-            multiple
-            accept="image/*,video/*,audio/*,.pdf,.doc,.docx"
-          />
-        </div>
+        <input
+          type="file"
+          ref={fileInputRef}
+          onChange={handleFileSelect}
+          className="hidden"
+          multiple
+          accept="image/*,video/*,audio/*,.pdf,.doc,.docx"
+        />
 
         {/* Text Input */}
-        <div className="flex-1">
+        <div className="flex-1 min-w-0">
           <textarea
             value={message}
             onChange={(e) => {
@@ -364,12 +359,12 @@ export default function MessageInput({ chatId, replyTo, onCancelReply }) {
             }}
             onKeyPress={handleKeyPress}
             placeholder="Type a message..."
-            className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary-500 dark:focus:ring-primary-400 resize-none placeholder:text-gray-400 dark:placeholder:text-gray-500"
+            className="w-full px-4 py-2.5 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded-full focus:outline-none focus:ring-2 focus:ring-primary-500 dark:focus:ring-primary-400 resize-none placeholder:text-gray-400 dark:placeholder:text-gray-500"
             rows="1"
-            style={{ minHeight: '42px', maxHeight: '120px' }}
+            style={{ minHeight: '44px', maxHeight: '120px' }}
             onInput={(e) => {
               e.target.style.height = 'auto';
-              e.target.style.height = e.target.scrollHeight + 'px';
+              e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
             }}
           />
         </div>
@@ -378,25 +373,14 @@ export default function MessageInput({ chatId, replyTo, onCancelReply }) {
         <button
           onClick={handleSend}
           disabled={!message.trim() && attachments.length === 0}
-          className={`p-2 rounded-full transition-colors ${
+          className={`p-2.5 rounded-full transition-colors flex-shrink-0 ${
             message.trim() || attachments.length > 0
               ? 'bg-primary-600 text-white hover:bg-primary-700'
-              : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+              : 'bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed'
           }`}
+          title="Send message"
         >
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-          </svg>
-        </button>
-      </div>
-
-      {/* Voice Message Button (Alternative) */}
-      <div className="mt-2 flex justify-center">
-        <button className="text-sm text-gray-500 hover:text-gray-700 flex items-center space-x-1">
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
-          </svg>
-          <span>Hold to record voice message</span>
+          <span className="material-symbols-outlined">send</span>
         </button>
       </div>
     </div>

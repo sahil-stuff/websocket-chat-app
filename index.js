@@ -45,7 +45,8 @@ const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/websoc
 
 // CORS - Allow all origins for development
 app.use(cors({
-  origin: '*',
+  // origin: '*',
+  origin: "http://localhost:5173",
   methods: ['GET', 'POST', 'DELETE', 'PUT', 'PATCH'],
   credentials: true
 }));
@@ -59,7 +60,8 @@ app.use(helmet({
       fontSrc: ["'self'", "data:", "https:", "http:"]
     }
   },
-  crossOriginEmbedderPolicy: false
+  crossOriginEmbedderPolicy: false,
+  crossOriginResourcePolicy: { policy: "cross-origin" }
 }));
 
 // HTTPS redirect for production
@@ -74,9 +76,9 @@ app.use((req, res, next) => {
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 
-// Static file serving
-app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
-app.use('/avatars', express.static(path.join(__dirname, 'public/avatars')));
+// Static file serving with CORS headers
+app.use('/uploads', cors(), express.static(path.join(__dirname, 'public/uploads')));
+app.use('/avatars', cors(), express.static(path.join(__dirname, 'public/avatars')));
 
 // Serve React app in production
 if (process.env.NODE_ENV === 'production') {
@@ -444,6 +446,58 @@ io.on('connection', (socketConnection) => {
   // Message reactions
   socketConnection.on('message-reaction', (data) => {
     io.emit('message-reaction', data);
+  });
+
+  // Video/Voice Call Events (WebRTC signaling)
+  socketConnection.on('call:join', (data) => {
+    const { callId, userId } = data;
+    socketConnection.join(`call-${callId}`);
+    console.log(`User ${userId} joined call ${callId}`);
+    
+    // Notify other participants
+    socketConnection.to(`call-${callId}`).emit('call:user-joined', {
+      userId,
+      socketId: socketConnection.id
+    });
+  });
+
+  socketConnection.on('call:offer', (data) => {
+    const { callId, offer, to } = data;
+    // Send offer to specific user
+    io.to(`call-${callId}`).emit('call:offer', {
+      offer,
+      from: socketConnection.id
+    });
+  });
+
+  socketConnection.on('call:answer', (data) => {
+    const { callId, answer, to } = data;
+    // Send answer back to caller
+    io.to(`call-${callId}`).emit('call:answer', {
+      answer,
+      from: socketConnection.id
+    });
+  });
+
+  socketConnection.on('call:ice-candidate', (data) => {
+    const { callId, candidate } = data;
+    // Broadcast ICE candidate to other participants
+    socketConnection.to(`call-${callId}`).emit('call:ice-candidate', {
+      candidate,
+      from: socketConnection.id
+    });
+  });
+
+  socketConnection.on('call:leave', (data) => {
+    const { callId, userId } = data;
+    socketConnection.leave(`call-${callId}`);
+    console.log(`User ${userId} left call ${callId}`);
+    
+    // Notify other participants
+    socketConnection.to(`call-${callId}`).emit('call:user-left', {
+      userId,
+      socketId: socketConnection.id
+    });
   });
 
   // Disconnect

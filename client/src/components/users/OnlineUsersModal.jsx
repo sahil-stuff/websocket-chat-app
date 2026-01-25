@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useSelector } from 'react-redux'
 import Avatar from '../common/Avatar'
 import axios from 'axios'
 
@@ -7,6 +8,7 @@ const OnlineUsersModal = ({ isOpen, onClose }) => {
   const [onlineUsers, setOnlineUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const navigate = useNavigate()
+  const currentUser = useSelector((state) => state.auth.user)
   
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
   
@@ -27,7 +29,11 @@ const OnlineUsersModal = ({ isOpen, onClose }) => {
       })
       
       if (response.data.success) {
-        setOnlineUsers(response.data.users || [])
+        // Filter out current user from online users list
+        const filteredUsers = (response.data.users || []).filter(
+          user => user._id !== currentUser?._id && user.handle !== currentUser?.handle
+        )
+        setOnlineUsers(filteredUsers)
       }
     } catch (error) {
       console.error('Failed to load online users:', error)

@@ -14,6 +14,7 @@ import MessageBubble from '../../components/chat/MessageBubble'
 import MessageInput from '../../components/chat/MessageInput'
 import TypingIndicator from '../../components/chat/TypingIndicator'
 import { useToast } from '../../components/common/Toast'
+import { getAvatarUrl, getFallbackAvatarUrl } from '../../utils/avatarUtils'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
@@ -172,9 +173,9 @@ export default function GroupChat() {
     if (activeGroup.avatar) {
       return activeGroup.avatar.startsWith('http') 
         ? activeGroup.avatar 
-        : `${API_URL}/${activeGroup.avatar}`
+        : getAvatarUrl(activeGroup)
     }
-    return `https://ui-avatars.com/api/?name=${encodeURIComponent(activeGroup.name || 'Group')}&background=667eea&color=fff`
+    return getFallbackAvatarUrl(activeGroup)
   }
 
   const getTypingText = () => {

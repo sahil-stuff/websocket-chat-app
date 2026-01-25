@@ -5,6 +5,18 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Notification animations */
+@keyframes slideIn {
+  from {
+    transform: translateX(400px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
 @layer base {
   * {
     @apply border-white/10 dark:border-white/5;

@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
+import { LayoutProvider } from './contexts/LayoutContext'
 
 // Layouts
 import MainLayout from './components/layouts/MainLayout'
@@ -52,15 +53,16 @@ function PublicRoute({ children }) {
 
 function App() {
   return (
-    <Routes>
-      {/* Public Routes */}
-      <Route path="/login" element={
-        <PublicRoute>
-          <AuthLayout>
-            <Login />
-          </AuthLayout>
-        </PublicRoute>
-      } />
+    <LayoutProvider>
+      <Routes>
+        {/* Public Routes */}
+        <Route path="/login" element={
+          <PublicRoute>
+            <AuthLayout>
+              <Login />
+            </AuthLayout>
+          </PublicRoute>
+        } />
       
       <Route path="/register" element={
         <PublicRoute>
@@ -85,9 +87,7 @@ function App() {
       
       <Route path="/chat/:chatId?" element={
         <ProtectedRoute>
-          <MainLayout>
-            <Chat />
-          </MainLayout>
+          <Chat />
         </ProtectedRoute>
       } />
       
@@ -201,6 +201,12 @@ function App() {
         </ProtectedRoute>
       } />
       
+      <Route path="/video-call/:callId?" element={
+        <ProtectedRoute>
+          <VideoCall />
+        </ProtectedRoute>
+      } />
+      
       <Route path="/voice/:channelId" element={
         <ProtectedRoute>
           <VoiceRoom />
@@ -210,6 +216,7 @@ function App() {
       {/* 404 */}
       <Route path="*" element={<NotFound />} />
     </Routes>
+    </LayoutProvider>
   )
 }
 

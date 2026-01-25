@@ -219,3 +219,32 @@ exports.getMessages = async (req, res) => {
         });
     }
 };
+
+/**
+ * Get group suggestions
+ * GET /api/groups/suggestions
+ */
+exports.getGroupSuggestions = async (req, res) => {
+    try {
+        const handle = req.user.handle;
+        
+        // Get groups user is not a member of
+        const suggestions = await Group.find({ 
+            members: { $ne: handle }
+        })
+        .sort({ createdAt: -1 })
+        .limit(10);
+        
+        res.json({ 
+            success: true, 
+            data: { groups: suggestions } 
+        });
+    } catch (error) {
+        console.error('Error getting group suggestions:', error);
+        res.status(500).json({ 
+            success: false, 
+            message: 'Failed to get group suggestions',
+            error: error.message
+        });
+    }
+};

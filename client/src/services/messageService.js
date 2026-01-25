@@ -11,9 +11,9 @@ const messageService = {
     return api.get(`/messages/single/${messageId}`)
   },
 
-  // Send message - backend uses /api/messages/:chatId
+  // Send message - backend uses POST /api/messages with chatId in body
   sendMessage: async (chatId, messageData) => {
-    return api.post(`/messages/${chatId}`, messageData)
+    return api.post('/messages', { chatId, ...messageData })
   },
 
   // Delete message - backend uses DELETE /api/messages/:messageId

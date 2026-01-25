@@ -404,8 +404,8 @@ exports.requestPasswordReset = async (req, res) => {
         const resetToken = user.generateAuthToken();
         
         // Save reset token and expiry
-        user.passwordReset.token = resetToken;
-        user.passwordReset.expires = new Date(Date.now() + 3600000); // 1 hour
+        user.passwordResetToken = resetToken;
+        user.passwordResetExpires = new Date(Date.now() + 3600000); // 1 hour
         await user.save();
         
         // TODO: Send email with reset link
@@ -446,8 +446,8 @@ exports.resetPassword = async (req, res) => {
         
         // Find user with valid reset token
         const user = await User.findOne({
-            'passwordReset.token': token,
-            'passwordReset.expires': { $gt: Date.now() }
+            passwordResetToken: token,
+            passwordResetExpires: { $gt: Date.now() }
         });
         
         if (!user) {
@@ -459,8 +459,8 @@ exports.resetPassword = async (req, res) => {
         
         // Update password
         user.password = newPassword;
-        user.passwordReset.token = undefined;
-        user.passwordReset.expires = undefined;
+        user.passwordResetToken = undefined;
+        user.passwordResetExpires = undefined;
         user.passwordLastChanged = new Date();
         await user.save();
         

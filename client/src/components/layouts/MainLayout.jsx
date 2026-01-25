@@ -6,6 +6,9 @@ import { logout } from '../../store/slices/authSlice'
 import { useOnlinePresence } from '../../hooks/useSocket'
 import NotificationsPanel from '../notifications/NotificationsPanel'
 import GlobalSearch from '../search/GlobalSearch'
+import Avatar from '../common/Avatar'
+import UserProfile from '../common/UserProfile'
+import { useLayout } from '../../contexts/LayoutContext'
 
 export default function MainLayout({ children }) {
   const { token, user } = useSelector((state) => state.auth)
@@ -18,6 +21,9 @@ export default function MainLayout({ children }) {
   const [isDarkMode, setIsDarkMode] = useState(() => {
     return localStorage.getItem('darkMode') === 'true'
   })
+  
+  // Use layout context for sidebar visibility control
+  const { sidebarVisible, sidebarCollapsed, toggleCollapse } = useLayout()
 
   const toggleDarkMode = () => {
     const newValue = !isDarkMode
@@ -87,78 +93,104 @@ export default function MainLayout({ children }) {
       />
 
       {/* Left Sidebar */}
-      <aside
-        className={`fixed md:relative w-80 h-screen bg-slate-100 dark:bg-white/[0.02] flex flex-col p-4 border-r border-slate-200 dark:border-white/5 z-[1000] transition-transform md:translate-x-0 ${
-          isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
-        <div className="flex flex-col gap-4">
-          {/* User Info */}
-          <div className="flex items-center gap-3 px-2">
-            <div
-              className="bg-center bg-no-repeat aspect-square bg-cover rounded-full w-10 h-10"
-              style={{
-                backgroundImage: user?.avatar
-                  ? `url(${user.avatar})`
-                  : `url(https://ui-avatars.com/api/?name=${user?.name || 'User'})`,
-              }}
-            />
-            <div className="flex flex-col">
-              <h1 className="text-slate-900 dark:text-white text-base font-medium leading-normal">
-                {user?.name || 'User'}
-              </h1>
-              <div className="flex items-center gap-1">
-                <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                <span className="text-xs text-slate-400">Online</span>
-              </div>
+      {sidebarVisible && (
+        <aside
+          className={`fixed md:relative ${sidebarCollapsed ? 'w-20' : 'w-80'} h-screen bg-slate-100 dark:bg-white/[0.02] flex flex-col p-4 border-r border-slate-200 dark:border-white/5 z-[1000] transition-all duration-300 md:translate-x-0 ${
+            isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+        >
+          <div className="flex flex-col gap-4">
+            {/* User Info - Using Global UserProfile Component */}
+            <div className={`flex items-center gap-3 px-2 ${sidebarCollapsed ? 'justify-center' : ''}`}>
+              {sidebarCollapsed ? (
+                <Avatar 
+                  user={user} 
+                  size="md" 
+                  showOnlineStatus={true}
+                  onClick={() => navigate('/profile')}
+                />
+              ) : (
+                <UserProfile
+                  user={user}
+                  size="md"
+                  showName={true}
+                  showHandle={false}
+                  showAvatar={true}
+                  clickable={true}
+                  nameClassName="text-slate-900 dark:text-white"
+                />
+              )}
+              {!sidebarCollapsed && (
+                <div className="flex items-center gap-1">
+                  <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+                  <span className="text-xs text-slate-400">Online</span>
+                </div>
+              )}
+            </div>
+
+            {/* Collapse Toggle Button */}
+            <button
+              onClick={toggleCollapse}
+              className="hidden md:flex items-center justify-center p-2 rounded-full hover:bg-white/10 transition-colors"
+              title={sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+            >
+              <span className="material-symbols-outlined text-slate-900 dark:text-white">
+                {sidebarCollapsed ? 'chevron_right' : 'chevron_left'}
+              </span>
+            </button>
+
+            {/* Navigation Links */}
+            <div className="flex flex-col gap-1">
+              {navItems.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.exact}
+                  onClick={closeSidebar}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-3 py-3 rounded-full transition-colors min-h-[48px] ${
+                      isActive
+                        ? 'bg-[#0d59f2]/20 dark:bg-[#0d59f2]/30'
+                        : 'hover:bg-white/10'
+                    } ${sidebarCollapsed ? 'justify-center' : ''}`
+                  }
+                  title={sidebarCollapsed ? item.label : ''}
+                >
+                  {({ isActive }) => (
+                    <>
+                      <span
+                        className="material-symbols-outlined text-slate-900 dark:text-white"
+                        style={{
+                          fontVariationSettings: item.fill && isActive ? "'FILL' 1" : "'FILL' 0",
+                        }}
+                      >
+                        {item.icon}
+                      </span>
+                      {!sidebarCollapsed && (
+                        <p className="text-slate-900 dark:text-white text-sm font-medium leading-normal">{item.label}</p>
+                      )}
+                    </>
+                  )}
+                </NavLink>
+              ))}
             </div>
           </div>
 
-          {/* Navigation Links */}
-          <div className="flex flex-col gap-1">
-            {navItems.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.exact}
-                onClick={closeSidebar}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 px-3 py-3 rounded-full transition-colors min-h-[48px] ${
-                    isActive
-                      ? 'bg-[#0d59f2]/20 dark:bg-[#0d59f2]/30'
-                      : 'hover:bg-white/10'
-                  }`
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <span
-                      className="material-symbols-outlined text-slate-900 dark:text-white"
-                      style={{
-                        fontVariationSettings: item.fill && isActive ? "'FILL' 1" : "'FILL' 0",
-                      }}
-                    >
-                      {item.icon}
-                    </span>
-                    <p className="text-slate-900 dark:text-white text-sm font-medium leading-normal">{item.label}</p>
-                  </>
-                )}
-              </NavLink>
-            ))}
+          {/* Logout Button */}
+          <div className="mt-auto pt-4 border-t border-slate-200 dark:border-white/10">
+            <button
+              onClick={handleLogout}
+              className={`flex items-center gap-3 px-3 py-3 rounded-full hover:bg-red-500/20 transition-colors w-full text-left min-h-[48px] ${sidebarCollapsed ? 'justify-center' : ''}`}
+              title={sidebarCollapsed ? 'Logout' : ''}
+            >
+              <span className="material-symbols-outlined text-red-400">logout</span>
+              {!sidebarCollapsed && (
+                <p className="text-red-400 text-sm font-medium leading-normal">Logout</p>
+              )}
+            </button>
           </div>
-        </div>
-
-        {/* Logout Button */}
-        <div className="mt-auto pt-4 border-t border-slate-200 dark:border-white/10">
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-3 px-3 py-3 rounded-full hover:bg-red-500/20 transition-colors w-full text-left min-h-[48px]"
-          >
-            <span className="material-symbols-outlined text-red-400">logout</span>
-            <p className="text-red-400 text-sm font-medium leading-normal">Logout</p>
-          </button>
-        </div>
-      </aside>
+        </aside>
+      )}
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-h-0">

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
+import { getAvatarUrl, getFallbackAvatarUrl } from '../../utils/avatarUtils'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
@@ -128,9 +129,7 @@ export default function FriendSuggestions({ currentUserId }) {
                   className="w-12 h-12 rounded-full bg-cover bg-center ring-2 ring-slate-200 dark:ring-slate-600 flex-shrink-0 cursor-pointer"
                   onClick={() => handleViewProfile(suggestion.handle)}
                   style={{
-                    backgroundImage: suggestion.avatar
-                      ? `url(${API_URL}/${suggestion.avatar})`
-                      : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(suggestion.name)}&size=48&background=0d59f2&color=fff)`
+                    backgroundImage: `url(${getAvatarUrl(suggestion) || getFallbackAvatarUrl(suggestion)})`
                   }}
                 />
                 

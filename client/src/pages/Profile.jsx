@@ -1,15 +1,16 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
-import axios from 'axios'
+import api from '../services/api'
 import PostCard from '../components/posts/PostCard'
 import PostCreator from '../components/posts/PostCreator'
 import StoryRing from '../components/stories/StoryRing'
 import StoryViewer from '../components/stories/StoryViewer'
 import EnhancedStoryCreator from '../components/stories/EnhancedStoryCreator'
 import { storyService } from '../services'
+import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api'
 
 export default function Profile() {
   const { userId } = useParams()
@@ -27,6 +28,11 @@ export default function Profile() {
   const [storyViewerOpen, setStoryViewerOpen] = useState(false)
   const [storyCreatorOpen, setStoryCreatorOpen] = useState(false)
   const [selectedStoryIndex, setSelectedStoryIndex] = useState(0)
+  
+  // Friend request state
+  const [friendRequestLoading, setFriendRequestLoading] = useState(false)
+  const [friendRequestSent, setFriendRequestSent] = useState(false)
+  const [isFriend, setIsFriend] = useState(false)
 
   const isOwn = !userId || userId === currentUser.handle
 
@@ -63,28 +69,31 @@ export default function Profile() {
 
   const loadProfile = async () => {
     try {
-      const headers = { Authorization: `Bearer ${token}` }
       const targetHandle = userId || currentUser.handle
 
-      // Backend uses handle-based routes, not ID-based
+      // Use api instance which has interceptors configured
       const [profileRes, postsRes, friendsRes] = await Promise.allSettled([
-        axios.get(`${API_URL}/users/${targetHandle}`, { headers }),
-        axios.get(`${API_URL}/posts/${targetHandle}`, { headers }),
-        axios.get(`${API_URL}/friends`, { headers })
+        api.get(`/users/${targetHandle}`),
+        api.get(`/posts/${targetHandle}`),
+        api.get('/friends')
       ])
 
-      if (profileRes.status === 'fulfilled' && profileRes.value.data.success) {
+      console.log('[Profile] API responses:', { profileRes, postsRes, friendsRes });
+
+      if (profileRes.status === 'fulfilled' && profileRes.value.success) {
         const user = profileRes.value.data.user
+        console.log('[Profile] User data:', user);
         setProfile(user)
       }
       
-      if (postsRes.status === 'fulfilled' && postsRes.value.data.success) {
-        const postsData = postsRes.value.data.posts || []
+      if (postsRes.status === 'fulfilled' && postsRes.value.success) {
+        const postsData = postsRes.value.data.posts || postsRes.value.posts || []
+        console.log('[Profile] Posts data:', postsData);
         setPosts(postsData)
       }
       
-      if (friendsRes.status === 'fulfilled' && friendsRes.value.data.success) {
-        const friendsData = friendsRes.value.data.friends || []
+      if (friendsRes.status === 'fulfilled' && friendsRes.value.success) {
+        const friendsData = friendsRes.value.data || friendsRes.value.friends || []
         // Filter friends to show only the target user's friends
         // Note: /api/friends returns current user's friends, need different logic for other users
         if (userId && userId !== currentUser.handle) {
@@ -144,6 +153,160 @@ export default function Profile() {
     }
   }
 
+  // Handle send friend request
+  const handleAddFriend = async () => {
+    if (friendRequestLoading) return
+    
+    // Check if profile is loaded
+    if (!profile || !profile.handle) {
+      alert('⚠️ Profile not loaded yet. Please wait...')
+      return
+    }
+    
+    setFriendRequestLoading(true)
+    try {
+      const headers = { Authorization: `Bearer ${token}` }
+      const response = await axios.post(
+        `${API_URL}/api/friends/request`,
+        { to: profile.handle }, // Backend expects 'to' field
+        { headers }
+      )
+      
+      if (response.data.success) {
+        setFriendRequestSent(true)
+        // Show success message with nice styling
+        const successDiv = document.createElement('div')
+        successDiv.innerHTML = `
+          <div style="position: fixed; top: 20px; right: 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 16px 24px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 10000; animation: slideIn 0.3s ease-out;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <span style="font-size: 24px;">✓</span>
+              <div>
+                <div style="font-weight: 600; font-size: 16px;">Friend Request Sent!</div>
+                <div style="font-size: 14px; opacity: 0.9;">Waiting for ${profile.name || profile.handle} to accept</div>
+              </div>
+            </div>
+          </div>
+        `
+        document.body.appendChild(successDiv)
+        setTimeout(() => successDiv.remove(), 3000)
+      }
+    } catch (error) {
+      console.error('Failed to send friend request:', error)
+      const errorMessage = error.response?.data?.message || 'Failed to send friend request'
+      
+      // Show error message with nice styling
+      const errorDiv = document.createElement('div')
+      let icon = '⚠️'
+      let title = 'Cannot Send Friend Request'
+      
+      // Customize message based on error
+      if (errorMessage.includes('already sent')) {
+        icon = 'ℹ️'
+        title = 'Request Already Sent'
+      } else if (errorMessage.includes('Already friends')) {
+        icon = '👥'
+        title = 'Already Friends'
+      } else if (errorMessage.includes('blocked')) {
+        icon = '🚫'
+        title = 'User Blocked'
+      }
+      
+      errorDiv.innerHTML = `
+        <div style="position: fixed; top: 20px; right: 20px; background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 16px 24px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 10000; animation: slideIn 0.3s ease-out;">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <span style="font-size: 24px;">${icon}</span>
+            <div>
+              <div style="font-weight: 600; font-size: 16px;">${title}</div>
+              <div style="font-size: 14px; opacity: 0.9;">${errorMessage}</div>
+            </div>
+          </div>
+        </div>
+      `
+      document.body.appendChild(errorDiv)
+      setTimeout(() => errorDiv.remove(), 4000)
+    } finally {
+      setFriendRequestLoading(false)
+    }
+  }
+
+  // Handle message user
+  const handleMessage = async () => {
+    // Check if profile is loaded
+    if (!profile || !profile.handle) {
+      const errorDiv = document.createElement('div')
+      errorDiv.innerHTML = `
+        <div style="position: fixed; top: 20px; right: 20px; background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 16px 24px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 10000;">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <span style="font-size: 24px;">⚠️</span>
+            <div>
+              <div style="font-weight: 600; font-size: 16px;">Cannot Send Message</div>
+              <div style="font-size: 14px; opacity: 0.9;">Profile not loaded yet. Please wait...</div>
+            </div>
+          </div>
+        </div>
+      `
+      document.body.appendChild(errorDiv)
+      setTimeout(() => errorDiv.remove(), 3000)
+      return
+    }
+    
+    try {
+      const headers = { Authorization: `Bearer ${token}` }
+      
+      // Check if chat exists
+      const chatsResponse = await axios.get(`${API_URL}/api/chats`, { headers })
+      
+      if (chatsResponse.data.success) {
+        const existingChat = chatsResponse.data.chats.find(chat => 
+          chat.participants.some(p => p.handle === profile.handle)
+        )
+        
+        if (existingChat) {
+          // Navigate to existing chat
+          navigate(`/chats/${existingChat._id}`)
+        } else {
+          // Create new chat
+          const createResponse = await axios.post(
+            `${API_URL}/api/chats`,
+            { participantHandle: profile.handle },
+            { headers }
+          )
+          
+          if (createResponse.data.success) {
+            navigate(`/chats/${createResponse.data.chat._id}`)
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Failed to open chat:', error)
+      const errorMessage = error.response?.data?.message || 'Failed to open chat'
+      
+      // Show error with nice styling
+      const errorDiv = document.createElement('div')
+      let icon = '⚠️'
+      let title = 'Cannot Send Message'
+      
+      if (errorMessage.includes('blocked')) {
+        icon = '🚫'
+        title = 'User Blocked'
+      }
+      
+      errorDiv.innerHTML = `
+        <div style="position: fixed; top: 20px; right: 20px; background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 16px 24px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 10000;">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <span style="font-size: 24px;">${icon}</span>
+            <div>
+              <div style="font-weight: 600; font-size: 16px;">${title}</div>
+              <div style="font-size: 14px; opacity: 0.9;">${errorMessage}</div>
+            </div>
+          </div>
+        </div>
+      `
+      document.body.appendChild(errorDiv)
+      setTimeout(() => errorDiv.remove(), 4000)
+    }
+  }
+
   const handleStoryClick = (index) => {
     setSelectedStoryIndex(index)
     setStoryViewerOpen(true)
@@ -178,9 +341,7 @@ export default function Profile() {
             {/* Avatar */}
             <div className="w-32 h-32 rounded-full bg-cover bg-center ring-4 ring-white dark:ring-background-dark"
                 style={{
-                  backgroundImage: profileData?.avatar
-                    ? `url(${API_URL}/${profileData.avatar})`
-                    : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(profileData?.name || 'User')}&size=128)`
+                  backgroundImage: `url(${getAvatarUrl(profileData) || getFallbackAvatarUrl(profileData)})`
                 }}
             />
 
@@ -217,10 +378,38 @@ export default function Profile() {
                   </button>
                 ) : (
                   <>
-                    <button className="px-6 py-2 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-full font-semibold transition-colors">
-                      Add Friend
+                    <button 
+                      onClick={handleAddFriend}
+                      disabled={friendRequestLoading || friendRequestSent || isFriend}
+                      className="px-6 py-2 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-full font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                    >
+                      {friendRequestLoading ? (
+                        <>
+                          <span className="material-symbols-outlined animate-spin text-sm">refresh</span>
+                          Sending...
+                        </>
+                      ) : friendRequestSent ? (
+                        <>
+                          <span className="material-symbols-outlined text-sm">check</span>
+                          Request Sent
+                        </>
+                      ) : isFriend ? (
+                        <>
+                          <span className="material-symbols-outlined text-sm">check_circle</span>
+                          Friends
+                        </>
+                      ) : (
+                        <>
+                          <span className="material-symbols-outlined text-sm">person_add</span>
+                          Add Friend
+                        </>
+                      )}
                     </button>
-                    <button className="px-6 py-2 bg-white/10 hover:bg-white/20 text-slate-900 dark:text-white rounded-full font-semibold transition-colors">
+                    <button 
+                      onClick={handleMessage}
+                      className="px-6 py-2 bg-white/10 hover:bg-white/20 text-slate-900 dark:text-white rounded-full font-semibold transition-colors flex items-center gap-2"
+                    >
+                      <span className="material-symbols-outlined text-sm">chat</span>
                       Message
                     </button>
                   </>
@@ -243,7 +432,7 @@ export default function Profile() {
                         <div className="w-full h-full rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center relative overflow-hidden">
                           {profileData?.avatar ? (
                             <img
-                              src={`${API_URL}/${profileData.avatar}`}
+                              src={getAvatarUrl(profileData)}
                               alt={profileData.name}
                               className="w-full h-full object-cover"
                             />
@@ -399,9 +588,7 @@ export default function Profile() {
                       <div
                         className="w-20 h-20 mx-auto mb-3 rounded-full bg-cover bg-center"
                         style={{
-                          backgroundImage: friend.avatar
-                            ? `url(${API_URL}/${friend.avatar})`
-                            : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(friend.name || 'User')})`
+                          backgroundImage: `url(${getAvatarUrl(friend) || getFallbackAvatarUrl(friend)})`
                         }}
                       />
                       <h3 className="font-semibold text-slate-900 dark:text-white">{friend.name}</h3>

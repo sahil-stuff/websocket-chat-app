@@ -180,7 +180,7 @@ const communitySchema = new mongoose.Schema({
     },
     
     customInvites: [{
-        code: { type: String, unique: true },
+        code: { type: String, sparse: true },
         createdBy: {
             type: mongoose.Schema.Types.ObjectId,
             ref: 'User'

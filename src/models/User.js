@@ -73,8 +73,8 @@ const userSchema = new mongoose.Schema({
     
     avatar: {
         type: String,
-        default: null,
-        match: [/^https?:\/\/.+/, 'Avatar must be a valid URL']
+        default: null
+        // Removed URL validation to allow relative paths like 'public/avatars/women/woman11.jpg'
     },
     
     coverImage: {
@@ -659,7 +659,7 @@ userSchema.methods.resetLoginAttempts = async function() {
  * @returns {Promise<User|null>} User document or null
  */
 userSchema.statics.findByHandle = function(handle) {
-    return this.findOne({ handle: handle.toLowerCase() });
+    return this.findOne({ handle: new RegExp(`^${handle}$`, 'i') });
 };
 
 /**

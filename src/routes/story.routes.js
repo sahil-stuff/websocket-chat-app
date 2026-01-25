@@ -27,10 +27,6 @@ router.get('/friends',
 // Get user's stories
 router.get('/user/:userId',
     optionalAuth,
-    [
-        param('userId').isMongoId().withMessage('Invalid user ID')
-    ],
-    validate,
     storyController.getUserStories
 );
 

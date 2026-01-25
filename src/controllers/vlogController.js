@@ -28,7 +28,8 @@ const discoverVlogs = async (req, res) => {
     }
 
     const vlogs = await Vlog.find(query)
-      .select('_id creator title description videoUrl thumbnailUrl views likes createdAt')
+      .select('_id creator title description videoUrl thumbnailUrl views likes createdAt category duration')
+      .populate('creator', 'name handle avatar photo')
       .sort(sortObj)
       .skip(skip)
       .limit(parseInt(limit));
@@ -65,7 +66,8 @@ const getUserVlogs = async (req, res) => {
     const skip = (page - 1) * limit;
 
     const vlogs = await Vlog.find({ creator: handle })
-      .select('_id creator title description videoUrl thumbnailUrl views likes createdAt')
+      .select('_id creator title description videoUrl thumbnailUrl views likes createdAt category duration')
+      .populate('creator', 'name handle avatar photo')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(parseInt(limit));
@@ -103,7 +105,7 @@ const getVlogById = async (req, res) => {
       vlogId,
       { $inc: { views: 1 } },
       { new: true }
-    );
+    ).populate('creator', 'name handle avatar photo');
 
     if (!vlog) {
       return res.status(404).json({
@@ -177,7 +179,7 @@ const toggleLikeVlog = async (req, res) => {
     const { vlogId } = req.params;
     const userId = req.user?.id || req.user?._id;
 
-    const vlog = await Vlog.findById(vlogId);
+    const vlog = await Vlog.findById(vlogId).populate('creator', 'name handle avatar photo');
     if (!vlog) {
       return res.status(404).json({
         success: false,
@@ -225,8 +227,9 @@ const deleteVlog = async (req, res) => {
       });
     }
 
-    // Check ownership
-    if (vlog.creator !== req.user?.handle && vlog.creator !== req.user?.username) {
+    // Check ownership - compare ObjectIds
+    const creatorId = vlog.creator._id || vlog.creator;
+    if (creatorId.toString() !== userId.toString()) {
       return res.status(403).json({
         success: false,
         message: 'Unauthorized to delete this vlog'

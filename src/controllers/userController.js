@@ -17,6 +17,8 @@ exports.getUserProfile = async (req, res) => {
         const { identifier } = req.params;
         const currentUserId = req.user?.id;
         
+        console.log('Getting profile for:', identifier, 'by user:', currentUserId);
+        
         // Find by handle or ID
         let user;
         if (identifier.match(/^[0-9a-fA-F]{24}$/)) {
@@ -25,7 +27,10 @@ exports.getUserProfile = async (req, res) => {
             user = await User.findByHandle(identifier);
         }
         
+        console.log('User found:', !!user, 'accountStatus:', user?.accountStatus);
+        
         if (!user || user.accountStatus === 'deleted') {
+            console.log('User not found or deleted');
             return res.status(404).json({
                 success: false,
                 message: 'User not found'
@@ -33,7 +38,11 @@ exports.getUserProfile = async (req, res) => {
         }
         
         // Check if current user can see this profile
-        if (currentUserId && !user.canSeeProfile(currentUserId)) {
+        // Convert currentUserId to ObjectId for comparison
+        const mongoose = require('mongoose');
+        const viewerObjectId = currentUserId ? new mongoose.Types.ObjectId(currentUserId) : null;
+        
+        if (viewerObjectId && !user.canSeeProfile(viewerObjectId)) {
             return res.status(403).json({
                 success: false,
                 message: 'This profile is private'
@@ -42,7 +51,8 @@ exports.getUserProfile = async (req, res) => {
         
         // Increment profile views
         if (currentUserId && currentUserId !== user._id.toString()) {
-            user.stats.profileViews += 1;
+            user.stats = user.stats || {};
+            user.stats.profileViews = (user.stats.profileViews || 0) + 1;
             await user.save();
         }
         
@@ -52,6 +62,8 @@ exports.getUserProfile = async (req, res) => {
         delete userResponse.refreshToken;
         delete userResponse.passwordReset;
         delete userResponse.security;
+        
+        console.log('Returning profile for:', userResponse.handle);
         
         res.json({
             success: true,
@@ -456,9 +468,16 @@ exports.updateSettings = async (req, res) => {
             });
         }
         
+        // Initialize objects if they don't exist
+        if (!user.privacySettings) user.privacySettings = {};
+        if (!user.notificationSettings) user.notificationSettings = {};
+        if (!user.preferences) user.preferences = {};
+        
         // Update allowed settings
-        if (settings.privacy) Object.assign(user.privacy, settings.privacy);
-        if (settings.notifications) Object.assign(user.notifications, settings.notifications);
+        if (settings.privacy) Object.assign(user.privacySettings, settings.privacy);
+        if (settings.privacySettings) Object.assign(user.privacySettings, settings.privacySettings);
+        if (settings.notifications) Object.assign(user.notificationSettings, settings.notifications);
+        if (settings.notificationSettings) Object.assign(user.notificationSettings, settings.notificationSettings);
         if (settings.preferences) Object.assign(user.preferences, settings.preferences);
         
         await user.save();
@@ -467,8 +486,8 @@ exports.updateSettings = async (req, res) => {
             success: true,
             message: 'Settings updated successfully',
             data: {
-                privacy: user.privacy,
-                notifications: user.notifications,
+                privacySettings: user.privacySettings,
+                notificationSettings: user.notificationSettings,
                 preferences: user.preferences
             }
         });

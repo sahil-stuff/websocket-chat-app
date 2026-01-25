@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { useSelector } from 'react-redux'
 import { formatDistanceToNow } from 'date-fns'
 import axios from 'axios'
+import UserProfile from '../common/UserProfile'
 
 export default function VlogPlayer({ vlog, isOpen, onClose, onLike, onDelete }) {
   const { token, user } = useSelector((state) => state.auth)
@@ -37,7 +38,7 @@ export default function VlogPlayer({ vlog, isOpen, onClose, onLike, onDelete }) 
     setLoadingComments(true)
     try {
       const response = await axios.get(
-        `${import.meta.env.VITE_API_URL}/api/vlogs/${vlog._id}/comments`,
+        `${import.meta.env.VITE_API_URL}/vlogs/${vlog._id}/comments`,
         { headers: { Authorization: `Bearer ${token}` } }
       )
       setComments(response.data.comments || [])
@@ -53,7 +54,7 @@ export default function VlogPlayer({ vlog, isOpen, onClose, onLike, onDelete }) 
     
     try {
       const response = await axios.get(
-        `${import.meta.env.VITE_API_URL}/api/vlogs/${vlog._id}/like-status`,
+        `${import.meta.env.VITE_API_URL}/vlogs/${vlog._id}/like-status`,
         { headers: { Authorization: `Bearer ${token}` } }
       )
       setLiked(response.data.liked)
@@ -67,7 +68,7 @@ export default function VlogPlayer({ vlog, isOpen, onClose, onLike, onDelete }) 
     
     try {
       await axios.post(
-        `${import.meta.env.VITE_API_URL}/api/vlogs/${vlog._id}/view`,
+        `${import.meta.env.VITE_API_URL}/vlogs/${vlog._id}/view`,
         {},
         { headers: { Authorization: `Bearer ${token}` } }
       )
@@ -82,7 +83,7 @@ export default function VlogPlayer({ vlog, isOpen, onClose, onLike, onDelete }) 
     
     try {
       const response = await axios.post(
-        `${import.meta.env.VITE_API_URL}/api/vlogs/${vlog._id}/like`,
+        `${import.meta.env.VITE_API_URL}/vlogs/${vlog._id}/like`,
         {},
         { headers: { Authorization: `Bearer ${token}` } }
       )
@@ -101,7 +102,7 @@ export default function VlogPlayer({ vlog, isOpen, onClose, onLike, onDelete }) 
     setSubmittingComment(true)
     try {
       const response = await axios.post(
-        `${import.meta.env.VITE_API_URL}/api/vlogs/${vlog._id}/comment`,
+        `${import.meta.env.VITE_API_URL}/vlogs/${vlog._id}/comment`,
         { text: newComment.trim() },
         { headers: { Authorization: `Bearer ${token}` } }
       )
@@ -240,23 +241,17 @@ export default function VlogPlayer({ vlog, isOpen, onClose, onLike, onDelete }) 
 
           {/* Creator Info */}
           <div className="p-4 border-b border-slate-200 dark:border-white/10">
-            <div className="flex items-center gap-3 mb-4">
-              <div
-                className="w-12 h-12 rounded-full bg-cover bg-center"
-                style={{
-                  backgroundImage: vlog.creator.avatar
-                    ? `url(${vlog.creator.avatar})`
-                    : `url(https://ui-avatars.com/api/?name=${vlog.creator.name})`,
-                }}
+            <div className="mb-4">
+              <UserProfile
+                user={vlog.creator}
+                size="lg"
+                showName={true}
+                showHandle={true}
+                showAvatar={true}
+                clickable={true}
+                nameClassName="text-slate-900 dark:text-white"
+                handleClassName="text-slate-600 dark:text-slate-400"
               />
-              <div className="flex-1">
-                <div className="font-semibold text-slate-900 dark:text-white">
-                  {vlog.creator.name}
-                </div>
-                <div className="text-sm text-slate-600 dark:text-slate-400">
-                  @{vlog.creator.handle}
-                </div>
-              </div>
             </div>
 
             {vlog.description && (

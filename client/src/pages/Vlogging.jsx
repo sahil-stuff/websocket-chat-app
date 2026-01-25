@@ -267,6 +267,7 @@ export default function Vlogging() {
               <VlogCard
                 key={vlog._id}
                 vlog={vlog}
+                autoPlay={true}
                 onPlay={() => handlePlayVlog(vlog)}
                 onEdit={() => {
                   // TODO: Implement edit functionality

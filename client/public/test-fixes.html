@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Fixes</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-section {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .test-result {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        img {
+            max-width: 200px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+        }
+        video {
+            max-width: 400px;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Frontend Fixes Test Page</h1>
+    
+    <div class="test-section">
+        <h2>1. Avatar URL Test</h2>
+        <div id="avatar-test"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>2. API Response Test</h2>
+        <div id="api-test"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>3. Video Auto-Play Test</h2>
+        <p>Scroll down to see if video auto-plays when it comes into view:</p>
+        <div style="height: 800px; background: #eee; display: flex; align-items: center; justify-content: center;">
+            <p>Scroll down...</p>
+        </div>
+        <video id="test-video" muted loop style="display: block; margin: 20px 0;">
+            <source src="https://www.w3schools.com/html/mov_bbb.mp4" type="video/mp4">
+        </video>
+        <div id="video-test"></div>
+    </div>
+
+    <script>
+        // Test 1: Avatar URL
+        async function testAvatarUrl() {
+            const avatarTest = document.getElementById('avatar-test');
+            
+            // Test avatar URL
+            const avatarPath = 'public/avatars/women/woman11.jpg';
+            const expectedUrl = 'http://localhost:4000/avatars/women/woman11.jpg';
+            
+            // Simulate avatarUtils.getAvatarUrl logic
+            let processedPath = avatarPath;
+            if (processedPath.startsWith('public/')) {
+                processedPath = processedPath.substring(7);
+            }
+            if (!processedPath.startsWith('/')) {
+                processedPath = '/' + processedPath;
+            }
+            const finalUrl = `http://localhost:4000${processedPath}`;
+            
+            avatarTest.innerHTML += `<div class="test-result ${finalUrl === expectedUrl ? 'success' : 'error'}">
+                <strong>URL Processing:</strong><br>
+                Input: ${avatarPath}<br>
+                Expected: ${expectedUrl}<br>
+                Got: ${finalUrl}<br>
+                Match: ${finalUrl === expectedUrl ? '✅ YES' : '❌ NO'}
+            </div>`;
+            
+            // Test if image loads
+            const img = new Image();
+            img.onload = () => {
+                avatarTest.innerHTML += `<div class="test-result success">
+                    <strong>Image Load:</strong> ✅ SUCCESS<br>
+                    <img src="${finalUrl}" alt="Avatar">
+                </div>`;
+            };
+            img.onerror = () => {
+                avatarTest.innerHTML += `<div class="test-result error">
+                    <strong>Image Load:</strong> ❌ FAILED<br>
+                    URL: ${finalUrl}
+                </div>`;
+            };
+            img.src = finalUrl;
+        }
+        
+        // Test 2: API Response
+        async function testAPI() {
+            const apiTest = document.getElementById('api-test');
+            
+            try {
+                // Login first
+                const loginRes = await fetch('http://localhost:4000/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: 'bekajames@gmail.com',
+                        password: 'Apply@2021'
+                    })
+                });
+                
+                const loginData = await loginRes.json();
+                if (!loginData.success) {
+                    apiTest.innerHTML += `<div class="test-result error">Login failed: ${loginData.message}</div>`;
+                    return;
+                }
+                
+                const token = loginData.data.token;
+                apiTest.innerHTML += `<div class="test-result success">✅ Login successful</div>`;
+                
+                // Test vlogs endpoint
+                const vlogsRes = await fetch('http://localhost:4000/api/vlogs/discover?limit=1', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                const vlogsData = await vlogsRes.json();
+                if (vlogsData.success && vlogsData.vlogs && vlogsData.vlogs.length > 0) {
+                    const vlog = vlogsData.vlogs[0];
+                    const creator = vlog.creator;
+                    
+                    apiTest.innerHTML += `<div class="test-result success">
+                        <strong>✅ Vlog API Response:</strong><br>
+                        Creator Type: ${typeof creator}<br>
+                        Creator Name: ${creator.name || 'N/A'}<br>
+                        Creator Handle: ${creator.handle || 'N/A'}<br>
+                        Creator Avatar: ${creator.avatar || 'N/A'}<br>
+                        <strong>Expected:</strong> Creator should be an object with name="James Beka"
+                    </div>`;
+                } else {
+                    apiTest.innerHTML += `<div class="test-result error">❌ No vlogs returned</div>`;
+                }
+                
+            } catch (error) {
+                apiTest.innerHTML += `<div class="test-result error">❌ API Error: ${error.message}</div>`;
+            }
+        }
+        
+        // Test 3: Video Auto-Play
+        function testVideoAutoPlay() {
+            const video = document.getElementById('test-video');
+            const videoTest = document.getElementById('video-test');
+            
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        video.play().then(() => {
+                            videoTest.innerHTML = `<div class="test-result success">✅ Video auto-play WORKING</div>`;
+                        }).catch((err) => {
+                            videoTest.innerHTML = `<div class="test-result error">❌ Video auto-play FAILED: ${err.message}</div>`;
+                        });
+                    } else {
+                        video.pause();
+                        videoTest.innerHTML = `<div class="test-result">Video paused (out of view)</div>`;
+                    }
+                });
+            }, { threshold: 0.5 });
+            
+            observer.observe(video);
+        }
+        
+        // Run tests
+        testAvatarUrl();
+        testAPI();
+        testVideoAutoPlay();
+    </script>
+</body>
+</html>

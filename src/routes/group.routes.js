@@ -6,11 +6,14 @@ const { authenticate } = require('../middleware');
 // All routes require authentication
 router.use(authenticate);
 
-// Create group
-router.post('/', groupController.createGroup);
+// Get group suggestions (must be before /:groupId)
+router.get('/suggestions', groupController.getGroupSuggestions);
 
 // Get user's groups
 router.get('/', groupController.getUserGroups);
+
+// Create group
+router.post('/', groupController.createGroup);
 
 // Get specific group
 router.get('/:groupId', groupController.getGroup);

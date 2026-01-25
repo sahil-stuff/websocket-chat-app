@@ -12,3 +12,4 @@ test-mongo.js
 local-server.log
 server.log
 client/dist/
+fixes_pending.md

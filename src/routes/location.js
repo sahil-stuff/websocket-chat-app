@@ -77,4 +77,18 @@ router.delete('/history', locationController.clearLocationHistory)
  */
 router.get('/settings', locationController.getLocationSettings)
 
+/**
+ * @route   GET /api/location/reverse
+ * @desc    Reverse geocoding - Convert coordinates to address
+ * @access  Private
+ */
+router.get('/reverse', locationController.reverseGeocode)
+
+/**
+ * @route   GET /api/location/search
+ * @desc    Search for locations by name
+ * @access  Private
+ */
+router.get('/search', locationController.searchLocations)
+
 module.exports = router

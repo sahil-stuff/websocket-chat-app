@@ -2,9 +2,8 @@ import { useEffect, useState } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import { fetchChats } from '../../store/slices/chatSlice'
-import axios from 'axios'
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
+import api from '../../services/api'
+import { getAvatarUrl, getFallbackAvatarUrl } from '../../utils/avatarUtils'
 
 export default function ChatList() {
   const dispatch = useDispatch()
@@ -30,11 +29,11 @@ export default function ChatList() {
 
   const loadGroupChats = async () => {
     try {
-      const headers = { Authorization: `Bearer ${token}` }
       // Fetch user's groups
-      const response = await axios.get(`${API_URL}/api/groups`, { headers })
-      if (response.data.success) {
-        setGroupChats(response.data.groups || response.data.data || [])
+      const response = await api.get('/groups')
+      console.log('[ChatList] Groups response:', response);
+      if (response.success) {
+        setGroupChats(response.groups || response.data || [])
       }
     } catch (error) {
       console.error('Failed to load group chats:', error)
@@ -57,12 +56,7 @@ export default function ChatList() {
       return chat.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(chat.name)}`
     }
     const otherParticipant = chat.participants?.find(p => p._id !== user._id)
-    if (otherParticipant?.avatar) {
-      return otherParticipant.avatar.startsWith('http') 
-        ? otherParticipant.avatar 
-        : `${API_URL}/${otherParticipant.avatar}`
-    }
-    return `https://ui-avatars.com/api/?name=${encodeURIComponent(otherParticipant?.name || 'User')}`
+    return getAvatarUrl(otherParticipant) || getFallbackAvatarUrl(otherParticipant)
   }
 
   const getLastMessagePreview = (chat) => {
@@ -108,7 +102,7 @@ export default function ChatList() {
             <div className="relative">
               <div 
                 className="bg-center bg-no-repeat aspect-square bg-cover rounded-full w-10 h-10"
-                style={{ backgroundImage: user?.avatar ? `url(${API_URL}/${user.avatar})` : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(user?.name || 'User')})` }}
+                style={{ backgroundImage: `url(${getAvatarUrl(user) || getFallbackAvatarUrl(user)})` }}
               />
               <div className="absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-white dark:border-background-dark bg-green-500"></div>
             </div>

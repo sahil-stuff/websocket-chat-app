@@ -2,6 +2,9 @@ import axios from 'axios'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api'
 
+// Base URL for static files (avatars, uploads) - without /api suffix
+export const BASE_URL = API_URL.replace(/\/api$/, '')
+
 // Create axios instance
 const api = axios.create({
   baseURL: API_URL,

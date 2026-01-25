@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react'
 import { useSelector } from 'react-redux'
 import { storyService } from '../../services'
+import { getAvatarUrl, getFallbackAvatarUrl } from '../../utils/avatarUtils'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
@@ -143,7 +144,9 @@ export default function PostCreator({ onPostCreated, onClose }) {
 
       const response = await storyService.createPost(formData)
       
-      if (response.data?.success) {
+      console.log('[PostCreator] API response:', response);
+      
+      if (response.success) {
         // Reset form
         setContent('')
         setMediaFiles([])
@@ -151,7 +154,7 @@ export default function PostCreator({ onPostCreated, onClose }) {
         
         // Notify parent - response structure is { success: true, data: { post } }
         if (onPostCreated) {
-          onPostCreated(response.data.data?.post || response.data.post)
+          onPostCreated(response.data?.post || response.post)
         }
         
         // Close modal if in modal mode
@@ -159,7 +162,7 @@ export default function PostCreator({ onPostCreated, onClose }) {
           onClose()
         }
       } else {
-        setError(response.data?.message || 'Failed to create post. Please try again.')
+        setError(response.message || 'Failed to create post. Please try again.')
       }
     } catch (err) {
       console.error('Failed to create post:', err)
@@ -169,9 +172,7 @@ export default function PostCreator({ onPostCreated, onClose }) {
     }
   }
 
-  const userAvatar = user?.avatar
-    ? `${API_URL}/${user.avatar}`
-    : `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.name || 'User')}&size=128`
+  const userAvatar = getAvatarUrl(user) || getFallbackAvatarUrl(user)
 
   return (
     <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200 dark:border-gray-700 p-6 shadow-sm">

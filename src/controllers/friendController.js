@@ -90,6 +90,34 @@ exports.sendFriendRequest = async (req, res) => {
             });
         }
         
+        // Get both users to check for blocks
+        const [fromUser, toUser] = await Promise.all([
+            User.findOne({ handle: from }),
+            User.findOne({ handle: to })
+        ]);
+        
+        if (!toUser) {
+            return res.status(404).json({ 
+                success: false, 
+                message: 'User not found' 
+            });
+        }
+        
+        // Check if either user has blocked the other
+        if (fromUser.blockedUsers && fromUser.blockedUsers.some(id => id.equals(toUser._id))) {
+            return res.status(403).json({ 
+                success: false, 
+                message: 'You have blocked this user. Unblock them first to send a friend request.' 
+            });
+        }
+        
+        if (toUser.blockedUsers && toUser.blockedUsers.some(id => id.equals(fromUser._id))) {
+            return res.status(403).json({ 
+                success: false, 
+                message: 'This user has blocked you. You cannot send them a friend request.' 
+            });
+        }
+        
         // Check if request already exists
         const existing = await FriendRequest.findOne({ from, to, status: 'pending' });
         if (existing) {

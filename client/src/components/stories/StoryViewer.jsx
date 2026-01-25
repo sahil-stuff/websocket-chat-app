@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useSelector } from 'react-redux'
 import { formatDistanceToNow } from 'date-fns'
 import { storyService } from '../../services'
+import { getAvatarUrl, getFallbackAvatarUrl } from '../../utils/avatarUtils'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
@@ -193,7 +194,7 @@ export default function StoryViewer({ storyGroups, initialGroupIndex = 0, onClos
           <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-white">
             {currentGroup.user?.avatar ? (
               <img
-                src={`${API_URL}/${currentGroup.user.avatar}`}
+                src={getAvatarUrl(currentGroup.user)}
                 alt={currentGroup.user.name}
                 className="w-full h-full object-cover"
               />

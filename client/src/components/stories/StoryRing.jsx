@@ -1,5 +1,6 @@
 import { useSelector } from 'react-redux'
 import { formatDistanceToNow } from 'date-fns'
+import { getAvatarUrl, getFallbackAvatarUrl } from '../../utils/avatarUtils'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
@@ -27,7 +28,7 @@ export default function StoryRing({ storyGroup, onClick }) {
           <div className="w-full h-full rounded-full overflow-hidden">
             {storyGroup.user?.avatar ? (
               <img
-                src={`${API_URL}/${storyGroup.user.avatar}`}
+                src={getAvatarUrl(storyGroup.user)}
                 alt={storyGroup.user.name}
                 className="w-full h-full object-cover group-hover:opacity-90 transition-opacity"
               />

@@ -24,10 +24,14 @@ export const sendMessage = createAsyncThunk(
   'message/sendMessage',
   async (messageData, { rejectWithValue }) => {
     try {
+      console.log('[sendMessage] Sending message:', messageData);
       const { chatId, ...msgData } = messageData
       const data = await messageService.sendMessage(chatId, msgData)
-      return data
+      console.log('[sendMessage] Response:', data);
+      // Include chatId in the response so we know which chat to update
+      return { ...data, chatId }
     } catch (error) {
+      console.error('[sendMessage] Error:', error);
       return rejectWithValue(error.response?.data?.message || 'Failed to send message')
     }
   }
@@ -85,11 +89,29 @@ const messageSlice = createSlice({
       
       // Send message
       .addCase(sendMessage.fulfilled, (state, action) => {
-        const { chatId } = action.payload.message
-        if (!state.messages[chatId]) {
-          state.messages[chatId] = []
+        console.log('[messageSlice] sendMessage.fulfilled payload:', action.payload);
+        
+        // Extract chatId from the response (we added it in the thunk)
+        const chatId = action.payload.chatId;
+        // Extract message from response structure: { success, data: { message }, chatId }
+        const message = action.payload.data?.message;
+        
+        console.log('[messageSlice] chatId:', chatId);
+        console.log('[messageSlice] message:', message);
+        
+        if (chatId && message) {
+          if (!state.messages[chatId]) {
+            state.messages[chatId] = []
+          }
+          state.messages[chatId].push(message)
+          console.log('[messageSlice] Message added to state, total messages:', state.messages[chatId].length);
+        } else {
+          console.error('[messageSlice] Missing chatId or message:', { chatId, message, payload: action.payload });
         }
-        state.messages[chatId].push(action.payload.message)
+      })
+      .addCase(sendMessage.rejected, (state, action) => {
+        console.error('[messageSlice] sendMessage.rejected:', action.payload);
+        state.error = action.payload
       })
   },
 })

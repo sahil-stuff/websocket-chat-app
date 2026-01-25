@@ -120,19 +120,24 @@ exports.getCommunity = async (req, res, next) => {
  */
 exports.createCommunity = async (req, res, next) => {
   try {
-    const { name, description, category, isPrivate } = req.body;
+    const { name, description, category, isPrivate, handle } = req.body;
+    
+    // Generate handle if not provided
+    const communityHandle = handle || name.toLowerCase().replace(/[^a-z0-9]/g, '_').substring(0, 30);
     
     const community = await Community.create({
       name,
+      handle: communityHandle,
       description,
-      category,
-      isPrivate,
+      category: category || 'other',
+      isPrivate: isPrivate || false,
+      owner: req.user.id,
       creator: req.user.id,
       members: [req.user.id],
       admins: [req.user.id]
     });
     
-    await community.populate('creator', 'name avatar handle');
+    await community.populate('owner', 'name avatar handle');
     
     res.status(201).json({
       success: true,

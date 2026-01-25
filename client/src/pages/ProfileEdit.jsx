@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { updateProfile } from '../store/slices/userSlice';
 import { updateUser } from '../store/slices/authSlice';
 import uploadService from '../services/uploadService';
+import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils';
 
 export default function ProfileEdit() {
   const navigate = useNavigate();
@@ -74,8 +75,7 @@ export default function ProfileEdit() {
     navigate('/profile');
   };
 
-  const defaultAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name || 'User')}&size=128`;
-  const displayAvatar = avatarPreview || (user.avatar ? `${API_URL}/${user.avatar}` : defaultAvatar);
+  const displayAvatar = avatarPreview || getAvatarUrl(user) || getFallbackAvatarUrl(user);
 
   return (
     <div className="min-h-screen bg-background-light dark:bg-background-dark py-8">

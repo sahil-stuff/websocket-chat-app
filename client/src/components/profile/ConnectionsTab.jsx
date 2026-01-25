@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { getAvatarUrl, getFallbackAvatarUrl } from '../../utils/avatarUtils'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
@@ -98,9 +99,7 @@ export default function ConnectionsTab({ friends, currentUser }) {
                   <div
                     className="w-16 h-16 rounded-full bg-cover bg-center ring-2 ring-slate-200 dark:ring-slate-600"
                     style={{
-                      backgroundImage: friend.avatar
-                        ? `url(${API_URL}/${friend.avatar})`
-                        : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(friend.name || 'User')}&size=64&background=0d59f2&color=fff)`
+                      backgroundImage: `url(${getAvatarUrl(friend) || getFallbackAvatarUrl(friend)})`
                     }}
                   />
                   {/* Online Status Indicator */}

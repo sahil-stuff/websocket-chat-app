@@ -129,7 +129,28 @@ exports.getUserStories = async (req, res) => {
         const { userId } = req.params;
         const currentUserId = req.user?.id;
         
-        const stories = await Story.getUserStories(userId);
+        console.log('getUserStories - userId param:', userId);
+        console.log('getUserStories - currentUserId:', currentUserId);
+        
+        // Check if userId is actually a handle
+        let targetUserId = userId;
+        if (!userId.match(/^[0-9a-fA-F]{24}$/)) {
+            console.log('userId is a handle, looking up user...');
+            // It's a handle, look up the user
+            const user = await User.findByHandle(userId);
+            console.log('Found user:', user ? user._id : 'null');
+            if (!user) {
+                return res.status(404).json({
+                    success: false,
+                    message: 'User not found'
+                });
+            }
+            targetUserId = user._id.toString();
+        }
+        
+        console.log('Final targetUserId:', targetUserId);
+        
+        const stories = await Story.getUserStories(targetUserId);
         
         // Filter based on visibility
         const visibleStories = [];

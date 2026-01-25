@@ -3,14 +3,16 @@ import { useSelector } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import MainLayout from '../components/layouts/MainLayout'
 import Avatar from '../components/common/Avatar'
+import UserProfile from '../components/common/UserProfile'
 import CreatePostModal from '../components/posts/CreatePostModal'
 import PostCard from '../components/posts/PostCard'
 import OnlineUsersModal from '../components/users/OnlineUsersModal'
 import StoryRing from '../components/stories/StoryRing'
 import StoryViewer from '../components/stories/StoryViewer'
 import EnhancedStoryCreator from '../components/stories/EnhancedStoryCreator'
-import axios from 'axios'
+import api from '../services/api'
 import { storyService } from '../services'
+import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
@@ -159,15 +161,13 @@ export default function Home() {
       
       setLoading(true)
       try {
-        const headers = { Authorization: `Bearer ${token}` }
-
-        // Load stats in parallel
+        // Load stats in parallel using api instance
         const [onlineUsersRes, communitiesRes, vlogsRes, postsRes, trendingRes, storiesRes] = await Promise.allSettled([
-          axios.get(`${API_URL}/online-users`, { headers }),
-          axios.get(`${API_URL}/communities/discover`, { headers }),
-          axios.get(`${API_URL}/vlogs/discover`, { headers }),
-          axios.get(`${API_URL}/posts/feed`, { headers }),
-          axios.get(`${API_URL}/trending-posts`, { headers }),
+          api.get('/online-users'),
+          api.get('/communities/discover'),
+          api.get('/vlogs/discover'),
+          api.get('/posts/feed'),
+          api.get('/trending-posts'),
           storyService.getStories()
         ])
 
@@ -182,25 +182,26 @@ export default function Home() {
         })
 
         setStats({
-          users: onlineUsersRes.status === 'fulfilled' && onlineUsersRes.value.data.success ? onlineUsersRes.value.data.count : 0,
-          communities: communitiesRes.status === 'fulfilled' && communitiesRes.value.data.success ? communitiesRes.value.data.communities.length : 0,
+          users: onlineUsersRes.status === 'fulfilled' && onlineUsersRes.value.success ? onlineUsersRes.value.count : 0,
+          communities: communitiesRes.status === 'fulfilled' && communitiesRes.value.success ? communitiesRes.value.communities.length : 0,
           channels: 0, // TODO: Backend route /api/voice/channels doesn't exist yet
-          videos: vlogsRes.status === 'fulfilled' && vlogsRes.value.data.success ? vlogsRes.value.data.vlogs.length : 0
+          videos: vlogsRes.status === 'fulfilled' && vlogsRes.value.success ? vlogsRes.value.vlogs.length : 0
         })
 
         // Set trending posts from multiple sources
         const trendingContent = []
-        if (trendingRes.status === 'fulfilled' && trendingRes.value.data.success) {
-          console.log('Trending posts loaded:', trendingRes.value.data.posts)
-          trendingContent.push(...trendingRes.value.data.posts.slice(0, 3))
+        if (trendingRes.status === 'fulfilled' && trendingRes.value.success) {
+          console.log('Trending posts loaded:', trendingRes.value.posts)
+          trendingContent.push(...trendingRes.value.posts.slice(0, 3))
         }
-        if (vlogsRes.status === 'fulfilled' && vlogsRes.value.data.success) {
-          console.log('Vlogs loaded:', vlogsRes.value.data.vlogs)
-          trendingContent.push(...vlogsRes.value.data.vlogs.slice(0, 3))
+        if (vlogsRes.status === 'fulfilled' && vlogsRes.value.success) {
+          console.log('Vlogs loaded:', vlogsRes.value.vlogs)
+          trendingContent.push(...vlogsRes.value.vlogs.slice(0, 3))
         }
-        if (postsRes.status === 'fulfilled' && postsRes.value.data.success) {
-          console.log('Posts feed loaded:', postsRes.value.data.posts)
-          trendingContent.push(...postsRes.value.data.posts.slice(0, 2))
+        if (postsRes.status === 'fulfilled' && postsRes.value.success) {
+          console.log('Posts feed loaded:', postsRes.value.posts)
+          const posts = postsRes.value.posts || []
+          trendingContent.push(...posts.slice(0, 2))
         }
         setTrendingPosts(trendingContent.slice(0, 6))
         
@@ -208,13 +209,13 @@ export default function Home() {
         console.log('Final trending content:', trendingContent)
 
         // Set active communities
-        if (communitiesRes.status === 'fulfilled' && communitiesRes.value.data.success) {
-          setActiveCommunities(communitiesRes.value.data.communities.slice(0, 6))
+        if (communitiesRes.status === 'fulfilled' && communitiesRes.value.success) {
+          setActiveCommunities(communitiesRes.value.communities.slice(0, 6))
         }
 
         // Load and group stories
-        if (storiesRes.status === 'fulfilled' && storiesRes.value.data.success) {
-          const storyGroups = groupStoriesByUser(storiesRes.value.data.stories || [])
+        if (storiesRes.status === 'fulfilled' && storiesRes.value.success) {
+          const storyGroups = groupStoriesByUser(storiesRes.value.stories || [])
           setStories(storyGroups)
         }
 
@@ -421,7 +422,7 @@ export default function Home() {
                       <div className="w-full h-full rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center relative overflow-hidden">
                         {user?.avatar ? (
                           <img
-                            src={`${API_URL}/${user.avatar}`}
+                            src={getAvatarUrl(user)}
                             alt={user.name}
                             className="w-full h-full object-cover"
                           />
@@ -568,12 +569,17 @@ export default function Home() {
                     // Keep simple card for vlogs
                     return (
                       <div key={item._id} className="trending-card bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-4 border border-slate-200/50 dark:border-white/10 cursor-pointer hover:translate-y-[-2px] transition-transform">
-                        <div className="flex items-center gap-3 mb-3">
-                          <Avatar user={{ handle: item.creator, name: item.creator }} size="sm" />
-                          <div>
-                            <p className="font-semibold text-slate-900 dark:text-white text-sm">@{item.creator}</p>
-                            <p className="text-slate-600 dark:text-slate-400 text-xs">{formatTimeAgo(item.createdAt)}</p>
-                          </div>
+                        <div className="mb-3">
+                          <UserProfile
+                            user={item.creator}
+                            size="sm"
+                            showName={true}
+                            showHandle={false}
+                            showAvatar={true}
+                            clickable={true}
+                            nameClassName="text-slate-900 dark:text-white"
+                          />
+                          <p className="text-slate-600 dark:text-slate-400 text-xs mt-1">{formatTimeAgo(item.createdAt)}</p>
                         </div>
                         <p className="text-slate-900 dark:text-white text-sm mb-2">{item.title}</p>
                         <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400">

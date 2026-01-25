@@ -36,4 +36,7 @@ router.patch('/:postId/archive', postController.archivePost);
 // Hide post
 router.patch('/:postId/hide', postController.hidePost);
 
+// Report post
+router.post('/:postId/report', postController.reportPost);
+
 module.exports = router;

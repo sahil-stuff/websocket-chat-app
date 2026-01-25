@@ -34,7 +34,8 @@ router.get('/unread/count',
 router.post('/individual',
     authenticate,
     [
-        body('userId').isMongoId().withMessage('Valid user ID required')
+        body('userId').optional().isMongoId().withMessage('Valid user ID required'),
+        body('participantHandle').optional().isString().trim().withMessage('Valid handle required')
     ],
     validate,
     chatController.getOrCreateIndividualChat

@@ -1,0 +1,81 @@
+{
+  "summary": {
+    "total": 10,
+    "passed": 1,
+    "failed": 9,
+    "partial": 0
+  },
+  "timestamp": "2026-01-22T10:20:19.169Z",
+  "results": [
+    {
+      "category": "AUTH",
+      "test": "Login User 1",
+      "status": "FAILED",
+      "details": "",
+      "timestamp": "2026-01-22T10:20:18.854Z"
+    },
+    {
+      "category": "AUTH",
+      "test": "Login User 2",
+      "status": "FAILED",
+      "details": "",
+      "timestamp": "2026-01-22T10:20:19.126Z"
+    },
+    {
+      "category": "AUTH",
+      "test": "Invalid Login (should fail)",
+      "status": "PASSED",
+      "details": "Correctly rejected invalid credentials",
+      "timestamp": "2026-01-22T10:20:19.166Z"
+    },
+    {
+      "category": "PROFILE",
+      "test": "Skipped",
+      "status": "FAILED",
+      "details": "No auth token available",
+      "timestamp": "2026-01-22T10:20:19.167Z"
+    },
+    {
+      "category": "FRIENDS",
+      "test": "Skipped",
+      "status": "FAILED",
+      "details": "No auth tokens available",
+      "timestamp": "2026-01-22T10:20:19.167Z"
+    },
+    {
+      "category": "MESSAGING",
+      "test": "Skipped",
+      "status": "FAILED",
+      "details": "No auth token available",
+      "timestamp": "2026-01-22T10:20:19.168Z"
+    },
+    {
+      "category": "STORIES",
+      "test": "Skipped",
+      "status": "FAILED",
+      "details": "No auth token available",
+      "timestamp": "2026-01-22T10:20:19.168Z"
+    },
+    {
+      "category": "POSTS",
+      "test": "Skipped",
+      "status": "FAILED",
+      "details": "No auth token available",
+      "timestamp": "2026-01-22T10:20:19.168Z"
+    },
+    {
+      "category": "ONLINE",
+      "test": "Skipped",
+      "status": "FAILED",
+      "details": "No auth token available",
+      "timestamp": "2026-01-22T10:20:19.168Z"
+    },
+    {
+      "category": "GROUPS",
+      "test": "Skipped",
+      "status": "FAILED",
+      "details": "No auth token available",
+      "timestamp": "2026-01-22T10:20:19.168Z"
+    }
+  ]
+}

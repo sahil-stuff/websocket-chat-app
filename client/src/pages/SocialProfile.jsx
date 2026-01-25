@@ -10,6 +10,7 @@ import MutualFriendsTab from '../components/profile/MutualFriendsTab'
 import ActivityTab from '../components/profile/ActivityTab'
 import FriendSuggestions from '../components/profile/FriendSuggestions'
 import { storyService } from '../services'
+import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
@@ -137,9 +138,7 @@ export default function SocialProfile() {
           <div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 translate-y-1/2">
             <div className="w-40 h-40 rounded-full ring-6 ring-white dark:ring-slate-900 bg-cover bg-center shadow-xl"
               style={{
-                backgroundImage: profileData?.avatar
-                  ? `url(${API_URL}/${profileData.avatar})`
-                  : `url(https://ui-avatars.com/api/?name=${encodeURIComponent(profileData?.name || 'User')}&size=160&background=0d59f2&color=fff)`
+                backgroundImage: `url(${getAvatarUrl(profileData) || getFallbackAvatarUrl(profileData)})`
               }}
             />
           </div>

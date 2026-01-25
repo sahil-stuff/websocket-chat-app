@@ -6,9 +6,8 @@ import { useChatRoom, useTypingIndicator, useReadReceipts, useSocketEvent } from
 import MessageBubble from './MessageBubble'
 import MessageInput from './MessageInput'
 import TypingIndicator from './TypingIndicator'
-import axios from 'axios'
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
+import api from '../../services/api'
+import { getAvatarUrl, getFallbackAvatarUrl } from '../../utils/avatarUtils'
 
 export default function ChatWindow() {
   const { chatId } = useParams()
@@ -22,44 +21,29 @@ export default function ChatWindow() {
   const { user, token } = useSelector((state) => state.auth)
   const { messages, isLoading: messagesLoading } = useSelector((state) => state.message)
 
-  // Early return if no chatId - prevents undefined API calls
-  if (!chatId) {
-    return (
-      <div className="flex h-full items-center justify-center bg-gray-900 text-gray-400">
-        <div className="text-center">
-          <svg className="mx-auto h-12 w-12 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-          </svg>
-          <h3 className="mt-4 text-lg font-medium">No Chat Selected</h3>
-          <p className="mt-2 text-sm">Select a chat to start messaging</p>
-        </div>
-      </div>
-    )
-  }
-
   const chatMessages = messages[chatId] || []
   const isTyping = typingUsers.some(tu => tu.chatId === chatId)
 
-  // Socket hooks
+  // Socket hooks - must be called before any early returns
   useChatRoom(chatId)
   const sendTyping = useTypingIndicator(chatId)
   useReadReceipts(chatId, chatMessages)
 
   // Listen for typing events
   useSocketEvent('chat:typing', (data) => {
-    if (data.chatId === chatId && data.userId !== user._id) {
+    if (data.chatId === chatId && data.userId !== user?._id) {
       if (data.isTyping) {
         setTypingUsers(prev => [...prev.filter(u => u.userId !== data.userId), data])
       } else {
         setTypingUsers(prev => prev.filter(u => u.userId !== data.userId))
       }
     }
-  }, [chatId, user._id])
+  }, [chatId, user?._id])
 
   // Listen for online status updates
   useSocketEvent('user:status', (data) => {
     if (activeChat && !activeChat.isGroup) {
-      const otherParticipant = activeChat.participants?.find(p => p._id !== user._id)
+      const otherParticipant = activeChat.participants?.find(p => p._id !== user?._id)
       if (otherParticipant?._id === data.userId) {
         setActiveChat(prev => ({
           ...prev,
@@ -69,7 +53,24 @@ export default function ChatWindow() {
         }))
       }
     }
-  }, [activeChat, user._id])
+  }, [activeChat, user?._id])
+
+  // Helper functions - defined before useEffect that uses them
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }
+
+  const loadChatDetails = async () => {
+    try {
+      const response = await api.get(`/chats/${chatId}`)
+      console.log('[ChatWindow] Chat details response:', response);
+      if (response.success) {
+        setActiveChat(response.chat)
+      }
+    } catch (error) {
+      console.error('Failed to load chat details:', error)
+    }
+  }
 
   useEffect(() => {
     if (chatId && token) {
@@ -82,20 +83,19 @@ export default function ChatWindow() {
     scrollToBottom()
   }, [chatMessages])
 
-  const loadChatDetails = async () => {
-    try {
-      const headers = { Authorization: `Bearer ${token}` }
-      const response = await axios.get(`${API_URL}/chats/${chatId}`, { headers })
-      if (response.data.success) {
-        setActiveChat(response.data.chat)
-      }
-    } catch (error) {
-      console.error('Failed to load chat details:', error)
-    }
-  }
-
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+  // Early return AFTER all hooks have been called
+  if (!chatId) {
+    return (
+      <div className="flex h-full items-center justify-center bg-gray-900 text-gray-400">
+        <div className="text-center">
+          <svg className="mx-auto h-12 w-12 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+          </svg>
+          <h3 className="mt-4 text-lg font-medium">No Chat Selected</h3>
+          <p className="mt-2 text-sm">Select a chat to start messaging</p>
+        </div>
+      </div>
+    )
   }
 
   const getChatName = () => {
@@ -111,12 +111,7 @@ export default function ChatWindow() {
       return activeChat.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(activeChat.name)}`
     }
     const otherParticipant = activeChat.participants?.find(p => p._id !== user._id)
-    if (otherParticipant?.avatar) {
-      return otherParticipant.avatar.startsWith('http') 
-        ? otherParticipant.avatar 
-        : `${API_URL}/${otherParticipant.avatar}`
-    }
-    return `https://ui-avatars.com/api/?name=${encodeURIComponent(otherParticipant?.name || 'User')}`
+    return getAvatarUrl(otherParticipant) || getFallbackAvatarUrl(otherParticipant)
   }
 
   const getStatus = () => {
@@ -164,10 +159,34 @@ export default function ChatWindow() {
           </div>
         </div>
         <div className="flex items-center gap-1 sm:gap-2">
-          <button className="p-2 rounded-full text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center">
+          <button 
+            onClick={() => {
+              if (activeChat && !activeChat.isGroup) {
+                const otherParticipant = activeChat.participants?.find(p => p._id !== user._id)
+                if (otherParticipant) {
+                  // Initiate voice call
+                  navigate(`/video-call/${chatId}?audio=true&video=false`)
+                }
+              }
+            }}
+            className="p-2 rounded-full text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center"
+            title="Voice call"
+          >
             <span className="material-symbols-outlined">call</span>
           </button>
-          <button className="p-2 rounded-full text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center">
+          <button 
+            onClick={() => {
+              if (activeChat && !activeChat.isGroup) {
+                const otherParticipant = activeChat.participants?.find(p => p._id !== user._id)
+                if (otherParticipant) {
+                  // Initiate video call
+                  navigate(`/video-call/${chatId}`)
+                }
+              }
+            }}
+            className="p-2 rounded-full text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center"
+            title="Video call"
+          >
             <span className="material-symbols-outlined">videocam</span>
           </button>
           <button className="p-2 rounded-full text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center">

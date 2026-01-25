@@ -420,6 +420,112 @@ exports.getLocationSettings = async (req, res) => {
   }
 }
 
+/**
+ * Reverse geocoding - Convert coordinates to address
+ * @route GET /api/location/reverse?lat=40.7128&lon=-74.0060
+ */
+exports.reverseGeocode = async (req, res) => {
+  try {
+    const { lat, lon } = req.query
+
+    if (!lat || !lon) {
+      return res.status(400).json({
+        success: false,
+        message: 'Latitude and longitude are required'
+      })
+    }
+
+    const axios = require('axios')
+
+    // Call Nominatim API
+    const response = await axios.get(
+      'https://nominatim.openstreetmap.org/reverse',
+      {
+        params: {
+          format: 'json',
+          lat,
+          lon,
+          zoom: 18,
+          addressdetails: 1
+        },
+        headers: {
+          'User-Agent': 'StoryApp/1.0'
+        }
+      }
+    )
+
+    const data = {
+      latitude: parseFloat(lat),
+      longitude: parseFloat(lon),
+      name: response.data.display_name || `${lat}, ${lon}`,
+      address: response.data.address || {}
+    }
+
+    res.json({
+      success: true,
+      data
+    })
+  } catch (error) {
+    console.error('Reverse geocoding error:', error)
+    res.status(500).json({
+      success: false,
+      message: 'Failed to reverse geocode location'
+    })
+  }
+}
+
+/**
+ * Location search - Search for locations by name
+ * @route GET /api/location/search?q=New+York
+ */
+exports.searchLocations = async (req, res) => {
+  try {
+    const { q } = req.query
+
+    if (!q) {
+      return res.status(400).json({
+        success: false,
+        message: 'Search query is required'
+      })
+    }
+
+    const axios = require('axios')
+
+    // Call Nominatim API
+    const response = await axios.get(
+      'https://nominatim.openstreetmap.org/search',
+      {
+        params: {
+          format: 'json',
+          q,
+          limit: 10
+        },
+        headers: {
+          'User-Agent': 'StoryApp/1.0'
+        }
+      }
+    )
+
+    const data = response.data.map(item => ({
+      latitude: parseFloat(item.lat),
+      longitude: parseFloat(item.lon),
+      name: item.display_name,
+      address: item.address || {}
+    }))
+
+    res.json({
+      success: true,
+      data
+    })
+  } catch (error) {
+    console.error('Location search error:', error)
+    res.status(500).json({
+      success: false,
+      message: 'Failed to search locations'
+    })
+  }
+}
+
 // Helper function to calculate distance (already in Location model)
 Location.schema.statics.calculateDistance = function(lat1, lon1, lat2, lon2) {
   const R = 6371 // Earth's radius in km

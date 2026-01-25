@@ -77,6 +77,21 @@ const storyService = {
     return api.post(`/posts/${postId}/like`)
   },
 
+  // Comment on post
+  addComment: async (postId, content) => {
+    return api.post(`/posts/${postId}/comments`, { content })
+  },
+
+  // Get comments
+  getComments: async (postId, limit = 20, skip = 0) => {
+    return api.get(`/posts/${postId}/comments?limit=${limit}&skip=${skip}`)
+  },
+
+  // Delete comment
+  deleteComment: async (postId, commentId) => {
+    return api.delete(`/posts/${postId}/comments/${commentId}`)
+  },
+
   // Delete post
   deletePost: async (postId) => {
     return api.post('/posts/delete', { postId })
