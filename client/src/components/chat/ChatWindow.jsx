@@ -226,6 +226,10 @@ export default function ChatWindow() {
               console.log('[ChatWindow] ===== VOICE CALL BUTTON CLICKED =====');
               console.log('[ChatWindow] Event:', e);
               console.log('[ChatWindow] activeChat:', activeChat);
+              console.log('[ChatWindow] activeChat.type:', activeChat?.type);
+              console.log('[ChatWindow] activeChat.isGroup:', activeChat?.isGroup);
+              console.log('[ChatWindow] activeChat.participants:', activeChat?.participants);
+              console.log('[ChatWindow] activeChat.participants.length:', activeChat?.participants?.length);
               console.log('[ChatWindow] user:', user);
               console.log('[ChatWindow] chatId:', chatId);
               console.log('[ChatWindow] socketService:', socketService);
@@ -238,7 +242,13 @@ export default function ChatWindow() {
                 return;
               }
               
-              if (activeChat.isGroup) {
+              // Check if it's a group chat (more than 2 participants or explicitly marked as group)
+              const isGroupChat = (activeChat.type === 'group' && activeChat.participants?.length > 2) || 
+                                  (activeChat.isGroup === true && activeChat.participants?.length > 2);
+              
+              console.log('[ChatWindow] isGroupChat:', isGroupChat);
+              
+              if (isGroupChat) {
                 console.error('[ChatWindow] Cannot call groups');
                 toast.error('Group calls not supported yet');
                 return;
@@ -304,6 +314,10 @@ export default function ChatWindow() {
               console.log('[ChatWindow] ===== VIDEO CALL BUTTON CLICKED =====');
               console.log('[ChatWindow] Event:', e);
               console.log('[ChatWindow] activeChat:', activeChat);
+              console.log('[ChatWindow] activeChat.type:', activeChat?.type);
+              console.log('[ChatWindow] activeChat.isGroup:', activeChat?.isGroup);
+              console.log('[ChatWindow] activeChat.participants:', activeChat?.participants);
+              console.log('[ChatWindow] activeChat.participants.length:', activeChat?.participants?.length);
               console.log('[ChatWindow] user:', user);
               console.log('[ChatWindow] chatId:', chatId);
               
@@ -313,7 +327,13 @@ export default function ChatWindow() {
                 return;
               }
               
-              if (activeChat.isGroup) {
+              // Check if it's a group chat (more than 2 participants or explicitly marked as group)
+              const isGroupChat = (activeChat.type === 'group' && activeChat.participants?.length > 2) || 
+                                  (activeChat.isGroup === true && activeChat.participants?.length > 2);
+              
+              console.log('[ChatWindow] isGroupChat:', isGroupChat);
+              
+              if (isGroupChat) {
                 console.error('[ChatWindow] Cannot call groups');
                 toast.error('Group calls not supported yet');
                 return;
