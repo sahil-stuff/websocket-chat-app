@@ -82,6 +82,26 @@ router.delete('/:messageId',
     messageController.deleteMessage
 );
 
+// Delete message for me
+router.delete('/:messageId/delete-for-me',
+    authenticate,
+    [
+        param('messageId').isMongoId().withMessage('Invalid message ID')
+    ],
+    validate,
+    messageController.deleteMessageForMe
+);
+
+// Delete message for everyone
+router.delete('/:messageId/delete-for-everyone',
+    authenticate,
+    [
+        param('messageId').isMongoId().withMessage('Invalid message ID')
+    ],
+    validate,
+    messageController.deleteMessageForEveryone
+);
+
 // React to message
 router.post('/:messageId/react',
     authenticate,

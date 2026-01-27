@@ -175,6 +175,10 @@ const userSchema = new mongoose.Schema({
             type: String,
             enum: ['everyone', 'friends', 'nobody'],
             default: 'everyone'
+        },
+        showMessagePreview: {
+            type: Boolean,
+            default: true
         }
     },
     

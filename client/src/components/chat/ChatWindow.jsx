@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useSelector, useDispatch } from 'react-redux'
-import { fetchMessages } from '../../store/slices/messageSlice'
+import { fetchMessages, deleteMessage, updateMessage } from '../../store/slices/messageSlice'
 import { useChatRoom, useTypingIndicator, useReadReceipts, useSocketEvent } from '../../hooks/useSocket'
 import MessageBubble from './MessageBubble'
 import MessageInput from './MessageInput'
 import TypingIndicator from './TypingIndicator'
+import DateSeparator from './DateSeparator'
 import api from '../../services/api'
 import socketService from '../../services/socketService'
 import toast from 'react-hot-toast'
 import { getAvatarUrl, getFallbackAvatarUrl } from '../../utils/avatarUtils'
+import { isSameDay } from 'date-fns'
 
 export default function ChatWindow() {
   const { chatId } = useParams()
@@ -101,10 +103,45 @@ export default function ChatWindow() {
     }
   }, [activeChat, user?._id])
 
+  // Listen for message deletion events
+  useSocketEvent('message:deleted-for-everyone', (data) => {
+    console.log('[ChatWindow] Message deleted for everyone:', data);
+    if (data.chatId === chatId) {
+      dispatch(deleteMessage({
+        chatId: data.chatId,
+        messageId: data.messageId
+      }));
+    }
+  }, [chatId, dispatch]);
+
+  // Listen for reaction updates
+  useSocketEvent('message:reaction-updated', (data) => {
+    console.log('[ChatWindow] Reaction updated:', data);
+    if (data.chatId === chatId) {
+      dispatch(updateMessage({
+        chatId: data.chatId,
+        messageId: data.messageId,
+        updates: { reactions: data.reactions }
+      }));
+    }
+  }, [chatId, dispatch]);
+
   // Helper functions - defined before useEffect that uses them
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }
+
+  const handleJumpToMessage = (messageId) => {
+    const messageElement = document.getElementById(`message-${messageId}`);
+    if (messageElement) {
+      messageElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // Highlight the message briefly
+      messageElement.classList.add('ring-2', 'ring-primary-500', 'rounded-lg');
+      setTimeout(() => {
+        messageElement.classList.remove('ring-2', 'ring-primary-500', 'rounded-lg');
+      }, 2000);
+    }
+  };
 
   const loadChatDetails = async () => {
     try {
@@ -441,14 +478,23 @@ export default function ChatWindow() {
               .filter((message, index, self) => 
                 index === self.findIndex((m) => m._id === message._id)
               )
-              .map((message, index) => (
-              <MessageBubble
-                key={`${message._id}-${index}`}
-                message={message}
-                isOwn={message.sender?._id === user._id || message.sender === user._id}
-                onReply={() => setReplyTo(message)}
-              />
-            ))}
+              .map((message, index, array) => {
+                // Check if we need to show a date separator
+                const showDateSeparator = index === 0 || 
+                  !isSameDay(new Date(message.createdAt), new Date(array[index - 1].createdAt));
+                
+                return (
+                  <div key={`${message._id}-${index}`}>
+                    {showDateSeparator && <DateSeparator date={message.createdAt} />}
+                    <MessageBubble
+                      message={message}
+                      isOwn={message.sender?._id === user._id || message.sender === user._id}
+                      onReply={() => setReplyTo(message)}
+                      onJumpToMessage={handleJumpToMessage}
+                    />
+                  </div>
+                );
+              })}
             {typingUsers.length > 0 && <TypingIndicator typingUsers={typingUsers} />}
             <div ref={messagesEndRef} />
           </div>

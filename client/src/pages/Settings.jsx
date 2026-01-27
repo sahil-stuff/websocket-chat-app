@@ -1,10 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
-import { logout } from '../store/slices/authSlice'
+import { logout, updateUser } from '../store/slices/authSlice'
 import { useNavigate } from 'react-router-dom'
-import axios from 'axios'
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
+import api from '../services/api'
 
 export default function Settings() {
   const dispatch = useDispatch()
@@ -28,7 +26,8 @@ export default function Settings() {
     profileVisibility: 'public',
     showOnlineStatus: true,
     showLastSeen: true,
-    allowMessages: 'everyone'
+    allowMessages: 'everyone',
+    showMessagePreview: true
   })
   const [notificationSettings, setNotificationSettings] = useState({
     pushNotifications: true,
@@ -47,13 +46,37 @@ export default function Settings() {
 
   const loadSettings = async () => {
     try {
-      const headers = { Authorization: `Bearer ${token}` }
       // Get settings from user profile endpoint
-      const response = await axios.get(`${API_URL}/api/users/${user?.handle || 'me'}`, { headers })
-      if (response.data.success) {
-        const userProfile = response.data.user || response.data.data
-        if (userProfile.privacy) setPrivacySettings(userProfile.privacy)
-        if (userProfile.notifications) setNotificationSettings(userProfile.notifications)
+      const response = await api.get(`/users/${user?.handle || 'me'}`)
+      console.log('[Settings] Load settings response:', response)
+      
+      if (response.success || response.data?.success) {
+        const userProfile = response.user || response.data?.user || response.data
+        console.log('[Settings] User profile:', userProfile)
+        
+        // Load privacy settings
+        if (userProfile.privacySettings) {
+          console.log('[Settings] Loading privacy settings:', userProfile.privacySettings)
+          setPrivacySettings({
+            profileVisibility: userProfile.privacySettings.profileVisibility || 'public',
+            showOnlineStatus: userProfile.privacySettings.showOnlineStatus !== false,
+            showLastSeen: userProfile.privacySettings.showLastSeen !== false,
+            allowMessages: userProfile.privacySettings.allowMessagesFrom || 'everyone',
+            showMessagePreview: userProfile.privacySettings.showMessagePreview !== false
+          })
+        }
+        
+        // Load notification settings
+        if (userProfile.notificationSettings) {
+          console.log('[Settings] Loading notification settings:', userProfile.notificationSettings)
+          setNotificationSettings({
+            pushNotifications: userProfile.notificationSettings.push !== false,
+            emailNotifications: userProfile.notificationSettings.email !== false,
+            messageNotifications: userProfile.notificationSettings.messages !== false,
+            commentNotifications: userProfile.notificationSettings.comments !== false,
+            likeNotifications: userProfile.notificationSettings.likes !== false
+          })
+        }
       }
     } catch (error) {
       console.error('Failed to load settings:', error)
@@ -62,12 +85,11 @@ export default function Settings() {
 
   const handleUpdateProfile = async () => {
     try {
-      const headers = { Authorization: `Bearer ${token}` }
-      const response = await axios.patch(`${API_URL}/api/users/profile`, {
+      const response = await api.patch(`/users/profile`, {
         name: formData.fullName,
         bio: formData.bio
-      }, { headers })
-      if (response.data.success) {
+      })
+      if (response.success) {
         alert('Profile updated successfully')
       }
     } catch (error) {
@@ -82,12 +104,11 @@ export default function Settings() {
       return
     }
     try {
-      const headers = { Authorization: `Bearer ${token}` }
-      const response = await axios.post(`${API_URL}/api/auth/password/change`, {
+      const response = await api.post(`/auth/password/change`, {
         currentPassword: formData.currentPassword,
         newPassword: formData.newPassword
-      }, { headers })
-      if (response.data.success) {
+      })
+      if (response.success) {
         alert('Password changed successfully')
         setFormData({ ...formData, currentPassword: '', newPassword: '', confirmPassword: '' })
       }
@@ -99,22 +120,27 @@ export default function Settings() {
 
   const handleUpdatePrivacy = async () => {
     try {
-      const headers = { Authorization: `Bearer ${token}` }
-      await axios.patch(`${API_URL}/api/users/settings`, {
-        privacy: privacySettings
-      }, { headers })
+      await api.patch(`/users/settings`, {
+        privacySettings: privacySettings
+      })
+      
+      // Update Redux store with new privacy settings
+      dispatch(updateUser({
+        privacySettings: privacySettings
+      }))
+      
       alert('Privacy settings updated')
     } catch (error) {
       console.error('Failed to update privacy:', error)
+      alert('Failed to update privacy settings')
     }
   }
 
   const handleUpdateNotifications = async () => {
     try {
-      const headers = { Authorization: `Bearer ${token}` }
-      await axios.patch(`${API_URL}/api/users/settings`, {
-        notifications: notificationSettings
-      }, { headers })
+      await api.patch(`/users/settings`, {
+        notificationSettings: notificationSettings
+      })
       alert('Notification settings updated')
     } catch (error) {
       console.error('Failed to update notifications:', error)
@@ -132,9 +158,7 @@ export default function Settings() {
       if (!password) return
       
       try {
-        const headers = { Authorization: `Bearer ${token}` }
-        await axios.delete(`${API_URL}/api/users/account`, { 
-          headers,
+        await api.delete(`/users/account`, { 
           data: { password, confirmation: 'DELETE' } 
         })
         dispatch(logout())
@@ -262,6 +286,18 @@ export default function Settings() {
                         <option value="friends" className="bg-white dark:bg-[#101622]">Friends Only</option>
                         <option value="nobody" className="bg-white dark:bg-[#101622]">Nobody</option>
                       </select>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="text-slate-900 dark:text-white font-medium">Show Message Preview</h3>
+                        <p className="text-sm text-slate-600 dark:text-slate-400">Display actual message content in chat list</p>
+                      </div>
+                      <button
+                        onClick={() => setPrivacySettings({ ...privacySettings, showMessagePreview: !privacySettings.showMessagePreview })}
+                        className={`w-12 h-6 rounded-full transition-colors ${privacySettings.showMessagePreview ? 'bg-[#0d59f2]' : 'bg-slate-300 dark:bg-slate-600'}`}
+                      >
+                        <div className={`w-5 h-5 bg-white rounded-full transition-transform ${privacySettings.showMessagePreview ? 'translate-x-6' : 'translate-x-1'}`} />
+                      </button>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-900 dark:text-white">Show Online Status</span>

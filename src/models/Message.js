@@ -134,20 +134,23 @@ const messageSchema = new mongoose.Schema({
     },
     
     // ===== REACTIONS =====
-    reactions: [{
-        user: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: 'User'
-        },
-        emoji: {
-            type: String,
-            required: true
-        },
-        timestamp: {
-            type: Date,
-            default: Date.now
-        }
-    }],
+    reactions: {
+        type: [{
+            user: {
+                type: mongoose.Schema.Types.ObjectId,
+                ref: 'User'
+            },
+            emoji: {
+                type: String,
+                required: true
+            },
+            timestamp: {
+                type: Date,
+                default: Date.now
+            }
+        }],
+        default: []
+    },
     
     // ===== MENTIONS & LINKS =====
     mentions: [{
@@ -172,27 +175,33 @@ const messageSchema = new mongoose.Schema({
         index: true
     },
     
-    deliveredTo: [{
-        user: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: 'User'
-        },
-        timestamp: {
-            type: Date,
-            default: Date.now
-        }
-    }],
+    deliveredTo: {
+        type: [{
+            user: {
+                type: mongoose.Schema.Types.ObjectId,
+                ref: 'User'
+            },
+            timestamp: {
+                type: Date,
+                default: Date.now
+            }
+        }],
+        default: []
+    },
     
-    readBy: [{
-        user: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: 'User'
-        },
-        timestamp: {
-            type: Date,
-            default: Date.now
-        }
-    }],
+    readBy: {
+        type: [{
+            user: {
+                type: mongoose.Schema.Types.ObjectId,
+                ref: 'User'
+            },
+            timestamp: {
+                type: Date,
+                default: Date.now
+            }
+        }],
+        default: []
+    },
     
     // ===== EDITING & DELETION =====
     isEdited: {
@@ -295,24 +304,25 @@ messageSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 // ===== VIRTUALS =====
 messageSchema.virtual('isRead').get(function() {
-    return this.readBy.length > 0;
+    return this.readBy && this.readBy.length > 0;
 });
 
 messageSchema.virtual('isDelivered').get(function() {
-    return this.deliveredTo.length > 0;
+    return this.deliveredTo && this.deliveredTo.length > 0;
 });
 
 messageSchema.virtual('reactionCount').get(function() {
-    return this.reactions.length;
+    return this.reactions ? this.reactions.length : 0;
 });
 
 messageSchema.virtual('readCount').get(function() {
-    return this.readBy.length;
+    return this.readBy ? this.readBy.length : 0;
 });
 
 // ===== INSTANCE METHODS =====
 
 messageSchema.methods.markAsDelivered = async function(userId) {
+    if (!this.deliveredTo) this.deliveredTo = [];
     if (!this.deliveredTo.some(d => d.user.equals(userId))) {
         this.deliveredTo.push({ user: userId, timestamp: new Date() });
         if (this.status === 'sent') {
@@ -327,6 +337,7 @@ messageSchema.methods.markAsRead = async function(userId) {
     // Mark as delivered first
     await this.markAsDelivered(userId);
     
+    if (!this.readBy) this.readBy = [];
     if (!this.readBy.some(r => r.user.equals(userId))) {
         this.readBy.push({ user: userId, timestamp: new Date() });
         this.status = 'read';
@@ -336,21 +347,34 @@ messageSchema.methods.markAsRead = async function(userId) {
 };
 
 messageSchema.methods.addReaction = async function(userId, emoji) {
-    // Remove existing reaction from this user
-    this.reactions = this.reactions.filter(r => !r.user.equals(userId));
+    if (!this.reactions) this.reactions = [];
     
-    // Add new reaction
-    this.reactions.push({
-        user: userId,
-        emoji,
-        timestamp: new Date()
-    });
+    // Check if user already reacted with the same emoji
+    const existingReaction = this.reactions.find(r => 
+        r.user.equals(userId) && r.emoji === emoji
+    );
+    
+    if (existingReaction) {
+        // Remove reaction (toggle off)
+        this.reactions = this.reactions.filter(r => !r.user.equals(userId));
+    } else {
+        // Remove any existing reaction from this user
+        this.reactions = this.reactions.filter(r => !r.user.equals(userId));
+        
+        // Add new reaction
+        this.reactions.push({
+            user: userId,
+            emoji,
+            timestamp: new Date()
+        });
+    }
     
     await this.save();
     return this;
 };
 
 messageSchema.methods.removeReaction = async function(userId) {
+    if (!this.reactions) this.reactions = [];
     this.reactions = this.reactions.filter(r => !r.user.equals(userId));
     await this.save();
     return this;
@@ -360,6 +384,7 @@ messageSchema.methods.removeReaction = async function(userId) {
  * Check if message is read by user
  */
 messageSchema.methods.isReadBy = function(userId) {
+    if (!this.readBy) return false;
     return this.readBy.some(r => r.user.equals(userId));
 };
 

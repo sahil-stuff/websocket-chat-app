@@ -243,6 +243,104 @@ exports.deleteMessage = async (req, res) => {
 };
 
 /**
+ * Delete message for me
+ * DELETE /api/messages/:messageId/delete-for-me
+ */
+exports.deleteMessageForMe = async (req, res) => {
+    try {
+        const { messageId } = req.params;
+        const userId = req.user.id;
+        
+        const message = await Message.findById(messageId);
+        
+        if (!message) {
+            return res.status(404).json({
+                success: false,
+                message: 'Message not found'
+            });
+        }
+        
+        await message.deleteForUser(userId);
+        
+        // Broadcast deletion to user's socket only
+        if (global.io) {
+            global.io.to(`user:${userId}`).emit('message:deleted-for-me', {
+                messageId,
+                chatId: message.chat
+            });
+        }
+        
+        res.json({
+            success: true,
+            message: 'Message deleted for you'
+        });
+        
+    } catch (error) {
+        console.error('Delete message for me error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error deleting message',
+            error: error.message
+        });
+    }
+};
+
+/**
+ * Delete message for everyone
+ * DELETE /api/messages/:messageId/delete-for-everyone
+ */
+exports.deleteMessageForEveryone = async (req, res) => {
+    try {
+        const { messageId } = req.params;
+        const userId = req.user.id;
+        
+        const message = await Message.findById(messageId);
+        
+        if (!message) {
+            return res.status(404).json({
+                success: false,
+                message: 'Message not found'
+            });
+        }
+        
+        // Check if user is sender or admin
+        const chat = await Chat.findById(message.chat);
+        const isSender = message.sender.equals(userId);
+        const isAdmin = chat && chat.isUserAdmin && chat.isUserAdmin(userId);
+        
+        if (!isSender && !isAdmin) {
+            return res.status(403).json({
+                success: false,
+                message: 'You can only delete your own messages for everyone'
+            });
+        }
+        
+        await message.deleteForEveryone();
+        
+        // Broadcast deletion to all users in chat
+        if (global.io) {
+            global.io.to(`chat:${message.chat}`).emit('message:deleted-for-everyone', {
+                messageId,
+                chatId: message.chat
+            });
+        }
+        
+        res.json({
+            success: true,
+            message: 'Message deleted for everyone'
+        });
+        
+    } catch (error) {
+        console.error('Delete message for everyone error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error deleting message',
+            error: error.message
+        });
+    }
+};
+
+/**
  * React to message
  * POST /api/messages/:messageId/react
  */
@@ -270,9 +368,18 @@ exports.reactToMessage = async (req, res) => {
         
         await message.addReaction(userId, emoji);
         
+        // Broadcast reaction update to all users in chat
+        if (global.io) {
+            global.io.to(`chat:${message.chat}`).emit('message:reaction-updated', {
+                messageId: message._id,
+                chatId: message.chat,
+                reactions: message.reactions
+            });
+        }
+        
         res.json({
             success: true,
-            message: 'Reaction added successfully',
+            message: 'Reaction updated successfully',
             data: { reactions: message.reactions }
         });
         

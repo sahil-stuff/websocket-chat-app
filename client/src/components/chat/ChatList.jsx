@@ -23,6 +23,7 @@ export default function ChatList() {
     console.log('ChatList useEffect - dispatching fetchChats')
     console.log('ChatList useEffect - user:', user)
     console.log('ChatList useEffect - token:', token ? 'exists' : 'missing')
+    console.log('ChatList useEffect - user.privacySettings:', user?.privacySettings)
     dispatch(fetchChats())
     loadGroupChats()
   }, [dispatch])
@@ -61,13 +62,40 @@ export default function ChatList() {
 
   const getLastMessagePreview = (chat) => {
     if (!chat.lastMessage) return 'No messages yet'
+    
+    // Check user's privacy setting for message preview
+    const showPreview = user?.privacySettings?.showMessagePreview !== false
+    
+    if (!showPreview) {
+      return 'Message'
+    }
+    
     const message = chat.lastMessage
-    if (message.messageType === 'text') return message.content
-    if (message.messageType === 'image') return '📷 Photo'
-    if (message.messageType === 'video') return '🎥 Video'
-    if (message.messageType === 'audio') return '🎵 Audio'
-    if (message.messageType === 'file') return '📎 File'
-    return 'Message'
+    
+    // Check both type and messageType for compatibility
+    const msgType = message.type || message.messageType
+    
+    // Handle call messages
+    if (msgType === 'call') {
+      return '📞 Call'
+    }
+    
+    // Handle text messages
+    if (msgType === 'text' || !msgType) {
+      return message.content || 'Message'
+    }
+    
+    // Handle media types
+    if (msgType === 'image') return '📷 Photo'
+    if (msgType === 'video') return '🎥 Video'
+    if (msgType === 'audio') return '🎵 Audio'
+    if (msgType === 'file') return '📎 File'
+    if (msgType === 'location') return '📍 Location'
+    if (msgType === 'contact') return '👤 Contact'
+    if (msgType === 'poll') return '📊 Poll'
+    
+    // Fallback to content if available
+    return message.content || 'Message'
   }
 
   const formatTime = (date) => {

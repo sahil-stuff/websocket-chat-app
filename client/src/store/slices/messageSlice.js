@@ -70,9 +70,17 @@ const messageSlice = createSlice({
       }
     },
     deleteMessage: (state, action) => {
-      const { chatId, messageId } = action.payload
+      console.log('[messageSlice] deleteMessage action received:', action.payload);
+      const { chatId, messageId } = action.payload;
+      console.log('[messageSlice] Current messages for chatId:', chatId, state.messages[chatId]?.length || 0);
+      
       if (state.messages[chatId]) {
-        state.messages[chatId] = state.messages[chatId].filter(m => m._id !== messageId)
+        const beforeCount = state.messages[chatId].length;
+        state.messages[chatId] = state.messages[chatId].filter(m => m._id !== messageId);
+        const afterCount = state.messages[chatId].length;
+        console.log('[messageSlice] Messages filtered - before:', beforeCount, 'after:', afterCount);
+      } else {
+        console.warn('[messageSlice] No messages found for chatId:', chatId);
       }
     },
     clearError: (state) => {
