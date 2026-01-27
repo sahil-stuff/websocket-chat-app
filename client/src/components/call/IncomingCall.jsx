@@ -30,11 +30,13 @@ const IncomingCall = ({ call, onAccept, onDecline }) => {
     setRinging(false);
     if (onAccept) onAccept(call);
     
-    // Navigate to call page
+    // Navigate to call page with chatId if available
+    const chatIdParam = call.chatId ? `&chatId=${call.chatId}` : '';
+    
     if (call.callType === 'voice') {
-      navigate(`/call/${call.callId}?audio=true&video=false`);
+      navigate(`/call/${call.callId}?audio=true&video=false${chatIdParam}`);
     } else {
-      navigate(`/video-call/${call.callId}`);
+      navigate(`/video-call/${call.callId}?${chatIdParam}`);
     }
   };
 

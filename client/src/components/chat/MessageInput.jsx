@@ -132,12 +132,20 @@ export default function MessageInput({ chatId, replyTo, onCancelReply }) {
 
   // Handle typing indicator
   const handleTyping = useCallback(() => {
-    console.log('[MessageInput] handleTyping called, current isTyping:', isTyping)
+    console.log('[MessageInput] ===== handleTyping called =====')
+    console.log('[MessageInput] chatId:', chatId)
+    console.log('[MessageInput] current isTyping:', isTyping)
+    console.log('[MessageInput] socketService.connected:', socketService.connected)
+    console.log('[MessageInput] socketService.socket:', !!socketService.socket)
     
     if (!isTyping) {
-      console.log('[MessageInput] Starting typing indicator')
-      setIsTyping(true);
+      console.log('[MessageInput] ✅ Starting typing indicator')
+      console.log('[MessageInput] Calling socketService.sendTyping(', chatId, ', true)')
       socketService.sendTyping(chatId, true);
+      console.log('[MessageInput] sendTyping called')
+      setIsTyping(true);
+    } else {
+      console.log('[MessageInput] Already typing, just resetting timeout')
     }
 
     // Clear existing timeout
@@ -147,9 +155,9 @@ export default function MessageInput({ chatId, replyTo, onCancelReply }) {
 
     // Set new timeout to stop typing after 3 seconds of inactivity
     typingTimeoutRef.current = setTimeout(() => {
-      console.log('[MessageInput] Stopping typing indicator (timeout)')
-      setIsTyping(false);
+      console.log('[MessageInput] ⏱️ Stopping typing indicator (timeout)')
       socketService.sendTyping(chatId, false);
+      setIsTyping(false);
     }, 3000);
   }, [chatId, isTyping]);
 

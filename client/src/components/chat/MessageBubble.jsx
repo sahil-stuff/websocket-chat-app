@@ -1,12 +1,18 @@
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { formatDistanceToNow } from 'date-fns';
+import CallMessage from './CallMessage';
 
 export default function MessageBubble({ message, isOwn }) {
   const [showActions, setShowActions] = useState(false);
   const { user } = useSelector((state) => state.auth);
 
   const renderMessageContent = () => {
+    // Handle call messages
+    if (message.type === 'call' || message.messageType === 'call') {
+      return <CallMessage message={message} isOwnMessage={isOwn} />;
+    }
+
     switch (message.messageType) {
       case 'text':
         return <p className="break-words">{message.content}</p>;
@@ -111,15 +117,6 @@ export default function MessageBubble({ message, isOwn }) {
       onMouseLeave={() => setShowActions(false)}
     >
       <div className={`flex items-end max-w-[85%] sm:max-w-[70%] ${isOwn ? 'flex-row-reverse' : 'flex-row'}`}>
-        {/* Avatar for received messages */}
-        {!isOwn && (
-          <img
-            src={message.sender?.avatar || '/default-avatar.png'}
-            alt={message.sender?.name}
-            className="w-8 h-8 rounded-full object-cover mr-2"
-          />
-        )}
-
         <div className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'}`}>
           {/* Sender name (for group chats) */}
           {!isOwn && message.chat?.isGroup && (

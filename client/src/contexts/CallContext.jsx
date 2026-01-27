@@ -4,6 +4,10 @@ import socketService from '../services/socketService';
 import IncomingCall from '../components/call/IncomingCall';
 import toast from 'react-hot-toast';
 
+// Module-level log to verify file is loaded
+console.log('[CallContext.jsx] ===== MODULE LOADED =====');
+console.log('[CallContext.jsx] Timestamp:', new Date().toISOString());
+
 const CallContext = createContext();
 
 export const useCall = () => {
@@ -15,40 +19,94 @@ export const useCall = () => {
 };
 
 export const CallProvider = ({ children }) => {
+  // CRITICAL: Log FIRST before any hooks
+  console.log('[CallProvider] ===== COMPONENT EXECUTING =====');
+  console.log('[CallProvider] Timestamp:', new Date().toISOString());
+  
   const { user, isAuthenticated } = useSelector((state) => state.auth);
   const [incomingCall, setIncomingCall] = useState(null);
   const [activeCall, setActiveCall] = useState(null);
+  const [socketReady, setSocketReady] = useState(false);
 
-  console.log('[CallProvider] Component rendering');
+  // Log after hooks
+  console.log('[CallProvider] ===== AFTER HOOKS =====');
   console.log('[CallProvider] isAuthenticated:', isAuthenticated);
   console.log('[CallProvider] user:', user?._id);
-  console.log('[CallProvider] socketService.socket:', socketService.socket ? 'exists' : 'null');
-  console.log('[CallProvider] socketService.connected:', socketService.connected);
+  console.log('[CallProvider] socketService exists:', !!socketService);
+  console.log('[CallProvider] socketService.socket:', socketService?.socket ? 'exists' : 'null');
+  console.log('[CallProvider] socketService.connected:', socketService?.connected);
+  console.log('[CallProvider] socketReady state:', socketReady);
 
+  // Monitor socket connection and set up listeners
   useEffect(() => {
-    console.log('[CallContext] useEffect triggered');
+    console.log('[CallContext] ===== useEffect TRIGGERED =====');
     console.log('[CallContext] isAuthenticated:', isAuthenticated);
-    console.log('[CallContext] socketService.socket:', socketService.socket);
+    console.log('[CallContext] socketService:', !!socketService);
+    console.log('[CallContext] socketService.socket:', !!socketService?.socket);
+    console.log('[CallContext] socketService.connected:', socketService?.connected);
     
     if (!isAuthenticated) {
-      console.log('[CallContext] Not authenticated, skipping setup');
+      console.log('[CallContext] ❌ Not authenticated, skipping setup');
+      setSocketReady(false);
       return;
     }
     
-    if (!socketService.socket) {
-      console.log('[CallContext] Socket not available yet, will retry');
-      // Socket might not be ready yet, this effect will re-run when it is
+    // Check if socket is available
+    const checkSocket = () => {
+      if (socketService && socketService.socket) {
+        console.log('[CallContext] ✅ Socket is available');
+        console.log('[CallContext] Socket connected:', socketService.socket.connected);
+        console.log('[CallContext] Socket ID:', socketService.socket.id);
+        setSocketReady(true);
+        return true;
+      }
+      console.log('[CallContext] ⏳ Socket not available yet');
+      setSocketReady(false);
+      return false;
+    };
+
+    // Try immediately
+    if (!checkSocket()) {
+      // If socket not ready, set up a retry mechanism
+      console.log('[CallContext] Setting up socket check interval');
+      const interval = setInterval(() => {
+        console.log('[CallContext] Checking for socket...');
+        if (checkSocket()) {
+          clearInterval(interval);
+        }
+      }, 500);
+
+      return () => {
+        console.log('[CallContext] Cleaning up socket check interval');
+        clearInterval(interval);
+      };
+    }
+  }, [isAuthenticated]);
+
+  // Set up event listeners when socket is ready
+  useEffect(() => {
+    console.log('[CallContext] ===== EVENT LISTENER SETUP useEffect =====');
+    console.log('[CallContext] socketReady:', socketReady);
+    console.log('[CallContext] isAuthenticated:', isAuthenticated);
+    
+    if (!socketReady || !isAuthenticated) {
+      console.log('[CallContext] Not ready for event listeners');
       return;
     }
 
-    console.log('[CallContext] Setting up call event listeners');
-    console.log('[CallContext] Socket connected:', socketService.socket.connected);
+    if (!socketService || !socketService.socket) {
+      console.log('[CallContext] Socket service or socket not available');
+      return;
+    }
+
+    console.log('[CallContext] ✅ Setting up call event listeners');
     console.log('[CallContext] Socket ID:', socketService.socket.id);
 
     // Debug: Listen to ALL events
-    socketService.socket.onAny((eventName, ...args) => {
+    const anyEventHandler = (eventName, ...args) => {
       console.log('[CallContext] 📡 ANY EVENT:', eventName, args);
-    });
+    };
+    socketService.socket.onAny(anyEventHandler);
 
     // Listen for incoming calls
     const handleIncomingCall = (data) => {
@@ -118,11 +176,13 @@ export const CallProvider = ({ children }) => {
     socketService.socket.on('call:ended', handleCallEnded);
     socketService.socket.on('call:missed', handleMissedCall);
 
-    console.log('[CallContext] Event listeners registered');
+    console.log('[CallContext] ✅ All event listeners registered successfully');
+    console.log('[CallContext] Listening for: call:incoming, call:accepted, call:rejected, call:ended, call:missed');
 
     return () => {
       console.log('[CallContext] Cleaning up event listeners');
       if (socketService.socket) {
+        socketService.socket.offAny(anyEventHandler);
         socketService.socket.off('call:incoming', handleIncomingCall);
         socketService.socket.off('call:accepted', handleCallAccepted);
         socketService.socket.off('call:rejected', handleCallRejected);
@@ -130,7 +190,7 @@ export const CallProvider = ({ children }) => {
         socketService.socket.off('call:missed', handleMissedCall);
       }
     };
-  }, [isAuthenticated, socketService.socket, activeCall]);
+  }, [socketReady, isAuthenticated, activeCall]);
 
   const initiateCall = (recipientId, callType, recipientInfo) => {
     if (!socketService.socket) {
@@ -192,6 +252,19 @@ export const CallProvider = ({ children }) => {
     const secs = seconds % 60;
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
+
+  // Make call context available globally for debugging
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.callContext = {
+        incomingCall,
+        activeCall,
+        socketReady,
+        isAuthenticated
+      };
+      console.log('[CallProvider] Global window.callContext updated:', window.callContext);
+    }
+  }, [incomingCall, activeCall, socketReady, isAuthenticated]);
 
   return (
     <CallContext.Provider

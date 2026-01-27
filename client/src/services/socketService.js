@@ -124,11 +124,8 @@ class SocketService {
       }))
     })
 
-    this.socket.on('chat:typing', (data) => {
-      console.log('[SocketService] Received chat:typing event:', data)
-      const { chatId, userId, userName, isTyping } = data
-      store.dispatch(setTyping({ chatId, userId, userName, isTyping }))
-    })
+    // NOTE: chat:typing is handled locally in ChatWindow component via useSocketEvent
+    // to avoid Redux overhead for temporary UI state
 
     // Group events
     this.socket.on('group:message', (data) => {

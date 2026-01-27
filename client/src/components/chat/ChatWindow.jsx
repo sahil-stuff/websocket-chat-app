@@ -50,14 +50,18 @@ export default function ChatWindow() {
   // Listen for typing events
   useSocketEvent('chat:typing', (data) => {
     console.log('[ChatWindow] ===== TYPING EVENT RECEIVED =====')
-    console.log('[ChatWindow] Typing event data:', data)
+    console.log('[ChatWindow] Typing event data:', JSON.stringify(data, null, 2))
     console.log('[ChatWindow] Current chatId:', chatId)
     console.log('[ChatWindow] Current user._id:', user?._id)
+    console.log('[ChatWindow] data.chatId:', data.chatId)
     console.log('[ChatWindow] data.userId:', data.userId)
+    console.log('[ChatWindow] data.userName:', data.userName)
+    console.log('[ChatWindow] data.isTyping:', data.isTyping)
     console.log('[ChatWindow] Is from other user?', data.userId !== user?._id)
+    console.log('[ChatWindow] Is same chat?', data.chatId === chatId)
     
     if (data.chatId === chatId && data.userId !== user?._id) {
-      console.log('[ChatWindow] Processing typing event')
+      console.log('[ChatWindow] ✅ Processing typing event')
       if (data.isTyping) {
         console.log('[ChatWindow] Adding typing user:', data.userName)
         setTypingUsers(prev => {
@@ -74,7 +78,11 @@ export default function ChatWindow() {
         })
       }
     } else {
-      console.log('[ChatWindow] Ignoring typing event (wrong chat or own user)')
+      console.log('[ChatWindow] ❌ Ignoring typing event')
+      console.log('[ChatWindow] Reason:', {
+        wrongChat: data.chatId !== chatId,
+        ownUser: data.userId === user?._id
+      })
     }
   }, [chatId, user?._id])
 
@@ -201,15 +209,6 @@ export default function ChatWindow() {
           <button onClick={() => navigate('/chat')} className="md:hidden p-2 rounded-full text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center">
             <span className="material-symbols-outlined">arrow_back</span>
           </button>
-          <div className="relative">
-            <div
-              className="w-10 h-10 rounded-full bg-cover bg-center"
-              style={{ backgroundImage: `url(${getChatAvatar()})` }}
-            />
-            {getStatus() === 'Online' && (
-              <span className="absolute bottom-0 right-0 block h-3 w-3 rounded-full bg-green-500 border-2 border-background-dark"></span>
-            )}
-          </div>
           <div className="flex flex-col">
             <h2 className="text-white text-base font-semibold">{getChatName()}</h2>
             <p className="text-slate-400 text-sm">
@@ -280,21 +279,34 @@ export default function ChatWindow() {
               console.log('[ChatWindow] Emitting call:initiate event');
               
               try {
+                // Listen for call initiated response
+                const handleCallInitiated = (data) => {
+                  console.log('[ChatWindow] Received call:initiated event:', data);
+                  socketService.socket.off('call:initiated', handleCallInitiated);
+                  
+                  if (data.status === 'ringing' || data.status === 'offline') {
+                    console.log('[ChatWindow] Navigating to /call/' + data.callId);
+                    navigate(`/call/${data.callId}?chatId=${chatId}`);
+                  } else {
+                    toast.error(data.message || 'Failed to initiate call');
+                  }
+                };
+                
+                socketService.socket.on('call:initiated', handleCallInitiated);
+                
                 socketService.emit('call:initiate', {
                   recipientId: otherParticipant._id,
                   callType: 'voice',
                   chatId: chatId,
                   recipientInfo: {
                     name: otherParticipant.name || otherParticipant.handle,
-                    avatar: getAvatarUrl(otherParticipant) || getFallbackAvatarUrl(otherParticipant)
+                    avatar: getAvatarUrl(otherParticipant) || getFallbackAvatarUrl(otherParticipant),
+                    chatId: chatId
                   }
                 });
                 
                 console.log('[ChatWindow] call:initiate event emitted successfully');
                 toast.success('Calling...');
-                
-                console.log('[ChatWindow] Navigating to /call/' + chatId);
-                navigate(`/call/${chatId}`);
               } catch (error) {
                 console.error('[ChatWindow] Error initiating call:', error);
                 toast.error('Failed to initiate call');
@@ -365,21 +377,34 @@ export default function ChatWindow() {
               console.log('[ChatWindow] Emitting call:initiate event');
               
               try {
+                // Listen for call initiated response
+                const handleCallInitiated = (data) => {
+                  console.log('[ChatWindow] Received call:initiated event:', data);
+                  socketService.socket.off('call:initiated', handleCallInitiated);
+                  
+                  if (data.status === 'ringing' || data.status === 'offline') {
+                    console.log('[ChatWindow] Navigating to /video-call/' + data.callId);
+                    navigate(`/video-call/${data.callId}?chatId=${chatId}`);
+                  } else {
+                    toast.error(data.message || 'Failed to initiate call');
+                  }
+                };
+                
+                socketService.socket.on('call:initiated', handleCallInitiated);
+                
                 socketService.emit('call:initiate', {
                   recipientId: otherParticipant._id,
                   callType: 'video',
                   chatId: chatId,
                   recipientInfo: {
                     name: otherParticipant.name || otherParticipant.handle,
-                    avatar: getAvatarUrl(otherParticipant) || getFallbackAvatarUrl(otherParticipant)
+                    avatar: getAvatarUrl(otherParticipant) || getFallbackAvatarUrl(otherParticipant),
+                    chatId: chatId
                   }
                 });
                 
                 console.log('[ChatWindow] call:initiate event emitted successfully');
                 toast.success('Calling...');
-                
-                console.log('[ChatWindow] Navigating to /video-call/' + chatId);
-                navigate(`/video-call/${chatId}`);
               } catch (error) {
                 console.error('[ChatWindow] Error initiating call:', error);
                 toast.error('Failed to initiate call');
@@ -412,15 +437,19 @@ export default function ChatWindow() {
           </div>
         ) : (
           <div className="space-y-4">
-            {chatMessages.map((message) => (
+            {chatMessages
+              .filter((message, index, self) => 
+                index === self.findIndex((m) => m._id === message._id)
+              )
+              .map((message, index) => (
               <MessageBubble
-                key={message._id}
+                key={`${message._id}-${index}`}
                 message={message}
                 isOwn={message.sender?._id === user._id || message.sender === user._id}
                 onReply={() => setReplyTo(message)}
               />
             ))}
-            {isTyping && <TypingIndicator />}
+            {typingUsers.length > 0 && <TypingIndicator typingUsers={typingUsers} />}
             <div ref={messagesEndRef} />
           </div>
         )}

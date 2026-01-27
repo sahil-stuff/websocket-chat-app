@@ -40,46 +40,85 @@
 - ✅ Debug guide
 - ✅ Implementation plan
 
-## ⚠️ Current Blocker
+## 🔧 Latest Changes (Just Applied)
 
-### CallProvider Not Rendering on Receiver's Browser
+### Enhanced CallProvider Debugging & Socket Handling
 
-**Symptoms:**
-- Caller's console shows all expected logs
-- Receiver's console shows NO CallProvider/CallContext logs
-- No `[CallProvider] Component rendering` logs
-- No `[CallContext] Setting up call event listeners` logs
-- Socket is connected but CallProvider isn't initializing
+**Changes Made:**
+1. **Module-level logging** - Added log when CallContext.jsx file loads
+2. **Component-level logging** - Logs BEFORE any hooks execute
+3. **Split useEffect** - Separated socket checking from event listener setup
+4. **Socket polling** - Added 500ms interval to check for socket availability
+5. **socketReady state** - New state to track when socket is ready for listeners
+6. **Global debugging** - Added `window.callContext` for console debugging
+7. **Better event listener cleanup** - Properly removes `onAny` handler
 
-**Possible Causes:**
-1. React rendering issue
-2. Import/export problem with CallProvider
-3. Redux state issue preventing render
-4. Route protection blocking CallProvider
+**Why These Changes:**
+- The receiver wasn't seeing ANY CallProvider logs, suggesting timing issues
+- Socket might not be ready when CallProvider first mounts
+- Need to poll for socket availability and set up listeners when ready
+- Better debugging visibility with module and component-level logs
 
-**Evidence:**
-- Receiver's console shows Chat, ChatWindow, ChatList logs
-- Receiver's console shows socket connection logs
-- But ZERO CallProvider logs
+**Expected Behavior After Refresh:**
+1. Receiver should see `[CallContext.jsx] ===== MODULE LOADED =====`
+2. Receiver should see `[CallProvider] ===== COMPONENT EXECUTING =====`
+3. Receiver should see socket polling logs
+4. When socket is ready, should see `[CallContext] ✅ Setting up call event listeners`
+5. Should see `[CallContext] ✅ All event listeners registered successfully`
 
-## 🔍 Next Debugging Steps
+## ⚠️ Current Status: TESTING REQUIRED
 
-### Step 1: Verify CallProvider is in the component tree
-Add console.log at the TOP of CallProvider component (before any hooks)
+### Next Steps for User:
 
-### Step 2: Check for React errors
-Look for any React error boundaries or console errors
+**RECEIVER'S BROWSER:**
+1. **Hard refresh** the page (Ctrl+Shift+R or Cmd+Shift+R)
+2. **Open DevTools Console**
+3. **Look for these logs in order:**
+   - `[CallContext.jsx] ===== MODULE LOADED =====`
+   - `[CallProvider] ===== COMPONENT EXECUTING =====`
+   - `[CallContext] ===== useEffect TRIGGERED =====`
+   - `[CallContext] ✅ Socket is available` (or polling messages)
+   - `[CallContext] ✅ Setting up call event listeners`
+   - `[CallContext] ✅ All event listeners registered successfully`
 
-### Step 3: Verify import/export
-Ensure CallProvider is properly exported and imported
+4. **Test incoming call:**
+   - Have caller initiate a call
+   - Watch receiver's console for `[CallContext] 📡 ANY EVENT: call:incoming`
+   - Should see incoming call modal appear
 
-### Step 4: Test with simple component
-Replace CallProvider temporarily with a simple div to see if it renders
+5. **Debug commands** (if still not working):
+   ```javascript
+   // Check if module loaded
+   console.log('CallContext module loaded:', window.callContext);
+   
+   // Check socket
+   console.log('Socket:', window.socketService?.socket?.connected);
+   
+   // Check auth
+   console.log('Auth:', window.store?.getState().auth.isAuthenticated);
+   
+   // Manually listen for events
+   window.socketService?.socket?.onAny((event, data) => {
+     console.log('🔥 MANUAL LISTENER:', event, data);
+   });
+   ```
+
+## 🔍 Debugging Checklist
+
+If receiver STILL doesn't see logs:
+
+- [ ] Check if there are ANY React errors (red text in console)
+- [ ] Verify receiver is on the correct URL (should be on /chat or home)
+- [ ] Verify receiver is logged in (check Redux state)
+- [ ] Check browser console for import errors
+- [ ] Try in incognito/private window
+- [ ] Check if CallProvider is in App.jsx (it is, we verified)
+- [ ] Check if there's a build error (check terminal running Vite)
 
 ## 📋 Remaining Tasks (After Fixing Blocker)
 
 ### Phase 1: Get Basic Calls Working
-1. ⏳ Fix CallProvider rendering issue
+1. ⏳ Verify CallProvider renders and sets up listeners
 2. ⏳ Test incoming call notification
 3. ⏳ Test accept/decline flow
 4. ⏳ Test WebRTC connection establishment
@@ -98,45 +137,33 @@ Replace CallProvider temporarily with a simple div to see if it renders
 10. ⏳ Add device switching
 11. ⏳ Handle edge cases (network switching, tab backgrounding, etc.)
 
-## 🎯 Immediate Action Required
+## 💡 Technical Notes
 
-**For the receiver's browser:**
-1. Hard refresh (Ctrl+Shift+R)
-2. Open DevTools console
-3. Look for ANY errors (red text)
-4. Check if there are React errors
-5. Verify the page URL is correct
-6. Check if user is authenticated
+### Socket Event Flow
+1. **Caller** clicks call button → emits `call:initiate`
+2. **Backend** receives `call:initiate` → creates CallLog → emits `call:incoming` to receiver's socket room
+3. **Receiver's socket** receives `call:incoming` event
+4. **CallProvider** (via event listener) catches `call:incoming` → updates state → shows IncomingCall modal
+5. **Receiver** clicks Accept → emits `call:accept` → navigates to call page
+6. **WebRTC** connection established via offer/answer/ICE exchange
 
-**Share:**
-1. Any red errors in receiver's console
-2. The exact URL the receiver is on
-3. Whether receiver is logged in
-4. Screenshot of receiver's full console
+### Why Receiver Might Not Get Events
+1. ❌ CallProvider not rendering (what we're fixing)
+2. ❌ Socket not connected (we verified it IS connected)
+3. ❌ Event listeners not registered (what we're fixing with polling)
+4. ❌ Backend not emitting to correct room (unlikely, backend logs show success)
+5. ❌ Socket.io room issue (receiver not in `user:${userId}` room)
 
-## 💡 Hypothesis
+### Socket Room Verification
+The backend emits to `user:${recipientId}`. We need to verify:
+- Receiver's socket is in the correct room
+- Backend is using the correct user ID
+- Socket.io rooms are working correctly
 
-The most likely issue is that CallProvider is wrapped around Routes, but something is preventing it from rendering. This could be:
-- A React error that's being silently caught
-- An authentication check that's blocking
-- A missing dependency in package.json
-- A build/cache issue
-
-## 🔧 Quick Test
-
-In receiver's browser console, run:
+**Test in receiver's console:**
 ```javascript
-// Check if React is loaded
-console.log('React:', typeof React);
-
-// Check Redux state
-console.log('Auth state:', window.store?.getState().auth);
-
-// Check if socket service exists
-console.log('Socket service:', window.socketService);
-
-// Try to manually trigger a test
-window.dispatchEvent(new CustomEvent('test-event'));
+// This should show the socket rooms the user is in
+window.socketService?.socket?.emit('debug:rooms', {}, (rooms) => {
+  console.log('My rooms:', rooms);
+});
 ```
-
-This will help us understand what's available in the receiver's environment.

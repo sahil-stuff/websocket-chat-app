@@ -10,6 +10,7 @@ import {
 } from '@heroicons/react/24/solid';
 import useWebRTC from '../hooks/useWebRTC';
 import api from '../services/api';
+import socketService from '../services/socketService';
 import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils';
 
 /**
@@ -37,20 +38,67 @@ const VoiceCall = () => {
   const [callDuration, setCallDuration] = useState(0);
   const [callStatus, setCallStatus] = useState('connecting'); // connecting, ringing, connected
   const [otherUser, setOtherUser] = useState(null);
+  const [chatIdFromCall, setChatIdFromCall] = useState(null);
 
-  // Fetch chat details to get other user info
+  // Fetch call details first to get chatId and other info
+  useEffect(() => {
+    const fetchCallDetails = async () => {
+      try {
+        console.log('[VoiceCall] Fetching call details for callId:', callId);
+        const response = await api.get(`/calls/${callId}`);
+        console.log('[VoiceCall] Call details response:', response);
+        console.log('[VoiceCall] response.data:', response.data);
+        console.log('[VoiceCall] response.success:', response.success);
+        
+        if (response.success && response.data) {
+          const call = response.data;
+          console.log('[VoiceCall] Call object:', call);
+          console.log('[VoiceCall] call.caller:', call.caller);
+          console.log('[VoiceCall] call.receiver:', call.receiver);
+          console.log('[VoiceCall] user._id:', user._id);
+          
+          setChatIdFromCall(call.chat);
+          
+          // Determine the other user (caller or receiver)
+          const isUserCaller = call.caller._id === user._id || call.caller === user._id;
+          const otherUserData = isUserCaller ? call.receiver : call.caller;
+          
+          console.log('[VoiceCall] isUserCaller:', isUserCaller);
+          console.log('[VoiceCall] Other user from call:', otherUserData);
+          setOtherUser(otherUserData);
+        }
+      } catch (error) {
+        console.error('[VoiceCall] Error fetching call details:', error);
+        console.error('[VoiceCall] Error response:', error.response);
+        // Fallback: try to get chatId from URL params
+        const chatIdParam = searchParams.get('chatId');
+        if (chatIdParam) {
+          console.log('[VoiceCall] Using chatId from URL params:', chatIdParam);
+          setChatIdFromCall(chatIdParam);
+        }
+      }
+    };
+
+    if (callId && user) {
+      fetchCallDetails();
+    }
+  }, [callId, user, searchParams]);
+
+  // Fetch chat details if we have chatId but no user info yet
   useEffect(() => {
     const fetchChatDetails = async () => {
+      if (!chatIdFromCall || otherUser) return;
+      
       try {
-        console.log('[VoiceCall] Fetching chat details for callId:', callId);
-        const response = await api.get(`/chats/${callId}`);
+        console.log('[VoiceCall] Fetching chat details for chatId:', chatIdFromCall);
+        const response = await api.get(`/chats/${chatIdFromCall}`);
         console.log('[VoiceCall] Chat details response:', response);
         
         if (response.success && response.data?.chat) {
           const chat = response.data.chat;
           // Find the other participant
           const otherParticipant = chat.participants?.find(p => p._id !== user._id);
-          console.log('[VoiceCall] Other participant:', otherParticipant);
+          console.log('[VoiceCall] Other participant from chat:', otherParticipant);
           setOtherUser(otherParticipant);
         }
       } catch (error) {
@@ -58,10 +106,8 @@ const VoiceCall = () => {
       }
     };
 
-    if (callId && user) {
-      fetchChatDetails();
-    }
-  }, [callId, user]);
+    fetchChatDetails();
+  }, [chatIdFromCall, otherUser, user]);
 
   useEffect(() => {
     if (localStream && localAudioRef.current) {
@@ -85,6 +131,29 @@ const VoiceCall = () => {
     }
     return () => clearInterval(interval);
   }, [callStatus]);
+
+  // Listen for call ended event
+  useEffect(() => {
+    const handleCallEnded = (data) => {
+      console.log('[VoiceCall] Received call:ended event:', data);
+      if (data.callId === callId) {
+        console.log('[VoiceCall] This call was ended, navigating back');
+        navigate(-1);
+      }
+    };
+
+    if (socketService.socket) {
+      console.log('[VoiceCall] Setting up call:ended listener');
+      socketService.socket.on('call:ended', handleCallEnded);
+    }
+
+    return () => {
+      if (socketService.socket) {
+        console.log('[VoiceCall] Removing call:ended listener');
+        socketService.socket.off('call:ended', handleCallEnded);
+      }
+    };
+  }, [callId, navigate]);
 
   const handleEndCall = () => {
     endCall();

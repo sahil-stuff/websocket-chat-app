@@ -28,7 +28,7 @@ const messageSchema = new mongoose.Schema({
     
     type: {
         type: String,
-        enum: ['text', 'image', 'video', 'audio', 'file', 'location', 'contact', 'poll', 'system'],
+        enum: ['text', 'image', 'video', 'audio', 'file', 'location', 'contact', 'poll', 'system', 'call'],
         required: [true, 'Message type is required'],
         default: 'text'
     },
@@ -272,6 +272,12 @@ const messageSchema = new mongoose.Schema({
     systemMessageType: {
         type: String,
         enum: ['user_joined', 'user_left', 'user_added', 'user_removed', 'group_created', 'group_name_changed', 'group_icon_changed', 'other'],
+        default: null
+    },
+    
+    // ===== CALL MESSAGE METADATA =====
+    metadata: {
+        type: mongoose.Schema.Types.Mixed,
         default: null
     }
 }, {

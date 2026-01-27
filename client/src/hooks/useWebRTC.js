@@ -242,8 +242,9 @@ const useWebRTC = (callId, options = {}) => {
   };
 
   const endCall = () => {
+    console.log('[useWebRTC] Ending call:', callId);
     if (socketService.socket) {
-      socketService.socket.emit('call:leave', { callId, userId: user._id });
+      socketService.socket.emit('call:end', { callId });
     }
     cleanup();
   };

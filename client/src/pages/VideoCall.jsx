@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
   PhoneXMarkIcon,
@@ -14,10 +14,12 @@ import {
 } from '@heroicons/react/24/solid';
 import useWebRTC from '../hooks/useWebRTC';
 import api from '../services/api';
+import socketService from '../services/socketService';
 import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils';
 
 const VideoCall = () => {
   const { callId } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
   const localVideoRef = useRef(null);
@@ -41,20 +43,63 @@ const VideoCall = () => {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showControls, setShowControls] = useState(true);
   const [otherUser, setOtherUser] = useState(null);
+  const [chatIdFromCall, setChatIdFromCall] = useState(null);
 
-  // Fetch chat details to get other user info
+  // Fetch call details first to get chatId and other info
+  useEffect(() => {
+    const fetchCallDetails = async () => {
+      try {
+        console.log('[VideoCall] Fetching call details for callId:', callId);
+        const response = await api.get(`/calls/${callId}`);
+        console.log('[VideoCall] Call details response:', response);
+        console.log('[VideoCall] response.data:', response.data);
+        
+        if (response.success && response.data) {
+          const call = response.data;
+          console.log('[VideoCall] Call object:', call);
+          console.log('[VideoCall] call.caller:', call.caller);
+          console.log('[VideoCall] call.receiver:', call.receiver);
+          
+          setChatIdFromCall(call.chat);
+          
+          // Determine the other user (caller or receiver)
+          const isUserCaller = call.caller._id === user._id || call.caller === user._id;
+          const otherUserData = isUserCaller ? call.receiver : call.caller;
+          
+          console.log('[VideoCall] Other user from call:', otherUserData);
+          setOtherUser(otherUserData);
+        }
+      } catch (error) {
+        console.error('[VideoCall] Error fetching call details:', error);
+        // Fallback: try to get chatId from URL params
+        const chatIdParam = searchParams.get('chatId');
+        if (chatIdParam) {
+          console.log('[VideoCall] Using chatId from URL params:', chatIdParam);
+          setChatIdFromCall(chatIdParam);
+        }
+      }
+    };
+
+    if (callId && user) {
+      fetchCallDetails();
+    }
+  }, [callId, user, searchParams]);
+
+  // Fetch chat details if we have chatId but no user info yet
   useEffect(() => {
     const fetchChatDetails = async () => {
+      if (!chatIdFromCall || otherUser) return;
+      
       try {
-        console.log('[VideoCall] Fetching chat details for callId:', callId);
-        const response = await api.get(`/chats/${callId}`);
+        console.log('[VideoCall] Fetching chat details for chatId:', chatIdFromCall);
+        const response = await api.get(`/chats/${chatIdFromCall}`);
         console.log('[VideoCall] Chat details response:', response);
         
         if (response.success && response.data?.chat) {
           const chat = response.data.chat;
           // Find the other participant
           const otherParticipant = chat.participants?.find(p => p._id !== user._id);
-          console.log('[VideoCall] Other participant:', otherParticipant);
+          console.log('[VideoCall] Other participant from chat:', otherParticipant);
           setOtherUser(otherParticipant);
         }
       } catch (error) {
@@ -62,10 +107,8 @@ const VideoCall = () => {
       }
     };
 
-    if (callId && user) {
-      fetchChatDetails();
-    }
-  }, [callId, user]);
+    fetchChatDetails();
+  }, [chatIdFromCall, otherUser, user]);
 
   useEffect(() => {
     if (localStream && localVideoRef.current) {
@@ -86,6 +129,29 @@ const VideoCall = () => {
 
     return () => clearInterval(interval);
   }, []);
+
+  // Listen for call ended event
+  useEffect(() => {
+    const handleCallEnded = (data) => {
+      console.log('[VideoCall] Received call:ended event:', data);
+      if (data.callId === callId) {
+        console.log('[VideoCall] This call was ended, navigating back');
+        navigate(-1);
+      }
+    };
+
+    if (socketService.socket) {
+      console.log('[VideoCall] Setting up call:ended listener');
+      socketService.socket.on('call:ended', handleCallEnded);
+    }
+
+    return () => {
+      if (socketService.socket) {
+        console.log('[VideoCall] Removing call:ended listener');
+        socketService.socket.off('call:ended', handleCallEnded);
+      }
+    };
+  }, [callId, navigate]);
 
   useEffect(() => {
     let timeout;

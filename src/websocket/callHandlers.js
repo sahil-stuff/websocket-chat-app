@@ -158,6 +158,7 @@ module.exports = (io, socket) => {
                     callerName: socket.user?.name || socket.user?.handle || 'User',
                     callerAvatar: socket.user?.avatar || null,
                     callType,
+                    chatId: chatId || null,
                     timestamp: new Date()
                 });
 
@@ -275,14 +276,34 @@ module.exports = (io, socket) => {
             
             await callLog.save();
 
-            console.log(`[CallHandlers] Call ${callId} rejected, notifying caller ${callLog.caller}`);
+            console.log(`[CallHandlers] Call ${callId} rejected, notifying both users`);
 
-            // Notify caller
-            io.to(`user:${callLog.caller}`).emit('call:rejected', {
-                callId,
-                reason,
-                rejectedBy: userId,
-                timestamp: new Date()
+            // Create call message in chat if it's a 1-on-1 call
+            if (callLog.chat) {
+                try {
+                    await createCallMessage({
+                        chatId: callLog.chat.toString(),
+                        callId: callLog._id.toString(),
+                        callType: callLog.type,
+                        status: 'declined',
+                        duration: 0,
+                        callerId: callLog.caller.toString(),
+                        receiverId: callLog.receiver.toString()
+                    });
+                } catch (msgError) {
+                    console.error('[CallHandlers] Error creating declined call message:', msgError);
+                }
+            }
+
+            // Notify both users that call ended
+            const participantIds = [callLog.caller.toString(), callLog.receiver.toString()];
+            participantIds.forEach(participantId => {
+                io.to(`user:${participantId}`).emit('call:ended', {
+                    callId,
+                    reason: 'declined',
+                    endedBy: userId,
+                    timestamp: new Date()
+                });
             });
 
         } catch (error) {
