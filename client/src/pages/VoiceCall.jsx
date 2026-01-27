@@ -8,7 +8,7 @@ import {
   SpeakerXMarkIcon,
   EllipsisVerticalIcon
 } from '@heroicons/react/24/solid';
-import useWebRTC from '../hooks/useWebRTC';
+import useWebRTC from '../hooks/useWebRTC.enhanced';
 import api from '../services/api';
 import socketService from '../services/socketService';
 import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils';
@@ -16,6 +16,7 @@ import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils';
 /**
  * VoiceCall Component
  * Audio-only call interface with mute/unmute controls
+ * Enhanced with production-ready WebRTC features
  */
 const VoiceCall = () => {
   const { callId } = useParams();
@@ -30,6 +31,10 @@ const VoiceCall = () => {
     remoteStream,
     isAudioEnabled,
     isSpeakerEnabled,
+    callStatus: webrtcStatus,
+    connectionQuality,
+    networkType,
+    audioLevel,
     toggleAudio,
     toggleSpeaker,
     endCall
@@ -200,9 +205,40 @@ const VoiceCall = () => {
           <h2 className="text-white text-lg font-semibold">Voice Call</h2>
           <p className="text-gray-400 dark:text-gray-500 text-sm">{getStatusText()}</p>
         </div>
-        <button className="p-2 hover:bg-white/10 dark:hover:bg-white/20 rounded-full transition-colors">
-          <EllipsisVerticalIcon className="w-6 h-6 text-white" />
-        </button>
+        <div className="flex items-center gap-3">
+          {/* Connection Quality Indicator */}
+          {callStatus === 'connected' && (
+            <div className="flex items-center gap-2 bg-white/10 dark:bg-white/5 px-3 py-1.5 rounded-full">
+              {connectionQuality === 'good' && (
+                <>
+                  <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                  <span className="text-green-400 text-xs font-medium">Excellent</span>
+                </>
+              )}
+              {connectionQuality === 'fair' && (
+                <>
+                  <div className="w-2 h-2 bg-yellow-500 rounded-full"></div>
+                  <span className="text-yellow-400 text-xs font-medium">Fair</span>
+                </>
+              )}
+              {connectionQuality === 'poor' && (
+                <>
+                  <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
+                  <span className="text-red-400 text-xs font-medium">Poor</span>
+                </>
+              )}
+            </div>
+          )}
+          {/* Network Type */}
+          {networkType && networkType !== 'unknown' && (
+            <div className="text-gray-400 text-xs uppercase bg-white/5 px-2 py-1 rounded">
+              {networkType}
+            </div>
+          )}
+          <button className="p-2 hover:bg-white/10 dark:hover:bg-white/20 rounded-full transition-colors">
+            <EllipsisVerticalIcon className="w-6 h-6 text-white" />
+          </button>
+        </div>
       </div>
 
       {/* Main Content */}
@@ -244,6 +280,19 @@ const VoiceCall = () => {
               <span className="material-symbols-outlined text-lg">mic_off</span>
               Your microphone is muted
             </p>
+          </div>
+        )}
+
+        {/* Audio Level Visualizer */}
+        {isAudioEnabled && callStatus === 'connected' && (
+          <div className="mb-8 w-64">
+            <div className="bg-white/10 dark:bg-white/5 rounded-full h-2 overflow-hidden">
+              <div 
+                className="bg-gradient-to-r from-green-500 to-blue-500 h-full transition-all duration-100 rounded-full"
+                style={{ width: `${audioLevel}%` }}
+              ></div>
+            </div>
+            <p className="text-gray-400 text-xs text-center mt-2">Audio Level</p>
           </div>
         )}
       </div>

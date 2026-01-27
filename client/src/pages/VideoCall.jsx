@@ -12,11 +12,15 @@ import {
   ComputerDesktopIcon,
   EllipsisVerticalIcon
 } from '@heroicons/react/24/solid';
-import useWebRTC from '../hooks/useWebRTC';
+import useWebRTC from '../hooks/useWebRTC.enhanced';
 import api from '../services/api';
 import socketService from '../services/socketService';
 import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils';
 
+/**
+ * VideoCall Component
+ * Enhanced with production-ready WebRTC features
+ */
 const VideoCall = () => {
   const { callId } = useParams();
   const [searchParams] = useSearchParams();
@@ -32,6 +36,10 @@ const VideoCall = () => {
     isVideoEnabled,
     isSpeakerEnabled,
     isScreenSharing,
+    callStatus: webrtcStatus,
+    connectionQuality,
+    networkType,
+    videoQuality,
     toggleAudio,
     toggleVideo,
     toggleSpeaker,
@@ -203,9 +211,48 @@ const VideoCall = () => {
               <h2 className="text-lg font-semibold">Video Call</h2>
               <p className="text-sm text-gray-300 dark:text-gray-400">{formatDuration(callDuration)}</p>
             </div>
-            <button className="p-2 hover:bg-white/10 dark:hover:bg-white/20 rounded-full">
-              <EllipsisVerticalIcon className="w-6 h-6" />
-            </button>
+            <div className="flex items-center gap-3">
+              {/* Connection Quality */}
+              {connectionQuality && (
+                <div className="flex items-center gap-2 bg-black/30 px-3 py-1.5 rounded-full">
+                  {connectionQuality === 'good' && (
+                    <>
+                      <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                      <span className="text-green-400 text-xs font-medium">HD</span>
+                    </>
+                  )}
+                  {connectionQuality === 'fair' && (
+                    <>
+                      <div className="w-2 h-2 bg-yellow-500 rounded-full"></div>
+                      <span className="text-yellow-400 text-xs font-medium">SD</span>
+                    </>
+                  )}
+                  {connectionQuality === 'poor' && (
+                    <>
+                      <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
+                      <span className="text-red-400 text-xs font-medium">Low</span>
+                    </>
+                  )}
+                </div>
+              )}
+              {/* Video Quality */}
+              {videoQuality && (
+                <div className="text-gray-300 text-xs uppercase bg-black/30 px-2 py-1 rounded">
+                  {videoQuality === 'high' && '1080p'}
+                  {videoQuality === 'medium' && '720p'}
+                  {videoQuality === 'low' && '480p'}
+                </div>
+              )}
+              {/* Network Type */}
+              {networkType && networkType !== 'unknown' && (
+                <div className="text-gray-300 text-xs uppercase bg-black/30 px-2 py-1 rounded">
+                  {networkType}
+                </div>
+              )}
+              <button className="p-2 hover:bg-white/10 dark:hover:bg-white/20 rounded-full">
+                <EllipsisVerticalIcon className="w-6 h-6" />
+              </button>
+            </div>
           </div>
         </div>
       </div>

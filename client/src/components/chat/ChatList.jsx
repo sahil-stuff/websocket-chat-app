@@ -241,12 +241,6 @@ export default function ChatList() {
         )}
       </div>
 
-      {/* Floating Action Button */}
-      <div className="absolute bottom-6 right-6">
-        <button onClick={() => navigate('/online-users')} className="flex h-14 w-14 items-center justify-center rounded-full bg-[#0d59f2] text-white shadow-lg hover:bg-[#0d59f2]/90">
-          <span className="material-symbols-outlined text-3xl">edit</span>
-        </button>
-      </div>
     </div>
   )
 }

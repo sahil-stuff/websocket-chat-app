@@ -189,7 +189,7 @@ export default function ChatWindow() {
   // Early return AFTER all hooks have been called
   if (!chatId) {
     return (
-      <div className="flex h-full flex-col items-center justify-center rounded-2xl bg-slate-100 dark:bg-background-dark">
+      <div className="flex h-full w-full flex-col items-center justify-center bg-slate-100 dark:bg-background-dark">
         <div className="flex flex-col items-center text-center">
           <div className="flex h-32 w-32 items-center justify-center rounded-full bg-[#0d59f2]/10 text-[#0d59f2]">
             <span className="material-symbols-outlined text-7xl">chat</span>
@@ -202,7 +202,7 @@ export default function ChatWindow() {
   }
 
   return (
-    <div className="flex flex-col h-full bg-background-dark">
+    <div className="flex flex-col h-full w-full bg-background-dark">
       {/* Chat Header */}
       <header className="flex-shrink-0 flex items-center justify-between p-3 sm:p-4 border-b border-white/10 dark:border-white/5">
         <div className="flex items-center gap-3 sm:gap-4">
