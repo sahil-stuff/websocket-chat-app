@@ -391,6 +391,10 @@ chatSchema.methods.isUserModerator = function(userId) {
     return this.moderators.some(id => id.equals(userId));
 };
 
+chatSchema.methods.isParticipant = function(userId) {
+    return this.participants.some(id => id.equals(userId));
+};
+
 chatSchema.methods.updateLastMessage = async function(messageId) {
     this.lastMessage = messageId;
     this.lastMessageAt = new Date();

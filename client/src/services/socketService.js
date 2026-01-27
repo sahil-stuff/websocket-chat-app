@@ -11,34 +11,90 @@ class SocketService {
   }
 
   connect(token) {
-    if (this.connected) return
+    console.log('[SocketService] connect() called')
+    console.log('[SocketService] Token provided:', token ? 'Yes' : 'No')
+    console.log('[SocketService] Current connected status:', this.connected)
+    console.log('[SocketService] Current socket:', this.socket ? 'exists' : 'null')
+    
+    if (this.socket && this.connected) {
+      console.log('[SocketService] Already connected')
+      return
+    }
 
-    const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:3000'
+    // Disconnect existing socket if any
+    if (this.socket) {
+      console.log('[SocketService] Disconnecting existing socket')
+      this.socket.disconnect()
+      this.socket = null
+    }
+
+    const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:4000'
+    
+    console.log('[SocketService] Attempting to connect to:', SOCKET_URL)
+    console.log('[SocketService] Token provided:', token ? 'Yes' : 'No')
 
     this.socket = io(SOCKET_URL, {
       auth: { token },
       reconnection: true,
       reconnectionDelay: 1000,
-      reconnectionAttempts: 5,
+      reconnectionAttempts: 10,
+      transports: ['websocket', 'polling'],
+      upgrade: true,
     })
 
     this.socket.on('connect', () => {
       this.connected = true
+      console.log('[SocketService] Socket connected successfully')
+      console.log('[SocketService] Socket ID:', this.socket.id)
     })
 
-    this.socket.on('disconnect', () => {
+    this.socket.on('connect_error', (error) => {
       this.connected = false
+      console.error('[SocketService] Connection error:', error.message)
+      console.error('[SocketService] Error details:', error)
+    })
+
+    this.socket.on('disconnect', (reason) => {
+      this.connected = false
+      console.log('[SocketService] Socket disconnected. Reason:', reason)
+      if (reason === 'io server disconnect') {
+        // Server disconnected the socket, try to reconnect manually
+        console.log('[SocketService] Server disconnected, attempting to reconnect...')
+        this.socket.connect()
+      }
+    })
+
+    this.socket.on('error', (error) => {
+      console.error('[SocketService] Socket error:', error)
+    })
+
+    // Listen for chat join confirmation
+    this.socket.on('chat:joined', (data) => {
+      console.log('[SocketService] Successfully joined chat:', data)
+    })
+
+    // Listen for chat leave confirmation
+    this.socket.on('chat:left', (data) => {
+      console.log('[SocketService] Successfully left chat:', data)
     })
 
     this.setupEventListeners()
   }
 
   setupEventListeners() {
+    console.log('[SocketService] Setting up event listeners')
+    
     // Chat events
     this.socket.on('chat:message', (data) => {
+      console.log('[SocketService] ===== RECEIVED chat:message EVENT =====')
+      console.log('[SocketService] Received chat:message event:', data)
+      console.log('[SocketService] chatId:', data.chatId)
+      console.log('[SocketService] message:', data.message)
       const { chatId, message } = data
+      console.log('[SocketService] Dispatching addMessage to Redux')
       store.dispatch(addMessage({ chatId, message }))
       store.dispatch(incrementUnread(chatId))
+      console.log('[SocketService] ===== END chat:message EVENT =====')
     })
 
     this.socket.on('message:read', (data) => {
@@ -69,6 +125,7 @@ class SocketService {
     })
 
     this.socket.on('chat:typing', (data) => {
+      console.log('[SocketService] Received chat:typing event:', data)
       const { chatId, userId, userName, isTyping } = data
       store.dispatch(setTyping({ chatId, userId, userName, isTyping }))
     })
@@ -123,26 +180,34 @@ class SocketService {
 
   // Chat methods
   joinChat(chatId) {
-    if (this.socket) {
+    if (this.socket && this.connected) {
+      console.log(`[SocketService] Joining chat: ${chatId}`)
       this.socket.emit('chat:join', chatId)
+    } else {
+      console.error('[SocketService] Cannot join chat - socket not connected')
     }
   }
 
   leaveChat(chatId) {
-    if (this.socket) {
+    if (this.socket && this.connected) {
+      console.log(`[SocketService] Leaving chat: ${chatId}`)
       this.socket.emit('chat:leave', chatId)
     }
   }
 
   sendTyping(chatId, isTyping) {
-    if (this.socket) {
+    if (this.socket && this.connected) {
+      console.log(`[SocketService] Sending typing indicator: ${chatId}, isTyping: ${isTyping}`)
       this.socket.emit('chat:typing', { chatId, isTyping })
     }
   }
 
   sendMessage(messageData) {
-    if (this.socket) {
+    if (this.socket && this.connected) {
+      console.log('[SocketService] Sending message via socket:', messageData)
       this.socket.emit('chat:message', messageData)
+    } else {
+      console.error('[SocketService] Cannot send message - socket not connected')
     }
   }
 

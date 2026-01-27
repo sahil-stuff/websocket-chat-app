@@ -12,9 +12,14 @@ export const fetchMessages = createAsyncThunk(
   'message/fetchMessages',
   async (chatId, { rejectWithValue }) => {
     try {
+      console.log('[fetchMessages] Fetching messages for chatId:', chatId)
       const data = await messageService.getChatMessages(chatId)
-      return { chatId, messages: data.messages }
+      console.log('[fetchMessages] Response data:', data)
+      console.log('[fetchMessages] Response data.data:', data.data)
+      console.log('[fetchMessages] Messages count:', data.data?.messages?.length || 0)
+      return { chatId, messages: data.data?.messages || [] }
     } catch (error) {
+      console.error('[fetchMessages] Error:', error)
       return rejectWithValue(error.response?.data?.message || 'Failed to fetch messages')
     }
   }
@@ -42,11 +47,15 @@ const messageSlice = createSlice({
   initialState,
   reducers: {
     addMessage: (state, action) => {
+      console.log('[messageSlice] addMessage action:', action.payload)
       const { chatId, message } = action.payload
       if (!state.messages[chatId]) {
+        console.log('[messageSlice] Creating new message array for chatId:', chatId)
         state.messages[chatId] = []
       }
+      console.log('[messageSlice] Adding message to chatId:', chatId, 'message:', message)
       state.messages[chatId].push(message)
+      console.log('[messageSlice] Total messages for chatId:', chatId, 'count:', state.messages[chatId].length)
     },
     updateMessage: (state, action) => {
       const { chatId, messageId, updates } = action.payload
@@ -74,20 +83,28 @@ const messageSlice = createSlice({
     builder
       // Fetch messages
       .addCase(fetchMessages.pending, (state) => {
+        console.log('[messageSlice] fetchMessages.pending')
         state.isLoading = true
         state.error = null
       })
       .addCase(fetchMessages.fulfilled, (state, action) => {
+        console.log('[messageSlice] fetchMessages.fulfilled - payload:', action.payload)
         state.isLoading = false
         const { chatId, messages } = action.payload
+        console.log('[messageSlice] Setting messages for chatId:', chatId, 'count:', messages?.length || 0)
         state.messages[chatId] = messages
+        console.log('[messageSlice] Messages state after update:', state.messages)
       })
       .addCase(fetchMessages.rejected, (state, action) => {
+        console.error('[messageSlice] fetchMessages.rejected - error:', action.payload)
         state.isLoading = false
         state.error = action.payload
       })
       
       // Send message
+      .addCase(sendMessage.pending, (state) => {
+        console.log('[messageSlice] sendMessage.pending')
+      })
       .addCase(sendMessage.fulfilled, (state, action) => {
         console.log('[messageSlice] sendMessage.fulfilled payload:', action.payload);
         
@@ -101,8 +118,10 @@ const messageSlice = createSlice({
         
         if (chatId && message) {
           if (!state.messages[chatId]) {
+            console.log('[messageSlice] Creating new message array for chatId:', chatId)
             state.messages[chatId] = []
           }
+          console.log('[messageSlice] Adding sent message to state')
           state.messages[chatId].push(message)
           console.log('[messageSlice] Message added to state, total messages:', state.messages[chatId].length);
         } else {

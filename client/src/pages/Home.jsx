@@ -10,8 +10,10 @@ import OnlineUsersModal from '../components/users/OnlineUsersModal'
 import StoryRing from '../components/stories/StoryRing'
 import StoryViewer from '../components/stories/StoryViewer'
 import EnhancedStoryCreator from '../components/stories/EnhancedStoryCreator'
+import CreateVoiceChannelModal from '../components/voice/CreateVoiceChannelModal'
 import api from '../services/api'
 import { storyService } from '../services'
+import voiceChannelService from '../services/voiceChannelService'
 import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
@@ -27,6 +29,7 @@ export default function Home() {
     videos: 0
   })
   
+  const [onlineUsers, setOnlineUsers] = useState([])
   const [trendingPosts, setTrendingPosts] = useState([])
   const [activeCommunities, setActiveCommunities] = useState([])
   const [liveChannels, setLiveChannels] = useState([])
@@ -39,6 +42,9 @@ export default function Home() {
   
   // Online users modal state
   const [onlineUsersModalOpen, setOnlineUsersModalOpen] = useState(false)
+  
+  // Voice channel modal state
+  const [createVoiceChannelModalOpen, setCreateVoiceChannelModalOpen] = useState(false)
   
   // Stories state
   const [stories, setStories] = useState([])
@@ -162,13 +168,14 @@ export default function Home() {
       setLoading(true)
       try {
         // Load stats in parallel using api instance
-        const [onlineUsersRes, communitiesRes, vlogsRes, postsRes, trendingRes, storiesRes] = await Promise.allSettled([
+        const [onlineUsersRes, communitiesRes, vlogsRes, postsRes, trendingRes, storiesRes, voiceChannelsRes] = await Promise.allSettled([
           api.get('/online-users'),
           api.get('/communities/discover'),
           api.get('/vlogs/discover'),
           api.get('/posts/feed'),
           api.get('/trending-posts'),
-          storyService.getStories()
+          storyService.getStories(),
+          voiceChannelService.getVoiceChannels()
         ])
 
         // Debug API responses
@@ -178,13 +185,26 @@ export default function Home() {
           vlogs: vlogsRes,
           posts: postsRes,
           trending: trendingRes,
-          stories: storiesRes
+          stories: storiesRes,
+          voiceChannels: voiceChannelsRes
         })
 
+        // Filter and set online users (exclude current user)
+        const filteredOnlineUsers = onlineUsersRes.status === 'fulfilled' && onlineUsersRes.value.success
+          ? (onlineUsersRes.value.users || []).filter(u => u._id !== user._id)
+          : []
+        
+        setOnlineUsers(filteredOnlineUsers)
+
+        // Set voice channels
+        if (voiceChannelsRes.status === 'fulfilled' && voiceChannelsRes.value.success) {
+          setLiveChannels(voiceChannelsRes.value.channels || [])
+        }
+
         setStats({
-          users: onlineUsersRes.status === 'fulfilled' && onlineUsersRes.value.success ? onlineUsersRes.value.count : 0,
+          users: filteredOnlineUsers.length,
           communities: communitiesRes.status === 'fulfilled' && communitiesRes.value.success ? communitiesRes.value.communities.length : 0,
-          channels: 0, // TODO: Backend route /api/voice/channels doesn't exist yet
+          channels: voiceChannelsRes.status === 'fulfilled' && voiceChannelsRes.value.success ? (voiceChannelsRes.value.channels || []).length : 0,
           videos: vlogsRes.status === 'fulfilled' && vlogsRes.value.success ? vlogsRes.value.vlogs.length : 0
         })
 
@@ -218,8 +238,6 @@ export default function Home() {
           const storyGroups = groupStoriesByUser(storiesRes.value.stories || [])
           setStories(storyGroups)
         }
-
-        // Live channels removed - backend doesn't support voice channels yet
 
       } catch (error) {
         console.error('Failed to load dashboard data:', error)
@@ -360,44 +378,48 @@ export default function Home() {
     }
   }
 
+  // Handle voice channel creation
+  const handleCreateVoiceChannel = async (channelData) => {
+    try {
+      const response = await voiceChannelService.createVoiceChannel(channelData)
+      
+      if (response.success) {
+        // Add new channel to the list
+        setLiveChannels(prev => [response.channel, ...prev])
+        
+        // Update stats
+        setStats(prev => ({ ...prev, channels: prev.channels + 1 }))
+        
+        // Navigate to the new channel
+        navigate(`/voice/${response.channel._id}`)
+        
+        console.log('Voice channel created successfully!')
+        return true
+      } else {
+        throw new Error(response.message || 'Failed to create voice channel')
+      }
+    } catch (error) {
+      console.error('Failed to create voice channel:', error)
+      throw error
+    }
+  }
+
+  // Handle joining a voice channel
+  const handleJoinVoiceChannel = (channelId) => {
+    navigate(`/voice/${channelId}`)
+  }
+
   // Authenticated user dashboard
   return (
     <MainLayout>
-      <div className="px-8 py-6 space-y-8 bg-background-light dark:bg-background-dark min-h-screen relative">
+      <div className="px-4 sm:px-6 lg:px-8 py-6 space-y-8 bg-background-light dark:bg-background-dark min-h-screen relative overflow-x-hidden max-w-full">
         {/* Background Gradient */}
         <div className="absolute inset-0 z-0 pointer-events-none">
           <div className="absolute bottom-0 left-[-20%] right-0 top-[-10%] h-[500px] w-[500px] rounded-full bg-gradient-to-tr from-[#0d59f2]/30 to-[#0d59f2]/10 blur-3xl"></div>
           <div className="absolute bottom-[-10%] right-[-20%] top-0 h-[500px] w-[500px] rounded-full bg-gradient-to-tr from-[#0d59f2]/10 to-[#0d59f2]/5 blur-3xl"></div>
         </div>
 
-        <div className="relative z-10">
-          {/* Hero Section */}
-          <section className="bg-gradient-to-r from-[#667eea] to-[#764ba2] rounded-3xl p-8 text-white card-animate">
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="font-display text-4xl font-black leading-tight tracking-tight mb-2">
-                  Welcome to ChatApp
-                </h1>
-                <p className="text-xl font-normal leading-normal opacity-90 mb-6">
-                  Your complete social communication platform
-                </p>
-                <div className="flex items-center gap-4">
-                  <button onClick={() => navigate('/chat')} className="px-6 py-3 bg-white/20 hover:bg-white/30 rounded-xl font-semibold transition-colors">
-                    Start Chatting
-                  </button>
-                  <button onClick={() => navigate('/communities')} className="px-6 py-3 bg-transparent border-2 border-white/30 hover:border-white/50 rounded-xl font-semibold transition-colors">
-                    Explore Communities
-                  </button>
-                </div>
-              </div>
-              <div className="hidden lg:block">
-                <div className="w-32 h-32 rounded-full bg-white/20 flex items-center justify-center float-animate">
-                  <span className="material-symbols-outlined text-6xl">diversity_3</span>
-                </div>
-              </div>
-            </div>
-          </section>
-
+        <div className="relative z-10 max-w-7xl mx-auto w-full">
           {/* Stories Section - Instagram Style */}
           <section className="card-animate">
             <div className="flex items-center justify-between mb-4">
@@ -461,12 +483,10 @@ export default function Home() {
 
           {/* Platform Stats */}
           <section className="card-animate">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div 
-                onClick={() => setOnlineUsersModalOpen(true)}
-                className="stats-card rounded-2xl p-4 border border-white/10 bg-gradient-to-br from-[#0d59f2]/10 to-purple-500/10 cursor-pointer hover:scale-105 transition-transform"
-              >
-                <div className="flex items-center justify-between">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Active Users Card with Preview */}
+              <div className="lg:col-span-2 stats-card rounded-2xl p-4 border border-white/10 bg-gradient-to-br from-[#0d59f2]/10 to-purple-500/10">
+                <div className="flex items-center justify-between mb-3">
                   <div>
                     <p className="text-sm text-slate-600 dark:text-slate-400">Active Users</p>
                     <p className="text-2xl font-bold text-slate-900 dark:text-white">
@@ -475,6 +495,50 @@ export default function Home() {
                   </div>
                   <span className="material-symbols-outlined text-green-500 text-2xl">group</span>
                 </div>
+                {/* User Preview List */}
+                {!loading && stats.users > 0 && (
+                  <div className="mt-3 space-y-2">
+                    {/* Show max 5 users */}
+                    {onlineUsers.slice(0, 5).map((user) => (
+                      <div
+                        key={user._id}
+                        onClick={() => navigate(`/profile/${user.handle}`)}
+                        className="flex items-center gap-2 p-2 hover:bg-white/10 rounded-lg cursor-pointer transition-colors"
+                      >
+                        <div className="relative">
+                          <div
+                            className="w-8 h-8 rounded-full bg-cover bg-center"
+                            style={{ backgroundImage: `url(${getAvatarUrl(user) || getFallbackAvatarUrl(user)})` }}
+                          />
+                          <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 border-2 border-white dark:border-slate-800 rounded-full"></div>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
+                            {user.name}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                    {/* See More Button */}
+                    {stats.users > 5 && (
+                      <button
+                        onClick={() => setOnlineUsersModalOpen(true)}
+                        className="w-full text-sm text-[#0d59f2] hover:text-[#0d59f2]/80 font-medium py-2 transition-colors"
+                      >
+                        See more (+{stats.users - 5})
+                      </button>
+                    )}
+                    {/* View All Button if 5 or less */}
+                    {stats.users > 0 && stats.users <= 5 && (
+                      <button
+                        onClick={() => setOnlineUsersModalOpen(true)}
+                        className="w-full text-sm text-[#0d59f2] hover:text-[#0d59f2]/80 font-medium py-2 transition-colors"
+                      >
+                        View all
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
               <div className="stats-card rounded-2xl p-4 border border-white/10 bg-gradient-to-br from-[#0d59f2]/10 to-purple-500/10">
                 <div className="flex items-center justify-between">
@@ -661,6 +725,13 @@ export default function Home() {
                 <span className="material-symbols-outlined text-blue-500">call</span>
                 Live Voice Channels
               </h2>
+              <button 
+                onClick={() => setCreateVoiceChannelModalOpen(true)}
+                className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-semibold transition-colors flex items-center gap-2"
+              >
+                <span className="material-symbols-outlined">add</span>
+                Create Channel
+              </button>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {loading ? (
@@ -672,7 +743,11 @@ export default function Home() {
                 </div>
               ) : liveChannels.length > 0 ? (
                 liveChannels.map(channel => (
-                  <div key={channel._id} className="trending-card bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-4 border border-slate-200/50 dark:border-white/10 cursor-pointer hover:translate-y-[-2px] transition-transform">
+                  <div 
+                    key={channel._id} 
+                    onClick={() => handleJoinVoiceChannel(channel._id)}
+                    className="trending-card bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-4 border border-slate-200/50 dark:border-white/10 cursor-pointer hover:translate-y-[-2px] hover:border-blue-500/50 transition-all"
+                  >
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center gap-3">
                         <div className="w-12 h-12 rounded-xl bg-blue-500/20 flex items-center justify-center">
@@ -680,12 +755,29 @@ export default function Home() {
                         </div>
                         <div>
                           <h3 className="font-semibold text-slate-900 dark:text-white">{channel.name}</h3>
-                          <p className="text-slate-600 dark:text-slate-400 text-sm">{channel.participants ? channel.participants.length : 0} participants</p>
+                          <p className="text-slate-600 dark:text-slate-400 text-sm">
+                            {channel.participants ? channel.participants.length : 0} / {channel.maxParticipants || 10} participants
+                          </p>
                         </div>
                       </div>
-                      <span className="px-2 py-1 rounded-full bg-green-500/20 text-green-500 text-xs font-medium pulse-animate">LIVE</span>
+                      <div className="flex flex-col items-end gap-2">
+                        <span className="px-2 py-1 rounded-full bg-green-500/20 text-green-500 text-xs font-medium pulse-animate">LIVE</span>
+                        {channel.isPublic && (
+                          <span className="px-2 py-1 rounded-full bg-blue-500/20 text-blue-500 text-xs font-medium">Public</span>
+                        )}
+                      </div>
                     </div>
-                    <p className="text-slate-600 dark:text-slate-400 text-sm">{channel.description || 'Voice conversation'}</p>
+                    {channel.description && (
+                      <p className="text-slate-600 dark:text-slate-400 text-sm mb-2">{channel.description}</p>
+                    )}
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-200/50 dark:border-white/10">
+                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                        Created by {channel.creator || 'Unknown'}
+                      </span>
+                      <button className="px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white text-sm rounded-lg font-medium transition-colors">
+                        Join
+                      </button>
+                    </div>
                   </div>
                 ))
               ) : (
@@ -693,7 +785,13 @@ export default function Home() {
                   <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-blue-500/20 flex items-center justify-center">
                     <span className="material-symbols-outlined text-blue-400 text-2xl">call</span>
                   </div>
-                  <p className="text-slate-400">No active voice channels. Create one to get started!</p>
+                  <p className="text-slate-400 mb-4">No active voice channels. Create one to get started!</p>
+                  <button 
+                    onClick={() => setCreateVoiceChannelModalOpen(true)}
+                    className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg font-semibold transition-colors"
+                  >
+                    Create Voice Channel
+                  </button>
                 </div>
               )}
             </div>
@@ -867,6 +965,13 @@ export default function Home() {
       <OnlineUsersModal
         isOpen={onlineUsersModalOpen}
         onClose={() => setOnlineUsersModalOpen(false)}
+      />
+
+      {/* Create Voice Channel Modal */}
+      <CreateVoiceChannelModal
+        isOpen={createVoiceChannelModalOpen}
+        onClose={() => setCreateVoiceChannelModalOpen(false)}
+        onCreate={handleCreateVoiceChannel}
       />
 
       {/* Story Viewer Modal */}

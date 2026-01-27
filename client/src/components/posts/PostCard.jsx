@@ -153,7 +153,7 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
   return (
     <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
       {/* Post Header */}
-      <div className="p-4 flex items-center justify-between">
+      <div className="p-4 flex items-start justify-between">
         <UserProfile
           user={post.author}
           size="md"
@@ -161,80 +161,80 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
           showHandle={true}
           showAvatar={true}
           clickable={true}
-          nameClassName="text-slate-900 dark:text-white"
-          handleClassName="text-slate-500 dark:text-slate-400"
+          nameClassName="text-slate-900 dark:text-white font-semibold"
+          handleClassName="text-slate-500 dark:text-slate-400 text-sm"
         />
-        <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
-          <span>{formatTimeAgo(post.createdAt)}</span>
-        </div>
-        
-        {/* More Options */}
-        <div className="relative">
-          <button 
-            onClick={() => setShowMenu(!showMenu)}
-            className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors"
-          >
-            <span className="material-symbols-outlined text-slate-600 dark:text-slate-400">more_horiz</span>
-          </button>
+        <div className="flex items-center gap-1">
+          <span className="text-sm text-slate-500 dark:text-slate-400">{formatTimeAgo(post.createdAt)}</span>
           
-          {/* Dropdown Menu */}
-          {showMenu && (
-            <>
-              <div 
-                className="fixed inset-0 z-10" 
-                onClick={() => setShowMenu(false)}
-              />
-              <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-slate-800 rounded-lg shadow-xl border border-slate-200 dark:border-slate-700 z-20 overflow-hidden">
-                {isOwner ? (
-                  <>
-                    <button
-                      onClick={() => {
-                        setShowMenu(false)
-                        // TODO: Implement edit
-                        alert('Edit feature coming soon!')
-                      }}
-                      className="w-full px-4 py-3 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-3 text-slate-700 dark:text-slate-300"
-                    >
-                      <span className="material-symbols-outlined text-sm">edit</span>
-                      <span>Edit post</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        setShowMenu(false)
-                        handleDelete()
-                      }}
-                      className="w-full px-4 py-3 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-3 text-red-600 dark:text-red-400"
-                    >
-                      <span className="material-symbols-outlined text-sm">delete</span>
-                      <span>Delete post</span>
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      onClick={() => {
-                        setShowMenu(false)
-                        handleHide()
-                      }}
-                      className="w-full px-4 py-3 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-3 text-slate-700 dark:text-slate-300"
-                    >
-                      <span className="material-symbols-outlined text-sm">visibility_off</span>
-                      <span>Hide post</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        handleReport()
-                      }}
-                      className="w-full px-4 py-3 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-3 text-red-600 dark:text-red-400"
-                    >
-                      <span className="material-symbols-outlined text-sm">flag</span>
-                      <span>Report post</span>
-                    </button>
-                  </>
-                )}
-              </div>
-            </>
-          )}
+          {/* More Options */}
+          <div className="relative">
+            <button 
+              onClick={() => setShowMenu(!showMenu)}
+              className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors"
+            >
+              <span className="material-symbols-outlined text-slate-600 dark:text-slate-400">more_horiz</span>
+            </button>
+            
+            {/* Dropdown Menu */}
+            {showMenu && (
+              <>
+                <div 
+                  className="fixed inset-0 z-10" 
+                  onClick={() => setShowMenu(false)}
+                />
+                <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-slate-800 rounded-lg shadow-xl border border-slate-200 dark:border-slate-700 z-20 overflow-hidden">
+                  {isOwner ? (
+                    <>
+                      <button
+                        onClick={() => {
+                          setShowMenu(false)
+                          // TODO: Implement edit
+                          alert('Edit feature coming soon!')
+                        }}
+                        className="w-full px-4 py-3 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-3 text-slate-700 dark:text-slate-300"
+                      >
+                        <span className="material-symbols-outlined text-sm">edit</span>
+                        <span>Edit post</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          setShowMenu(false)
+                          handleDelete()
+                        }}
+                        className="w-full px-4 py-3 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-3 text-red-600 dark:text-red-400"
+                      >
+                        <span className="material-symbols-outlined text-sm">delete</span>
+                        <span>Delete post</span>
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        onClick={() => {
+                          setShowMenu(false)
+                          handleHide()
+                        }}
+                        className="w-full px-4 py-3 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-3 text-slate-700 dark:text-slate-300"
+                      >
+                        <span className="material-symbols-outlined text-sm">visibility_off</span>
+                        <span>Hide post</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          handleReport()
+                        }}
+                        className="w-full px-4 py-3 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-3 text-red-600 dark:text-red-400"
+                      >
+                        <span className="material-symbols-outlined text-sm">flag</span>
+                        <span>Report post</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
       

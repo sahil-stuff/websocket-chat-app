@@ -99,9 +99,9 @@ export default function GlobalSearch({ isOpen, onClose }) {
 
       {/* Search Modal */}
       <div className="fixed top-20 left-1/2 -translate-x-1/2 w-full max-w-2xl z-50 px-4">
-        <div className="bg-white dark:bg-[#101622] rounded-2xl shadow-2xl border border-slate-200 dark:border-white/10 overflow-hidden">
+        <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl shadow-2xl border border-slate-200/50 dark:border-white/10 overflow-hidden">
           {/* Search Input */}
-          <div className="p-4 border-b border-slate-200 dark:border-white/10">
+          <div className="p-4 border-b border-slate-200/50 dark:border-white/10">
             <div className="flex items-center gap-3">
               <span className="material-symbols-outlined text-slate-400 text-2xl">search</span>
               <input
@@ -129,7 +129,7 @@ export default function GlobalSearch({ isOpen, onClose }) {
           {query.length > 2 && (
             <>
               {/* Tabs */}
-              <div className="flex gap-2 p-4 border-b border-slate-200 dark:border-white/10 overflow-x-auto">
+              <div className="flex gap-2 p-4 border-b border-slate-200/50 dark:border-white/10 overflow-x-auto">
                 {tabs.map((tab) => (
                   <button
                     key={tab.id}
@@ -137,7 +137,7 @@ export default function GlobalSearch({ isOpen, onClose }) {
                     className={`px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition-colors ${
                       activeTab === tab.id
                         ? 'bg-[#0d59f2] text-white'
-                        : 'bg-white/5 text-slate-400 hover:bg-white/10'
+                        : 'bg-white/30 dark:bg-white/5 text-slate-600 dark:text-slate-400 hover:bg-white/50 dark:hover:bg-white/10 backdrop-blur-sm'
                     }`}
                   >
                     {tab.label} {tab.count > 0 && `(${tab.count})`}

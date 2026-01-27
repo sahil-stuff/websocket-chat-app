@@ -455,7 +455,7 @@ messageSchema.statics.getChatMessages = function(chatId, limit = 50, before = nu
     }
     
     return this.find(query)
-        .sort({ createdAt: -1 })
+        .sort({ createdAt: 1 })  // Changed to 1 for ascending order (oldest first)
         .limit(limit)
         .populate('sender', 'handle name avatar')
         .populate('replyTo', 'content sender type');

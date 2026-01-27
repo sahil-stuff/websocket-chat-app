@@ -253,21 +253,30 @@ if (process.env.NODE_ENV === 'production') {
 // ==========================================
 // SOCKET.IO SETUP
 // ==========================================
+// WebSocket Server Setup
+// ==========================================
 
 const server = app.listen(PORT, () => {
   console.log(`🚀 Server running on port ${PORT}`);
 });
 
-const io = socket(server, {
-  cors: {
-    origin: '*',
-    methods: ['GET', 'POST']
-  }
-});
+// Initialize WebSocket with proper authentication
+const { initializeWebSocket } = require('./src/websocket/index');
+const io = initializeWebSocket(server);
 
-// Online users tracking
+// Make io available globally
+global.io = io;
+
+console.log('✅ WebSocket server initialized with JWT authentication');
+
+// Online users tracking (kept for backward compatibility)
 const onlineUsers = new Map();
 
+// ==========================================
+// OLD WEBSOCKET HANDLERS - COMMENTED OUT
+// Now using proper handlers from src/websocket/
+// ==========================================
+/*
 io.on('connection', (socketConnection) => {
   console.log('✅ New socket connection:', socketConnection.id);
 
@@ -289,236 +298,15 @@ io.on('connection', (socketConnection) => {
     }
   });
 
-  // Chat message
-  socketConnection.on('chat', async (data) => {
-    try {
-      const newMessage = new Message({
-        chatId: data.chatId,
-        sender: data.from,
-        senderName: data.senderName,
-        text: data.message,
-        timestamp: new Date(),
-        read: false,
-        files: data.files || [],
-        audio: data.audio
-      });
-      
-      await newMessage.save();
-      await Chat.updateOne(
-        { _id: data.chatId },
-        { $set: { lastMessage: new Date() } }
-      );
-      
-      io.emit('chat', {
-        ...data,
-        messageId: newMessage._id
-      });
-    } catch (error) {
-      console.error('Error saving chat message:', error);
-    }
-  });
-
-  // Group message
-  socketConnection.on('group-message', async (data) => {
-    try {
-      const newMessage = new Message({
-        chat: data.groupId, // Use 'chat' field to reference Chat model
-        sender: data.from,
-        type: 'text',
-        content: data.message
-      });
-      
-      await newMessage.save();
-      
-      // Emit to all users in the group
-      io.to(`group-${data.groupId}`).emit('group-message', { 
-        ...data, 
-        messageId: newMessage._id,
-        timestamp: newMessage.createdAt
-      });
-    } catch (error) {
-      console.error('Error saving group message:', error);
-    }
-  });
-
-  // Join group room
-  socketConnection.on('join-group', (groupId) => {
-    try {
-      socketConnection.join(`group-${groupId}`);
-      console.log(`User ${socketConnection.handle} joined group ${groupId}`);
-      
-      // Notify other group members
-      socketConnection.to(`group-${groupId}`).emit('group:member-joined', {
-        groupId,
-        user: {
-          handle: socketConnection.handle,
-          name: socketConnection.userName || socketConnection.handle
-        }
-      });
-    } catch (error) {
-      console.error('Error joining group:', error);
-    }
-  });
-
-  // Leave group room
-  socketConnection.on('leave-group', (groupId) => {
-    try {
-      socketConnection.leave(`group-${groupId}`);
-      console.log(`User ${socketConnection.handle} left group ${groupId}`);
-      
-      // Notify other group members
-      socketConnection.to(`group-${groupId}`).emit('group:member-left', {
-        groupId,
-        user: {
-          handle: socketConnection.handle,
-          name: socketConnection.userName || socketConnection.handle
-        }
-      });
-    } catch (error) {
-      console.error('Error leaving group:', error);
-    }
-  });
-
-  // Group typing indicator
-  socketConnection.on('group-typing', (data) => {
-    socketConnection.to(`group-${data.groupId}`).emit('group:typing', {
-      ...data,
-      user: socketConnection.handle
-    });
-  });
-
-  // Typing indicator
-  socketConnection.on('typing', (data) => {
-    socketConnection.broadcast.emit('typing', data);
-  });
-
-  // Voice channel events
-  socketConnection.on('voice-join', (data) => {
-    io.emit('voice-join', data);
-  });
-
-  socketConnection.on('voice-leave', (data) => {
-    io.emit('voice-leave', data);
-  });
-
-  // WebRTC signaling
-  socketConnection.on('offer', (data) => {
-    io.to(data.to).emit('offer', data);
-  });
-
-  socketConnection.on('answer', (data) => {
-    io.to(data.to).emit('answer', data);
-  });
-
-  socketConnection.on('ice-candidate', (data) => {
-    io.to(data.to).emit('ice-candidate', data);
-  });
-
-  // Call events
-  socketConnection.on('call', (data) => {
-    const recipientSocketId = onlineUsers.get(data.to);
-    if (recipientSocketId) {
-      io.to(recipientSocketId).emit('incoming-call', data);
-    }
-  });
-
-  socketConnection.on('call-accepted', (data) => {
-    const callerSocketId = onlineUsers.get(data.to);
-    if (callerSocketId) {
-      io.to(callerSocketId).emit('call-accepted', data);
-    }
-  });
-
-  socketConnection.on('call-rejected', (data) => {
-    const callerSocketId = onlineUsers.get(data.to);
-    if (callerSocketId) {
-      io.to(callerSocketId).emit('call-rejected', data);
-    }
-  });
-
-  socketConnection.on('end-call', (data) => {
-    const recipientSocketId = onlineUsers.get(data.to);
-    if (recipientSocketId) {
-      io.to(recipientSocketId).emit('call-ended', data);
-    }
-  });
-
-  // Message reactions
-  socketConnection.on('message-reaction', (data) => {
-    io.emit('message-reaction', data);
-  });
-
-  // Video/Voice Call Events (WebRTC signaling)
-  socketConnection.on('call:join', (data) => {
-    const { callId, userId } = data;
-    socketConnection.join(`call-${callId}`);
-    console.log(`User ${userId} joined call ${callId}`);
-    
-    // Notify other participants
-    socketConnection.to(`call-${callId}`).emit('call:user-joined', {
-      userId,
-      socketId: socketConnection.id
-    });
-  });
-
-  socketConnection.on('call:offer', (data) => {
-    const { callId, offer, to } = data;
-    // Send offer to specific user
-    io.to(`call-${callId}`).emit('call:offer', {
-      offer,
-      from: socketConnection.id
-    });
-  });
-
-  socketConnection.on('call:answer', (data) => {
-    const { callId, answer, to } = data;
-    // Send answer back to caller
-    io.to(`call-${callId}`).emit('call:answer', {
-      answer,
-      from: socketConnection.id
-    });
-  });
-
-  socketConnection.on('call:ice-candidate', (data) => {
-    const { callId, candidate } = data;
-    // Broadcast ICE candidate to other participants
-    socketConnection.to(`call-${callId}`).emit('call:ice-candidate', {
-      candidate,
-      from: socketConnection.id
-    });
-  });
-
-  socketConnection.on('call:leave', (data) => {
-    const { callId, userId } = data;
-    socketConnection.leave(`call-${callId}`);
-    console.log(`User ${userId} left call ${callId}`);
-    
-    // Notify other participants
-    socketConnection.to(`call-${callId}`).emit('call:user-left', {
-      userId,
-      socketId: socketConnection.id
-    });
-  });
-
-  // Disconnect
-  socketConnection.on('disconnect', async () => {
-    console.log('❌ User disconnected:', socketConnection.id);
-    
-    if (socketConnection.handle) {
-      onlineUsers.delete(socketConnection.handle);
-      
-      try {
-        await User.updateOne(
-          { handle: socketConnection.handle },
-          { $set: { isOnline: false, lastSeen: new Date() } }
-        );
-        io.emit('user-offline', { handle: socketConnection.handle });
-      } catch (error) {
-        console.error('Error updating user offline status:', error);
-      }
-    }
-  });
+  // ... (rest of old handlers commented out)
+  // See git history for full old implementation
 });
+*/
+
+// ==========================================
+// END OF OLD WEBSOCKET HANDLERS
+// ==========================================
+
 
 // Export for testing
 module.exports = { app, server, io };

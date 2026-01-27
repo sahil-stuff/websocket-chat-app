@@ -86,9 +86,43 @@ export default function ChatList() {
     return messageDate.toLocaleDateString()
   }
 
-  const filteredChats = chats.filter(chat => 
-    getChatName(chat).toLowerCase().includes(searchQuery.toLowerCase())
-  )
+  // Filter and deduplicate chats
+  const filteredChats = chats
+    .filter(chat => getChatName(chat).toLowerCase().includes(searchQuery.toLowerCase()))
+    // Deduplicate by participant pair for individual chats
+    .reduce((unique, chat) => {
+      if (chat.isGroup) {
+        // Always include group chats
+        unique.push(chat);
+      } else {
+        // For individual chats, check if we already have a chat with this participant
+        const otherParticipant = chat.participants?.find(p => p._id !== user._id);
+        const otherParticipantId = otherParticipant?._id;
+        
+        // Check if we already have a chat with this participant
+        const existingChat = unique.find(c => {
+          if (c.isGroup) return false;
+          const existingOtherParticipant = c.participants?.find(p => p._id !== user._id);
+          return existingOtherParticipant?._id === otherParticipantId;
+        });
+        
+        if (!existingChat) {
+          // No duplicate found, add this chat
+          unique.push(chat);
+        } else {
+          // Duplicate found, keep the one with more recent activity
+          const existingIndex = unique.indexOf(existingChat);
+          const existingTime = new Date(existingChat.lastMessageAt || existingChat.createdAt).getTime();
+          const currentTime = new Date(chat.lastMessageAt || chat.createdAt).getTime();
+          
+          if (currentTime > existingTime) {
+            // Replace with more recent chat
+            unique[existingIndex] = chat;
+          }
+        }
+      }
+      return unique;
+    }, [])
 
   return (
     <div className="flex flex-col h-full bg-white/50 dark:bg-black/10">

@@ -39,21 +39,27 @@ function initializeWebSocket(server) {
         try {
             const token = socket.handshake.auth.token || socket.handshake.headers.authorization?.split(' ')[1];
 
+            console.log('[WebSocket Auth] Token received:', token ? 'Yes' : 'No');
+
             if (!token) {
+                console.error('[WebSocket Auth] No token provided');
                 return next(new Error('Authentication error: No token provided'));
             }
 
             // Verify token
             const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
+            console.log('[WebSocket Auth] Token decoded successfully, user ID:', decoded.id);
 
             // Get user
             const user = await User.findById(decoded.id).select('-password');
 
             if (!user) {
+                console.error('[WebSocket Auth] User not found:', decoded.id);
                 return next(new Error('Authentication error: User not found'));
             }
 
             if (user.accountStatus === 'suspended' || user.accountStatus === 'deleted') {
+                console.error('[WebSocket Auth] Account suspended or deleted:', user._id);
                 return next(new Error('Authentication error: Account suspended or deleted'));
             }
 
@@ -61,8 +67,10 @@ function initializeWebSocket(server) {
             socket.userId = user._id.toString();
             socket.user = user;
 
+            console.log('[WebSocket Auth] Authentication successful for user:', socket.userId);
             next();
         } catch (error) {
+            console.error('[WebSocket Auth] Authentication failed:', error.message);
             next(new Error('Authentication error: Invalid token'));
         }
     });

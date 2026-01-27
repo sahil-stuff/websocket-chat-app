@@ -132,7 +132,10 @@ export default function MessageInput({ chatId, replyTo, onCancelReply }) {
 
   // Handle typing indicator
   const handleTyping = useCallback(() => {
+    console.log('[MessageInput] handleTyping called, current isTyping:', isTyping)
+    
     if (!isTyping) {
+      console.log('[MessageInput] Starting typing indicator')
       setIsTyping(true);
       socketService.sendTyping(chatId, true);
     }
@@ -144,19 +147,29 @@ export default function MessageInput({ chatId, replyTo, onCancelReply }) {
 
     // Set new timeout to stop typing after 3 seconds of inactivity
     typingTimeoutRef.current = setTimeout(() => {
+      console.log('[MessageInput] Stopping typing indicator (timeout)')
       setIsTyping(false);
       socketService.sendTyping(chatId, false);
     }, 3000);
   }, [chatId, isTyping]);
 
   const handleSend = async () => {
-    if (!message.trim() && attachments.length === 0) return;
+    console.log('[MessageInput] ===== SEND MESSAGE STARTED =====')
+    console.log('[MessageInput] message:', message)
+    console.log('[MessageInput] attachments:', attachments.length)
+    console.log('[MessageInput] chatId:', chatId)
+    
+    if (!message.trim() && attachments.length === 0) {
+      console.warn('[MessageInput] No message or attachments, aborting send')
+      return
+    }
 
     try {
       let mediaUrls = [];
 
       // Upload files if any
       if (attachments.length > 0) {
+        console.log('[MessageInput] Uploading', attachments.length, 'files')
         toast.loading('Uploading files...', { id: 'upload' });
         
         // Simulate upload progress (you can enhance this with real progress tracking)
@@ -185,11 +198,12 @@ export default function MessageInput({ chatId, replyTo, onCancelReply }) {
           });
 
           mediaUrls = response.data?.urls || [];
+          console.log('[MessageInput] Files uploaded, URLs:', mediaUrls)
           toast.success('Files uploaded successfully!', { id: 'upload' });
         } catch (error) {
           clearInterval(progressInterval);
           toast.error('Failed to upload files', { id: 'upload' });
-          console.error('Upload error:', error);
+          console.error('[MessageInput] Upload error:', error);
           return;
         }
       }
@@ -202,8 +216,11 @@ export default function MessageInput({ chatId, replyTo, onCancelReply }) {
         media: mediaUrls.length > 0 ? mediaUrls : undefined
       };
 
+      console.log('[MessageInput] Prepared messageData:', messageData)
+
       // Stop typing indicator
       if (isTyping) {
+        console.log('[MessageInput] Stopping typing indicator')
         setIsTyping(false);
         socketService.sendTyping(chatId, false);
         if (typingTimeoutRef.current) {
@@ -211,16 +228,21 @@ export default function MessageInput({ chatId, replyTo, onCancelReply }) {
         }
       }
 
+      console.log('[MessageInput] Dispatching sendMessage to Redux')
       await dispatch(sendMessage(messageData));
+      console.log('[MessageInput] sendMessage dispatched successfully')
       
       // Clear state
+      console.log('[MessageInput] Clearing input state')
       setMessage('');
       setAttachments([]);
       setUploadProgress({});
       if (onCancelReply) onCancelReply();
       
+      console.log('[MessageInput] ===== SEND MESSAGE COMPLETED =====')
     } catch (error) {
-      console.error('Send message error:', error);
+      console.error('[MessageInput] ===== SEND MESSAGE FAILED =====');
+      console.error('[MessageInput] Send message error:', error);
       toast.error('Failed to send message');
     }
   };

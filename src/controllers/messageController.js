@@ -110,6 +110,18 @@ exports.sendMessage = async (req, res) => {
             }
         }
         
+        // Broadcast message via WebSocket to all users in the chat room
+        if (global.io) {
+            console.log(`[MessageController] Broadcasting message to chat:${chatId}`);
+            global.io.to(`chat:${chatId}`).emit('chat:message', {
+                chatId,
+                message
+            });
+            console.log(`[MessageController] Message broadcast complete`);
+        } else {
+            console.warn('[MessageController] global.io not available, cannot broadcast message');
+        }
+        
         res.status(201).json({
             success: true,
             message: 'Message sent successfully',

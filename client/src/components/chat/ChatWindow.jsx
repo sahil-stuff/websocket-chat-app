@@ -24,6 +24,14 @@ export default function ChatWindow() {
   const chatMessages = messages[chatId] || []
   const isTyping = typingUsers.some(tu => tu.chatId === chatId)
 
+  console.log('[ChatWindow] Render - chatId:', chatId)
+  console.log('[ChatWindow] Render - chatMessages count:', chatMessages.length)
+  console.log('[ChatWindow] Render - chatMessages:', chatMessages)
+  console.log('[ChatWindow] Render - messagesLoading:', messagesLoading)
+  console.log('[ChatWindow] Render - activeChat:', activeChat ? 'loaded' : 'not loaded')
+  console.log('[ChatWindow] Render - typingUsers:', typingUsers)
+  console.log('[ChatWindow] Render - isTyping:', isTyping)
+
   // Socket hooks - must be called before any early returns
   useChatRoom(chatId)
   const sendTyping = useTypingIndicator(chatId)
@@ -31,12 +39,32 @@ export default function ChatWindow() {
 
   // Listen for typing events
   useSocketEvent('chat:typing', (data) => {
+    console.log('[ChatWindow] ===== TYPING EVENT RECEIVED =====')
+    console.log('[ChatWindow] Typing event data:', data)
+    console.log('[ChatWindow] Current chatId:', chatId)
+    console.log('[ChatWindow] Current user._id:', user?._id)
+    console.log('[ChatWindow] data.userId:', data.userId)
+    console.log('[ChatWindow] Is from other user?', data.userId !== user?._id)
+    
     if (data.chatId === chatId && data.userId !== user?._id) {
+      console.log('[ChatWindow] Processing typing event')
       if (data.isTyping) {
-        setTypingUsers(prev => [...prev.filter(u => u.userId !== data.userId), data])
+        console.log('[ChatWindow] Adding typing user:', data.userName)
+        setTypingUsers(prev => {
+          const updated = [...prev.filter(u => u.userId !== data.userId), data]
+          console.log('[ChatWindow] Updated typingUsers:', updated)
+          return updated
+        })
       } else {
-        setTypingUsers(prev => prev.filter(u => u.userId !== data.userId))
+        console.log('[ChatWindow] Removing typing user:', data.userName)
+        setTypingUsers(prev => {
+          const updated = prev.filter(u => u.userId !== data.userId)
+          console.log('[ChatWindow] Updated typingUsers:', updated)
+          return updated
+        })
       }
+    } else {
+      console.log('[ChatWindow] Ignoring typing event (wrong chat or own user)')
     }
   }, [chatId, user?._id])
 
@@ -62,20 +90,31 @@ export default function ChatWindow() {
 
   const loadChatDetails = async () => {
     try {
+      console.log('[ChatWindow] loadChatDetails - fetching chat details for:', chatId)
       const response = await api.get(`/chats/${chatId}`)
       console.log('[ChatWindow] Chat details response:', response);
-      if (response.success) {
-        setActiveChat(response.chat)
+      if (response.success && response.data?.chat) {
+        console.log('[ChatWindow] Chat details loaded successfully:', response.data.chat)
+        setActiveChat(response.data.chat)
+      } else {
+        console.error('[ChatWindow] Chat details response not successful:', response)
       }
     } catch (error) {
-      console.error('Failed to load chat details:', error)
+      console.error('[ChatWindow] Failed to load chat details:', error)
     }
   }
 
   useEffect(() => {
+    console.log('[ChatWindow] useEffect triggered')
+    console.log('[ChatWindow] chatId:', chatId)
+    console.log('[ChatWindow] token:', token ? 'exists' : 'missing')
+    
     if (chatId && token) {
+      console.log('[ChatWindow] Loading chat details and messages for chatId:', chatId)
       loadChatDetails()
       dispatch(fetchMessages(chatId))
+    } else {
+      console.warn('[ChatWindow] Missing chatId or token:', { chatId, token: token ? 'exists' : 'missing' })
     }
   }, [chatId, dispatch, token])
 
@@ -83,21 +122,7 @@ export default function ChatWindow() {
     scrollToBottom()
   }, [chatMessages])
 
-  // Early return AFTER all hooks have been called
-  if (!chatId) {
-    return (
-      <div className="flex h-full items-center justify-center bg-gray-900 text-gray-400">
-        <div className="text-center">
-          <svg className="mx-auto h-12 w-12 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-          </svg>
-          <h3 className="mt-4 text-lg font-medium">No Chat Selected</h3>
-          <p className="mt-2 text-sm">Select a chat to start messaging</p>
-        </div>
-      </div>
-    )
-  }
-
+  // Helper functions for chat display
   const getChatName = () => {
     if (!activeChat) return 'Chat'
     if (activeChat.isGroup) return activeChat.name || 'Unnamed Group'
@@ -120,6 +145,7 @@ export default function ChatWindow() {
     return otherParticipant?.isOnline ? 'Online' : 'Offline'
   }
 
+  // Early return AFTER all hooks have been called
   if (!chatId) {
     return (
       <div className="flex h-full flex-col items-center justify-center rounded-2xl bg-slate-100 dark:bg-background-dark">

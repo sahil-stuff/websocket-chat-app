@@ -12,6 +12,114 @@ module.exports = (io, socket) => {
     const userId = socket.userId;
 
     /**
+     * Join call room
+     */
+    socket.on('call:join', async (data) => {
+        try {
+            const { callId } = data;
+            
+            console.log(`[CallHandlers] User ${userId} joining call ${callId}`);
+            
+            // Join the call room
+            socket.join(`call:${callId}`);
+            
+            // Notify other participants
+            socket.to(`call:${callId}`).emit('call:user-joined', {
+                userId,
+                userName: socket.user?.name || socket.user?.handle || 'User'
+            });
+
+            socket.emit('call:joined', { callId });
+            
+        } catch (error) {
+            console.error('[CallHandlers] Join call error:', error);
+            socket.emit('error', { message: error.message });
+        }
+    });
+
+    /**
+     * Leave call room
+     */
+    socket.on('call:leave', async (data) => {
+        try {
+            const { callId } = data;
+            
+            console.log(`[CallHandlers] User ${userId} leaving call ${callId}`);
+            
+            // Leave the call room
+            socket.leave(`call:${callId}`);
+            
+            // Notify other participants
+            socket.to(`call:${callId}`).emit('call:user-left', {
+                userId
+            });
+
+            socket.emit('call:left', { callId });
+            
+        } catch (error) {
+            console.error('[CallHandlers] Leave call error:', error);
+            socket.emit('error', { message: error.message });
+        }
+    });
+
+    /**
+     * WebRTC Offer
+     */
+    socket.on('call:offer', (data) => {
+        const { callId, offer, to } = data;
+        
+        console.log(`[CallHandlers] Relaying offer from ${userId} to ${to} in call ${callId}`);
+        
+        // Relay offer to specific user
+        io.to(`user:${to}`).emit('call:offer', {
+            callId,
+            offer,
+            from: userId
+        });
+    });
+
+    /**
+     * WebRTC Answer
+     */
+    socket.on('call:answer', (data) => {
+        const { callId, answer, to } = data;
+        
+        console.log(`[CallHandlers] Relaying answer from ${userId} to ${to} in call ${callId}`);
+        
+        // Relay answer to specific user
+        io.to(`user:${to}`).emit('call:answer', {
+            callId,
+            answer,
+            from: userId
+        });
+    });
+
+    /**
+     * ICE candidate exchange
+     */
+    socket.on('call:ice-candidate', (data) => {
+        const { callId, candidate, to } = data;
+
+        console.log(`[CallHandlers] Relaying ICE candidate from ${userId} in call ${callId}`);
+
+        if (to) {
+            // Send to specific user
+            io.to(`user:${to}`).emit('call:ice-candidate', {
+                callId,
+                candidate,
+                from: userId
+            });
+        } else {
+            // Broadcast to call room
+            socket.to(`call:${callId}`).emit('call:ice-candidate', {
+                callId,
+                candidate,
+                from: userId
+            });
+        }
+    });
+
+    /**
      * Initiate call
      */
     socket.on('call:initiate', async (data) => {

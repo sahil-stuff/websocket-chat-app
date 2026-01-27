@@ -3,17 +3,26 @@ import api from './api'
 const messageService = {
   // Get chat messages - backend uses /api/messages/:chatId
   getChatMessages: async (chatId) => {
-    return api.get(`/messages/${chatId}`)
+    console.log('[messageService] getChatMessages - chatId:', chatId)
+    const response = await api.get(`/messages/${chatId}`)
+    console.log('[messageService] getChatMessages - response:', response)
+    console.log('[messageService] getChatMessages - messages count:', response.messages?.length || 0)
+    return response
   },
 
   // Get single message
   getSingleMessage: async (messageId) => {
+    console.log('[messageService] getSingleMessage - messageId:', messageId)
     return api.get(`/messages/single/${messageId}`)
   },
 
   // Send message - backend uses POST /api/messages with chatId in body
   sendMessage: async (chatId, messageData) => {
-    return api.post('/messages', { chatId, ...messageData })
+    console.log('[messageService] sendMessage - chatId:', chatId)
+    console.log('[messageService] sendMessage - messageData:', messageData)
+    const response = await api.post('/messages', { chatId, ...messageData })
+    console.log('[messageService] sendMessage - response:', response)
+    return response
   },
 
   // Delete message - backend uses DELETE /api/messages/:messageId

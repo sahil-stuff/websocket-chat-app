@@ -9,6 +9,7 @@ require('dotenv').config();
 const mongoose = require('mongoose');
 const Chat = require('../src/models/Chat');
 const Message = require('../src/models/Message');
+const User = require('../src/models/User'); // Import User model for populate
 
 async function cleanupDuplicateChats() {
   try {
@@ -33,6 +34,8 @@ async function cleanupDuplicateChats() {
         .sort()
         .join('-');
       
+      console.log(`Chat ${chat._id}: ${chat.participants.map(p => p.name || p.handle).join(' & ')} [${participantIds}]`);
+      
       if (!chatGroups.has(participantIds)) {
         chatGroups.set(participantIds, []);
       }
@@ -43,7 +46,7 @@ async function cleanupDuplicateChats() {
     let duplicateCount = 0;
     let chatsToDelete = [];
 
-    console.log('Checking for duplicates...\n');
+    console.log('\n=== CHECKING FOR DUPLICATES ===\n');
     
     for (const [key, groupChats] of chatGroups.entries()) {
       if (groupChats.length > 1) {
@@ -61,6 +64,7 @@ async function cleanupDuplicateChats() {
 
         console.log(`\n=== Duplicate Group ${duplicateCount} ===`);
         console.log(`Participants: ${keepChat.participants.map(p => p.name || p.handle).join(' & ')}`);
+        console.log(`Participant IDs: ${key}`);
         console.log(`\nKeeping chat: ${keepChat._id}`);
         console.log(`  - Created: ${keepChat.createdAt}`);
         console.log(`  - Last message: ${keepChat.lastMessageAt || 'Never'}`);
@@ -79,6 +83,11 @@ async function cleanupDuplicateChats() {
 
     if (chatsToDelete.length === 0) {
       console.log('\n✅ No duplicate chats found!');
+      console.log('\nThis means either:');
+      console.log('1. The duplicates were already cleaned up');
+      console.log('2. The issue is in the frontend display logic');
+      console.log('3. The user appears in multiple different chats (not duplicates)');
+      console.log('\n💡 Check the frontend ChatList.jsx for deduplication logic.');
       await mongoose.connection.close();
       return;
     }

@@ -11,7 +11,13 @@ import UserProfile from '../common/UserProfile'
 import { useLayout } from '../../contexts/LayoutContext'
 
 export default function MainLayout({ children }) {
+  console.log('[MainLayout] ===== COMPONENT RENDERING =====')
+  
   const { token, user } = useSelector((state) => state.auth)
+  
+  console.log('[MainLayout] Token from Redux:', token ? 'exists (length: ' + token.length + ')' : 'MISSING')
+  console.log('[MainLayout] User from Redux:', user ? user.handle : 'MISSING')
+  
   const { unreadCount } = useSelector((state) => state.notifications)
   const dispatch = useDispatch()
   const navigate = useNavigate()
@@ -36,11 +42,21 @@ export default function MainLayout({ children }) {
   useOnlinePresence()
 
   useEffect(() => {
+    console.log('[MainLayout] ===== SOCKET CONNECTION USEEFFECT =====')
+    console.log('[MainLayout] useEffect - token:', token ? 'exists (length: ' + token.length + ')' : 'missing')
+    console.log('[MainLayout] useEffect - user:', user ? user.handle : 'missing')
+    
     if (token) {
+      console.log('[MainLayout] Token exists, calling socketService.connect')
+      console.log('[MainLayout] Token value (first 20 chars):', token.substring(0, 20) + '...')
       socketService.connect(token)
+      console.log('[MainLayout] socketService.connect called')
+    } else {
+      console.warn('[MainLayout] No token available, cannot connect socket')
     }
 
     return () => {
+      console.log('[MainLayout] Cleanup - disconnecting socket')
       socketService.disconnect()
     }
   }, [token])
@@ -240,13 +256,13 @@ export default function MainLayout({ children }) {
 
         {/* Desktop Top Bar */}
         <header className="hidden md:flex flex-shrink-0 items-center justify-between p-4 border-b border-white/10 dark:border-white/5 bg-background-light dark:bg-background-dark">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 flex-1 max-w-2xl mx-auto">
             <button
               onClick={() => setIsSearchOpen(true)}
-              className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 dark:bg-white/5 text-slate-600 dark:text-slate-400 hover:bg-white/20 dark:hover:bg-white/10 transition-colors"
+              className="flex items-center gap-3 px-6 py-3 rounded-full bg-white/70 dark:bg-white/5 backdrop-blur-lg border border-slate-200/50 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:bg-white/90 dark:hover:bg-white/10 transition-all shadow-sm hover:shadow-md w-full max-w-xl"
             >
               <span className="material-symbols-outlined">search</span>
-              <span className="text-sm">Search</span>
+              <span className="text-sm">Search for users, posts, communities...</span>
             </button>
           </div>
           <div className="flex items-center gap-2">
