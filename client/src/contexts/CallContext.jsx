@@ -19,17 +19,36 @@ export const CallProvider = ({ children }) => {
   const [incomingCall, setIncomingCall] = useState(null);
   const [activeCall, setActiveCall] = useState(null);
 
+  console.log('[CallProvider] Component rendering');
+  console.log('[CallProvider] isAuthenticated:', isAuthenticated);
+  console.log('[CallProvider] user:', user?._id);
+  console.log('[CallProvider] socketService.socket:', socketService.socket ? 'exists' : 'null');
+  console.log('[CallProvider] socketService.connected:', socketService.connected);
+
   useEffect(() => {
     console.log('[CallContext] useEffect triggered');
     console.log('[CallContext] isAuthenticated:', isAuthenticated);
     console.log('[CallContext] socketService.socket:', socketService.socket);
     
-    if (!isAuthenticated || !socketService.socket) {
-      console.log('[CallContext] Not setting up listeners - not authenticated or no socket');
+    if (!isAuthenticated) {
+      console.log('[CallContext] Not authenticated, skipping setup');
+      return;
+    }
+    
+    if (!socketService.socket) {
+      console.log('[CallContext] Socket not available yet, will retry');
+      // Socket might not be ready yet, this effect will re-run when it is
       return;
     }
 
     console.log('[CallContext] Setting up call event listeners');
+    console.log('[CallContext] Socket connected:', socketService.socket.connected);
+    console.log('[CallContext] Socket ID:', socketService.socket.id);
+
+    // Debug: Listen to ALL events
+    socketService.socket.onAny((eventName, ...args) => {
+      console.log('[CallContext] 📡 ANY EVENT:', eventName, args);
+    });
 
     // Listen for incoming calls
     const handleIncomingCall = (data) => {
@@ -111,7 +130,7 @@ export const CallProvider = ({ children }) => {
         socketService.socket.off('call:missed', handleMissedCall);
       }
     };
-  }, [isAuthenticated, activeCall]);
+  }, [isAuthenticated, socketService.socket, activeCall]);
 
   const initiateCall = (recipientId, callType, recipientInfo) => {
     if (!socketService.socket) {
