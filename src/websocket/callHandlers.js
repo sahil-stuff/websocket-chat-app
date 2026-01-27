@@ -7,6 +7,7 @@
  */
 
 const CallLog = require('../models/CallLog');
+const { createCallMessage } = require('../utils/callMessageHelper');
 
 module.exports = (io, socket) => {
     const userId = socket.userId;
@@ -124,32 +125,77 @@ module.exports = (io, socket) => {
      */
     socket.on('call:initiate', async (data) => {
         try {
-            const { recipientId, callType, offer } = data;
+            const { recipientId, callType, recipientInfo, chatId } = data;
+
+            console.log(`[CallHandlers] User ${userId} initiating ${callType} call to ${recipientId}`);
+
+            // Check if recipient is online
+            const recipientSockets = await io.in(`user:${recipientId}`).fetchSockets();
+            const isRecipientOnline = recipientSockets.length > 0;
 
             // Create call log
             const callLog = await CallLog.create({
                 caller: userId,
-                participants: [userId, recipientId],
+                receiver: recipientId,
+                chat: chatId || null,
+                participants: [
+                    { user: userId, status: 'joined' },
+                    { user: recipientId, status: isRecipientOnline ? 'ringing' : 'missed' }
+                ],
                 type: callType,
-                status: 'calling'
+                status: isRecipientOnline ? 'ringing' : 'missed',
+                initiatedAt: new Date(),
+                ringingAt: isRecipientOnline ? new Date() : null
             });
 
-            // Send call invitation to recipient
-            io.to(`user:${recipientId}`).emit('call:incoming', {
-                callId: callLog._id,
-                callerId: userId,
-                callerName: socket.user.name,
-                callerAvatar: socket.user.avatar,
-                callType,
-                offer,
-                timestamp: new Date()
-            });
+            console.log(`[CallHandlers] Call log created:`, callLog._id);
 
-            socket.emit('call:initiated', {
-                callId: callLog._id
-            });
+            if (isRecipientOnline) {
+                // Send call invitation to recipient
+                io.to(`user:${recipientId}`).emit('call:incoming', {
+                    callId: callLog._id.toString(),
+                    callerId: userId,
+                    callerName: socket.user?.name || socket.user?.handle || 'User',
+                    callerAvatar: socket.user?.avatar || null,
+                    callType,
+                    timestamp: new Date()
+                });
+
+                socket.emit('call:initiated', {
+                    callId: callLog._id.toString(),
+                    status: 'ringing'
+                });
+
+                console.log(`[CallHandlers] Call invitation sent to online user ${recipientId}`);
+            } else {
+                // Recipient is offline - create missed call message
+                if (chatId) {
+                    try {
+                        await createCallMessage({
+                            chatId,
+                            callId: callLog._id.toString(),
+                            callType,
+                            status: 'missed',
+                            duration: 0,
+                            callerId: userId,
+                            receiverId: recipientId
+                        });
+                    } catch (msgError) {
+                        console.error('[CallHandlers] Error creating missed call message:', msgError);
+                    }
+                }
+
+                socket.emit('call:initiated', {
+                    callId: callLog._id.toString(),
+                    status: 'offline',
+                    message: 'User is offline'
+                });
+
+                console.log(`[CallHandlers] Recipient ${recipientId} is offline`);
+            }
 
         } catch (error) {
+            console.error('[CallHandlers] Initiate call error:', error);
             socket.emit('error', { message: error.message });
         }
     });
@@ -161,24 +207,43 @@ module.exports = (io, socket) => {
         try {
             const { callId, answer } = data;
 
+            console.log(`[CallHandlers] User ${userId} accepting call ${callId}`);
+
             const callLog = await CallLog.findById(callId);
             
             if (!callLog) {
                 return socket.emit('error', { message: 'Call not found' });
             }
 
-            callLog.status = 'active';
-            callLog.startTime = new Date();
+            callLog.status = 'answered';
+            callLog.answeredAt = new Date();
+            
+            // Update participant status
+            const participantIndex = callLog.participants.findIndex(p => p.user.toString() === userId);
+            if (participantIndex !== -1) {
+                callLog.participants[participantIndex].status = 'joined';
+            }
+            
             await callLog.save();
+
+            console.log(`[CallHandlers] Call ${callId} accepted, notifying caller ${callLog.caller}`);
 
             // Notify caller
             io.to(`user:${callLog.caller}`).emit('call:accepted', {
                 callId,
                 answer,
+                acceptedBy: userId,
+                timestamp: new Date()
+            });
+
+            // Notify accepter
+            socket.emit('call:accepted', {
+                callId,
                 timestamp: new Date()
             });
 
         } catch (error) {
+            console.error('[CallHandlers] Accept call error:', error);
             socket.emit('error', { message: error.message });
         }
     });
@@ -190,25 +255,38 @@ module.exports = (io, socket) => {
         try {
             const { callId, reason } = data;
 
+            console.log(`[CallHandlers] User ${userId} rejecting call ${callId}, reason: ${reason}`);
+
             const callLog = await CallLog.findById(callId);
             
             if (!callLog) {
                 return socket.emit('error', { message: 'Call not found' });
             }
 
-            callLog.status = 'rejected';
-            callLog.endTime = new Date();
-            callLog.endReason = reason || 'rejected';
+            callLog.status = reason === 'busy' ? 'busy' : 'declined';
+            callLog.endedAt = new Date();
+            callLog.endReason = reason || 'declined';
+            
+            // Update participant status
+            const participantIndex = callLog.participants.findIndex(p => p.user.toString() === userId);
+            if (participantIndex !== -1) {
+                callLog.participants[participantIndex].status = 'declined';
+            }
+            
             await callLog.save();
+
+            console.log(`[CallHandlers] Call ${callId} rejected, notifying caller ${callLog.caller}`);
 
             // Notify caller
             io.to(`user:${callLog.caller}`).emit('call:rejected', {
                 callId,
                 reason,
+                rejectedBy: userId,
                 timestamp: new Date()
             });
 
         } catch (error) {
+            console.error('[CallHandlers] Reject call error:', error);
             socket.emit('error', { message: error.message });
         }
     });
@@ -220,41 +298,68 @@ module.exports = (io, socket) => {
         try {
             const { callId } = data;
 
+            console.log(`[CallHandlers] User ${userId} ending call ${callId}`);
+
             const callLog = await CallLog.findById(callId);
             
             if (!callLog) {
                 return socket.emit('error', { message: 'Call not found' });
             }
 
-            callLog.status = 'completed';
-            callLog.endTime = new Date();
-            callLog.duration = Math.floor((callLog.endTime - callLog.startTime) / 1000);
+            callLog.status = 'ended';
+            callLog.endedAt = new Date();
+            
+            // Calculate duration if call was answered
+            if (callLog.answeredAt) {
+                callLog.duration = Math.floor((callLog.endedAt - callLog.answeredAt) / 1000);
+            }
+            
+            // Update participant who ended the call
+            const participantIndex = callLog.participants.findIndex(p => p.user.toString() === userId);
+            if (participantIndex !== -1) {
+                callLog.participants[participantIndex].status = 'left';
+                callLog.participants[participantIndex].leftAt = new Date();
+                if (callLog.answeredAt) {
+                    callLog.participants[participantIndex].duration = Math.floor((new Date() - callLog.answeredAt) / 1000);
+                }
+            }
+            
             await callLog.save();
 
+            console.log(`[CallHandlers] Call ${callId} ended, duration: ${callLog.duration || 0}s`);
+
+            // Create call message in chat if it's a 1-on-1 call
+            if (callLog.chat) {
+                try {
+                    await createCallMessage({
+                        chatId: callLog.chat.toString(),
+                        callId: callLog._id.toString(),
+                        callType: callLog.type,
+                        status: callLog.status === 'ended' && callLog.duration > 0 ? 'completed' : 'missed',
+                        duration: callLog.duration || 0,
+                        callerId: callLog.caller.toString(),
+                        receiverId: callLog.receiver.toString()
+                    });
+                } catch (msgError) {
+                    console.error('[CallHandlers] Error creating call message:', msgError);
+                }
+            }
+
             // Notify all participants
-            callLog.participants.forEach(participantId => {
+            const participantIds = callLog.participants.map(p => p.user.toString());
+            participantIds.forEach(participantId => {
                 io.to(`user:${participantId}`).emit('call:ended', {
                     callId,
-                    duration: callLog.duration,
+                    duration: callLog.duration || 0,
+                    endedBy: userId,
                     timestamp: new Date()
                 });
             });
 
         } catch (error) {
+            console.error('[CallHandlers] End call error:', error);
             socket.emit('error', { message: error.message });
         }
-    });
-
-    /**
-     * ICE candidate exchange
-     */
-    socket.on('call:ice-candidate', (data) => {
-        const { recipientId, candidate } = data;
-
-        io.to(`user:${recipientId}`).emit('call:ice-candidate', {
-            senderId: userId,
-            candidate
-        });
     });
 
     /**
@@ -263,7 +368,9 @@ module.exports = (io, socket) => {
     socket.on('call:toggle-video', (data) => {
         const { callId, enabled } = data;
 
-        socket.broadcast.emit('call:video-toggled', {
+        console.log(`[CallHandlers] User ${userId} toggled video to ${enabled} in call ${callId}`);
+
+        socket.to(`call:${callId}`).emit('call:video-toggled', {
             callId,
             userId,
             enabled
@@ -276,7 +383,9 @@ module.exports = (io, socket) => {
     socket.on('call:toggle-audio', (data) => {
         const { callId, enabled } = data;
 
-        socket.broadcast.emit('call:audio-toggled', {
+        console.log(`[CallHandlers] User ${userId} toggled audio to ${enabled} in call ${callId}`);
+
+        socket.to(`call:${callId}`).emit('call:audio-toggled', {
             callId,
             userId,
             enabled

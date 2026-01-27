@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { useSelector, useDispatch } from 'react-redux'
 import { fetchMessages } from '../../store/slices/messageSlice'
 import { useChatRoom, useTypingIndicator, useReadReceipts, useSocketEvent } from '../../hooks/useSocket'
+import { useCall } from '../../contexts/CallContext'
 import MessageBubble from './MessageBubble'
 import MessageInput from './MessageInput'
 import TypingIndicator from './TypingIndicator'
@@ -20,6 +21,7 @@ export default function ChatWindow() {
 
   const { user, token } = useSelector((state) => state.auth)
   const { messages, isLoading: messagesLoading } = useSelector((state) => state.message)
+  const { initiateCall } = useCall()
 
   const chatMessages = messages[chatId] || []
   const isTyping = typingUsers.some(tu => tu.chatId === chatId)
@@ -222,7 +224,12 @@ export default function ChatWindow() {
                 const otherParticipant = activeChat.participants?.find(p => p._id !== user._id)
                 if (otherParticipant) {
                   // Initiate voice call
-                  navigate(`/video-call/${chatId}?audio=true&video=false`)
+                  initiateCall(otherParticipant._id, 'voice', {
+                    name: otherParticipant.name || otherParticipant.handle,
+                    avatar: getAvatarUrl(otherParticipant) || getFallbackAvatarUrl(otherParticipant),
+                    chatId: chatId
+                  })
+                  navigate(`/call/${chatId}`)
                 }
               }
             }}
@@ -237,6 +244,11 @@ export default function ChatWindow() {
                 const otherParticipant = activeChat.participants?.find(p => p._id !== user._id)
                 if (otherParticipant) {
                   // Initiate video call
+                  initiateCall(otherParticipant._id, 'video', {
+                    name: otherParticipant.name || otherParticipant.handle,
+                    avatar: getAvatarUrl(otherParticipant) || getFallbackAvatarUrl(otherParticipant),
+                    chatId: chatId
+                  })
                   navigate(`/video-call/${chatId}`)
                 }
               }

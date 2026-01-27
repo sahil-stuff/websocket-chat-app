@@ -1,0 +1,213 @@
+import { useState, useEffect, useRef } from 'react';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import {
+  PhoneXMarkIcon,
+  MicrophoneIcon,
+  SpeakerWaveIcon,
+  SpeakerXMarkIcon,
+  EllipsisVerticalIcon
+} from '@heroicons/react/24/solid';
+import useWebRTC from '../hooks/useWebRTC';
+import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils';
+
+/**
+ * VoiceCall Component
+ * Audio-only call interface with mute/unmute controls
+ */
+const VoiceCall = () => {
+  const { callId } = useParams();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { user } = useSelector((state) => state.auth);
+  const localAudioRef = useRef(null);
+  const remoteAudioRef = useRef(null);
+  
+  const {
+    localStream,
+    remoteStream,
+    isAudioEnabled,
+    isSpeakerEnabled,
+    toggleAudio,
+    toggleSpeaker,
+    endCall
+  } = useWebRTC(callId, { audioOnly: true });
+
+  const [callDuration, setCallDuration] = useState(0);
+  const [callStatus, setCallStatus] = useState('connecting'); // connecting, ringing, connected
+  const [otherUser, setOtherUser] = useState(null);
+
+  useEffect(() => {
+    if (localStream && localAudioRef.current) {
+      localAudioRef.current.srcObject = localStream;
+    }
+  }, [localStream]);
+
+  useEffect(() => {
+    if (remoteStream && remoteAudioRef.current) {
+      remoteAudioRef.current.srcObject = remoteStream;
+      setCallStatus('connected');
+    }
+  }, [remoteStream]);
+
+  useEffect(() => {
+    let interval;
+    if (callStatus === 'connected') {
+      interval = setInterval(() => {
+        setCallDuration((prev) => prev + 1);
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [callStatus]);
+
+  const handleEndCall = () => {
+    endCall();
+    navigate(-1);
+  };
+
+  const formatDuration = (seconds) => {
+    const hrs = Math.floor(seconds / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+    if (hrs > 0) {
+      return `${hrs}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    }
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  const getStatusText = () => {
+    switch (callStatus) {
+      case 'connecting':
+        return 'Connecting...';
+      case 'ringing':
+        return 'Ringing...';
+      case 'connected':
+        return formatDuration(callDuration);
+      default:
+        return 'Call';
+    }
+  };
+
+  const userAvatar = otherUser?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(otherUser?.name || 'User')}`;
+
+  return (
+    <div className="fixed inset-0 bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 dark:from-black dark:via-gray-900 dark:to-black flex flex-col">
+      {/* Hidden Audio Elements */}
+      <audio ref={localAudioRef} autoPlay muted />
+      <audio ref={remoteAudioRef} autoPlay />
+
+      {/* Header */}
+      <div className="p-6 flex items-center justify-between">
+        <div>
+          <h2 className="text-white text-lg font-semibold">Voice Call</h2>
+          <p className="text-gray-400 dark:text-gray-500 text-sm">{getStatusText()}</p>
+        </div>
+        <button className="p-2 hover:bg-white/10 dark:hover:bg-white/20 rounded-full transition-colors">
+          <EllipsisVerticalIcon className="w-6 h-6 text-white" />
+        </button>
+      </div>
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col items-center justify-center px-6">
+        {/* User Avatar */}
+        <div className="relative mb-8">
+          <div
+            className="w-48 h-48 rounded-full bg-cover bg-center border-8 border-white/10 shadow-2xl"
+            style={{ backgroundImage: `url(${userAvatar})` }}
+          />
+          {callStatus === 'ringing' && (
+            <div className="absolute inset-0 rounded-full border-8 border-blue-500 animate-ping"></div>
+          )}
+          {callStatus === 'connected' && (
+            <div className="absolute -bottom-2 left-1/2 transform -translate-x-1/2">
+              <div className="bg-green-500 dark:bg-green-600 px-4 py-1 rounded-full flex items-center gap-2">
+                <div className="w-2 h-2 bg-white rounded-full animate-pulse"></div>
+                <span className="text-white text-xs font-medium">Connected</span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* User Info */}
+        <div className="text-center mb-12">
+          <h1 className="text-3xl font-bold text-white mb-2">
+            {otherUser?.name || 'Unknown User'}
+          </h1>
+          <p className="text-gray-400 dark:text-gray-500">
+            {!isAudioEnabled && <span className="text-red-400">Muted • </span>}
+            {callStatus === 'connected' ? formatDuration(callDuration) : getStatusText()}
+          </p>
+        </div>
+
+        {/* Microphone Status Indicator */}
+        {!isAudioEnabled && (
+          <div className="mb-8 bg-red-500/20 dark:bg-red-600/20 border border-red-500/50 dark:border-red-600/50 rounded-full px-6 py-3">
+            <p className="text-red-400 dark:text-red-300 text-sm font-medium flex items-center gap-2">
+              <span className="material-symbols-outlined text-lg">mic_off</span>
+              Your microphone is muted
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Controls */}
+      <div className="p-8 bg-gradient-to-t from-black/50 dark:from-black/70 to-transparent">
+        <div className="flex items-center justify-center gap-6 max-w-md mx-auto">
+          {/* Speaker Toggle */}
+          <button
+            onClick={toggleSpeaker}
+            className={`p-5 rounded-full transition-all transform hover:scale-110 ${
+              isSpeakerEnabled
+                ? 'bg-gray-700 dark:bg-gray-800 hover:bg-gray-600 dark:hover:bg-gray-700'
+                : 'bg-red-600 dark:bg-red-700 hover:bg-red-500 dark:hover:bg-red-600'
+            }`}
+            title={isSpeakerEnabled ? 'Mute Speaker' : 'Unmute Speaker'}
+          >
+            {isSpeakerEnabled ? (
+              <SpeakerWaveIcon className="w-7 h-7 text-white" />
+            ) : (
+              <SpeakerXMarkIcon className="w-7 h-7 text-white" />
+            )}
+          </button>
+
+          {/* Microphone Toggle */}
+          <button
+            onClick={toggleAudio}
+            className={`p-6 rounded-full transition-all transform hover:scale-110 shadow-2xl ${
+              isAudioEnabled
+                ? 'bg-gray-700 dark:bg-gray-800 hover:bg-gray-600 dark:hover:bg-gray-700'
+                : 'bg-red-600 dark:bg-red-700 hover:bg-red-500 dark:hover:bg-red-600 animate-pulse'
+            }`}
+            title={isAudioEnabled ? 'Mute' : 'Unmute'}
+          >
+            <MicrophoneIcon className="w-8 h-8 text-white" />
+          </button>
+
+          {/* End Call */}
+          <button
+            onClick={handleEndCall}
+            className="p-5 rounded-full bg-red-600 dark:bg-red-700 hover:bg-red-500 dark:hover:bg-red-600 transition-all transform hover:scale-110 shadow-2xl"
+            title="End Call"
+          >
+            <PhoneXMarkIcon className="w-7 h-7 text-white" />
+          </button>
+        </div>
+
+        {/* Control Labels */}
+        <div className="flex items-center justify-center gap-6 max-w-md mx-auto mt-4">
+          <span className="text-gray-400 dark:text-gray-500 text-xs w-20 text-center">
+            {isSpeakerEnabled ? 'Speaker' : 'Muted'}
+          </span>
+          <span className="text-gray-400 dark:text-gray-500 text-xs w-20 text-center">
+            {isAudioEnabled ? 'Mute' : 'Unmute'}
+          </span>
+          <span className="text-gray-400 dark:text-gray-500 text-xs w-20 text-center">
+            End Call
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default VoiceCall;

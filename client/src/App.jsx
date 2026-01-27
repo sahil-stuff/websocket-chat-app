@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { LayoutProvider } from './contexts/LayoutContext'
+import { CallProvider } from './contexts/CallContext'
 
 // Layouts
 import MainLayout from './components/layouts/MainLayout'
@@ -22,6 +23,7 @@ import Communities from './pages/Communities'
 import CommunityDetail from './pages/CommunityDetail'
 import CommunityChannel from './pages/CommunityChannel'
 import VideoCall from './pages/VideoCall'
+import VoiceCall from './pages/VoiceCall'
 import Friends from './pages/Friends'
 import Location from './pages/Location'
 import Groups from './pages/groups/Groups'
@@ -54,7 +56,8 @@ function PublicRoute({ children }) {
 function App() {
   return (
     <LayoutProvider>
-      <Routes>
+      <CallProvider>
+        <Routes>
         {/* Public Routes */}
         <Route path="/login" element={
           <PublicRoute>
@@ -197,7 +200,7 @@ function App() {
       
       <Route path="/call/:callId?" element={
         <ProtectedRoute>
-          <VideoCall />
+          <VoiceCall />
         </ProtectedRoute>
       } />
       
@@ -216,6 +219,7 @@ function App() {
       {/* 404 */}
       <Route path="*" element={<NotFound />} />
     </Routes>
+      </CallProvider>
     </LayoutProvider>
   )
 }

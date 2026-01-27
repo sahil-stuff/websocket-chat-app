@@ -10,14 +10,16 @@ const ICE_SERVERS = {
   ]
 };
 
-const useWebRTC = (callId) => {
+const useWebRTC = (callId, options = {}) => {
+  const { audioOnly = false } = options;
   const { user } = useSelector((state) => state.auth);
   const [localStream, setLocalStream] = useState(null);
   const [remoteStream, setRemoteStream] = useState(null);
   const [isAudioEnabled, setIsAudioEnabled] = useState(true);
-  const [isVideoEnabled, setIsVideoEnabled] = useState(true);
+  const [isVideoEnabled, setIsVideoEnabled] = useState(!audioOnly);
   const [isSpeakerEnabled, setIsSpeakerEnabled] = useState(true);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
+  const [callStatus, setCallStatus] = useState('connecting'); // connecting, ringing, connected, ended
   
   const peerConnection = useRef(null);
   const screenStream = useRef(null);
@@ -32,14 +34,19 @@ const useWebRTC = (callId) => {
   const initializeCall = async () => {
     try {
       // Get local media stream
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: 1280, height: 720 },
+      const constraints = {
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
           autoGainControl: true
         }
-      });
+      };
+
+      if (!audioOnly) {
+        constraints.video = { width: 1280, height: 720 };
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
       setLocalStream(stream);
 
       // Initialize peer connection
@@ -269,6 +276,7 @@ const useWebRTC = (callId) => {
     isVideoEnabled,
     isSpeakerEnabled,
     isScreenSharing,
+    callStatus,
     toggleAudio,
     toggleVideo,
     toggleSpeaker,
