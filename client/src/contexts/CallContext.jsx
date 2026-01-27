@@ -20,14 +20,26 @@ export const CallProvider = ({ children }) => {
   const [activeCall, setActiveCall] = useState(null);
 
   useEffect(() => {
-    if (!isAuthenticated || !socketService.socket) return;
+    console.log('[CallContext] useEffect triggered');
+    console.log('[CallContext] isAuthenticated:', isAuthenticated);
+    console.log('[CallContext] socketService.socket:', socketService.socket);
+    
+    if (!isAuthenticated || !socketService.socket) {
+      console.log('[CallContext] Not setting up listeners - not authenticated or no socket');
+      return;
+    }
+
+    console.log('[CallContext] Setting up call event listeners');
 
     // Listen for incoming calls
     const handleIncomingCall = (data) => {
-      console.log('[CallContext] Incoming call:', data);
+      console.log('[CallContext] ===== INCOMING CALL EVENT =====');
+      console.log('[CallContext] Incoming call data:', data);
+      console.log('[CallContext] Current activeCall:', activeCall);
       
       // Don't show if already in a call
       if (activeCall) {
+        console.log('[CallContext] Already in a call, rejecting with busy');
         socketService.emit('call:reject', {
           callId: data.callId,
           reason: 'busy'
@@ -35,6 +47,7 @@ export const CallProvider = ({ children }) => {
         return;
       }
 
+      console.log('[CallContext] Setting incoming call state');
       setIncomingCall(data);
       
       // Play notification sound
@@ -86,7 +99,10 @@ export const CallProvider = ({ children }) => {
     socketService.socket.on('call:ended', handleCallEnded);
     socketService.socket.on('call:missed', handleMissedCall);
 
+    console.log('[CallContext] Event listeners registered');
+
     return () => {
+      console.log('[CallContext] Cleaning up event listeners');
       if (socketService.socket) {
         socketService.socket.off('call:incoming', handleIncomingCall);
         socketService.socket.off('call:accepted', handleCallAccepted);

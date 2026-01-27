@@ -13,6 +13,8 @@ import {
   EllipsisVerticalIcon
 } from '@heroicons/react/24/solid';
 import useWebRTC from '../hooks/useWebRTC';
+import api from '../services/api';
+import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils';
 
 const VideoCall = () => {
   const { callId } = useParams();
@@ -38,7 +40,32 @@ const VideoCall = () => {
   const [callDuration, setCallDuration] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showControls, setShowControls] = useState(true);
-  const [participants, setParticipants] = useState([]);
+  const [otherUser, setOtherUser] = useState(null);
+
+  // Fetch chat details to get other user info
+  useEffect(() => {
+    const fetchChatDetails = async () => {
+      try {
+        console.log('[VideoCall] Fetching chat details for callId:', callId);
+        const response = await api.get(`/chats/${callId}`);
+        console.log('[VideoCall] Chat details response:', response);
+        
+        if (response.success && response.data?.chat) {
+          const chat = response.data.chat;
+          // Find the other participant
+          const otherParticipant = chat.participants?.find(p => p._id !== user._id);
+          console.log('[VideoCall] Other participant:', otherParticipant);
+          setOtherUser(otherParticipant);
+        }
+      } catch (error) {
+        console.error('[VideoCall] Error fetching chat details:', error);
+      }
+    };
+
+    if (callId && user) {
+      fetchChatDetails();
+    }
+  }, [callId, user]);
 
   useEffect(() => {
     if (localStream && localVideoRef.current) {

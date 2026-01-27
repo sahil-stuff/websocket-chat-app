@@ -9,6 +9,7 @@ import {
   EllipsisVerticalIcon
 } from '@heroicons/react/24/solid';
 import useWebRTC from '../hooks/useWebRTC';
+import api from '../services/api';
 import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils';
 
 /**
@@ -36,6 +37,31 @@ const VoiceCall = () => {
   const [callDuration, setCallDuration] = useState(0);
   const [callStatus, setCallStatus] = useState('connecting'); // connecting, ringing, connected
   const [otherUser, setOtherUser] = useState(null);
+
+  // Fetch chat details to get other user info
+  useEffect(() => {
+    const fetchChatDetails = async () => {
+      try {
+        console.log('[VoiceCall] Fetching chat details for callId:', callId);
+        const response = await api.get(`/chats/${callId}`);
+        console.log('[VoiceCall] Chat details response:', response);
+        
+        if (response.success && response.data?.chat) {
+          const chat = response.data.chat;
+          // Find the other participant
+          const otherParticipant = chat.participants?.find(p => p._id !== user._id);
+          console.log('[VoiceCall] Other participant:', otherParticipant);
+          setOtherUser(otherParticipant);
+        }
+      } catch (error) {
+        console.error('[VoiceCall] Error fetching chat details:', error);
+      }
+    };
+
+    if (callId && user) {
+      fetchChatDetails();
+    }
+  }, [callId, user]);
 
   useEffect(() => {
     if (localStream && localAudioRef.current) {
