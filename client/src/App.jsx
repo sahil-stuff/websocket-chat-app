@@ -1,7 +1,9 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
+import { useEffect } from 'react'
 import { LayoutProvider } from './contexts/LayoutContext'
 import { CallProvider } from './contexts/CallContext'
+import socketService from './services/socketService'
 
 // Layouts
 import MainLayout from './components/layouts/MainLayout'
@@ -54,6 +56,28 @@ function PublicRoute({ children }) {
 }
 
 function App() {
+  const { token, isAuthenticated } = useSelector((state) => state.auth);
+
+  // Initialize socket connection globally when user is authenticated
+  useEffect(() => {
+    console.log('[App] Socket initialization useEffect');
+    console.log('[App] isAuthenticated:', isAuthenticated);
+    console.log('[App] token:', token ? 'exists' : 'missing');
+
+    if (isAuthenticated && token) {
+      console.log('[App] Connecting socket globally');
+      socketService.connect(token);
+    }
+
+    // Cleanup on unmount or logout
+    return () => {
+      if (!isAuthenticated) {
+        console.log('[App] User logged out, disconnecting socket');
+        socketService.disconnect();
+      }
+    };
+  }, [isAuthenticated, token]);
+
   return (
     <LayoutProvider>
       <CallProvider>

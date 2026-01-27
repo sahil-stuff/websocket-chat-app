@@ -114,7 +114,10 @@ const VoiceCall = () => {
     }
   };
 
-  const userAvatar = otherUser?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(otherUser?.name || 'User')}`;
+  const userAvatar = otherUser ? (getAvatarUrl(otherUser) || getFallbackAvatarUrl(otherUser)) : `https://ui-avatars.com/api/?name=User`;
+
+  console.log('[VoiceCall] Rendering with otherUser:', otherUser);
+  console.log('[VoiceCall] userAvatar:', userAvatar);
 
   return (
     <div className="fixed inset-0 bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 dark:from-black dark:via-gray-900 dark:to-black flex flex-col">

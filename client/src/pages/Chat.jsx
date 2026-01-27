@@ -32,10 +32,11 @@ export default function Chat() {
       console.warn('[Chat] No token available, cannot connect socket')
     }
 
-    return () => {
-      console.log('[Chat] Cleanup - disconnecting socket')
-      socketService.disconnect()
-    }
+    // Don't disconnect on unmount - socket should stay connected globally
+    // return () => {
+    //   console.log('[Chat] Cleanup - disconnecting socket')
+    //   socketService.disconnect()
+    // }
   }, [token])
 
   return (
