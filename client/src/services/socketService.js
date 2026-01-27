@@ -310,4 +310,11 @@ class SocketService {
   }
 }
 
-export default new SocketService()
+const socketServiceInstance = new SocketService();
+
+// Make it available globally for debugging
+if (typeof window !== 'undefined') {
+  window.socketService = socketServiceInstance;
+}
+
+export default socketServiceInstance;
