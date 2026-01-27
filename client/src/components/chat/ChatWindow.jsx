@@ -29,6 +29,14 @@ export default function ChatWindow() {
   console.log('[ChatWindow] Render - chatMessages:', chatMessages)
   console.log('[ChatWindow] Render - messagesLoading:', messagesLoading)
   console.log('[ChatWindow] Render - activeChat:', activeChat ? 'loaded' : 'not loaded')
+  if (activeChat) {
+    console.log('[ChatWindow] Render - activeChat details:', {
+      type: activeChat.type,
+      isGroup: activeChat.isGroup,
+      name: activeChat.name,
+      participants: activeChat.participants
+    })
+  }
   console.log('[ChatWindow] Render - typingUsers:', typingUsers)
   console.log('[ChatWindow] Render - isTyping:', isTyping)
 
@@ -125,22 +133,45 @@ export default function ChatWindow() {
   // Helper functions for chat display
   const getChatName = () => {
     if (!activeChat) return 'Chat'
+    
+    // For individual chats, always show the other participant's name
+    if (activeChat.type === 'individual' || !activeChat.isGroup || activeChat.participants?.length === 2) {
+      const otherParticipant = activeChat.participants?.find(p => p._id !== user._id)
+      return otherParticipant?.name || otherParticipant?.handle || 'Unknown User'
+    }
+    
+    // For group chats, show the group name
     if (activeChat.isGroup) return activeChat.name || 'Unnamed Group'
-    const otherParticipant = activeChat.participants?.find(p => p._id !== user._id)
-    return otherParticipant?.handle || otherParticipant?.name || 'Unknown User'
+    
+    return 'Chat'
   }
 
   const getChatAvatar = () => {
     if (!activeChat) return `https://ui-avatars.com/api/?name=User`
-    if (activeChat.isGroup) {
-      return activeChat.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(activeChat.name)}`
+    
+    // For individual chats or 2-person chats, show the other participant's avatar
+    if (activeChat.type === 'individual' || !activeChat.isGroup || activeChat.participants?.length === 2) {
+      const otherParticipant = activeChat.participants?.find(p => p._id !== user._id)
+      return getAvatarUrl(otherParticipant) || getFallbackAvatarUrl(otherParticipant)
     }
-    const otherParticipant = activeChat.participants?.find(p => p._id !== user._id)
-    return getAvatarUrl(otherParticipant) || getFallbackAvatarUrl(otherParticipant)
+    
+    // For group chats, show the group avatar
+    if (activeChat.isGroup) {
+      return activeChat.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(activeChat.name || 'Group')}`
+    }
+    
+    return `https://ui-avatars.com/api/?name=Chat`
   }
 
   const getStatus = () => {
-    if (!activeChat || activeChat.isGroup) return null
+    if (!activeChat) return null
+    
+    // Only show status for individual chats (not groups)
+    if (activeChat.isGroup && activeChat.type === 'group' && activeChat.participants?.length > 2) {
+      return null
+    }
+    
+    // For individual chats or 2-person chats, show online status
     const otherParticipant = activeChat.participants?.find(p => p._id !== user._id)
     return otherParticipant?.isOnline ? 'Online' : 'Offline'
   }

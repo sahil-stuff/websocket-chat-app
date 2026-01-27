@@ -187,7 +187,7 @@ exports.getChatById = async (req, res) => {
         const userId = req.user.id;
         
         const chat = await Chat.findById(chatId)
-            .populate('participants', 'handle name avatar status.isOnline')
+            .populate('participants', 'handle name avatar isOnline lastSeen')
             .populate('admins', 'handle name')
             .populate('moderators', 'handle name')
             .populate('lastMessage');

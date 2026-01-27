@@ -18,7 +18,9 @@ module.exports = (io, socket) => {
         try {
             await User.findByIdAndUpdate(userId, {
                 'presence.status': 'online',
-                'presence.lastSeen': new Date()
+                'presence.lastSeen': new Date(),
+                isOnline: true,
+                lastSeen: new Date()
             });
 
             // Notify followers/friends
@@ -27,6 +29,7 @@ module.exports = (io, socket) => {
                 timestamp: new Date()
             });
 
+            console.log(`[PresenceHandlers] User ${userId} set to online`);
         } catch (error) {
             console.error('Set online error:', error);
         }
@@ -39,7 +42,9 @@ module.exports = (io, socket) => {
         try {
             await User.findByIdAndUpdate(userId, {
                 'presence.status': 'offline',
-                'presence.lastSeen': new Date()
+                'presence.lastSeen': new Date(),
+                isOnline: false,
+                lastSeen: new Date()
             });
 
             // Notify followers/friends
@@ -48,6 +53,7 @@ module.exports = (io, socket) => {
                 timestamp: new Date()
             });
 
+            console.log(`[PresenceHandlers] User ${userId} set to offline`);
         } catch (error) {
             console.error('Set offline error:', error);
         }
