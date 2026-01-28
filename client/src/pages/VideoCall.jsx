@@ -276,7 +276,7 @@ const VideoCall = () => {
             ref={remoteVideoRef}
             autoPlay
             playsInline
-            className="w-full h-full object-cover"
+            className="w-full h-full object-contain"
           />
         ) : (
           <div className="text-center">
@@ -321,7 +321,7 @@ const VideoCall = () => {
               autoPlay
               playsInline
               muted
-              className="w-full h-full object-cover mirror"
+              className="w-full h-full object-contain mirror"
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center bg-gray-700 dark:bg-gray-800">
@@ -381,18 +381,20 @@ const VideoCall = () => {
               )}
             </button>
 
-            {/* Screen Share */}
-            <button
-              onClick={toggleScreenShare}
-              className={`p-4 rounded-full transition-colors ${
-                isScreenSharing
-                  ? 'bg-blue-600 dark:bg-blue-700 hover:bg-blue-500 dark:hover:bg-blue-600'
-                  : 'bg-gray-700 dark:bg-gray-800 hover:bg-gray-600 dark:hover:bg-gray-700'
-              }`}
-              title={isScreenSharing ? 'Stop Sharing' : 'Share Screen'}
-            >
-              <ComputerDesktopIcon className="w-6 h-6 text-white" />
-            </button>
+            {/* Screen Share - Only show on desktop */}
+            {navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && (
+              <button
+                onClick={toggleScreenShare}
+                className={`p-4 rounded-full transition-colors ${
+                  isScreenSharing
+                    ? 'bg-blue-600 dark:bg-blue-700 hover:bg-blue-500 dark:hover:bg-blue-600'
+                    : 'bg-gray-700 dark:bg-gray-800 hover:bg-gray-600 dark:hover:bg-gray-700'
+                }`}
+                title={isScreenSharing ? 'Stop Sharing' : 'Share Screen'}
+              >
+                <ComputerDesktopIcon className="w-6 h-6 text-white" />
+              </button>
+            )}
 
             {/* Speaker */}
             <button

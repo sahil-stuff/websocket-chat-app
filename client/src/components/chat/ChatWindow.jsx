@@ -349,7 +349,11 @@ export default function ChatWindow() {
                 toast.error('Failed to initiate call');
               }
             }}
-            className="p-2 rounded-full text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
+            onTouchEnd={(e) => {
+              // Prevent double-firing on mobile
+              e.preventDefault();
+            }}
+            className="p-2 rounded-full text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer touch-manipulation"
             title="Voice call"
             type="button"
           >
@@ -447,7 +451,11 @@ export default function ChatWindow() {
                 toast.error('Failed to initiate call');
               }
             }}
-            className="p-2 rounded-full text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
+            onTouchEnd={(e) => {
+              // Prevent double-firing on mobile
+              e.preventDefault();
+            }}
+            className="p-2 rounded-full text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer touch-manipulation"
             title="Video call"
             type="button"
           >

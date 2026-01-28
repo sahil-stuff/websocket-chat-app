@@ -716,6 +716,13 @@ const useWebRTCEnhanced = (callId, options = {}) => {
 
   const toggleScreenShare = async () => {
     try {
+      // Check if screen sharing is supported (not available on mobile browsers)
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        console.warn('[WebRTC] Screen sharing not supported on this device');
+        alert('Screen sharing is not supported on mobile devices');
+        return;
+      }
+      
       if (!isScreenSharing) {
         const stream = await navigator.mediaDevices.getDisplayMedia({
           video: { cursor: 'always' },
@@ -743,6 +750,9 @@ const useWebRTCEnhanced = (callId, options = {}) => {
       }
     } catch (error) {
       console.error('[WebRTC] Screen share error:', error);
+      if (error.name === 'NotAllowedError') {
+        console.log('[WebRTC] User denied screen share permission');
+      }
     }
   };
 
