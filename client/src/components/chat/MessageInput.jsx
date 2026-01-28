@@ -3,12 +3,11 @@ import { useDispatch } from 'react-redux';
 import { sendMessage } from '../../store/slices/messageSlice';
 import socketService from '../../services/socketService';
 import messageService from '../../services/messageService';
-import { useToast } from '../common/Toast';
+import toast from 'react-hot-toast';
 import FilePreview from './FilePreview';
 
 export default function MessageInput({ chatId, replyTo, onCancelReply }) {
   const dispatch = useDispatch();
-  const toast = useToast();
   const [message, setMessage] = useState('');
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [attachments, setAttachments] = useState([]);

@@ -19,6 +19,7 @@ const groupRoutes = require('./group.routes');
 const vlogRoutes = require('./vlog.routes');
 const dashboardRoutes = require('./dashboard.routes');
 const callRoutes = require('./call.routes');
+const uploadRoutes = require('./upload.routes');
 
 /**
  * Register all routes with Express app
@@ -44,6 +45,7 @@ function registerRoutes(app) {
     app.use('/api/groups', groupRoutes);
     app.use('/api/vlogs', vlogRoutes);
     app.use('/api/calls', callRoutes);
+    app.use('/api', uploadRoutes(app)); // Upload routes need app for multer configs
     
     // Dashboard routes - for home page stats
     app.use('/api', dashboardRoutes);
