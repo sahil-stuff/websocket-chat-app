@@ -499,7 +499,7 @@ exports.archiveChat = async (req, res) => {
 exports.deleteChat = async (req, res) => {
     try {
         const { chatId } = req.params;
-        const { forEveryone = false } = req.body;
+        const { deleteMedia = false } = req.body;
         const userId = req.user.id;
         
         const chat = await Chat.findById(chatId);
@@ -511,28 +511,68 @@ exports.deleteChat = async (req, res) => {
             });
         }
         
-        if (forEveryone) {
-            // For individual chats, both participants can delete
-            // For group chats, only admins can delete for everyone
-            if (chat.type !== 'individual' && !chat.isUserAdmin(userId)) {
-                return res.status(403).json({
-                    success: false,
-                    message: 'Only admins can delete chat for everyone'
-                });
-            }
-            
-            chat.isDeleted = true;
-            chat.deletedAt = new Date();
-            await chat.save();
-        } else {
-            // Delete for current user only
-            await chat.deleteForUser(userId);
+        // Verify user is a participant
+        if (!chat.participants.includes(userId)) {
+            return res.status(403).json({
+                success: false,
+                message: 'You are not a participant in this chat'
+            });
         }
         
-        res.json({
-            success: true,
-            message: forEveryone ? 'Chat deleted for everyone' : 'Chat deleted successfully'
-        });
+        // For individual chats, permanently delete the chat
+        if (chat.type === 'individual' || chat.participants.length === 2) {
+            // Delete all messages
+            await Message.deleteMany({ chat: chatId });
+            
+            // If deleteMedia is true, delete media files
+            if (deleteMedia) {
+                const fs = require('fs');
+                const path = require('path');
+                
+                // Get all messages with attachments
+                const messagesWithMedia = await Message.find({ 
+                    chat: chatId,
+                    $or: [
+                        { mediaUrl: { $exists: true, $ne: null } },
+                        { attachments: { $exists: true, $ne: [] } }
+                    ]
+                });
+                
+                // Delete media files
+                for (const msg of messagesWithMedia) {
+                    if (msg.mediaUrl) {
+                        const filePath = path.join(__dirname, '../../public', msg.mediaUrl);
+                        if (fs.existsSync(filePath)) {
+                            fs.unlinkSync(filePath);
+                        }
+                    }
+                    if (msg.attachments && msg.attachments.length > 0) {
+                        for (const attachment of msg.attachments) {
+                            const filePath = path.join(__dirname, '../../public', attachment.path);
+                            if (fs.existsSync(filePath)) {
+                                fs.unlinkSync(filePath);
+                            }
+                        }
+                    }
+                }
+            }
+            
+            // Delete the chat itself
+            await Chat.findByIdAndDelete(chatId);
+            
+            res.json({
+                success: true,
+                message: 'Chat deleted permanently'
+            });
+        } else {
+            // For group chats, only remove user from participants
+            await chat.removeParticipant(userId);
+            
+            res.json({
+                success: true,
+                message: 'You left the chat'
+            });
+        }
         
     } catch (error) {
         console.error('Delete chat error:', error);

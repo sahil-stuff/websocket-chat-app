@@ -19,6 +19,8 @@ export default function ChatProfilePanel({ chat, otherUser, onClose, onCallIniti
   const [isMuted, setIsMuted] = useState(false);
   const [isBlocked, setIsBlocked] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [deleteMediaToo, setDeleteMediaToo] = useState(false);
 
   useEffect(() => {
     if (chat?._id) {
@@ -118,33 +120,36 @@ export default function ChatProfilePanel({ chat, otherUser, onClose, onCallIniti
   };
 
   const handleClearChat = async () => {
-    if (!window.confirm('Clear all messages in this chat? This cannot be undone.')) {
+    if (!window.confirm('Clear all messages in this chat? The chat will remain but messages will be deleted.')) {
       return;
     }
 
     try {
       const response = await api.delete(`/chats/${chat._id}/clear`);
       if (response.success) {
-        toast.success('Chat cleared');
+        toast.success('Conversation cleared');
         onClose();
         // Reload messages
         window.location.reload();
       }
     } catch (error) {
       console.error('Error clearing chat:', error);
-      toast.error('Failed to clear chat');
+      toast.error('Failed to clear conversation');
     }
   };
 
   const handleDeleteChat = async () => {
-    if (!window.confirm('Delete this chat? This cannot be undone.')) {
-      return;
-    }
+    setShowDeleteDialog(true);
+  };
 
+  const confirmDeleteChat = async () => {
     try {
-      const response = await api.delete(`/chats/${chat._id}`);
+      const response = await api.delete(`/chats/${chat._id}`, {
+        data: { deleteMedia: deleteMediaToo }
+      });
       if (response.success) {
-        toast.success('Chat deleted');
+        toast.success('Chat deleted permanently');
+        setShowDeleteDialog(false);
         onClose();
         navigate('/chat');
       }
@@ -419,6 +424,51 @@ export default function ChatProfilePanel({ chat, otherUser, onClose, onCallIniti
           </div>
         </div>
       </div>
+
+      {/* Delete Confirmation Dialog */}
+      {showDeleteDialog && (
+        <div className="fixed inset-0 bg-black/70 z-[60] flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-gray-800 rounded-lg w-full max-w-sm p-6">
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+              Delete Chat?
+            </h3>
+            <p className="text-gray-600 dark:text-gray-300 mb-4">
+              This will permanently delete this chat and cannot be undone.
+            </p>
+            
+            {/* Option to delete media */}
+            <label className="flex items-center gap-3 p-3 bg-gray-100 dark:bg-gray-700 rounded-lg mb-4 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={deleteMediaToo}
+                onChange={(e) => setDeleteMediaToo(e.target.checked)}
+                className="w-4 h-4 text-red-600 rounded focus:ring-red-500"
+              />
+              <span className="text-sm text-gray-900 dark:text-white">
+                Also delete all media and attachments
+              </span>
+            </label>
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => {
+                  setShowDeleteDialog(false);
+                  setDeleteMediaToo(false);
+                }}
+                className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmDeleteChat}
+                className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
