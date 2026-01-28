@@ -645,4 +645,50 @@ exports.getUnreadCount = async (req, res) => {
     }
 };
 
+/**
+ * Clear chat messages
+ * DELETE /api/chats/:chatId/clear
+ */
+exports.clearChat = async (req, res) => {
+    try {
+        const { chatId } = req.params;
+        const userId = req.user.id;
+        
+        // Verify chat exists and user is participant
+        const chat = await Chat.findById(chatId);
+        if (!chat) {
+            return res.status(404).json({
+                success: false,
+                message: 'Chat not found'
+            });
+        }
+        
+        if (!chat.participants.includes(userId)) {
+            return res.status(403).json({
+                success: false,
+                message: 'You are not a participant in this chat'
+            });
+        }
+        
+        // Delete all messages for this user (soft delete)
+        await Message.updateMany(
+            { chat: chatId },
+            { $addToSet: { deletedFor: userId } }
+        );
+        
+        res.json({
+            success: true,
+            message: 'Chat cleared successfully'
+        });
+        
+    } catch (error) {
+        console.error('Clear chat error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error clearing chat',
+            error: error.message
+        });
+    }
+};
+
 module.exports = exports;

@@ -144,4 +144,14 @@ router.delete('/:chatId',
     chatController.deleteChat
 );
 
+// Clear chat messages
+router.delete('/:chatId/clear',
+    authenticate,
+    [
+        param('chatId').isMongoId().withMessage('Invalid chat ID')
+    ],
+    validate,
+    chatController.clearChat
+);
+
 module.exports = router;

@@ -7,6 +7,7 @@ import MessageBubble from './MessageBubble'
 import MessageInput from './MessageInput'
 import TypingIndicator from './TypingIndicator'
 import DateSeparator from './DateSeparator'
+import ChatProfilePanel from './ChatProfilePanel'
 import api from '../../services/api'
 import socketService from '../../services/socketService'
 import toast from 'react-hot-toast'
@@ -21,6 +22,7 @@ export default function ChatWindow() {
   const [replyTo, setReplyTo] = useState(null)
   const [activeChat, setActiveChat] = useState(null)
   const [typingUsers, setTypingUsers] = useState([])
+  const [showProfilePanel, setShowProfilePanel] = useState(false)
 
   const { user, token } = useSelector((state) => state.auth)
   const { messages, isLoading: messagesLoading } = useSelector((state) => state.message)
@@ -177,6 +179,62 @@ export default function ChatWindow() {
     scrollToBottom()
   }, [chatMessages])
 
+  // Helper function to initiate calls
+  const initiateCall = (callType) => {
+    if (!activeChat) return;
+    
+    const isGroupChat = (activeChat.type === 'group' && activeChat.participants?.length > 2) || 
+                        (activeChat.isGroup === true && activeChat.participants?.length > 2);
+    
+    if (isGroupChat) {
+      toast.error('Group calls not supported yet');
+      return;
+    }
+    
+    const otherParticipant = activeChat.participants?.find(p => p._id !== user._id);
+    
+    if (!otherParticipant) {
+      toast.error('Cannot find user to call');
+      return;
+    }
+    
+    if (!socketService.socket?.connected) {
+      toast.error('Not connected to server. Please refresh the page.');
+      return;
+    }
+
+    try {
+      const handleCallInitiated = (data) => {
+        socketService.socket.off('call:initiated', handleCallInitiated);
+        
+        if (data.status === 'ringing' || data.status === 'offline') {
+          const route = callType === 'voice' ? '/call/' : '/video-call/';
+          navigate(`${route}${data.callId}?chatId=${chatId}`);
+        } else {
+          toast.error(data.message || 'Failed to initiate call');
+        }
+      };
+      
+      socketService.socket.on('call:initiated', handleCallInitiated);
+      
+      socketService.emit('call:initiate', {
+        recipientId: otherParticipant._id,
+        callType: callType,
+        chatId: chatId,
+        recipientInfo: {
+          name: otherParticipant.name || otherParticipant.handle,
+          avatar: getAvatarUrl(otherParticipant) || getFallbackAvatarUrl(otherParticipant),
+          chatId: chatId
+        }
+      });
+      
+      toast.success('Calling...');
+    } catch (error) {
+      console.error('[ChatWindow] Error initiating call:', error);
+      toast.error('Failed to initiate call');
+    }
+  };
+
   // Helper functions for chat display
   const getChatName = () => {
     if (!activeChat) return 'Chat'
@@ -258,99 +316,9 @@ export default function ChatWindow() {
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              
-              console.log('[ChatWindow] ===== VOICE CALL BUTTON CLICKED =====');
-              console.log('[ChatWindow] Event:', e);
-              console.log('[ChatWindow] activeChat:', activeChat);
-              console.log('[ChatWindow] activeChat.type:', activeChat?.type);
-              console.log('[ChatWindow] activeChat.isGroup:', activeChat?.isGroup);
-              console.log('[ChatWindow] activeChat.participants:', activeChat?.participants);
-              console.log('[ChatWindow] activeChat.participants.length:', activeChat?.participants?.length);
-              console.log('[ChatWindow] user:', user);
-              console.log('[ChatWindow] chatId:', chatId);
-              console.log('[ChatWindow] socketService:', socketService);
-              console.log('[ChatWindow] socketService.socket:', socketService.socket);
-              console.log('[ChatWindow] socketService.connected:', socketService.connected);
-              
-              if (!activeChat) {
-                console.error('[ChatWindow] No active chat');
-                toast.error('No active chat');
-                return;
-              }
-              
-              // Check if it's a group chat (more than 2 participants or explicitly marked as group)
-              const isGroupChat = (activeChat.type === 'group' && activeChat.participants?.length > 2) || 
-                                  (activeChat.isGroup === true && activeChat.participants?.length > 2);
-              
-              console.log('[ChatWindow] isGroupChat:', isGroupChat);
-              
-              if (isGroupChat) {
-                console.error('[ChatWindow] Cannot call groups');
-                toast.error('Group calls not supported yet');
-                return;
-              }
-              
-              const otherParticipant = activeChat.participants?.find(p => p._id !== user._id);
-              console.log('[ChatWindow] Other participant:', otherParticipant);
-              
-              if (!otherParticipant) {
-                console.error('[ChatWindow] No other participant found');
-                toast.error('Cannot find user to call');
-                return;
-              }
-              
-              // Check socket connection
-              if (!socketService.socket) {
-                console.error('[ChatWindow] Socket is null');
-                toast.error('Not connected to server. Please refresh the page.');
-                return;
-              }
-              
-              if (!socketService.socket.connected) {
-                console.error('[ChatWindow] Socket not connected');
-                toast.error('Not connected to server. Please refresh the page.');
-                return;
-              }
-
-              console.log('[ChatWindow] All checks passed, initiating voice call');
-              console.log('[ChatWindow] Emitting call:initiate event');
-              
-              try {
-                // Listen for call initiated response
-                const handleCallInitiated = (data) => {
-                  console.log('[ChatWindow] Received call:initiated event:', data);
-                  socketService.socket.off('call:initiated', handleCallInitiated);
-                  
-                  if (data.status === 'ringing' || data.status === 'offline') {
-                    console.log('[ChatWindow] Navigating to /call/' + data.callId);
-                    navigate(`/call/${data.callId}?chatId=${chatId}`);
-                  } else {
-                    toast.error(data.message || 'Failed to initiate call');
-                  }
-                };
-                
-                socketService.socket.on('call:initiated', handleCallInitiated);
-                
-                socketService.emit('call:initiate', {
-                  recipientId: otherParticipant._id,
-                  callType: 'voice',
-                  chatId: chatId,
-                  recipientInfo: {
-                    name: otherParticipant.name || otherParticipant.handle,
-                    avatar: getAvatarUrl(otherParticipant) || getFallbackAvatarUrl(otherParticipant),
-                    chatId: chatId
-                  }
-                });
-                
-                console.log('[ChatWindow] call:initiate event emitted successfully');
-                toast.success('Calling...');
-              } catch (error) {
-                console.error('[ChatWindow] Error initiating call:', error);
-                toast.error('Failed to initiate call');
-              }
+              initiateCall('voice');
             }}
             onTouchEnd={(e) => {
-              // Prevent double-firing on mobile
               e.preventDefault();
             }}
             className="p-2 rounded-full text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer touch-manipulation"
@@ -363,96 +331,9 @@ export default function ChatWindow() {
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              
-              console.log('[ChatWindow] ===== VIDEO CALL BUTTON CLICKED =====');
-              console.log('[ChatWindow] Event:', e);
-              console.log('[ChatWindow] activeChat:', activeChat);
-              console.log('[ChatWindow] activeChat.type:', activeChat?.type);
-              console.log('[ChatWindow] activeChat.isGroup:', activeChat?.isGroup);
-              console.log('[ChatWindow] activeChat.participants:', activeChat?.participants);
-              console.log('[ChatWindow] activeChat.participants.length:', activeChat?.participants?.length);
-              console.log('[ChatWindow] user:', user);
-              console.log('[ChatWindow] chatId:', chatId);
-              
-              if (!activeChat) {
-                console.error('[ChatWindow] No active chat');
-                toast.error('No active chat');
-                return;
-              }
-              
-              // Check if it's a group chat (more than 2 participants or explicitly marked as group)
-              const isGroupChat = (activeChat.type === 'group' && activeChat.participants?.length > 2) || 
-                                  (activeChat.isGroup === true && activeChat.participants?.length > 2);
-              
-              console.log('[ChatWindow] isGroupChat:', isGroupChat);
-              
-              if (isGroupChat) {
-                console.error('[ChatWindow] Cannot call groups');
-                toast.error('Group calls not supported yet');
-                return;
-              }
-              
-              const otherParticipant = activeChat.participants?.find(p => p._id !== user._id);
-              console.log('[ChatWindow] Other participant:', otherParticipant);
-              
-              if (!otherParticipant) {
-                console.error('[ChatWindow] No other participant found');
-                toast.error('Cannot find user to call');
-                return;
-              }
-              
-              // Check socket connection
-              if (!socketService.socket) {
-                console.error('[ChatWindow] Socket is null');
-                toast.error('Not connected to server. Please refresh the page.');
-                return;
-              }
-              
-              if (!socketService.socket.connected) {
-                console.error('[ChatWindow] Socket not connected');
-                toast.error('Not connected to server. Please refresh the page.');
-                return;
-              }
-
-              console.log('[ChatWindow] All checks passed, initiating video call');
-              console.log('[ChatWindow] Emitting call:initiate event');
-              
-              try {
-                // Listen for call initiated response
-                const handleCallInitiated = (data) => {
-                  console.log('[ChatWindow] Received call:initiated event:', data);
-                  socketService.socket.off('call:initiated', handleCallInitiated);
-                  
-                  if (data.status === 'ringing' || data.status === 'offline') {
-                    console.log('[ChatWindow] Navigating to /video-call/' + data.callId);
-                    navigate(`/video-call/${data.callId}?chatId=${chatId}`);
-                  } else {
-                    toast.error(data.message || 'Failed to initiate call');
-                  }
-                };
-                
-                socketService.socket.on('call:initiated', handleCallInitiated);
-                
-                socketService.emit('call:initiate', {
-                  recipientId: otherParticipant._id,
-                  callType: 'video',
-                  chatId: chatId,
-                  recipientInfo: {
-                    name: otherParticipant.name || otherParticipant.handle,
-                    avatar: getAvatarUrl(otherParticipant) || getFallbackAvatarUrl(otherParticipant),
-                    chatId: chatId
-                  }
-                });
-                
-                console.log('[ChatWindow] call:initiate event emitted successfully');
-                toast.success('Calling...');
-              } catch (error) {
-                console.error('[ChatWindow] Error initiating call:', error);
-                toast.error('Failed to initiate call');
-              }
+              initiateCall('video');
             }}
             onTouchEnd={(e) => {
-              // Prevent double-firing on mobile
               e.preventDefault();
             }}
             className="p-2 rounded-full text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer touch-manipulation"
@@ -461,7 +342,11 @@ export default function ChatWindow() {
           >
             <span className="material-symbols-outlined">videocam</span>
           </button>
-          <button className="p-2 rounded-full text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center">
+          <button 
+            onClick={() => setShowProfilePanel(true)}
+            className="p-2 rounded-full text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
+            title="View contact info"
+          >
             <span className="material-symbols-outlined">more_vert</span>
           </button>
         </div>
@@ -511,6 +396,16 @@ export default function ChatWindow() {
 
       {/* Message Input */}
       <MessageInput chatId={chatId} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} />
+
+      {/* Chat Profile Panel */}
+      {showProfilePanel && activeChat && (
+        <ChatProfilePanel
+          chat={activeChat}
+          otherUser={activeChat.participants?.find(p => p._id !== user._id)}
+          onClose={() => setShowProfilePanel(false)}
+          onCallInitiate={initiateCall}
+        />
+      )}
     </div>
   )
 }
