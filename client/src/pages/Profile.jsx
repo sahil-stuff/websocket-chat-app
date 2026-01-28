@@ -33,12 +33,16 @@ export default function Profile() {
   const [friendRequestLoading, setFriendRequestLoading] = useState(false)
   const [friendRequestSent, setFriendRequestSent] = useState(false)
   const [isFriend, setIsFriend] = useState(false)
+  const [friendshipLoading, setFriendshipLoading] = useState(true)
 
   const isOwn = !userId || userId === currentUser.handle
 
   useEffect(() => {
     loadProfile()
     loadStories()
+    if (!isOwn && userId) {
+      checkFriendshipStatus()
+    }
   }, [userId, token])
 
   const loadStories = async () => {
@@ -64,6 +68,25 @@ export default function Profile() {
       }
     } catch (error) {
       console.error('Failed to load stories:', error)
+    }
+  }
+
+  const checkFriendshipStatus = async () => {
+    try {
+      setFriendshipLoading(true)
+      const response = await api.get('/friends')
+      if (response.success) {
+        const friendsList = response.data?.friends || response.friends || []
+        // Check if the profile user is in the friends list
+        const isAlreadyFriend = friendsList.some(
+          friend => friend.handle === userId || friend._id === userId
+        )
+        setIsFriend(isAlreadyFriend)
+      }
+    } catch (error) {
+      console.error('Failed to check friendship status:', error)
+    } finally {
+      setFriendshipLoading(false)
     }
   }
 
@@ -165,145 +188,65 @@ export default function Profile() {
     
     setFriendRequestLoading(true)
     try {
-      const headers = { Authorization: `Bearer ${token}` }
-      const response = await axios.post(
-        `${API_URL}/api/friends/request`,
-        { to: profile.handle }, // Backend expects 'to' field
-        { headers }
-      )
+      const response = await api.post('/friends/request', { toHandle: profile.handle })
       
-      if (response.data.success) {
+      if (response.success) {
         setFriendRequestSent(true)
-        // Show success message with nice styling
-        const successDiv = document.createElement('div')
-        successDiv.innerHTML = `
-          <div style="position: fixed; top: 20px; right: 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 16px 24px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 10000; animation: slideIn 0.3s ease-out;">
-            <div style="display: flex; align-items: center; gap: 12px;">
-              <span style="font-size: 24px;">✓</span>
-              <div>
-                <div style="font-weight: 600; font-size: 16px;">Friend Request Sent!</div>
-                <div style="font-size: 14px; opacity: 0.9;">Waiting for ${profile.name || profile.handle} to accept</div>
-              </div>
-            </div>
-          </div>
-        `
-        document.body.appendChild(successDiv)
-        setTimeout(() => successDiv.remove(), 3000)
+        alert('✓ Friend request sent successfully!')
       }
     } catch (error) {
       console.error('Failed to send friend request:', error)
       const errorMessage = error.response?.data?.message || 'Failed to send friend request'
-      
-      // Show error message with nice styling
-      const errorDiv = document.createElement('div')
-      let icon = '⚠️'
-      let title = 'Cannot Send Friend Request'
-      
-      // Customize message based on error
-      if (errorMessage.includes('already sent')) {
-        icon = 'ℹ️'
-        title = 'Request Already Sent'
-      } else if (errorMessage.includes('Already friends')) {
-        icon = '👥'
-        title = 'Already Friends'
-      } else if (errorMessage.includes('blocked')) {
-        icon = '🚫'
-        title = 'User Blocked'
-      }
-      
-      errorDiv.innerHTML = `
-        <div style="position: fixed; top: 20px; right: 20px; background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 16px 24px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 10000; animation: slideIn 0.3s ease-out;">
-          <div style="display: flex; align-items: center; gap: 12px;">
-            <span style="font-size: 24px;">${icon}</span>
-            <div>
-              <div style="font-weight: 600; font-size: 16px;">${title}</div>
-              <div style="font-size: 14px; opacity: 0.9;">${errorMessage}</div>
-            </div>
-          </div>
-        </div>
-      `
-      document.body.appendChild(errorDiv)
-      setTimeout(() => errorDiv.remove(), 4000)
+      alert(`⚠️ ${errorMessage}`)
     } finally {
       setFriendRequestLoading(false)
+    }
+  }
+
+  // Handle unfriend
+  const handleUnfriend = async () => {
+    if (!window.confirm(`Are you sure you want to unfriend ${profile?.name}?`)) {
+      return
+    }
+    
+    try {
+      const response = await api.post('/friends/remove', { friendHandle: profile.handle })
+      if (response.success) {
+        setIsFriend(false)
+        alert('✓ Unfriended successfully')
+      }
+    } catch (error) {
+      console.error('Failed to unfriend:', error)
+      alert('⚠️ Failed to unfriend. Please try again.')
     }
   }
 
   // Handle message user
   const handleMessage = async () => {
     // Check if profile is loaded
-    if (!profile || !profile.handle) {
-      const errorDiv = document.createElement('div')
-      errorDiv.innerHTML = `
-        <div style="position: fixed; top: 20px; right: 20px; background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 16px 24px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 10000;">
-          <div style="display: flex; align-items: center; gap: 12px;">
-            <span style="font-size: 24px;">⚠️</span>
-            <div>
-              <div style="font-weight: 600; font-size: 16px;">Cannot Send Message</div>
-              <div style="font-size: 14px; opacity: 0.9;">Profile not loaded yet. Please wait...</div>
-            </div>
-          </div>
-        </div>
-      `
-      document.body.appendChild(errorDiv)
-      setTimeout(() => errorDiv.remove(), 3000)
+    if (!profile || !profile._id) {
+      alert('⚠️ Profile not loaded yet. Please wait...')
       return
     }
     
     try {
-      const headers = { Authorization: `Bearer ${token}` }
+      // Create or get existing individual chat using userId
+      const response = await api.post('/chats/individual', { 
+        userId: profile._id 
+      })
       
-      // Check if chat exists
-      const chatsResponse = await axios.get(`${API_URL}/api/chats`, { headers })
-      
-      if (chatsResponse.data.success) {
-        const existingChat = chatsResponse.data.chats.find(chat => 
-          chat.participants.some(p => p.handle === profile.handle)
-        )
-        
-        if (existingChat) {
-          // Navigate to existing chat
-          navigate(`/chats/${existingChat._id}`)
+      if (response.success) {
+        const chatId = response.data?.chat?._id || response.chat?._id
+        if (chatId) {
+          navigate(`/chat/${chatId}`)
         } else {
-          // Create new chat
-          const createResponse = await axios.post(
-            `${API_URL}/api/chats`,
-            { participantHandle: profile.handle },
-            { headers }
-          )
-          
-          if (createResponse.data.success) {
-            navigate(`/chats/${createResponse.data.chat._id}`)
-          }
+          alert('⚠️ Failed to create chat. Please try again.')
         }
       }
     } catch (error) {
       console.error('Failed to open chat:', error)
       const errorMessage = error.response?.data?.message || 'Failed to open chat'
-      
-      // Show error with nice styling
-      const errorDiv = document.createElement('div')
-      let icon = '⚠️'
-      let title = 'Cannot Send Message'
-      
-      if (errorMessage.includes('blocked')) {
-        icon = '🚫'
-        title = 'User Blocked'
-      }
-      
-      errorDiv.innerHTML = `
-        <div style="position: fixed; top: 20px; right: 20px; background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 16px 24px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 10000;">
-          <div style="display: flex; align-items: center; gap: 12px;">
-            <span style="font-size: 24px;">${icon}</span>
-            <div>
-              <div style="font-weight: 600; font-size: 16px;">${title}</div>
-              <div style="font-size: 14px; opacity: 0.9;">${errorMessage}</div>
-            </div>
-          </div>
-        </div>
-      `
-      document.body.appendChild(errorDiv)
-      setTimeout(() => errorDiv.remove(), 4000)
+      alert(`⚠️ ${errorMessage}`)
     }
   }
 
@@ -378,33 +321,46 @@ export default function Profile() {
                   </button>
                 ) : (
                   <>
-                    <button 
-                      onClick={handleAddFriend}
-                      disabled={friendRequestLoading || friendRequestSent || isFriend}
-                      className="px-6 py-2 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-full font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-                    >
-                      {friendRequestLoading ? (
-                        <>
-                          <span className="material-symbols-outlined animate-spin text-sm">refresh</span>
-                          Sending...
-                        </>
-                      ) : friendRequestSent ? (
-                        <>
-                          <span className="material-symbols-outlined text-sm">check</span>
-                          Request Sent
-                        </>
-                      ) : isFriend ? (
-                        <>
-                          <span className="material-symbols-outlined text-sm">check_circle</span>
-                          Friends
-                        </>
-                      ) : (
-                        <>
-                          <span className="material-symbols-outlined text-sm">person_add</span>
-                          Add Friend
-                        </>
-                      )}
-                    </button>
+                    {friendshipLoading ? (
+                      <button 
+                        disabled
+                        className="px-6 py-2 bg-[#0d59f2]/50 text-white rounded-full font-semibold cursor-not-allowed flex items-center gap-2"
+                      >
+                        <span className="material-symbols-outlined animate-spin text-sm">refresh</span>
+                        Loading...
+                      </button>
+                    ) : isFriend ? (
+                      <button 
+                        onClick={handleUnfriend}
+                        className="px-6 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-500 rounded-full font-semibold transition-colors flex items-center gap-2"
+                      >
+                        <span className="material-symbols-outlined text-sm">person_remove</span>
+                        Unfriend
+                      </button>
+                    ) : (
+                      <button 
+                        onClick={handleAddFriend}
+                        disabled={friendRequestLoading || friendRequestSent}
+                        className="px-6 py-2 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-full font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                      >
+                        {friendRequestLoading ? (
+                          <>
+                            <span className="material-symbols-outlined animate-spin text-sm">refresh</span>
+                            Sending...
+                          </>
+                        ) : friendRequestSent ? (
+                          <>
+                            <span className="material-symbols-outlined text-sm">check</span>
+                            Request Sent
+                          </>
+                        ) : (
+                          <>
+                            <span className="material-symbols-outlined text-sm">person_add</span>
+                            Add Friend
+                          </>
+                        )}
+                      </button>
+                    )}
                     <button 
                       onClick={handleMessage}
                       className="px-6 py-2 bg-white/10 hover:bg-white/20 text-slate-900 dark:text-white rounded-full font-semibold transition-colors flex items-center gap-2"

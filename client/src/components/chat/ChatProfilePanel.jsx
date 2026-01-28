@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { useSelector } from 'react-redux';
+import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { XMarkIcon, PhoneIcon, VideoCameraIcon, BellIcon, BellSlashIcon, StarIcon, TrashIcon, NoSymbolIcon } from '@heroicons/react/24/outline';
 import { getAvatarUrl, getFallbackAvatarUrl } from '../../utils/avatarUtils';
+import { removeChat } from '../../store/slices/chatSlice';
 import api from '../../services/api';
 import socketService from '../../services/socketService';
 import toast from 'react-hot-toast';
@@ -13,6 +14,7 @@ import toast from 'react-hot-toast';
  */
 export default function ChatProfilePanel({ chat, otherUser, onClose, onCallInitiate }) {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const { user: currentUser } = useSelector((state) => state.auth);
   const [activeTab, setActiveTab] = useState('media'); // media, links, docs
   const [chatMedia, setChatMedia] = useState([]);
@@ -151,6 +153,11 @@ export default function ChatProfilePanel({ chat, otherUser, onClose, onCallIniti
         toast.success('Chat deleted permanently');
         setShowDeleteDialog(false);
         onClose();
+        
+        // Remove chat from Redux store immediately
+        dispatch(removeChat(chat._id));
+        
+        // Navigate to chat list
         navigate('/chat');
       }
     } catch (error) {

@@ -109,6 +109,13 @@ const chatSlice = createSlice({
         )
       }
     },
+    removeChat: (state, action) => {
+      const chatId = action.payload
+      state.chats = state.chats.filter(chat => chat._id !== chatId)
+      if (state.activeChat?._id === chatId) {
+        state.activeChat = null
+      }
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -151,7 +158,8 @@ export const {
   incrementUnread, 
   resetUnread,
   clearError,
-  setTyping
+  setTyping,
+  removeChat
 } = chatSlice.actions
 
 export default chatSlice.reducer

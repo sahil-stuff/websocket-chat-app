@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useSelector, useDispatch } from 'react-redux'
 import { fetchMessages, deleteMessage, updateMessage } from '../../store/slices/messageSlice'
+import { removeChat } from '../../store/slices/chatSlice'
 import { useChatRoom, useTypingIndicator, useReadReceipts, useSocketEvent } from '../../hooks/useSocket'
 import MessageBubble from './MessageBubble'
 import MessageInput from './MessageInput'
@@ -158,6 +159,15 @@ export default function ChatWindow() {
       }
     } catch (error) {
       console.error('[ChatWindow] Failed to load chat details:', error)
+      
+      // If chat not found (404), it was likely deleted
+      if (error.response?.status === 404 || error.message?.includes('not found')) {
+        toast.error('This chat no longer exists');
+        // Remove from Redux store
+        dispatch(removeChat(chatId));
+        // Navigate back to chat list
+        navigate('/chat');
+      }
     }
   }
 

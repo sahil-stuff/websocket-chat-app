@@ -97,12 +97,12 @@ export default function Friends() {
         { headers }
       )
       if (response.data.success) {
-        const chatId = response.data.chat?._id || response.data.data?._id
+        const chatId = response.data.data?.chat?._id || response.data.chat?._id
         navigate(`/chat/${chatId}`)
       }
     } catch (error) {
       console.error('Failed to create chat:', error)
-      alert('Failed to open chat')
+      alert('Failed to open chat. Please try again.')
     }
   }
 
