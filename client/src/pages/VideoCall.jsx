@@ -52,6 +52,7 @@ const VideoCall = () => {
   const [showControls, setShowControls] = useState(true);
   const [otherUser, setOtherUser] = useState(null);
   const [chatIdFromCall, setChatIdFromCall] = useState(null);
+  const [connectionError, setConnectionError] = useState(null);
 
   // Fetch call details first to get chatId and other info
   useEffect(() => {
@@ -137,6 +138,17 @@ const VideoCall = () => {
 
     return () => clearInterval(interval);
   }, []);
+
+  // Monitor WebRTC status for errors
+  useEffect(() => {
+    if (webrtcStatus === 'failed') {
+      setConnectionError('Connection failed. Please check your internet and try again.');
+    } else if (webrtcStatus === 'disconnected' || webrtcStatus === 'reconnecting') {
+      setConnectionError('Connection lost. Reconnecting...');
+    } else if (webrtcStatus === 'connected') {
+      setConnectionError(null);
+    }
+  }, [webrtcStatus]);
 
   // Listen for call ended event
   useEffect(() => {
@@ -277,6 +289,30 @@ const VideoCall = () => {
           </div>
         )}
 
+        {/* Connection Error Banner */}
+        {connectionError && (
+          <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-30 w-full max-w-md px-6">
+            <div className={`${
+              webrtcStatus === 'failed' ? 'bg-red-500' : 'bg-yellow-500'
+            } text-white px-6 py-3 rounded-lg shadow-2xl flex items-center gap-3 animate-fade-in`}>
+              <span className="material-symbols-outlined text-2xl">
+                {webrtcStatus === 'failed' ? 'error' : 'warning'}
+              </span>
+              <div className="flex-1">
+                <p className="font-medium">{connectionError}</p>
+              </div>
+              {webrtcStatus === 'failed' && (
+                <button 
+                  onClick={() => window.location.reload()}
+                  className="ml-2 bg-white text-red-500 px-4 py-1.5 rounded-md font-medium hover:bg-gray-100 transition-colors"
+                >
+                  Retry
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Local Video (PiP) */}
         <div className="absolute top-4 right-4 w-48 h-36 bg-gray-800 dark:bg-gray-900 rounded-lg overflow-hidden shadow-2xl border-2 border-gray-700 dark:border-gray-600">
           {localStream ? (
@@ -400,6 +436,19 @@ const VideoCall = () => {
       <style jsx>{`
         .mirror {
           transform: scaleX(-1);
+        }
+        @keyframes fade-in {
+          from {
+            opacity: 0;
+            transform: translateY(-10px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        .animate-fade-in {
+          animation: fade-in 0.3s ease-out;
         }
       `}</style>
     </div>

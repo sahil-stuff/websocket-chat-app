@@ -24,6 +24,7 @@ export const apiRequest = async (endpoint, options = {}) => {
     ...options,
     headers: {
       'Content-Type': 'application/json',
+      'ngrok-skip-browser-warning': 'true', // Skip ngrok warning page (remove in production)
       ...(token && { 'Authorization': `Bearer ${token}` }),
       ...options.headers,
     },
@@ -153,6 +154,7 @@ export const uploadFile = (endpoint, file, onProgress) => {
     if (token) {
       xhr.setRequestHeader('Authorization', `Bearer ${token}`);
     }
+    xhr.setRequestHeader('ngrok-skip-browser-warning', 'true'); // Skip ngrok warning (remove in production)
     xhr.send(formData);
   });
 };

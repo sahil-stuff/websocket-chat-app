@@ -44,6 +44,7 @@ const VoiceCall = () => {
   const [callStatus, setCallStatus] = useState('connecting'); // connecting, ringing, connected
   const [otherUser, setOtherUser] = useState(null);
   const [chatIdFromCall, setChatIdFromCall] = useState(null);
+  const [connectionError, setConnectionError] = useState(null);
 
   // Fetch call details first to get chatId and other info
   useEffect(() => {
@@ -126,6 +127,17 @@ const VoiceCall = () => {
       setCallStatus('connected');
     }
   }, [remoteStream]);
+
+  // Monitor WebRTC status for errors
+  useEffect(() => {
+    if (webrtcStatus === 'failed') {
+      setConnectionError('Connection failed. Please check your internet and try again.');
+    } else if (webrtcStatus === 'disconnected' || webrtcStatus === 'reconnecting') {
+      setConnectionError('Connection lost. Reconnecting...');
+    } else if (webrtcStatus === 'connected') {
+      setConnectionError(null);
+    }
+  }, [webrtcStatus]);
 
   useEffect(() => {
     let interval;
@@ -241,6 +253,33 @@ const VoiceCall = () => {
         </div>
       </div>
 
+      {/* Connection Error Banner */}
+      {connectionError && (
+        <div className="absolute top-24 left-1/2 transform -translate-x-1/2 z-30 w-full max-w-md px-6">
+          <div className={`${
+            webrtcStatus === 'failed' ? 'bg-red-500' : 'bg-yellow-500'
+          } text-white px-6 py-3 rounded-lg shadow-2xl flex items-center gap-3 animate-fade-in`}>
+            <span className="material-symbols-outlined text-2xl">
+              {webrtcStatus === 'failed' ? 'error' : 'warning'}
+            </span>
+            <div className="flex-1">
+              <p className="font-medium">{connectionError}</p>
+              {webrtcStatus === 'reconnecting' && (
+                <p className="text-sm opacity-90 mt-1">Attempt {reconnectAttempts.current || 1} of 5</p>
+              )}
+            </div>
+            {webrtcStatus === 'failed' && (
+              <button 
+                onClick={() => window.location.reload()}
+                className="ml-2 bg-white text-red-500 px-4 py-1.5 rounded-md font-medium hover:bg-gray-100 transition-colors"
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Main Content */}
       <div className="flex-1 flex flex-col items-center justify-center px-6">
         {/* User Avatar */}
@@ -353,6 +392,23 @@ const VoiceCall = () => {
           </span>
         </div>
       </div>
+
+      {/* CSS Animations */}
+      <style>{`
+        @keyframes fade-in {
+          from {
+            opacity: 0;
+            transform: translate(-50%, -10px);
+          }
+          to {
+            opacity: 1;
+            transform: translate(-50%, 0);
+          }
+        }
+        .animate-fade-in {
+          animation: fade-in 0.3s ease-out;
+        }
+      `}</style>
     </div>
   );
 };

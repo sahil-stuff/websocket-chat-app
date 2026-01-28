@@ -129,6 +129,42 @@ module.exports = (io, socket) => {
 
             console.log(`[CallHandlers] User ${userId} initiating ${callType} call to ${recipientId}`);
 
+            // Check for simultaneous calls (glare handling)
+            const existingCall = await CallLog.findOne({
+                $or: [
+                    { caller: userId, receiver: recipientId, status: 'ringing' },
+                    { caller: recipientId, receiver: userId, status: 'ringing' }
+                ]
+            }).sort({ createdAt: -1 });
+
+            if (existingCall) {
+                console.log(`[CallHandlers] Glare detected between ${userId} and ${recipientId}`);
+                
+                // Deterministic winner: lower user ID wins
+                const winner = userId < recipientId ? userId : recipientId;
+                
+                if (userId !== winner) {
+                    // This call loses
+                    console.log(`[CallHandlers] User ${userId} loses glare, rejecting call`);
+                    socket.emit('call:initiated', {
+                        status: 'busy',
+                        message: 'User is calling you. Please answer their call.'
+                    });
+                    return;
+                } else {
+                    // This call wins - cancel the other
+                    console.log(`[CallHandlers] User ${userId} wins glare, cancelling other call`);
+                    io.to(`user:${recipientId}`).emit('call:cancelled', {
+                        callId: existingCall._id.toString(),
+                        reason: 'glare',
+                        message: 'Call cancelled due to simultaneous call attempt'
+                    });
+                    
+                    // Delete the losing call
+                    await CallLog.findByIdAndDelete(existingCall._id);
+                }
+            }
+
             // Check if recipient is online
             const recipientSockets = await io.in(`user:${recipientId}`).fetchSockets();
             const isRecipientOnline = recipientSockets.length > 0;

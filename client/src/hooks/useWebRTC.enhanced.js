@@ -125,6 +125,8 @@ const useWebRTCEnhanced = (callId, options = {}) => {
   const maxReconnectAttempts = 5;
   const localAudioProcessor = useRef(null);
   const remoteAudioProcessor = useRef(null);
+  const iceCandidateBuffer = useRef([]);
+  const remoteDescriptionSet = useRef(false);
 
   // Initialize call
   useEffect(() => {
@@ -602,6 +604,19 @@ const useWebRTCEnhanced = (callId, options = {}) => {
   const handleOffer = async ({ offer, from }) => {
     try {
       await peerConnection.current.setRemoteDescription(new RTCSessionDescription(offer));
+      remoteDescriptionSet.current = true;
+      
+      // Process buffered ICE candidates
+      console.log(`[WebRTC] Processing ${iceCandidateBuffer.current.length} buffered ICE candidates`);
+      for (const candidate of iceCandidateBuffer.current) {
+        try {
+          await peerConnection.current.addIceCandidate(new RTCIceCandidate(candidate));
+        } catch (err) {
+          console.error('[WebRTC] Error adding buffered candidate:', err);
+        }
+      }
+      iceCandidateBuffer.current = [];
+      
       const answer = await peerConnection.current.createAnswer();
       await peerConnection.current.setLocalDescription(answer);
       
@@ -620,6 +635,18 @@ const useWebRTCEnhanced = (callId, options = {}) => {
   const handleAnswer = async ({ answer }) => {
     try {
       await peerConnection.current.setRemoteDescription(new RTCSessionDescription(answer));
+      remoteDescriptionSet.current = true;
+      
+      // Process buffered ICE candidates
+      console.log(`[WebRTC] Processing ${iceCandidateBuffer.current.length} buffered ICE candidates`);
+      for (const candidate of iceCandidateBuffer.current) {
+        try {
+          await peerConnection.current.addIceCandidate(new RTCIceCandidate(candidate));
+        } catch (err) {
+          console.error('[WebRTC] Error adding buffered candidate:', err);
+        }
+      }
+      iceCandidateBuffer.current = [];
     } catch (error) {
       console.error('[WebRTC] Error handling answer:', error);
     }
@@ -627,7 +654,15 @@ const useWebRTCEnhanced = (callId, options = {}) => {
 
   const handleIceCandidate = async ({ candidate }) => {
     try {
+      if (!remoteDescriptionSet.current) {
+        // Buffer candidates until remote description is set
+        console.log('[WebRTC] Buffering ICE candidate (remote description not set yet)');
+        iceCandidateBuffer.current.push(candidate);
+        return;
+      }
+      
       await peerConnection.current.addIceCandidate(new RTCIceCandidate(candidate));
+      console.log('[WebRTC] ICE candidate added successfully');
     } catch (error) {
       console.error('[WebRTC] Error handling ICE candidate:', error);
     }
@@ -739,6 +774,10 @@ const useWebRTCEnhanced = (callId, options = {}) => {
   };
 
   const cleanup = () => {
+    // Reset ICE candidate buffer
+    iceCandidateBuffer.current = [];
+    remoteDescriptionSet.current = false;
+    
     // Stop stats monitoring
     if (statsInterval.current) {
       clearInterval(statsInterval.current);
