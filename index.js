@@ -43,10 +43,15 @@ const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/websoc
 // MIDDLEWARE SETUP
 // ==========================================
 
-// CORS - Allow all origins for development
+// CORS - Allow localhost, ngrok, and Render domains
 app.use(cors({
-  // origin: '*',
-  origin: "http://localhost:5173",
+  origin: [
+    "http://localhost:5173",
+    "http://localhost:3000",
+    /^https:\/\/[a-z0-9-]+\.ngrok-free\.app$/,  // ngrok URLs
+    /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/,  // Cloudflare tunnels
+    /^https:\/\/[a-z0-9-]+\.onrender\.com$/     // Render domains
+  ],
   methods: ['GET', 'POST', 'DELETE', 'PUT', 'PATCH'],
   credentials: true
 }));
