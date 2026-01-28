@@ -47,6 +47,15 @@ const messageSchema = new mongoose.Schema({
         default: null
     },
     
+    // File attachments (array for multiple files)
+    attachments: [{
+        name: { type: String },
+        size: { type: Number },
+        path: { type: String },
+        type: { type: String },
+        url: { type: String }
+    }],
+    
     thumbnailUrl: {
         type: String,
         default: null

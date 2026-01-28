@@ -204,8 +204,10 @@ export default function MessageInput({ chatId, replyTo, onCancelReply }) {
             return newProgress;
           });
 
-          mediaUrls = response.data?.urls || [];
-          console.log('[MessageInput] Files uploaded, URLs:', mediaUrls)
+          // The upload endpoint returns { success, files, message }
+          // where files is an array of { name, size, path, type }
+          mediaUrls = response.data?.files || response.files || [];
+          console.log('[MessageInput] Files uploaded:', mediaUrls)
           toast.success('Files uploaded successfully!', { id: 'upload' });
         } catch (error) {
           clearInterval(progressInterval);
@@ -218,9 +220,9 @@ export default function MessageInput({ chatId, replyTo, onCancelReply }) {
       const messageData = {
         chatId,
         content: message,
-        type: attachments.length > 0 ? 'image' : 'text',
+        type: attachments.length > 0 ? 'file' : 'text',
         replyTo: replyTo?._id,
-        media: mediaUrls.length > 0 ? mediaUrls : undefined
+        attachments: mediaUrls.length > 0 ? mediaUrls : undefined
       };
 
       console.log('[MessageInput] Prepared messageData:', messageData)

@@ -58,7 +58,7 @@ exports.getChatMessages = async (req, res) => {
  */
 exports.sendMessage = async (req, res) => {
     try {
-        const { chatId, content, type = 'text', mediaUrl, replyTo } = req.body;
+        const { chatId, content, type = 'text', mediaUrl, attachments, replyTo } = req.body;
         const userId = req.user.id;
         
         if (!chatId) {
@@ -91,6 +91,7 @@ exports.sendMessage = async (req, res) => {
             content,
             type,
             mediaUrl,
+            attachments, // Add attachments field
             replyTo,
             status: 'sent'
         });

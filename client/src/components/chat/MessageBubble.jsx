@@ -142,6 +142,74 @@ export default function MessageBubble({ message, isOwn, onReply, onJumpToMessage
       return <CallMessage message={message} isOwnMessage={isOwn} />;
     }
 
+    // Handle file attachments (array of files)
+    if (message.attachments && message.attachments.length > 0) {
+      return (
+        <div className="space-y-2">
+          {message.attachments.map((file, index) => {
+            const fileType = file.type || file.mimetype || '';
+            const fileName = file.name || file.originalname || 'File';
+            const filePath = file.path || file.url;
+            const fileUrl = filePath?.startsWith('http') ? filePath : `${import.meta.env.VITE_API_URL?.replace('/api', '')}/${filePath}`;
+
+            // Image
+            if (fileType.startsWith('image/')) {
+              return (
+                <div key={index}>
+                  <img 
+                    src={fileUrl}
+                    alt={fileName}
+                    className="max-w-sm rounded-lg cursor-pointer hover:opacity-90"
+                    onClick={() => window.open(fileUrl, '_blank')}
+                  />
+                </div>
+              );
+            }
+
+            // Video
+            if (fileType.startsWith('video/')) {
+              return (
+                <div key={index}>
+                  <video 
+                    src={fileUrl}
+                    controls 
+                    className="max-w-sm rounded-lg"
+                  />
+                </div>
+              );
+            }
+
+            // Audio
+            if (fileType.startsWith('audio/')) {
+              return (
+                <div key={index}>
+                  <audio src={fileUrl} controls className="max-w-sm" />
+                </div>
+              );
+            }
+
+            // Other files (PDF, docs, etc.)
+            return (
+              <a 
+                key={index}
+                href={fileUrl}
+                download={fileName}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center space-x-2 text-blue-600 dark:text-blue-400 hover:underline"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <span>{fileName}</span>
+              </a>
+            );
+          })}
+          {message.content && <p className="mt-2">{message.content}</p>}
+        </div>
+      );
+    }
+
     switch (message.messageType) {
       case 'text':
         return <p className="break-words">{message.content}</p>;
