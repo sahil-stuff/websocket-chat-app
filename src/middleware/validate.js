@@ -464,4 +464,110 @@ exports.validateCreateVoiceChannel = [
     exports.validate
 ];
 
+// ============================================
+// SETTINGS VALIDATION RULES
+// ============================================
+
+/**
+ * Validation for account settings
+ */
+exports.validateAccountSettings = [
+    body('name')
+        .optional()
+        .trim()
+        .isLength({ min: 2, max: 100 })
+        .withMessage('Name must be 2-100 characters'),
+    body('username')
+        .optional()
+        .trim()
+        .isLength({ min: 3, max: 30 })
+        .withMessage('Username must be 3-30 characters')
+        .matches(/^[a-zA-Z0-9_]+$/)
+        .withMessage('Username can only contain letters, numbers, and underscores'),
+    body('email')
+        .optional()
+        .isEmail()
+        .withMessage('Valid email required')
+        .normalizeEmail(),
+    body('bio')
+        .optional()
+        .trim()
+        .isLength({ max: 500 })
+        .withMessage('Bio must be less than 500 characters'),
+    exports.validate
+];
+
+/**
+ * Validation for privacy settings
+ */
+exports.validatePrivacySettings = [
+    body('profileVisibility')
+        .optional()
+        .isIn(['public', 'friends', 'private'])
+        .withMessage('Invalid profile visibility'),
+    body('whoCanMessageYou')
+        .optional()
+        .isIn(['everyone', 'friends', 'nobody'])
+        .withMessage('Invalid message permission'),
+    body('showOnlineStatus')
+        .optional()
+        .isBoolean()
+        .withMessage('Must be boolean'),
+    body('showLastSeen')
+        .optional()
+        .isBoolean()
+        .withMessage('Must be boolean'),
+    body('showMessagePreview')
+        .optional()
+        .isBoolean()
+        .withMessage('Must be boolean'),
+    body('allowTagging')
+        .optional()
+        .isBoolean()
+        .withMessage('Must be boolean'),
+    body('showLocation')
+        .optional()
+        .isBoolean()
+        .withMessage('Must be boolean'),
+    exports.validate
+];
+
+/**
+ * Validation for appearance settings
+ */
+exports.validateAppearanceSettings = [
+    body('theme')
+        .optional()
+        .isIn(['light', 'dark', 'system'])
+        .withMessage('Invalid theme'),
+    body('language')
+        .optional()
+        .isString()
+        .withMessage('Invalid language'),
+    body('fontSize')
+        .optional()
+        .isIn(['small', 'medium', 'large'])
+        .withMessage('Invalid font size'),
+    exports.validate
+];
+
+/**
+ * Validation for notification settings
+ */
+exports.validateNotificationSettings = [
+    body('email')
+        .optional()
+        .isObject()
+        .withMessage('Email settings must be an object'),
+    body('push')
+        .optional()
+        .isObject()
+        .withMessage('Push settings must be an object'),
+    body('inApp')
+        .optional()
+        .isObject()
+        .withMessage('In-app settings must be an object'),
+    exports.validate
+];
+
 module.exports = exports;

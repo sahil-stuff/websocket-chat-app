@@ -21,6 +21,7 @@ const dashboardRoutes = require('./dashboard.routes');
 const callRoutes = require('./call.routes');
 const uploadRoutes = require('./upload.routes');
 const voiceChannelRoutes = require('./voiceChannel.routes');
+const settingsRoutes = require('./settings.routes');
 
 /**
  * Register all routes with Express app
@@ -47,6 +48,7 @@ function registerRoutes(app) {
     app.use('/api/vlogs', vlogRoutes);
     app.use('/api/calls', callRoutes);
     app.use('/api/voice-channels', voiceChannelRoutes);
+    app.use('/api/settings', settingsRoutes);
     app.use('/api', uploadRoutes(app)); // Upload routes need app for multer configs
     
     // Dashboard routes - for home page stats

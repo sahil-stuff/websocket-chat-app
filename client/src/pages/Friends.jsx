@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
+import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
@@ -202,7 +203,7 @@ export default function Friends() {
                   >
                     <div className="flex items-center gap-4 mb-4">
                       <img
-                        src={person.avatar || `https://ui-avatars.com/api/?name=${person.name}`}
+                        src={getAvatarUrl(person) || getFallbackAvatarUrl(person)}
                         alt={person.name}
                         className="w-16 h-16 rounded-full object-cover cursor-pointer"
                         onClick={() => navigate(`/profile/${person.handle}`)}
