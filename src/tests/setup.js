@@ -1,24 +1,134 @@
 /**
- * Jest Test Setup
+ * Test Setup and Configuration
  * 
- * Global test configuration and environment setup
+ * Global test setup for Jest/Mocha
+ * 
+ * @module tests/setup
  */
 
-// Set test environment variables
-process.env.NODE_ENV = 'test';
-process.env.JWT_SECRET = 'test-jwt-secret-key-for-testing';
-process.env.JWT_REFRESH_SECRET = 'test-refresh-secret-key-for-testing';
-process.env.JWT_EXPIRES_IN = '7d';
+const mongoose = require('mongoose');
+const { MongoMemoryServer } = require('mongodb-memory-server');
 
-// Disable rate limiting in tests
-process.env.DISABLE_RATE_LIMIT = 'true';
+let mongoServer;
 
-// Set test database (MongoDB Memory Server will override this)
-process.env.MONGODB_URI = 'mongodb://localhost:27017/test';
+/**
+ * Setup before all tests
+ */
+beforeAll(async () => {
+    // Create in-memory MongoDB instance
+    mongoServer = await MongoMemoryServer.create();
+    const mongoUri = mongoServer.getUri();
+    
+    // Connect to in-memory database
+    await mongoose.connect(mongoUri, {
+        useNewUrlParser: true,
+        useUnifiedTopology: true
+    });
+    
+    console.log('Test database connected');
+});
 
-// Increase test timeout for slower operations
-jest.setTimeout(30000);
+/**
+ * Cleanup after each test
+ */
+afterEach(async () => {
+    // Clear all collections
+    const collections = mongoose.connection.collections;
+    for (const key in collections) {
+        await collections[key].deleteMany({});
+    }
+});
 
-// Suppress console errors during tests (optional)
-// global.console.error = jest.fn();
-// global.console.warn = jest.fn();
+/**
+ * Cleanup after all tests
+ */
+afterAll(async () => {
+    // Disconnect and stop MongoDB
+    await mongoose.disconnect();
+    await mongoServer.stop();
+    
+    console.log('Test database disconnected');
+});
+
+/**
+ * Test utilities
+ */
+global.testUtils = {
+    /**
+     * Create test user
+     */
+    createTestUser: async (userData = {}) => {
+        const User = require('../models/User');
+        const defaultData = {
+            handle: 'testuser',
+            email: 'test@example.com',
+            password: 'Test123!@#',
+            name: 'Test User'
+        };
+        
+        return await User.create({ ...defaultData, ...userData });
+    },
+    
+    /**
+     * Create test chat
+     */
+    createTestChat: async (participants, chatData = {}) => {
+        const Chat = require('../models/Chat');
+        const defaultData = {
+            type: 'individual',
+            participants,
+            creator: participants[0]
+        };
+        
+        return await Chat.create({ ...defaultData, ...chatData });
+    },
+    
+    /**
+     * Create test message
+     */
+    createTestMessage: async (chatId, senderId, messageData = {}) => {
+        const Message = require('../models/Message');
+        const defaultData = {
+            chat: chatId,
+            sender: senderId,
+            content: 'Test message',
+            type: 'text'
+        };
+        
+        return await Message.create({ ...defaultData, ...messageData });
+    },
+    
+    /**
+     * Create test story
+     */
+    createTestStory: async (userId, storyData = {}) => {
+        const Story = require('../models/Story');
+        const defaultData = {
+            user: userId,
+            type: 'text',
+            caption: 'Test story',
+            backgroundColor: '#000000'
+        };
+        
+        return await Story.create({ ...defaultData, ...storyData });
+    },
+    
+    /**
+     * Generate JWT token for testing
+     */
+    generateTestToken: (user) => {
+        const jwt = require('jsonwebtoken');
+        return jwt.sign(
+            { userId: user._id, handle: user.handle },
+            process.env.JWT_SECRET || 'test-secret',
+            { expiresIn: '1h' }
+        );
+    },
+    
+    /**
+     * Wait for specified time
+     */
+    wait: (ms) => new Promise(resolve => setTimeout(resolve, ms))
+};
+
+module.exports = {};
