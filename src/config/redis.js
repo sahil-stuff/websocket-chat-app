@@ -1,0 +1,162 @@
+/**
+ * Redis Configuration
+ * 
+ * Redis client setup for caching and session management
+ * 
+ * @module config/redis
+ */
+
+const redis = require('redis');
+
+let client = null;
+let isConnected = false;
+
+/**
+ * Create Redis client
+ */
+const createRedisClient = () => {
+    const redisConfig = {
+        host: process.env.REDIS_HOST || 'localhost',
+        port: process.env.REDIS_PORT || 6379,
+        password: process.env.REDIS_PASSWORD || undefined,
+        db: process.env.REDIS_DB || 0,
+        retryStrategy: (times) => {
+            const delay = Math.min(times * 50, 2000);
+            return delay;
+        }
+    };
+    
+    // Use URL if provided
+    if (process.env.REDIS_URL) {
+        client = redis.createClient({
+            url: process.env.REDIS_URL,
+            socket: {
+                reconnectStrategy: (retries) => Math.min(retries * 50, 2000)
+            }
+        });
+    } else {
+        client = redis.createClient(redisConfig);
+    }
+    
+    // Event listeners
+    client.on('connect', () => {
+        console.log('Redis client connecting...');
+    });
+    
+    client.on('ready', () => {
+        console.log('Redis client ready');
+        isConnected = true;
+    });
+    
+    client.on('error', (err) => {
+        console.error('Redis client error:', err);
+        isConnected = false;
+    });
+    
+    client.on('end', () => {
+        console.log('Redis client disconnected');
+        isConnected = false;
+    });
+    
+    return client;
+};
+
+/**
+ * Connect to Redis
+ */
+const connectRedis = async () => {
+    try {
+        if (!client) {
+            client = createRedisClient();
+        }
+        
+        if (!isConnected) {
+            await client.connect();
+        }
+        
+        return client;
+    } catch (error) {
+        console.error('Error connecting to Redis:', error);
+        // Don't exit process, app can work without Redis
+        return null;
+    }
+};
+
+/**
+ * Get Redis client
+ */
+const getRedisClient = () => {
+    return client;
+};
+
+/**
+ * Check if Redis is connected
+ */
+const isRedisConnected = () => {
+    return isConnected && client && client.isOpen;
+};
+
+/**
+ * Disconnect from Redis
+ */
+const disconnectRedis = async () => {
+    try {
+        if (client && isConnected) {
+            await client.quit();
+            console.log('Redis disconnected gracefully');
+        }
+    } catch (error) {
+        console.error('Error disconnecting from Redis:', error);
+    }
+};
+
+/**
+ * Flush all Redis data (use with caution!)
+ */
+const flushRedis = async () => {
+    try {
+        if (isRedisConnected()) {
+            await client.flushDb();
+            console.log('Redis database flushed');
+            return true;
+        }
+        return false;
+    } catch (error) {
+        console.error('Error flushing Redis:', error);
+        return false;
+    }
+};
+
+/**
+ * Get Redis info
+ */
+const getRedisInfo = async () => {
+    try {
+        if (isRedisConnected()) {
+            const info = await client.info();
+            return info;
+        }
+        return null;
+    } catch (error) {
+        console.error('Error getting Redis info:', error);
+        return null;
+    }
+};
+
+// Graceful shutdown
+process.on('SIGINT', async () => {
+    await disconnectRedis();
+});
+
+process.on('SIGTERM', async () => {
+    await disconnectRedis();
+});
+
+module.exports = {
+    connectRedis,
+    getRedisClient,
+    isRedisConnected,
+    disconnectRedis,
+    flushRedis,
+    getRedisInfo
+};

@@ -1,54 +1,32 @@
 /**
  * Message Controller
  * 
- * Handles message sending, receiving, and management
+ * Handles HTTP requests for message operations
+ * Delegates business logic to messageService
  * 
  * @module controllers/messageController
  */
 
-const Message = require('../models/Message');
-const Chat = require('../models/Chat');
+const messageService = require('../services/messageService');
 
 /**
  * Get messages for a chat
  * GET /api/messages/:chatId
  */
-exports.getChatMessages = async (req, res) => {
+exports.getChatMessages = async (req, res, next) => {
     try {
         const { chatId } = req.params;
         const { limit = 50, before } = req.query;
         const userId = req.user.id;
         
-        // Verify user is participant
-        const chat = await Chat.findById(chatId);
-        if (!chat) {
-            return res.status(404).json({
-                success: false,
-                message: 'Chat not found'
-            });
-        }
-        
-        if (!chat.participants.some(p => p.equals(userId))) {
-            return res.status(403).json({
-                success: false,
-                message: 'Access denied'
-            });
-        }
-        
-        const messages = await Message.getChatMessages(chatId, parseInt(limit), before);
+        const result = await messageService.getChatMessages(chatId, userId, parseInt(limit), before);
         
         res.json({
             success: true,
-            data: { messages, count: messages.length }
+            data: result
         });
-        
     } catch (error) {
-        console.error('Get chat messages error:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error fetching messages',
-            error: error.message
-        });
+        next(error);
     }
 };
 
@@ -56,86 +34,28 @@ exports.getChatMessages = async (req, res) => {
  * Send message
  * POST /api/messages
  */
-exports.sendMessage = async (req, res) => {
+exports.sendMessage = async (req, res, next) => {
     try {
         const { chatId, content, type = 'text', mediaUrl, attachments, replyTo } = req.body;
         const userId = req.user.id;
         
-        if (!chatId) {
-            return res.status(400).json({
-                success: false,
-                message: 'Chat ID is required'
-            });
-        }
-        
-        // Verify chat exists and user can send messages
-        const chat = await Chat.findById(chatId);
-        if (!chat) {
-            return res.status(404).json({
-                success: false,
-                message: 'Chat not found'
-            });
-        }
-        
-        if (!chat.canUserSendMessages(userId)) {
-            return res.status(403).json({
-                success: false,
-                message: 'You do not have permission to send messages in this chat'
-            });
-        }
-        
-        // Create message
-        const message = await Message.create({
-            chat: chatId,
-            sender: userId,
+        const message = await messageService.sendMessage(
+            chatId,
+            userId,
             content,
             type,
             mediaUrl,
-            attachments, // Add attachments field
-            replyTo,
-            status: 'sent'
-        });
-        
-        await message.populate([
-            { path: 'sender', select: 'handle name avatar' },
-            { path: 'replyTo', select: 'content sender' }
-        ]);
-        
-        // Update chat's last message
-        await chat.updateLastMessage(message._id);
-        
-        // Increment unread count for other participants
-        for (const participantId of chat.participants) {
-            if (!participantId.equals(userId)) {
-                await chat.incrementUnreadCount(participantId);
-            }
-        }
-        
-        // Broadcast message via WebSocket to all users in the chat room
-        if (global.io) {
-            console.log(`[MessageController] Broadcasting message to chat:${chatId}`);
-            global.io.to(`chat:${chatId}`).emit('chat:message', {
-                chatId,
-                message
-            });
-            console.log(`[MessageController] Message broadcast complete`);
-        } else {
-            console.warn('[MessageController] global.io not available, cannot broadcast message');
-        }
+            attachments,
+            replyTo
+        );
         
         res.status(201).json({
             success: true,
             message: 'Message sent successfully',
             data: { message }
         });
-        
     } catch (error) {
-        console.error('Send message error:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error sending message',
-            error: error.message
-        });
+        next(error);
     }
 };
 
@@ -143,51 +63,21 @@ exports.sendMessage = async (req, res) => {
  * Edit message
  * PATCH /api/messages/:messageId
  */
-exports.editMessage = async (req, res) => {
+exports.editMessage = async (req, res, next) => {
     try {
         const { messageId } = req.params;
         const { content } = req.body;
         const userId = req.user.id;
         
-        if (!content || content.trim().length === 0) {
-            return res.status(400).json({
-                success: false,
-                message: 'Message content is required'
-            });
-        }
-        
-        const message = await Message.findById(messageId);
-        
-        if (!message) {
-            return res.status(404).json({
-                success: false,
-                message: 'Message not found'
-            });
-        }
-        
-        // Only sender can edit
-        if (!message.sender.equals(userId)) {
-            return res.status(403).json({
-                success: false,
-                message: 'You can only edit your own messages'
-            });
-        }
-        
-        await message.editContent(content);
+        const message = await messageService.editMessage(messageId, userId, content);
         
         res.json({
             success: true,
             message: 'Message edited successfully',
             data: { message }
         });
-        
     } catch (error) {
-        console.error('Edit message error:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error editing message',
-            error: error.message
-        });
+        next(error);
     }
 };
 
@@ -195,51 +85,20 @@ exports.editMessage = async (req, res) => {
  * Delete message
  * DELETE /api/messages/:messageId
  */
-exports.deleteMessage = async (req, res) => {
+exports.deleteMessage = async (req, res, next) => {
     try {
         const { messageId } = req.params;
         const { forEveryone = false } = req.body;
         const userId = req.user.id;
         
-        const message = await Message.findById(messageId);
-        
-        if (!message) {
-            return res.status(404).json({
-                success: false,
-                message: 'Message not found'
-            });
-        }
-        
-        if (forEveryone) {
-            // Check if user is sender or admin
-            const chat = await Chat.findById(message.chat);
-            const isSender = message.sender.equals(userId);
-            const isAdmin = chat && chat.isUserAdmin(userId);
-            
-            if (!isSender && !isAdmin) {
-                return res.status(403).json({
-                    success: false,
-                    message: 'You can only delete your own messages'
-                });
-            }
-            
-            await message.deleteForEveryone();
-        } else {
-            await message.deleteForUser(userId);
-        }
+        await messageService.deleteMessage(messageId, userId, forEveryone);
         
         res.json({
             success: true,
             message: 'Message deleted successfully'
         });
-        
     } catch (error) {
-        console.error('Delete message error:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error deleting message',
-            error: error.message
-        });
+        next(error);
     }
 };
 
@@ -247,27 +106,18 @@ exports.deleteMessage = async (req, res) => {
  * Delete message for me
  * DELETE /api/messages/:messageId/delete-for-me
  */
-exports.deleteMessageForMe = async (req, res) => {
+exports.deleteMessageForMe = async (req, res, next) => {
     try {
         const { messageId } = req.params;
         const userId = req.user.id;
         
-        const message = await Message.findById(messageId);
-        
-        if (!message) {
-            return res.status(404).json({
-                success: false,
-                message: 'Message not found'
-            });
-        }
-        
-        await message.deleteForUser(userId);
+        const chatId = await messageService.deleteMessage(messageId, userId, false);
         
         // Broadcast deletion to user's socket only
         if (global.io) {
             global.io.to(`user:${userId}`).emit('message:deleted-for-me', {
                 messageId,
-                chatId: message.chat
+                chatId
             });
         }
         
@@ -275,14 +125,8 @@ exports.deleteMessageForMe = async (req, res) => {
             success: true,
             message: 'Message deleted for you'
         });
-        
     } catch (error) {
-        console.error('Delete message for me error:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error deleting message',
-            error: error.message
-        });
+        next(error);
     }
 };
 
@@ -290,39 +134,18 @@ exports.deleteMessageForMe = async (req, res) => {
  * Delete message for everyone
  * DELETE /api/messages/:messageId/delete-for-everyone
  */
-exports.deleteMessageForEveryone = async (req, res) => {
+exports.deleteMessageForEveryone = async (req, res, next) => {
     try {
         const { messageId } = req.params;
         const userId = req.user.id;
         
-        const message = await Message.findById(messageId);
-        
-        if (!message) {
-            return res.status(404).json({
-                success: false,
-                message: 'Message not found'
-            });
-        }
-        
-        // Check if user is sender or admin
-        const chat = await Chat.findById(message.chat);
-        const isSender = message.sender.equals(userId);
-        const isAdmin = chat && chat.isUserAdmin && chat.isUserAdmin(userId);
-        
-        if (!isSender && !isAdmin) {
-            return res.status(403).json({
-                success: false,
-                message: 'You can only delete your own messages for everyone'
-            });
-        }
-        
-        await message.deleteForEveryone();
+        const chatId = await messageService.deleteMessage(messageId, userId, true);
         
         // Broadcast deletion to all users in chat
         if (global.io) {
-            global.io.to(`chat:${message.chat}`).emit('message:deleted-for-everyone', {
+            global.io.to(`chat:${chatId}`).emit('message:deleted-for-everyone', {
                 messageId,
-                chatId: message.chat
+                chatId
             });
         }
         
@@ -330,14 +153,8 @@ exports.deleteMessageForEveryone = async (req, res) => {
             success: true,
             message: 'Message deleted for everyone'
         });
-        
     } catch (error) {
-        console.error('Delete message for everyone error:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error deleting message',
-            error: error.message
-        });
+        next(error);
     }
 };
 
@@ -345,52 +162,30 @@ exports.deleteMessageForEveryone = async (req, res) => {
  * React to message
  * POST /api/messages/:messageId/react
  */
-exports.reactToMessage = async (req, res) => {
+exports.reactToMessage = async (req, res, next) => {
     try {
         const { messageId } = req.params;
         const { emoji } = req.body;
         const userId = req.user.id;
         
-        if (!emoji) {
-            return res.status(400).json({
-                success: false,
-                message: 'Emoji is required'
-            });
-        }
-        
-        const message = await Message.findById(messageId);
-        
-        if (!message) {
-            return res.status(404).json({
-                success: false,
-                message: 'Message not found'
-            });
-        }
-        
-        await message.addReaction(userId, emoji);
+        const { reactions, chatId } = await messageService.reactToMessage(messageId, userId, emoji);
         
         // Broadcast reaction update to all users in chat
         if (global.io) {
-            global.io.to(`chat:${message.chat}`).emit('message:reaction-updated', {
-                messageId: message._id,
-                chatId: message.chat,
-                reactions: message.reactions
+            global.io.to(`chat:${chatId}`).emit('message:reaction-updated', {
+                messageId,
+                chatId,
+                reactions
             });
         }
         
         res.json({
             success: true,
             message: 'Reaction updated successfully',
-            data: { reactions: message.reactions }
+            data: { reactions }
         });
-        
     } catch (error) {
-        console.error('React to message error:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error adding reaction',
-            error: error.message
-        });
+        next(error);
     }
 };
 
@@ -398,34 +193,19 @@ exports.reactToMessage = async (req, res) => {
  * Remove reaction from message
  * DELETE /api/messages/:messageId/react
  */
-exports.removeReaction = async (req, res) => {
+exports.removeReaction = async (req, res, next) => {
     try {
         const { messageId } = req.params;
         const userId = req.user.id;
         
-        const message = await Message.findById(messageId);
-        
-        if (!message) {
-            return res.status(404).json({
-                success: false,
-                message: 'Message not found'
-            });
-        }
-        
-        await message.removeReaction(userId);
+        await messageService.removeReaction(messageId, userId);
         
         res.json({
             success: true,
             message: 'Reaction removed successfully'
         });
-        
     } catch (error) {
-        console.error('Remove reaction error:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error removing reaction',
-            error: error.message
-        });
+        next(error);
     }
 };
 
@@ -433,34 +213,19 @@ exports.removeReaction = async (req, res) => {
  * Mark message as read
  * POST /api/messages/:messageId/read
  */
-exports.markAsRead = async (req, res) => {
+exports.markAsRead = async (req, res, next) => {
     try {
         const { messageId } = req.params;
         const userId = req.user.id;
         
-        const message = await Message.findById(messageId);
-        
-        if (!message) {
-            return res.status(404).json({
-                success: false,
-                message: 'Message not found'
-            });
-        }
-        
-        await message.markAsRead(userId);
+        await messageService.markAsRead(messageId, userId);
         
         res.json({
             success: true,
             message: 'Message marked as read'
         });
-        
     } catch (error) {
-        console.error('Mark as read error:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error marking message as read',
-            error: error.message
-        });
+        next(error);
     }
 };
 
@@ -468,43 +233,19 @@ exports.markAsRead = async (req, res) => {
  * Pin message
  * POST /api/messages/:messageId/pin
  */
-exports.pinMessage = async (req, res) => {
+exports.pinMessage = async (req, res, next) => {
     try {
         const { messageId } = req.params;
         const userId = req.user.id;
         
-        const message = await Message.findById(messageId);
-        
-        if (!message) {
-            return res.status(404).json({
-                success: false,
-                message: 'Message not found'
-            });
-        }
-        
-        // Check if user is admin
-        const chat = await Chat.findById(message.chat);
-        if (!chat.isUserAdmin(userId)) {
-            return res.status(403).json({
-                success: false,
-                message: 'Only admins can pin messages'
-            });
-        }
-        
-        await message.pin(userId);
+        await messageService.pinMessage(messageId, userId);
         
         res.json({
             success: true,
             message: 'Message pinned successfully'
         });
-        
     } catch (error) {
-        console.error('Pin message error:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error pinning message',
-            error: error.message
-        });
+        next(error);
     }
 };
 
@@ -512,42 +253,19 @@ exports.pinMessage = async (req, res) => {
  * Unpin message
  * DELETE /api/messages/:messageId/pin
  */
-exports.unpinMessage = async (req, res) => {
+exports.unpinMessage = async (req, res, next) => {
     try {
         const { messageId } = req.params;
         const userId = req.user.id;
         
-        const message = await Message.findById(messageId);
-        
-        if (!message) {
-            return res.status(404).json({
-                success: false,
-                message: 'Message not found'
-            });
-        }
-        
-        const chat = await Chat.findById(message.chat);
-        if (!chat.isUserAdmin(userId)) {
-            return res.status(403).json({
-                success: false,
-                message: 'Only admins can unpin messages'
-            });
-        }
-        
-        await message.unpin();
+        await messageService.unpinMessage(messageId, userId);
         
         res.json({
             success: true,
             message: 'Message unpinned successfully'
         });
-        
     } catch (error) {
-        console.error('Unpin message error:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error unpinning message',
-            error: error.message
-        });
+        next(error);
     }
 };
 
@@ -555,34 +273,19 @@ exports.unpinMessage = async (req, res) => {
  * Star message
  * POST /api/messages/:messageId/star
  */
-exports.starMessage = async (req, res) => {
+exports.starMessage = async (req, res, next) => {
     try {
         const { messageId } = req.params;
         const userId = req.user.id;
         
-        const message = await Message.findById(messageId);
-        
-        if (!message) {
-            return res.status(404).json({
-                success: false,
-                message: 'Message not found'
-            });
-        }
-        
-        await message.star(userId);
+        await messageService.starMessage(messageId, userId);
         
         res.json({
             success: true,
             message: 'Message starred successfully'
         });
-        
     } catch (error) {
-        console.error('Star message error:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error starring message',
-            error: error.message
-        });
+        next(error);
     }
 };
 
@@ -590,24 +293,18 @@ exports.starMessage = async (req, res) => {
  * Get starred messages
  * GET /api/messages/starred
  */
-exports.getStarredMessages = async (req, res) => {
+exports.getStarredMessages = async (req, res, next) => {
     try {
         const userId = req.user.id;
         
-        const messages = await Message.getStarredMessages(userId);
+        const result = await messageService.getStarredMessages(userId);
         
         res.json({
             success: true,
-            data: { messages, count: messages.length }
+            data: result
         });
-        
     } catch (error) {
-        console.error('Get starred messages error:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error fetching starred messages',
-            error: error.message
-        });
+        next(error);
     }
 };
 
@@ -615,42 +312,20 @@ exports.getStarredMessages = async (req, res) => {
  * Search messages in chat
  * GET /api/messages/:chatId/search?q=query
  */
-exports.searchMessages = async (req, res) => {
+exports.searchMessages = async (req, res, next) => {
     try {
         const { chatId } = req.params;
         const { q, limit = 50 } = req.query;
         const userId = req.user.id;
         
-        if (!q || q.length < 2) {
-            return res.status(400).json({
-                success: false,
-                message: 'Search query must be at least 2 characters'
-            });
-        }
-        
-        // Verify access
-        const chat = await Chat.findById(chatId);
-        if (!chat || !chat.participants.some(p => p.equals(userId))) {
-            return res.status(403).json({
-                success: false,
-                message: 'Access denied'
-            });
-        }
-        
-        const messages = await Message.searchMessages(chatId, q, parseInt(limit));
+        const result = await messageService.searchMessages(chatId, userId, q, parseInt(limit));
         
         res.json({
             success: true,
-            data: { messages, count: messages.length }
+            data: result
         });
-        
     } catch (error) {
-        console.error('Search messages error:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error searching messages',
-            error: error.message
-        });
+        next(error);
     }
 };
 
@@ -658,34 +333,20 @@ exports.searchMessages = async (req, res) => {
  * Get media messages
  * GET /api/messages/:chatId/media
  */
-exports.getMediaMessages = async (req, res) => {
+exports.getMediaMessages = async (req, res, next) => {
     try {
         const { chatId } = req.params;
-        const { type } = req.query; // image, video, audio, file
+        const { type } = req.query;
         const userId = req.user.id;
         
-        const chat = await Chat.findById(chatId);
-        if (!chat || !chat.participants.some(p => p.equals(userId))) {
-            return res.status(403).json({
-                success: false,
-                message: 'Access denied'
-            });
-        }
-        
-        const messages = await Message.getMediaMessages(chatId, type);
+        const result = await messageService.getMediaMessages(chatId, userId, type);
         
         res.json({
             success: true,
-            data: { messages, count: messages.length }
+            data: result
         });
-        
     } catch (error) {
-        console.error('Get media messages error:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Error fetching media messages',
-            error: error.message
-        });
+        next(error);
     }
 };
 

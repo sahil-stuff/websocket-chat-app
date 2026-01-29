@@ -41,46 +41,88 @@ exports.createStory = async (userId, storyData) => {
 /**
  * Get stories for a user's feed
  * @param {string} userId - User ID requesting stories
- * @returns {Promise<Array>} Array of stories
+ * @param {string} filter - Filter type ('all', 'friends')
+ * @returns {Promise<Object>} Object with stories and count
  */
-exports.getStories = async (userId) => {
-    const user = await User.findById(userId).populate('friends');
-    const friendIds = user.friends || [];
+exports.getStories = async (userId, filter = 'all') => {
+    let query = {
+        expiresAt: { $gt: new Date() },
+        isDeleted: false
+    };
     
-    // Get stories from friends and public stories
-    const stories = await Story.find({
-        $and: [
-            { expiresAt: { $gt: new Date() } },
-            {
-                $or: [
-                    { user: { $in: friendIds }, privacy: { $in: ['public', 'friends'] } },
-                    { user: userId },
-                    { privacy: 'public' },
-                    { privacy: 'custom', allowedUsers: userId }
-                ]
-            }
-        ]
-    })
-    .populate('user', 'handle name avatar')
-    .sort({ createdAt: -1 });
+    if (filter === 'friends' && userId) {
+        const user = await User.findById(userId).populate('friends');
+        const friendIds = user.friends || [];
+        
+        query.$or = [
+            { user: { $in: friendIds }, visibility: { $in: ['everyone', 'friends'] } },
+            { user: userId }
+        ];
+    } else if (userId) {
+        const user = await User.findById(userId).populate('friends');
+        const friendIds = user.friends || [];
+        
+        query.$or = [
+            { user: { $in: friendIds }, visibility: { $in: ['everyone', 'friends'] } },
+            { user: userId },
+            { visibility: 'everyone' },
+            { visibility: 'custom', allowedViewers: userId }
+        ];
+    } else {
+        query.visibility = 'everyone';
+    }
     
-    return stories;
+    const stories = await Story.find(query)
+        .populate('user', 'handle name avatar')
+        .sort({ createdAt: -1 });
+    
+    return {
+        stories,
+        count: stories.length
+    };
 };
 
 /**
  * Get user's own stories
- * @param {string} userId - User ID
- * @returns {Promise<Array>} Array of user's stories
+ * @param {string} userIdOrHandle - User ID or handle
+ * @param {string} currentUserId - Current user ID (for visibility check)
+ * @returns {Promise<Object>} Object with stories and count
  */
-exports.getUserStories = async (userId) => {
+exports.getUserStories = async (userIdOrHandle, currentUserId) => {
+    let targetUserId = userIdOrHandle;
+    
+    // Check if it's a handle (not a MongoDB ObjectId)
+    if (!userIdOrHandle.match(/^[0-9a-fA-F]{24}$/)) {
+        const user = await User.findByHandle(userIdOrHandle);
+        if (!user) {
+            throw new Error('User not found');
+        }
+        targetUserId = user._id.toString();
+    }
+    
     const stories = await Story.find({
-        user: userId,
-        expiresAt: { $gt: new Date() }
+        user: targetUserId,
+        expiresAt: { $gt: new Date() },
+        isDeleted: false
     })
     .populate('user', 'handle name avatar')
     .sort({ createdAt: -1 });
     
-    return stories;
+    // Filter based on visibility
+    const visibleStories = [];
+    for (const story of stories) {
+        if (currentUserId) {
+            const canView = await story.isVisibleTo(currentUserId);
+            if (canView) visibleStories.push(story);
+        } else if (story.visibility === 'everyone') {
+            visibleStories.push(story);
+        }
+    }
+    
+    return {
+        stories: visibleStories,
+        count: visibleStories.length
+    };
 };
 
 /**
@@ -161,7 +203,7 @@ exports.addView = async (storyId, userId) => {
  * Get story views
  * @param {string} storyId - Story ID
  * @param {string} userId - User ID requesting views
- * @returns {Promise<Array>} Array of views
+ * @returns {Promise<Object>} Object with views data
  */
 exports.getStoryViews = async (storyId, userId) => {
     const story = await Story.findById(storyId)
@@ -175,7 +217,11 @@ exports.getStoryViews = async (storyId, userId) => {
         throw new Error('You can only view your own story views');
     }
     
-    return story.views;
+    return {
+        views: story.views,
+        viewsCount: story.viewsCount,
+        uniqueViewsCount: story.uniqueViewsCount
+    };
 };
 
 /**
@@ -191,3 +237,134 @@ exports.deleteExpiredStories = async () => {
 };
 
 module.exports = exports;
+
+/**
+ * Like a story
+ * @param {string} storyId - Story ID
+ * @param {string} userId - User ID liking the story
+ * @returns {Promise<number>} Updated likes count
+ */
+exports.likeStory = async (storyId, userId) => {
+    const story = await Story.findById(storyId);
+    
+    if (!story || story.isDeleted) {
+        throw new Error('Story not found');
+    }
+    
+    if (story.likes && story.likes.includes(userId)) {
+        throw new Error('You have already liked this story');
+    }
+    
+    await story.addLike(userId);
+    
+    return story.likesCount;
+};
+
+/**
+ * Unlike a story
+ * @param {string} storyId - Story ID
+ * @param {string} userId - User ID unliking the story
+ * @returns {Promise<number>} Updated likes count
+ */
+exports.unlikeStory = async (storyId, userId) => {
+    const story = await Story.findById(storyId);
+    
+    if (!story) {
+        throw new Error('Story not found');
+    }
+    
+    await story.removeLike(userId);
+    
+    return story.likesCount;
+};
+
+/**
+ * Reply to a story
+ * @param {string} storyId - Story ID
+ * @param {string} userId - User ID replying
+ * @param {string} text - Reply text
+ * @returns {Promise<number>} Updated replies count
+ */
+exports.replyToStory = async (storyId, userId, text) => {
+    if (!text || text.trim().length === 0) {
+        throw new Error('Reply text is required');
+    }
+    
+    const story = await Story.findById(storyId);
+    
+    if (!story || story.isDeleted) {
+        throw new Error('Story not found');
+    }
+    
+    if (!story.allowReplies) {
+        throw new Error('Replies are disabled for this story');
+    }
+    
+    await story.addReply(userId, text);
+    
+    return story.repliesCount;
+};
+
+/**
+ * Share a story
+ * @param {string} storyId - Story ID
+ * @param {string} userId - User ID sharing
+ * @returns {Promise<number>} Updated shares count
+ */
+exports.shareStory = async (storyId, userId) => {
+    const story = await Story.findById(storyId);
+    
+    if (!story || story.isDeleted) {
+        throw new Error('Story not found');
+    }
+    
+    if (!story.allowSharing) {
+        throw new Error('Sharing is disabled for this story');
+    }
+    
+    await story.share(userId);
+    
+    return story.sharesCount;
+};
+
+/**
+ * Archive a story
+ * @param {string} storyId - Story ID
+ * @param {string} userId - User ID archiving
+ * @returns {Promise<void>}
+ */
+exports.archiveStory = async (storyId, userId) => {
+    const story = await Story.findById(storyId);
+    
+    if (!story) {
+        throw new Error('Story not found');
+    }
+    
+    if (story.user.toString() !== userId) {
+        throw new Error('You can only archive your own stories');
+    }
+    
+    await story.archive();
+};
+
+/**
+ * Get story statistics
+ * @param {string} storyId - Story ID
+ * @param {string} userId - User ID requesting stats
+ * @returns {Promise<Object>} Story statistics
+ */
+exports.getStoryStats = async (storyId, userId) => {
+    const story = await Story.findById(storyId);
+    
+    if (!story || story.isDeleted) {
+        throw new Error('Story not found');
+    }
+    
+    if (story.user.toString() !== userId) {
+        throw new Error('You can only view your own story statistics');
+    }
+    
+    const stats = await Story.getStoryAnalytics(storyId);
+    
+    return stats;
+};

@@ -6,7 +6,7 @@
  * @module middleware/validate
  */
 
-const { validationResult } = require('express-validator');
+const { body, param, query, validationResult } = require('express-validator');
 
 /**
  * Validate request and return errors if any
@@ -27,5 +27,415 @@ exports.validate = (req, res, next) => {
     
     next();
 };
+
+// ============================================
+// CHAT VALIDATION RULES
+// ============================================
+
+/**
+ * Validation for creating individual chat
+ */
+exports.validateCreateIndividualChat = [
+    body('userId')
+        .optional()
+        .isMongoId()
+        .withMessage('Valid user ID required'),
+    body('participantHandle')
+        .optional()
+        .isString()
+        .trim()
+        .isLength({ min: 3, max: 30 })
+        .withMessage('Handle must be 3-30 characters'),
+    exports.validate
+];
+
+/**
+ * Validation for creating group chat
+ */
+exports.validateCreateGroupChat = [
+    body('name')
+        .notEmpty()
+        .withMessage('Group name is required')
+        .isString()
+        .trim()
+        .isLength({ min: 1, max: 100 })
+        .withMessage('Group name must be 1-100 characters'),
+    body('description')
+        .optional()
+        .isString()
+        .trim()
+        .isLength({ max: 500 })
+        .withMessage('Description must not exceed 500 characters'),
+    body('participants')
+        .isArray({ min: 1 })
+        .withMessage('At least 1 participant required'),
+    body('participants.*')
+        .isMongoId()
+        .withMessage('Valid participant IDs required'),
+    body('avatar')
+        .optional()
+        .isString()
+        .trim(),
+    exports.validate
+];
+
+/**
+ * Validation for updating chat
+ */
+exports.validateUpdateChat = [
+    param('chatId')
+        .isMongoId()
+        .withMessage('Valid chat ID required'),
+    body('name')
+        .optional()
+        .isString()
+        .trim()
+        .isLength({ min: 1, max: 100 })
+        .withMessage('Name must be 1-100 characters'),
+    body('description')
+        .optional()
+        .isString()
+        .trim()
+        .isLength({ max: 500 })
+        .withMessage('Description must not exceed 500 characters'),
+    body('avatar')
+        .optional()
+        .isString()
+        .trim(),
+    exports.validate
+];
+
+/**
+ * Validation for adding participants
+ */
+exports.validateAddParticipants = [
+    param('chatId')
+        .isMongoId()
+        .withMessage('Valid chat ID required'),
+    body('userIds')
+        .isArray({ min: 1 })
+        .withMessage('User IDs array required'),
+    body('userIds.*')
+        .isMongoId()
+        .withMessage('Valid user IDs required'),
+    exports.validate
+];
+
+/**
+ * Validation for chat ID parameter
+ */
+exports.validateChatId = [
+    param('chatId')
+        .isMongoId()
+        .withMessage('Valid chat ID required'),
+    exports.validate
+];
+
+/**
+ * Validation for muting chat
+ */
+exports.validateMuteChat = [
+    param('chatId')
+        .isMongoId()
+        .withMessage('Valid chat ID required'),
+    body('duration')
+        .optional()
+        .isInt({ min: 0 })
+        .withMessage('Duration must be a positive number'),
+    exports.validate
+];
+
+/**
+ * Validation for search query
+ */
+exports.validateSearchQuery = [
+    query('q')
+        .notEmpty()
+        .withMessage('Search query required')
+        .isString()
+        .trim()
+        .isLength({ min: 2 })
+        .withMessage('Search query must be at least 2 characters'),
+    exports.validate
+];
+
+// ============================================
+// MESSAGE VALIDATION RULES
+// ============================================
+
+/**
+ * Validation for sending message
+ */
+exports.validateSendMessage = [
+    body('chatId')
+        .notEmpty()
+        .withMessage('Chat ID is required')
+        .isMongoId()
+        .withMessage('Valid chat ID required'),
+    body('content')
+        .optional()
+        .isString()
+        .trim()
+        .isLength({ max: 5000 })
+        .withMessage('Message content must not exceed 5000 characters'),
+    body('type')
+        .optional()
+        .isIn(['text', 'image', 'video', 'audio', 'file', 'voice'])
+        .withMessage('Invalid message type'),
+    body('mediaUrl')
+        .optional()
+        .isString()
+        .trim(),
+    body('replyTo')
+        .optional()
+        .isMongoId()
+        .withMessage('Valid reply message ID required'),
+    exports.validate
+];
+
+/**
+ * Validation for editing message
+ */
+exports.validateEditMessage = [
+    param('messageId')
+        .isMongoId()
+        .withMessage('Valid message ID required'),
+    body('content')
+        .notEmpty()
+        .withMessage('Message content is required')
+        .isString()
+        .trim()
+        .isLength({ min: 1, max: 5000 })
+        .withMessage('Message content must be 1-5000 characters'),
+    exports.validate
+];
+
+/**
+ * Validation for message ID parameter
+ */
+exports.validateMessageId = [
+    param('messageId')
+        .isMongoId()
+        .withMessage('Valid message ID required'),
+    exports.validate
+];
+
+/**
+ * Validation for reacting to message
+ */
+exports.validateReactToMessage = [
+    param('messageId')
+        .isMongoId()
+        .withMessage('Valid message ID required'),
+    body('emoji')
+        .notEmpty()
+        .withMessage('Emoji is required')
+        .isString()
+        .trim()
+        .isLength({ min: 1, max: 10 })
+        .withMessage('Invalid emoji'),
+    exports.validate
+];
+
+/**
+ * Validation for getting chat messages
+ */
+exports.validateGetChatMessages = [
+    param('chatId')
+        .isMongoId()
+        .withMessage('Valid chat ID required'),
+    query('limit')
+        .optional()
+        .isInt({ min: 1, max: 100 })
+        .withMessage('Limit must be between 1 and 100'),
+    query('before')
+        .optional()
+        .isMongoId()
+        .withMessage('Valid message ID required for before parameter'),
+    exports.validate
+];
+
+/**
+ * Validation for searching messages
+ */
+exports.validateSearchMessages = [
+    param('chatId')
+        .isMongoId()
+        .withMessage('Valid chat ID required'),
+    query('q')
+        .notEmpty()
+        .withMessage('Search query required')
+        .isString()
+        .trim()
+        .isLength({ min: 2 })
+        .withMessage('Search query must be at least 2 characters'),
+    query('limit')
+        .optional()
+        .isInt({ min: 1, max: 100 })
+        .withMessage('Limit must be between 1 and 100'),
+    exports.validate
+];
+
+/**
+ * Validation for getting media messages
+ */
+exports.validateGetMediaMessages = [
+    param('chatId')
+        .isMongoId()
+        .withMessage('Valid chat ID required'),
+    query('type')
+        .optional()
+        .isIn(['image', 'video', 'audio', 'file'])
+        .withMessage('Invalid media type'),
+    exports.validate
+];
+
+// ============================================
+// FRIEND VALIDATION RULES
+// ============================================
+
+/**
+ * Validation for sending friend request
+ */
+exports.validateSendFriendRequest = [
+    body('to')
+        .notEmpty()
+        .withMessage('Recipient handle is required')
+        .isString()
+        .trim()
+        .isLength({ min: 3, max: 30 })
+        .withMessage('Handle must be 3-30 characters'),
+    exports.validate
+];
+
+/**
+ * Validation for accepting/rejecting friend request
+ */
+exports.validateFriendRequestAction = [
+    body('from')
+        .notEmpty()
+        .withMessage('Sender handle is required')
+        .isString()
+        .trim()
+        .isLength({ min: 3, max: 30 })
+        .withMessage('Handle must be 3-30 characters'),
+    exports.validate
+];
+
+/**
+ * Validation for removing friend
+ */
+exports.validateRemoveFriend = [
+    param('friendId')
+        .isMongoId()
+        .withMessage('Valid friend ID required'),
+    exports.validate
+];
+
+// ============================================
+// STORY VALIDATION RULES
+// ============================================
+
+/**
+ * Validation for creating story
+ */
+exports.validateCreateStory = [
+    body('type')
+        .notEmpty()
+        .withMessage('Story type is required')
+        .isIn(['text', 'image', 'video'])
+        .withMessage('Invalid story type'),
+    body('mediaUrl')
+        .if(body('type').not().equals('text'))
+        .notEmpty()
+        .withMessage('Media URL is required for non-text stories')
+        .isString()
+        .trim(),
+    body('caption')
+        .optional()
+        .isString()
+        .trim()
+        .isLength({ max: 500 })
+        .withMessage('Caption must not exceed 500 characters'),
+    body('content')
+        .optional()
+        .isString()
+        .trim()
+        .isLength({ max: 500 })
+        .withMessage('Content must not exceed 500 characters'),
+    body('backgroundColor')
+        .optional()
+        .isString()
+        .trim()
+        .matches(/^#[0-9A-Fa-f]{6}$/)
+        .withMessage('Invalid background color format'),
+    body('textColor')
+        .optional()
+        .isString()
+        .trim()
+        .matches(/^#[0-9A-Fa-f]{6}$/)
+        .withMessage('Invalid text color format'),
+    body('visibility')
+        .optional()
+        .isIn(['everyone', 'friends', 'custom'])
+        .withMessage('Invalid visibility option'),
+    body('privacy')
+        .optional()
+        .isIn(['everyone', 'friends', 'custom'])
+        .withMessage('Invalid privacy option'),
+    body('allowedViewers')
+        .optional()
+        .isArray()
+        .withMessage('Allowed viewers must be an array'),
+    body('allowedViewers.*')
+        .optional()
+        .isMongoId()
+        .withMessage('Valid user IDs required for allowed viewers'),
+    exports.validate
+];
+
+/**
+ * Validation for story ID parameter
+ */
+exports.validateStoryId = [
+    param('storyId')
+        .isMongoId()
+        .withMessage('Valid story ID required'),
+    exports.validate
+];
+
+/**
+ * Validation for replying to story
+ */
+exports.validateReplyToStory = [
+    param('storyId')
+        .isMongoId()
+        .withMessage('Valid story ID required'),
+    body('text')
+        .optional()
+        .isString()
+        .trim()
+        .isLength({ min: 1, max: 500 })
+        .withMessage('Reply must be 1-500 characters'),
+    body('message')
+        .optional()
+        .isString()
+        .trim()
+        .isLength({ min: 1, max: 500 })
+        .withMessage('Reply must be 1-500 characters'),
+    exports.validate
+];
+
+/**
+ * Validation for user ID parameter (can be ID or handle)
+ */
+exports.validateUserId = [
+    param('userId')
+        .notEmpty()
+        .withMessage('User ID or handle is required')
+        .isString()
+        .trim(),
+    exports.validate
+];
 
 module.exports = exports;
