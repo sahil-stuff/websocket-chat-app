@@ -3,12 +3,14 @@ import { useSelector, useDispatch } from 'react-redux'
 import { logout, updateUser } from '../store/slices/authSlice'
 import { useNavigate } from 'react-router-dom'
 import api from '../services/api'
+import SecurityQuestionsModal from '../components/settings/SecurityQuestionsModal'
 
 export default function Settings() {
   const dispatch = useDispatch()
   const navigate = useNavigate()
   const { user, token } = useSelector((state) => state.auth)
   const [activeSection, setActiveSection] = useState('account')
+  const [showSecurityQuestionsModal, setShowSecurityQuestionsModal] = useState(false)
   const [isDarkMode, setIsDarkMode] = useState(() => {
     // Initialize from localStorage
     return localStorage.getItem('darkMode') === 'true'
@@ -426,7 +428,7 @@ export default function Settings() {
                         Set up security questions to reset your password without email verification.
                       </p>
                       <button
-                        onClick={() => alert('Security questions setup coming soon! Backend is ready.')}
+                        onClick={() => setShowSecurityQuestionsModal(true)}
                         className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold transition-colors"
                       >
                         Setup Security Questions
@@ -453,5 +455,15 @@ export default function Settings() {
           </div>
         </div>
       </div>
+
+      {/* Security Questions Modal */}
+      <SecurityQuestionsModal
+        isOpen={showSecurityQuestionsModal}
+        onClose={() => setShowSecurityQuestionsModal(false)}
+        onSuccess={() => {
+          alert('Security questions saved successfully!')
+        }}
+      />
+    </div>
   )
 }
