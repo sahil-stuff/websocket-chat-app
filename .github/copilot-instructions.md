@@ -111,6 +111,27 @@ const { rateLimiter } = require('../middleware/rateLimiter');
 - **Constants**: UPPER_SNAKE_CASE (`MAX_FILE_SIZE`)
 - **Booleans**: Prefix with is/has/can (`isActive`, `hasPermission`)
 
+## �  File Organization (MANDATORY)
+
+### Task/Report Files
+**NEVER create task, report, or documentation files in root directory!**
+
+Use structured `/tasks` directory:
+```
+tasks/
+├── pending/      # In-progress or not started
+├── completed/    # Finished tasks
+└── archived/     # Old/reference files
+```
+
+**Examples:**
+- ✅ `tasks/pending/FEATURE_IMPLEMENTATION.md`
+- ✅ `tasks/completed/PHASE_1_REPORT.md`
+- ❌ `TASK_TRACKER.md` (root - NO!)
+
+**Exceptions (allowed in root):**
+- `README.md`, `AI_CODING_RULES.md`, `/architecture/*`
+
 ## 📚 Full Documentation
 
 For complete rules, see:

@@ -13,3 +13,10 @@ local-server.log
 server.log
 client/dist/
 fixes_pending.md
+
+# AI-generated task files and reports
+tasks/
+!tasks/.gitkeep
+!tasks/pending/.gitkeep
+!tasks/completed/.gitkeep
+!tasks/archived/.gitkeep

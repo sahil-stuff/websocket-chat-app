@@ -50,6 +50,74 @@ This document establishes **mandatory rules** that any AI assistant must follow 
 
 ---
 
+## 📁 FILE ORGANIZATION (MANDATORY)
+
+### Task/Report Files - NEVER in Root Directory!
+
+**CRITICAL**: AI-generated task files, reports, summaries, and documentation must be organized in the `/tasks` directory structure.
+
+#### Directory Structure
+```
+tasks/
+├── pending/      # In-progress or not started tasks
+├── completed/    # Finished tasks and reports
+└── archived/     # Old/reference files
+```
+
+#### Rules
+- ❌ **NEVER** create task/report files in root directory
+- ✅ **ALWAYS** use appropriate `/tasks` subdirectory
+- ✅ Move files between directories as status changes
+- ✅ Use descriptive filenames with dates when relevant
+
+#### Examples
+
+**✅ CORRECT:**
+```
+tasks/pending/FEATURE_IMPLEMENTATION.md
+tasks/pending/BUG_FIX_PLAN_2026-01-29.md
+tasks/completed/PHASE_1_COMPLETION_REPORT.md
+tasks/completed/TASK_TRACKER_2026-01-29.md
+tasks/archived/OLD_ARCHITECTURE_NOTES.md
+```
+
+**❌ WRONG:**
+```
+TASK_TRACKER.md                    # Root - NO!
+COMPLETION_REPORT.md               # Root - NO!
+IMPROVEMENTS_SUMMARY.md            # Root - NO!
+FIXES_APPLIED.md                   # Root - NO!
+```
+
+#### Exceptions (Allowed in Root)
+These files are permanent project documentation:
+- `README.md` - Project overview and setup
+- `AI_CODING_RULES.md` - This file (coding standards)
+- `IMPLEMENTATION_GUIDE.md` - Integration guide
+- `/architecture/*` - Business architecture documentation
+
+#### When to Use Each Directory
+
+**`/tasks/pending/`**
+- Task lists not yet started
+- Implementation plans in progress
+- Bug fix plans being worked on
+- Feature specifications being developed
+
+**`/tasks/completed/`**
+- Finished task reports
+- Completion summaries
+- Phase completion reports
+- Verification documents
+
+**`/tasks/archived/`**
+- Old task files no longer relevant
+- Superseded documentation
+- Historical reference materials
+- Deprecated plans
+
+---
+
 ## 📋 MANDATORY PROCESSES
 
 ### Before Making Any Changes

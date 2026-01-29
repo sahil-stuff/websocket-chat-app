@@ -66,6 +66,27 @@ logger.info('Message', { context });
 3. Check `AI_CODING_RULES.md` for detailed rules
 4. Ask user for major changes
 
+## 📁 File Organization (MANDATORY)
+
+### Task/Report Files
+**NEVER create task, report, or documentation files in root directory!**
+
+Use structured `/tasks` directory:
+- `/tasks/pending/` - In-progress or not started tasks
+- `/tasks/completed/` - Finished tasks and reports
+- `/tasks/archived/` - Old/reference files
+
+**Examples:**
+- ✅ `tasks/pending/FEATURE_IMPLEMENTATION.md`
+- ✅ `tasks/completed/PHASE_1_REPORT.md`
+- ❌ `TASK_TRACKER.md` (root - NO!)
+- ❌ `COMPLETION_REPORT.md` (root - NO!)
+
+**Exceptions (allowed in root):**
+- `README.md` - Project documentation
+- `AI_CODING_RULES.md` - Coding standards
+- `/architecture/*` - Business architecture docs
+
 ## 🔗 Full Documentation
 
 See `AI_CODING_RULES.md` for complete rules and guidelines.
