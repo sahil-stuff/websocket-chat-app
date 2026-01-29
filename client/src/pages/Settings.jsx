@@ -220,6 +220,7 @@ export default function Settings() {
                         type="text"
                         value={formData.fullName}
                         onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                        placeholder={user?.name || user?.fullName || 'Enter your full name'}
                         className="w-full px-4 py-2 rounded-lg bg-white/50 dark:bg-white/10 border border-white/20 text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]"
                       />
                     </div>
@@ -229,6 +230,7 @@ export default function Settings() {
                         type="text"
                         value={formData.username}
                         onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                        placeholder={user?.handle || user?.username || 'Enter your username'}
                         className="w-full px-4 py-2 rounded-lg bg-white/50 dark:bg-white/10 border border-white/20 text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]"
                       />
                     </div>
@@ -238,6 +240,7 @@ export default function Settings() {
                         type="email"
                         value={formData.email}
                         disabled
+                        placeholder={user?.email || 'your.email@example.com'}
                         className="w-full px-4 py-2 rounded-lg bg-white/30 dark:bg-white/5 border border-white/20 text-slate-600 dark:text-slate-400 cursor-not-allowed"
                       />
                     </div>
@@ -248,7 +251,7 @@ export default function Settings() {
                         value={formData.bio}
                         onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
                         className="w-full px-4 py-2 rounded-lg bg-white/50 dark:bg-white/10 border border-white/20 text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]"
-                        placeholder="Tell us about yourself"
+                        placeholder={user?.bio || "Tell us about yourself"}
                       />
                     </div>
                     <button
@@ -375,39 +378,64 @@ export default function Settings() {
                 {activeSection === 'security' && (
                   <div className="space-y-6">
                     <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-4">Security Settings</h2>
-                    <div>
-                      <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">Current Password</label>
-                      <input
-                        type="password"
-                        value={formData.currentPassword}
-                        onChange={(e) => setFormData({ ...formData, currentPassword: e.target.value })}
-                        className="w-full px-4 py-2 rounded-lg bg-white/50 dark:bg-white/10 border border-white/20 text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]"
-                      />
+                    
+                    {/* Password Change Section */}
+                    <div className="bg-white/30 dark:bg-white/5 rounded-xl p-6 border border-white/10">
+                      <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Change Password</h3>
+                      <div className="space-y-4">
+                        <div>
+                          <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">Current Password</label>
+                          <input
+                            type="password"
+                            value={formData.currentPassword}
+                            onChange={(e) => setFormData({ ...formData, currentPassword: e.target.value })}
+                            className="w-full px-4 py-2 rounded-lg bg-white/50 dark:bg-white/10 border border-white/20 text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">New Password</label>
+                          <input
+                            type="password"
+                            value={formData.newPassword}
+                            onChange={(e) => setFormData({ ...formData, newPassword: e.target.value })}
+                            className="w-full px-4 py-2 rounded-lg bg-white/50 dark:bg-white/10 border border-white/20 text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">Confirm New Password</label>
+                          <input
+                            type="password"
+                            value={formData.confirmPassword}
+                            onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
+                            className="w-full px-4 py-2 rounded-lg bg-white/50 dark:bg-white/10 border border-white/20 text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]"
+                          />
+                        </div>
+                        <button
+                          onClick={handleChangePassword}
+                          className="px-6 py-3 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-lg font-semibold transition-colors"
+                        >
+                          Change Password
+                        </button>
+                      </div>
                     </div>
-                    <div>
-                      <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">New Password</label>
-                      <input
-                        type="password"
-                        value={formData.newPassword}
-                        onChange={(e) => setFormData({ ...formData, newPassword: e.target.value })}
-                        className="w-full px-4 py-2 rounded-lg bg-white/50 dark:bg-white/10 border border-white/20 text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]"
-                      />
+
+                    {/* Security Questions Section */}
+                    <div className="bg-white/30 dark:bg-white/5 rounded-xl p-6 border border-white/10">
+                      <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-2">Security Questions</h3>
+                      <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">
+                        Set up security questions to reset your password without email verification.
+                      </p>
+                      <button
+                        onClick={() => alert('Security questions setup coming soon! Backend is ready.')}
+                        className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold transition-colors"
+                      >
+                        Setup Security Questions
+                      </button>
+                      <p className="text-xs text-slate-500 dark:text-slate-500 mt-2">
+                        Note: You can reset your password using security questions at the login screen.
+                      </p>
                     </div>
-                    <div>
-                      <label className="block text-sm font-medium text-slate-900 dark:text-white mb-2">Confirm New Password</label>
-                      <input
-                        type="password"
-                        value={formData.confirmPassword}
-                        onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
-                        className="w-full px-4 py-2 rounded-lg bg-white/50 dark:bg-white/10 border border-white/20 text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:border-[#0d59f2]"
-                      />
-                    </div>
-                    <button
-                      onClick={handleChangePassword}
-                      className="px-6 py-3 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-lg font-semibold transition-colors"
-                    >
-                      Change Password
-                    </button>
+                    
                     <div className="border-t border-white/10 pt-6 mt-6">
                       <h3 className="text-lg font-bold text-red-500 mb-2">Danger Zone</h3>
                       <p className="text-slate-600 dark:text-slate-400 mb-4">Once you delete your account, there is no going back. Please be certain.</p>
