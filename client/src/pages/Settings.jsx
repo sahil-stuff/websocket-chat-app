@@ -455,15 +455,14 @@ export default function Settings() {
           </div>
         </div>
 
-        {/* Security Questions Modal */}
-        <SecurityQuestionsModal
-          isOpen={showSecurityQuestionsModal}
-          onClose={() => setShowSecurityQuestionsModal(false)}
-          onSuccess={() => {
-            alert('Security questions saved successfully!')
-          }}
-        />
-      </div>
+      {/* Security Questions Modal */}
+      <SecurityQuestionsModal
+        isOpen={showSecurityQuestionsModal}
+        onClose={() => setShowSecurityQuestionsModal(false)}
+        onSuccess={() => {
+          alert('Security questions saved successfully!')
+        }}
+      />
     </div>
   )
 }

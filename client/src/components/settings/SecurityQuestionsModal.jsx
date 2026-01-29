@@ -9,6 +9,7 @@ export default function SecurityQuestionsModal({ isOpen, onClose, onSuccess }) {
     { question: '', answer: '' }
   ])
   const [loading, setLoading] = useState(false)
+  const [loadingQuestions, setLoadingQuestions] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -18,14 +19,25 @@ export default function SecurityQuestionsModal({ isOpen, onClose, onSuccess }) {
   }, [isOpen])
 
   const loadPredefinedQuestions = async () => {
+    setLoadingQuestions(true)
+    setError('')
     try {
+      console.log('[SecurityModal] Loading predefined questions...')
       const response = await securityService.getPredefinedQuestions()
+      console.log('[SecurityModal] Response:', response)
       if (response.success && response.data?.questions) {
+        console.log('[SecurityModal] Questions loaded:', response.data.questions.length)
         setPredefinedQuestions(response.data.questions)
+      } else {
+        console.error('[SecurityModal] Invalid response format:', response)
+        setError('Invalid response from server')
       }
     } catch (error) {
-      console.error('Failed to load questions:', error)
-      setError('Failed to load security questions')
+      console.error('[SecurityModal] Failed to load questions:', error)
+      console.error('[SecurityModal] Error details:', error.response?.data || error.message)
+      setError('Failed to load security questions: ' + (error.response?.data?.message || error.message))
+    } finally {
+      setLoadingQuestions(false)
     }
   }
 
@@ -136,9 +148,12 @@ export default function SecurityQuestionsModal({ isOpen, onClose, onSuccess }) {
                   <select
                     value={item.question}
                     onChange={(e) => updateQuestion(index, 'question', e.target.value)}
-                    className="w-full px-4 py-2 mb-3 rounded-lg bg-white dark:bg-slate-600 border border-slate-300 dark:border-slate-500 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500"
+                    disabled={loadingQuestions || predefinedQuestions.length === 0}
+                    className="w-full px-4 py-2 mb-3 rounded-lg bg-white dark:bg-slate-600 border border-slate-300 dark:border-slate-500 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    <option value="">Select a question...</option>
+                    <option value="">
+                      {loadingQuestions ? 'Loading questions...' : predefinedQuestions.length === 0 ? 'No questions available' : 'Select a question...'}
+                    </option>
                     {predefinedQuestions.map((q, i) => (
                       <option key={i} value={q}>{q}</option>
                     ))}

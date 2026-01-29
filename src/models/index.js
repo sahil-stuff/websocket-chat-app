@@ -17,6 +17,7 @@ const Notification = require('./Notification');
 const CallLog = require('./CallLog');
 const Group = require('./Group');
 const VoiceChannel = require('./VoiceChannel');
+const VoiceChannelInvitation = require('./VoiceChannelInvitation');
 const MissedCall = require('./MissedCall');
 const Vlog = require('./Vlog');
 const LocalEvent = require('./LocalEvent');
@@ -39,6 +40,7 @@ module.exports = {
     CallLog,
     Group,
     VoiceChannel,
+    VoiceChannelInvitation,
     MissedCall,
     Vlog,
     LocalEvent,

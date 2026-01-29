@@ -7,9 +7,13 @@ export default function CreateVoiceChannelModal({ isOpen, onClose, onCreate }) {
     name: '',
     description: '',
     maxParticipants: 10,
-    isPublic: true
+    isPublic: true,
+    category: 'Other',
+    tags: ''
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const categories = ['Gaming', 'Study', 'Music', 'Social', 'Work', 'Other']
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -19,11 +23,27 @@ export default function CreateVoiceChannelModal({ isOpen, onClose, onCreate }) {
       return
     }
 
+    if (!user || !user._id) {
+      alert('You must be logged in to create a voice channel')
+      return
+    }
+
     setIsSubmitting(true)
     try {
+      // Parse tags from comma-separated string
+      const tagsArray = formData.tags
+        .split(',')
+        .map(tag => tag.trim())
+        .filter(tag => tag.length > 0)
+
       await onCreate({
-        ...formData,
-        creator: user.handle
+        name: formData.name,
+        description: formData.description,
+        maxParticipants: formData.maxParticipants,
+        isPublic: formData.isPublic,
+        category: formData.category,
+        tags: tagsArray,
+        creator: user._id
       })
       
       // Reset form
@@ -31,7 +51,9 @@ export default function CreateVoiceChannelModal({ isOpen, onClose, onCreate }) {
         name: '',
         description: '',
         maxParticipants: 10,
-        isPublic: true
+        isPublic: true,
+        category: 'Other',
+        tags: ''
       })
       
       onClose()
@@ -101,6 +123,39 @@ export default function CreateVoiceChannelModal({ isOpen, onClose, onCreate }) {
                 rows="3"
                 maxLength={200}
               />
+            </div>
+
+            {/* Category */}
+            <div>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                Category
+              </label>
+              <select
+                value={formData.category}
+                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 text-slate-900 dark:text-white"
+              >
+                {categories.map(cat => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Tags */}
+            <div>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                Tags (Optional)
+              </label>
+              <input
+                type="text"
+                value={formData.tags}
+                onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
+                placeholder="e.g., casual, competitive, study-group (comma-separated)"
+                className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 text-slate-900 dark:text-white placeholder-slate-400"
+              />
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Separate tags with commas
+              </p>
             </div>
 
             {/* Max Participants */}

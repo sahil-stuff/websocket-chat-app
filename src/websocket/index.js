@@ -16,6 +16,7 @@ const chatHandlers = require('./chatHandlers');
 const presenceHandlers = require('./presenceHandlers');
 const callHandlers = require('./callHandlers');
 const notificationHandlers = require('./notificationHandlers');
+const voiceChannelHandlers = require('./voiceChannelHandlers');
 
 /**
  * Initialize WebSocket server
@@ -87,6 +88,7 @@ function initializeWebSocket(server) {
         presenceHandlers(io, socket);
         callHandlers(io, socket);
         notificationHandlers(io, socket);
+        voiceChannelHandlers(io, socket);
 
         // Disconnect handler
         socket.on('disconnect', (reason) => {

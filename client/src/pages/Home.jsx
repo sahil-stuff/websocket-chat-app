@@ -10,10 +10,8 @@ import OnlineUsersModal from '../components/users/OnlineUsersModal'
 import StoryRing from '../components/stories/StoryRing'
 import StoryViewer from '../components/stories/StoryViewer'
 import EnhancedStoryCreator from '../components/stories/EnhancedStoryCreator'
-import CreateVoiceChannelModal from '../components/voice/CreateVoiceChannelModal'
 import api from '../services/api'
 import { storyService } from '../services'
-import voiceChannelService from '../services/voiceChannelService'
 import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
@@ -32,7 +30,6 @@ export default function Home() {
   const [onlineUsers, setOnlineUsers] = useState([])
   const [trendingPosts, setTrendingPosts] = useState([])
   const [activeCommunities, setActiveCommunities] = useState([])
-  const [liveChannels, setLiveChannels] = useState([])
   const [loading, setLoading] = useState(true)
   const [contactModalOpen, setContactModalOpen] = useState(false)
   const [helpModalOpen, setHelpModalOpen] = useState(false)
@@ -42,9 +39,6 @@ export default function Home() {
   
   // Online users modal state
   const [onlineUsersModalOpen, setOnlineUsersModalOpen] = useState(false)
-  
-  // Voice channel modal state
-  const [createVoiceChannelModalOpen, setCreateVoiceChannelModalOpen] = useState(false)
   
   // Stories state
   const [stories, setStories] = useState([])
@@ -168,14 +162,13 @@ export default function Home() {
       setLoading(true)
       try {
         // Load stats in parallel using api instance
-        const [onlineUsersRes, communitiesRes, vlogsRes, postsRes, trendingRes, storiesRes, voiceChannelsRes] = await Promise.allSettled([
+        const [onlineUsersRes, communitiesRes, vlogsRes, postsRes, trendingRes, storiesRes] = await Promise.allSettled([
           api.get('/online-users'),
           api.get('/communities/discover'),
           api.get('/vlogs/discover'),
           api.get('/posts/feed'),
           api.get('/trending-posts'),
-          storyService.getStories(),
-          voiceChannelService.getVoiceChannels()
+          storyService.getStories()
         ])
 
         // Debug API responses
@@ -185,8 +178,7 @@ export default function Home() {
           vlogs: vlogsRes,
           posts: postsRes,
           trending: trendingRes,
-          stories: storiesRes,
-          voiceChannels: voiceChannelsRes
+          stories: storiesRes
         })
 
         // Filter and set online users (exclude current user)
@@ -196,15 +188,10 @@ export default function Home() {
         
         setOnlineUsers(filteredOnlineUsers)
 
-        // Set voice channels
-        if (voiceChannelsRes.status === 'fulfilled' && voiceChannelsRes.value.success) {
-          setLiveChannels(voiceChannelsRes.value.channels || [])
-        }
-
         setStats({
           users: filteredOnlineUsers.length,
           communities: communitiesRes.status === 'fulfilled' && communitiesRes.value.success ? communitiesRes.value.communities.length : 0,
-          channels: voiceChannelsRes.status === 'fulfilled' && voiceChannelsRes.value.success ? (voiceChannelsRes.value.channels || []).length : 0,
+          channels: 0, // Removed voice channels from home
           videos: vlogsRes.status === 'fulfilled' && vlogsRes.value.success ? vlogsRes.value.vlogs.length : 0
         })
 
@@ -378,37 +365,6 @@ export default function Home() {
     }
   }
 
-  // Handle voice channel creation
-  const handleCreateVoiceChannel = async (channelData) => {
-    try {
-      const response = await voiceChannelService.createVoiceChannel(channelData)
-      
-      if (response.success) {
-        // Add new channel to the list
-        setLiveChannels(prev => [response.channel, ...prev])
-        
-        // Update stats
-        setStats(prev => ({ ...prev, channels: prev.channels + 1 }))
-        
-        // Navigate to the new channel
-        navigate(`/voice/${response.channel._id}`)
-        
-        console.log('Voice channel created successfully!')
-        return true
-      } else {
-        throw new Error(response.message || 'Failed to create voice channel')
-      }
-    } catch (error) {
-      console.error('Failed to create voice channel:', error)
-      throw error
-    }
-  }
-
-  // Handle joining a voice channel
-  const handleJoinVoiceChannel = (channelId) => {
-    navigate(`/voice/${channelId}`)
-  }
-
   // Authenticated user dashboard
   return (
     <MainLayout>
@@ -551,12 +507,15 @@ export default function Home() {
                   <span className="material-symbols-outlined text-emerald-500 text-2xl">diversity_3</span>
                 </div>
               </div>
-              <div className="stats-card rounded-2xl p-4 border border-white/10 bg-gradient-to-br from-[#0d59f2]/10 to-purple-500/10">
+              <div 
+                onClick={() => navigate('/channels')}
+                className="stats-card rounded-2xl p-4 border border-white/10 bg-gradient-to-br from-blue-500/20 to-purple-500/20 cursor-pointer hover:scale-105 transition-transform"
+              >
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-slate-600 dark:text-slate-400">Voice Channels</p>
-                    <p className="text-2xl font-bold text-slate-900 dark:text-white">
-                      {loading ? '...' : stats.channels}
+                    <p className="text-lg font-semibold text-blue-500">
+                      Browse →
                     </p>
                   </div>
                   <span className="material-symbols-outlined text-blue-500 text-2xl">call</span>
@@ -718,82 +677,32 @@ export default function Home() {
             </div>
           </section>
 
-          {/* Live Voice Channels */}
+          {/* Voice Channels CTA */}
           <section className="card-animate">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-3xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span className="material-symbols-outlined text-blue-500">call</span>
-                Live Voice Channels
-              </h2>
-              <button 
-                onClick={() => setCreateVoiceChannelModalOpen(true)}
-                className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-semibold transition-colors flex items-center gap-2"
-              >
-                <span className="material-symbols-outlined">add</span>
-                Create Channel
-              </button>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {loading ? (
-                <div className="col-span-full text-center py-8">
-                  <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-blue-500/20 flex items-center justify-center">
-                    <span className="material-symbols-outlined text-blue-400 text-2xl animate-spin">refresh</span>
-                  </div>
-                  <p className="text-slate-400">Loading voice channels...</p>
-                </div>
-              ) : liveChannels.length > 0 ? (
-                liveChannels.map(channel => (
-                  <div 
-                    key={channel._id} 
-                    onClick={() => handleJoinVoiceChannel(channel._id)}
-                    className="trending-card bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-4 border border-slate-200/50 dark:border-white/10 cursor-pointer hover:translate-y-[-2px] hover:border-blue-500/50 transition-all"
-                  >
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-xl bg-blue-500/20 flex items-center justify-center">
-                          <span className="material-symbols-outlined text-blue-500">call</span>
-                        </div>
-                        <div>
-                          <h3 className="font-semibold text-slate-900 dark:text-white">{channel.name}</h3>
-                          <p className="text-slate-600 dark:text-slate-400 text-sm">
-                            {channel.participants ? channel.participants.length : 0} / {channel.maxParticipants || 10} participants
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex flex-col items-end gap-2">
-                        <span className="px-2 py-1 rounded-full bg-green-500/20 text-green-500 text-xs font-medium pulse-animate">LIVE</span>
-                        {channel.isPublic && (
-                          <span className="px-2 py-1 rounded-full bg-blue-500/20 text-blue-500 text-xs font-medium">Public</span>
-                        )}
-                      </div>
-                    </div>
-                    {channel.description && (
-                      <p className="text-slate-600 dark:text-slate-400 text-sm mb-2">{channel.description}</p>
-                    )}
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-200/50 dark:border-white/10">
-                      <span className="text-xs text-slate-500 dark:text-slate-400">
-                        Created by {channel.creator || 'Unknown'}
-                      </span>
-                      <button className="px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white text-sm rounded-lg font-medium transition-colors">
-                        Join
-                      </button>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="col-span-full text-center py-8">
-                  <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-blue-500/20 flex items-center justify-center">
-                    <span className="material-symbols-outlined text-blue-400 text-2xl">call</span>
-                  </div>
-                  <p className="text-slate-400 mb-4">No active voice channels. Create one to get started!</p>
+            <div className="bg-gradient-to-r from-blue-500 to-purple-500 rounded-2xl p-8 text-white">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-2xl font-bold mb-2 flex items-center gap-2">
+                    <span className="material-symbols-outlined text-3xl">call</span>
+                    Voice Channels
+                  </h2>
+                  <p className="text-white/90 mb-4">
+                    Join voice channels, connect with friends, and discover communities
+                  </p>
                   <button 
-                    onClick={() => setCreateVoiceChannelModalOpen(true)}
-                    className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg font-semibold transition-colors"
+                    onClick={() => navigate('/channels')}
+                    className="px-6 py-3 bg-white/20 hover:bg-white/30 backdrop-blur-sm text-white rounded-xl font-semibold transition-colors flex items-center gap-2"
                   >
-                    Create Voice Channel
+                    <span className="material-symbols-outlined">explore</span>
+                    Browse Channels
                   </button>
                 </div>
-              )}
+                <div className="hidden lg:block">
+                  <div className="w-32 h-32 rounded-full bg-white/20 flex items-center justify-center">
+                    <span className="material-symbols-outlined text-6xl">headset_mic</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </section>
 
@@ -965,13 +874,6 @@ export default function Home() {
       <OnlineUsersModal
         isOpen={onlineUsersModalOpen}
         onClose={() => setOnlineUsersModalOpen(false)}
-      />
-
-      {/* Create Voice Channel Modal */}
-      <CreateVoiceChannelModal
-        isOpen={createVoiceChannelModalOpen}
-        onClose={() => setCreateVoiceChannelModalOpen(false)}
-        onCreate={handleCreateVoiceChannel}
       />
 
       {/* Story Viewer Modal */}

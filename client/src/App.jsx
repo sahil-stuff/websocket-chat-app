@@ -31,6 +31,7 @@ import Location from './pages/Location'
 import Groups from './pages/groups/Groups'
 import GroupChat from './pages/groups/GroupChat'
 import VoiceRoom from './pages/voice/VoiceRoom'
+import Channels from './pages/Channels'
 import NotFound from './pages/NotFound'
 
 // Protected Route Component
@@ -187,6 +188,12 @@ function App() {
           <MainLayout>
             <CommunityChannel />
           </MainLayout>
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/channels" element={
+        <ProtectedRoute>
+          <Channels />
         </ProtectedRoute>
       } />
       

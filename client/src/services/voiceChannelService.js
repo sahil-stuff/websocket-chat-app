@@ -71,6 +71,124 @@ export const voiceChannelService = {
       console.error('Error leaving voice channel:', error)
       throw error
     }
+  },
+
+  /**
+   * Get channels by category
+   */
+  async getChannelsByCategory(category) {
+    try {
+      const response = await api.get(`/voice-channels/category/${category}`)
+      return response
+    } catch (error) {
+      console.error('Error fetching channels by category:', error)
+      throw error
+    }
+  },
+
+  /**
+   * Search channels by tags
+   */
+  async searchChannelsByTags(tags) {
+    try {
+      const tagsParam = Array.isArray(tags) ? tags.join(',') : tags
+      const response = await api.get(`/voice-channels/search?tags=${tagsParam}`)
+      return response
+    } catch (error) {
+      console.error('Error searching channels by tags:', error)
+      throw error
+    }
+  },
+
+  /**
+   * Join channel by unique code
+   */
+  async joinByCode(code) {
+    try {
+      const response = await api.post('/voice-channels/join-by-code', { code })
+      return response
+    } catch (error) {
+      console.error('Error joining channel by code:', error)
+      throw error
+    }
+  },
+
+  /**
+   * Invite user to channel
+   */
+  async inviteUser(channelId, userId) {
+    try {
+      const response = await api.post(`/voice-channels/${channelId}/invite`, { userId })
+      return response
+    } catch (error) {
+      console.error('Error inviting user to channel:', error)
+      throw error
+    }
+  },
+
+  /**
+   * Get online friends in channels
+   */
+  async getOnlineFriendsInChannels() {
+    try {
+      const response = await api.get('/voice-channels/friends-online')
+      return response
+    } catch (error) {
+      console.error('Error fetching online friends in channels:', error)
+      throw error
+    }
+  },
+
+  /**
+   * Send invitation to user
+   */
+  async sendInvitation(channelId, userId) {
+    try {
+      const response = await api.post(`/voice-channels/${channelId}/invite`, { userId })
+      return response
+    } catch (error) {
+      console.error('Error sending invitation:', error)
+      throw error
+    }
+  },
+
+  /**
+   * Get user's pending invitations
+   */
+  async getUserInvitations() {
+    try {
+      const response = await api.get('/voice-channels/invitations')
+      return response
+    } catch (error) {
+      console.error('Error fetching invitations:', error)
+      throw error
+    }
+  },
+
+  /**
+   * Accept invitation
+   */
+  async acceptInvitation(invitationId) {
+    try {
+      const response = await api.post(`/voice-channels/invitations/${invitationId}/accept`)
+      return response
+    } catch (error) {
+      console.error('Error accepting invitation:', error)
+      throw error
+    }
+  },
+
+  /**
+   * Decline invitation
+   */
+  async declineInvitation(invitationId) {
+    try {
+      const response = await api.post(`/voice-channels/invitations/${invitationId}/decline`)
+      return response
+    } catch (error) {
+      console.error('Error declining invitation:', error)
+      throw error
+    }
   }
 }
 

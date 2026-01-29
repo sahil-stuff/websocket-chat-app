@@ -86,3 +86,124 @@ exports.deleteVoiceChannel = async (req, res, next) => {
     next(error);
   }
 };
+
+/**
+ * Get channels by category
+ * GET /api/voice-channels/category/:category
+ */
+exports.getChannelsByCategory = async (req, res, next) => {
+  try {
+    const channels = await voiceChannelService.getChannelsByCategory(req.params.category);
+    res.json({ success: true, data: { channels } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Search channels by tags
+ * GET /api/voice-channels/search?tags=tag1,tag2
+ */
+exports.searchChannelsByTags = async (req, res, next) => {
+  try {
+    const tags = req.query.tags ? req.query.tags.split(',') : [];
+    const channels = await voiceChannelService.searchChannelsByTags(tags);
+    res.json({ success: true, data: { channels } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Join channel by unique code
+ * POST /api/voice-channels/join-by-code
+ */
+exports.joinByCode = async (req, res, next) => {
+  try {
+    const { code } = req.body;
+    const channel = await voiceChannelService.joinByCode(code, req.user.id);
+    res.json({ success: true, data: { channel } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Invite user to channel
+ * POST /api/voice-channels/:id/invite
+ */
+exports.inviteUser = async (req, res, next) => {
+  try {
+    const { userId } = req.body;
+    const channel = await voiceChannelService.inviteUser(req.params.id, req.user.id, userId);
+    res.json({ success: true, data: { channel } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Get online friends in channels
+ * GET /api/voice-channels/friends-online
+ */
+exports.getOnlineFriendsInChannels = async (req, res, next) => {
+  try {
+    const friendsInChannels = await voiceChannelService.getOnlineFriendsInChannels(req.user.id);
+    res.json({ success: true, data: { friendsInChannels } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Send invitation to user
+ * POST /api/voice-channels/:id/invite
+ */
+exports.sendInvitation = async (req, res, next) => {
+  try {
+    const { userId } = req.body;
+    const invitation = await voiceChannelService.sendInvitation(req.params.id, req.user.id, userId);
+    res.json({ success: true, data: { invitation } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Get user's pending invitations
+ * GET /api/voice-channels/invitations
+ */
+exports.getUserInvitations = async (req, res, next) => {
+  try {
+    const invitations = await voiceChannelService.getUserInvitations(req.user.id);
+    res.json({ success: true, data: { invitations } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Accept invitation
+ * POST /api/voice-channels/invitations/:id/accept
+ */
+exports.acceptInvitation = async (req, res, next) => {
+  try {
+    const channel = await voiceChannelService.acceptInvitation(req.params.id, req.user.id);
+    res.json({ success: true, data: { channel } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Decline invitation
+ * POST /api/voice-channels/invitations/:id/decline
+ */
+exports.declineInvitation = async (req, res, next) => {
+  try {
+    await voiceChannelService.declineInvitation(req.params.id, req.user.id);
+    res.json({ success: true, message: 'Invitation declined' });
+  } catch (error) {
+    next(error);
+  }
+};
