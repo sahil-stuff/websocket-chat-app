@@ -438,4 +438,30 @@ exports.validateUserId = [
     exports.validate
 ];
 
+// ============================================
+// VOICE CHANNEL VALIDATION RULES
+// ============================================
+
+/**
+ * Validation for creating voice channel
+ */
+exports.validateCreateVoiceChannel = [
+    body('name')
+        .notEmpty()
+        .withMessage('Channel name is required')
+        .trim()
+        .isLength({ min: 3, max: 100 })
+        .withMessage('Channel name must be 3-100 characters'),
+    body('description')
+        .optional()
+        .trim()
+        .isLength({ max: 500 })
+        .withMessage('Description must be less than 500 characters'),
+    body('maxParticipants')
+        .optional()
+        .isInt({ min: 2, max: 50 })
+        .withMessage('Max participants must be between 2 and 50'),
+    exports.validate
+];
+
 module.exports = exports;
