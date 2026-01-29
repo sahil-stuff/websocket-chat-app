@@ -25,6 +25,7 @@ const Friendship = require('./Friendship');
 const Comment = require('./Comment');
 const SocialProfile = require('./SocialProfile');
 const UserSettings = require('./UserSettings');
+const SecurityQuestion = require('./SecurityQuestion');
 
 module.exports = {
     User,
@@ -45,5 +46,6 @@ module.exports = {
     Friendship,
     Comment,
     SocialProfile,
-    UserSettings
+    UserSettings,
+    SecurityQuestion
 };

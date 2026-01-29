@@ -571,3 +571,87 @@ exports.validateNotificationSettings = [
 ];
 
 module.exports = exports;
+
+
+// ============================================
+// SECURITY VALIDATION RULES
+// ============================================
+
+/**
+ * Validation for password change
+ */
+exports.validateChangePassword = [
+    body('currentPassword')
+        .notEmpty()
+        .withMessage('Current password is required'),
+    body('newPassword')
+        .notEmpty()
+        .withMessage('New password is required')
+        .isLength({ min: 8 })
+        .withMessage('Password must be at least 8 characters'),
+    body('confirmPassword')
+        .notEmpty()
+        .withMessage('Confirm password is required')
+        .custom((value, { req }) => value === req.body.newPassword)
+        .withMessage('Passwords do not match'),
+    exports.validate
+];
+
+/**
+ * Validation for security questions setup
+ */
+exports.validateSecurityQuestions = [
+    body('questions')
+        .isArray({ min: 2, max: 5 })
+        .withMessage('2-5 security questions required'),
+    body('questions.*.question')
+        .notEmpty()
+        .withMessage('Question is required'),
+    body('questions.*.answer')
+        .notEmpty()
+        .withMessage('Answer is required')
+        .isLength({ min: 2 })
+        .withMessage('Answer must be at least 2 characters'),
+    exports.validate
+];
+
+/**
+ * Validation for forgot password
+ */
+exports.validateForgotPassword = [
+    body('email')
+        .notEmpty()
+        .withMessage('Email is required')
+        .isEmail()
+        .withMessage('Valid email required')
+        .normalizeEmail(),
+    exports.validate
+];
+
+/**
+ * Validation for password reset
+ */
+exports.validateResetPassword = [
+    body('email')
+        .notEmpty()
+        .withMessage('Email is required')
+        .isEmail()
+        .withMessage('Valid email required')
+        .normalizeEmail(),
+    body('answers')
+        .isArray({ min: 1 })
+        .withMessage('Security answers required'),
+    body('newPassword')
+        .notEmpty()
+        .withMessage('New password is required')
+        .isLength({ min: 8 })
+        .withMessage('Password must be at least 8 characters'),
+    body('confirmPassword')
+        .notEmpty()
+        .withMessage('Confirm password is required')
+        .custom((value, { req }) => value === req.body.newPassword)
+        .withMessage('Passwords do not match'),
+    exports.validate
+];
+
+module.exports = exports;

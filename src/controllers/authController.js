@@ -610,3 +610,91 @@ exports.resendVerificationEmail = async (req, res) => {
 };
 
 module.exports = exports;
+
+/**
+ * Change password
+ * POST /api/auth/change-password
+ */
+exports.changePassword = async (req, res, next) => {
+  try {
+    const authService = require('../services/authService');
+    await authService.changePassword(req.user.id, req.body.currentPassword, req.body.newPassword);
+    res.json({ success: true, message: 'Password changed successfully' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Setup security questions
+ * POST /api/auth/security-questions
+ */
+exports.setupSecurityQuestions = async (req, res, next) => {
+  try {
+    const securityService = require('../services/securityService');
+    await securityService.setupSecurityQuestions(req.user.id, req.body.questions);
+    res.json({ success: true, message: 'Security questions set up successfully' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Get security questions (for current user)
+ * GET /api/auth/security-questions
+ */
+exports.getSecurityQuestions = async (req, res, next) => {
+  try {
+    const securityService = require('../services/securityService');
+    const questions = await securityService.getSecurityQuestions(req.user.id);
+    res.json({ success: true, data: { questions } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Get predefined security questions list
+ * GET /api/auth/security-questions/predefined
+ */
+exports.getPredefinedQuestions = async (req, res, next) => {
+  try {
+    const securityService = require('../services/securityService');
+    const questions = securityService.getPredefinedQuestions();
+    res.json({ success: true, data: { questions } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Get security questions by email (for password reset)
+ * POST /api/auth/forgot-password
+ */
+exports.forgotPassword = async (req, res, next) => {
+  try {
+    const securityService = require('../services/securityService');
+    const { questions } = await securityService.getSecurityQuestionsByEmail(req.body.email);
+    res.json({ success: true, data: { questions } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Reset password using security questions
+ * POST /api/auth/reset-password
+ */
+exports.resetPassword = async (req, res, next) => {
+  try {
+    const securityService = require('../services/securityService');
+    await securityService.resetPasswordWithQuestions(
+      req.body.email,
+      req.body.answers,
+      req.body.newPassword
+    );
+    res.json({ success: true, message: 'Password reset successfully' });
+  } catch (error) {
+    next(error);
+  }
+};

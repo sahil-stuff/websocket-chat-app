@@ -138,3 +138,41 @@ exports.createTokenPayload = (user) => {
         isVerified: user.emailVerified
     };
 };
+
+/**
+ * Change user password
+ * @param {String} userId - User ID
+ * @param {String} currentPassword - Current password
+ * @param {String} newPassword - New password
+ * @returns {Promise<void>}
+ */
+exports.changePassword = async (userId, currentPassword, newPassword) => {
+    const { User } = require('../models');
+    const { ValidationError, UnauthorizedError } = require('../utils/errors');
+    const logger = require('../utils/logger');
+    
+    // Get user
+    const user = await User.findById(userId);
+    if (!user) {
+        throw new UnauthorizedError('User not found');
+    }
+    
+    // Verify current password
+    const isMatch = await exports.comparePassword(currentPassword, user.password);
+    if (!isMatch) {
+        logger.warn('Password change failed - incorrect current password', { userId });
+        throw new ValidationError('Current password is incorrect');
+    }
+    
+    // Validate new password strength
+    const validation = exports.validatePasswordStrength(newPassword);
+    if (!validation.isValid) {
+        throw new ValidationError(validation.message);
+    }
+    
+    // Hash and save new password
+    user.password = await exports.hashPassword(newPassword);
+    await user.save();
+    
+    logger.info('Password changed successfully', { userId });
+};

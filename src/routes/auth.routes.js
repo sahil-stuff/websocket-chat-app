@@ -102,4 +102,33 @@ router.get('/me',
     authController.getCurrentUser
 );
 
+// Security Questions - Get predefined list (public)
+router.get('/security-questions/predefined',
+    authController.getPredefinedQuestions
+);
+
+// Security Questions - Setup (authenticated)
+router.post('/security-questions',
+    authenticate,
+    authController.setupSecurityQuestions
+);
+
+// Security Questions - Get user's questions (authenticated)
+router.get('/security-questions',
+    authenticate,
+    authController.getSecurityQuestions
+);
+
+// Forgot Password - Get security questions by email
+router.post('/forgot-password',
+    authLimiter,
+    authController.forgotPassword
+);
+
+// Reset Password - Using security questions
+router.post('/reset-password-questions',
+    authLimiter,
+    authController.resetPassword
+);
+
 module.exports = router;
