@@ -8,6 +8,7 @@ class SocketService {
   constructor() {
     this.socket = null
     this.connected = false
+    this.wasDisconnected = false
   }
 
   connect(token) {
@@ -37,15 +38,25 @@ class SocketService {
       auth: { token },
       reconnection: true,
       reconnectionDelay: 1000,
-      reconnectionAttempts: 10,
+      reconnectionDelayMax: 5000,
+      reconnectionAttempts: Infinity,
       transports: ['websocket', 'polling'],
       upgrade: true,
+      timeout: 20000,
     })
 
     this.socket.on('connect', () => {
       this.connected = true
       console.log('[SocketService] Socket connected successfully')
       console.log('[SocketService] Socket ID:', this.socket.id)
+      
+      // Emit custom event for reconnection handling
+      if (this.wasDisconnected) {
+        console.log('[SocketService] Reconnected after disconnect')
+        this.wasDisconnected = false
+        // Trigger reconnection event for components to rejoin rooms
+        window.dispatchEvent(new CustomEvent('socket:reconnected'))
+      }
     })
 
     this.socket.on('connect_error', (error) => {
@@ -56,12 +67,30 @@ class SocketService {
 
     this.socket.on('disconnect', (reason) => {
       this.connected = false
+      this.wasDisconnected = true
       console.log('[SocketService] Socket disconnected. Reason:', reason)
+      
       if (reason === 'io server disconnect') {
         // Server disconnected the socket, try to reconnect manually
         console.log('[SocketService] Server disconnected, attempting to reconnect...')
         this.socket.connect()
       }
+    })
+
+    this.socket.on('reconnect', (attemptNumber) => {
+      console.log('[SocketService] Reconnected after', attemptNumber, 'attempts')
+    })
+
+    this.socket.on('reconnect_attempt', (attemptNumber) => {
+      console.log('[SocketService] Reconnection attempt', attemptNumber)
+    })
+
+    this.socket.on('reconnect_error', (error) => {
+      console.error('[SocketService] Reconnection error:', error.message)
+    })
+
+    this.socket.on('reconnect_failed', () => {
+      console.error('[SocketService] Reconnection failed after all attempts')
     })
 
     this.socket.on('error', (error) => {
@@ -296,6 +325,16 @@ class SocketService {
     if (this.socket) {
       this.socket.off(event, callback)
     }
+  }
+
+  // Get socket instance
+  getSocket() {
+    return this.socket
+  }
+
+  // Check if socket is connected
+  isConnected() {
+    return this.connected && this.socket?.connected
   }
 
   disconnect() {

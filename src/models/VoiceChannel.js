@@ -44,8 +44,28 @@ const voiceChannelSchema = new mongoose.Schema({
     ref: 'User'
   }],
   participants: [{
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User'
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true
+    },
+    role: {
+      type: String,
+      enum: ['owner', 'moderator', 'member'],
+      default: 'member'
+    },
+    joinedAt: {
+      type: Date,
+      default: Date.now
+    },
+    isMuted: {
+      type: Boolean,
+      default: false
+    },
+    isSpeaking: {
+      type: Boolean,
+      default: false
+    }
   }],
   memberCount: {
     type: Number,
@@ -56,6 +76,24 @@ const voiceChannelSchema = new mongoose.Schema({
     default: 10,
     min: 2,
     max: 50
+  },
+  bannedUsers: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  }],
+  settings: {
+    allowScreenShare: {
+      type: Boolean,
+      default: true
+    },
+    allowRecording: {
+      type: Boolean,
+      default: false
+    },
+    requireApproval: {
+      type: Boolean,
+      default: false
+    }
   },
   active: {
     type: Boolean,

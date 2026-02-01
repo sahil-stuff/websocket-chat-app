@@ -287,7 +287,6 @@
   @apply bg-white/30 dark:bg-white/20;
 }
 
-/* CRITICAL: Override ALL Tailwind text color utilities to be theme-aware */
 @layer utilities {
   .text-black {
     color: rgb(17 24 39) !important;
@@ -368,5 +367,16 @@
   
   .dark .bg-white {
     background-color: rgb(17 24 39) !important;
+  }
+  
+  /* Glassmorphism fallback for browsers that don't support backdrop-filter */
+  @supports not (backdrop-filter: blur(10px)) {
+    .backdrop-blur-\[10px\] {
+      background-color: rgba(255, 255, 255, 0.85) !important;
+    }
+    
+    .dark .backdrop-blur-\[10px\] {
+      background-color: rgba(0, 0, 0, 0.85) !important;
+    }
   }
 }

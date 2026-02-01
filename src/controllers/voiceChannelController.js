@@ -88,6 +88,19 @@ exports.deleteVoiceChannel = async (req, res, next) => {
 };
 
 /**
+ * Update a voice channel
+ * PUT /api/voice-channels/:id
+ */
+exports.updateVoiceChannel = async (req, res, next) => {
+  try {
+    const channel = await voiceChannelService.updateVoiceChannel(req.params.id, req.user.id, req.body);
+    res.json({ success: true, data: { channel } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * Get channels by category
  * GET /api/voice-channels/category/:category
  */
@@ -203,6 +216,64 @@ exports.declineInvitation = async (req, res, next) => {
   try {
     await voiceChannelService.declineInvitation(req.params.id, req.user.id);
     res.json({ success: true, message: 'Invitation declined' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Bookmark a channel
+ * POST /api/voice-channels/:id/bookmark
+ */
+exports.bookmarkChannel = async (req, res, next) => {
+  try {
+    const bookmark = await voiceChannelService.bookmarkChannel(req.params.id, req.user.id);
+    res.json({ success: true, data: { bookmark } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Remove bookmark from a channel
+ * DELETE /api/voice-channels/:id/bookmark
+ */
+exports.unbookmarkChannel = async (req, res, next) => {
+  try {
+    await voiceChannelService.unbookmarkChannel(req.params.id, req.user.id);
+    res.json({ success: true, message: 'Bookmark removed' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Get user's bookmarked channels
+ * GET /api/voice-channels/bookmarks
+ */
+exports.getBookmarkedChannels = async (req, res, next) => {
+  try {
+    const bookmarks = await voiceChannelService.getBookmarkedChannels(req.user.id);
+    res.json({ success: true, data: { bookmarks } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Get channel activity feed
+ * GET /api/voice-channels/:id/activity
+ */
+exports.getChannelActivity = async (req, res, next) => {
+  try {
+    const channelActivityService = require('../services/channelActivityService');
+    const options = {
+      page: parseInt(req.query.page) || 1,
+      limit: parseInt(req.query.limit) || 20,
+      activityType: req.query.type || null
+    };
+    const result = await channelActivityService.getChannelActivity(req.params.id, options);
+    res.json({ success: true, data: result });
   } catch (error) {
     next(error);
   }

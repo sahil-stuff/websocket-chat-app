@@ -207,6 +207,14 @@ const checkRateLimit = async (identifier, endpoint, config) => {
 const rateLimiter = (endpoint = 'api', customConfig = null) => {
     return async (req, res, next) => {
         try {
+            // Check if rate limiting is enabled via environment variable
+            const rateLimitEnabled = process.env.ENABLE_RATE_LIMIT !== 'false';
+            
+            if (!rateLimitEnabled) {
+                // Rate limiting disabled, skip checks
+                return next();
+            }
+            
             // Get identifier (user ID or IP)
             const identifier = req.user?.id || req.ip || 'anonymous';
             

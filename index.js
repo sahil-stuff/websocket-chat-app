@@ -49,7 +49,7 @@ app.use(cors({
     "http://localhost:5173",
     "http://localhost:3000",
     /^https:\/\/[a-z0-9-]+\.ngrok-free\.app$/,  // ngrok URLs
-    /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/,  // Cloudflare tunnels
+    /^https:\/\/[a-z0-9\-]+\.trycloudflare\.com$/,  // Cloudflare tunnels (escaped hyphen)
     /^https:\/\/[a-z0-9-]+\.onrender\.com$/     // Render domains
   ],
   methods: ['GET', 'POST', 'DELETE', 'PUT', 'PATCH'],

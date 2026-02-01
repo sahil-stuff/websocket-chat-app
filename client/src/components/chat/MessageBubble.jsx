@@ -298,7 +298,7 @@ export default function MessageBubble({ message, isOwn, onReply, onJumpToMessage
         {Object.entries(reactionCounts).map(([emoji, count]) => (
           <span
             key={emoji}
-            className="text-xs bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white px-2 py-0.5 rounded-full"
+            className="text-xs backdrop-blur-[8px] bg-white/10 dark:bg-black/20 border border-white/20 dark:border-white/10 text-gray-900 dark:text-white px-2 py-0.5 rounded-full shadow-glass transition-all hover:scale-105"
           >
             {emoji} {count > 1 && count}
           </span>
@@ -325,12 +325,12 @@ export default function MessageBubble({ message, isOwn, onReply, onJumpToMessage
             </span>
           )}
 
-          {/* Message bubble */}
+          {/* Message bubble with glassmorphism */}
           <div
-            className={`px-4 py-2 rounded-2xl relative ${
+            className={`px-4 py-2 rounded-2xl relative transition-all duration-300 ${
               isOwn
-                ? 'bg-primary-600 text-white rounded-br-sm'
-                : 'bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-white rounded-bl-sm'
+                ? 'bg-primary-600 text-white rounded-br-sm shadow-glass hover:shadow-glass-hover'
+                : 'backdrop-blur-[10px] bg-white/10 dark:bg-black/20 border border-white/20 dark:border-white/10 text-gray-900 dark:text-white rounded-bl-sm shadow-glass hover:shadow-glass-hover'
             }`}
           >
             {/* Reply to message - clickable */}
@@ -410,23 +410,23 @@ export default function MessageBubble({ message, isOwn, onReply, onJumpToMessage
                 onClick={() => setShowMenu(false)}
               />
               
-              {/* Menu */}
+              {/* Menu with glassmorphism */}
               <div
                 ref={menuRef}
-                className={`absolute z-20 w-56 rounded-lg shadow-lg bg-white dark:bg-gray-800 ring-1 ring-black ring-opacity-5 ${
+                className={`absolute z-20 w-56 rounded-lg shadow-glass backdrop-blur-[10px] bg-white/10 dark:bg-black/20 border border-white/20 dark:border-white/10 ${
                   isOwn ? 'right-0' : 'left-0'
                 } ${menuPosition === 'top' ? 'bottom-full mb-2' : 'top-full mt-2'}`}
               >
                 <div className="py-1 max-h-[400px] overflow-y-auto">
                   {/* Quick Reactions */}
-                  <div className="px-4 py-2 border-b border-gray-200 dark:border-gray-700">
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">Quick Reactions</p>
+                  <div className="px-4 py-2 border-b border-white/20 dark:border-white/10">
+                    <p className="text-xs text-gray-700 dark:text-gray-300 mb-2">Quick Reactions</p>
                     <div className="flex gap-2">
                       {quickReactions.map((emoji) => (
                         <button
                           key={emoji}
                           onClick={() => handleReact(emoji)}
-                          className="text-xl hover:scale-125 transition-transform"
+                          className="text-xl hover:scale-125 transition-transform backdrop-blur-[6px] bg-white/10 dark:bg-black/10 rounded-full w-8 h-8 flex items-center justify-center"
                         >
                           {emoji}
                         </button>
@@ -437,7 +437,7 @@ export default function MessageBubble({ message, isOwn, onReply, onJumpToMessage
                   {/* Reply */}
                   <button
                     onClick={handleReply}
-                    className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    className="w-full text-left px-4 py-2 text-sm text-gray-900 dark:text-gray-100 hover:backdrop-blur-[8px] hover:bg-white/20 dark:hover:bg-black/30 flex items-center gap-2 transition-all"
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
@@ -449,7 +449,7 @@ export default function MessageBubble({ message, isOwn, onReply, onJumpToMessage
                   {message.content && (
                     <button
                       onClick={handleCopy}
-                      className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                      className="w-full text-left px-4 py-2 text-sm text-gray-900 dark:text-gray-100 hover:backdrop-blur-[8px] hover:bg-white/20 dark:hover:bg-black/30 flex items-center gap-2 transition-all"
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
@@ -461,7 +461,7 @@ export default function MessageBubble({ message, isOwn, onReply, onJumpToMessage
                   {/* Forward */}
                   <button
                     onClick={handleForward}
-                    className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    className="w-full text-left px-4 py-2 text-sm text-gray-900 dark:text-gray-100 hover:backdrop-blur-[8px] hover:bg-white/20 dark:hover:bg-black/30 flex items-center gap-2 transition-all"
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
@@ -472,7 +472,7 @@ export default function MessageBubble({ message, isOwn, onReply, onJumpToMessage
                   {/* Delete for me */}
                   <button
                     onClick={handleDeleteForMe}
-                    className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    className="w-full text-left px-4 py-2 text-sm text-gray-900 dark:text-gray-100 hover:backdrop-blur-[8px] hover:bg-white/20 dark:hover:bg-black/30 flex items-center gap-2 transition-all"
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -484,7 +484,7 @@ export default function MessageBubble({ message, isOwn, onReply, onJumpToMessage
                   {isOwn && (
                     <button
                       onClick={handleDeleteForEveryone}
-                      className="w-full text-left px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                      className="w-full text-left px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:backdrop-blur-[8px] hover:bg-red-500/20 flex items-center gap-2 transition-all"
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />

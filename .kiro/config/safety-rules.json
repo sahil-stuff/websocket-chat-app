@@ -1,0 +1,89 @@
+{
+  "version": "1.0.0",
+  "description": "Safety rules and boundaries for automated work mode",
+  "criticalPaths": {
+    "neverDelete": [
+      ".git",
+      ".env",
+      "package.json",
+      "architecture",
+      "src/models",
+      "src/config/database.js",
+      ".kiro"
+    ],
+    "requireApproval": [
+      "src/models/User.js",
+      "src/config/",
+      "src/middleware/auth.js",
+      ".env.example",
+      "docker-compose.yml"
+    ]
+  },
+  "operationLimits": {
+    "maxFilesPerOperation": 50,
+    "maxPackagesPerSession": 10,
+    "maxFileSize": "10MB",
+    "maxBuildTime": "5min"
+  },
+  "dangerousPatterns": [
+    "rm -rf",
+    "DROP TABLE",
+    "DROP DATABASE",
+    "DELETE FROM",
+    "TRUNCATE",
+    "git push --force",
+    "npm unpublish",
+    "> /dev/null 2>&1"
+  ],
+  "autoHaltConditions": [
+    {
+      "condition": "Attempting to delete architecture directory",
+      "action": "halt",
+      "createReport": true
+    },
+    {
+      "condition": "Attempting git push in automated mode",
+      "action": "halt",
+      "createReport": true
+    },
+    {
+      "condition": "Attempting to delete .env file",
+      "action": "halt",
+      "createReport": true
+    },
+    {
+      "condition": "More than 10 consecutive errors",
+      "action": "halt",
+      "createReport": true
+    },
+    {
+      "condition": "Database connection string modification",
+      "action": "requireApproval",
+      "createReport": true
+    }
+  ],
+  "smartBehaviors": {
+    "serverManagement": {
+      "preferRestart": true,
+      "checkActiveConnections": true,
+      "gracefulShutdown": true,
+      "portConflictResolution": "restart"
+    },
+    "cacheManagement": {
+      "clearViteCacheWhen": [
+        "build errors persist",
+        "dependency changes",
+        "explicit reminder"
+      ],
+      "clearNodeModulesWhen": [
+        "package-lock conflicts",
+        "dependency resolution errors"
+      ]
+    },
+    "testExecution": {
+      "runInBand": true,
+      "stopOnFailure": false,
+      "generateReports": true
+    }
+  }
+}

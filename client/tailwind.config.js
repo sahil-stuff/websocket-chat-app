@@ -36,6 +36,17 @@ export default {
         xl: '3rem',
         full: '9999px',
       },
+      backdropBlur: {
+        xs: '2px',
+      },
+      boxShadow: {
+        'glass': '0 8px 32px 0 rgba(31, 38, 135, 0.37)',
+        'glass-hover': '0 12px 40px 0 rgba(31, 38, 135, 0.5)',
+      },
+      animation: {
+        'fadeIn': 'fadeIn 0.2s ease-out',
+        'scaleIn': 'scaleIn 0.3s ease-out',
+      },
     },
   },
   plugins: [

@@ -8,8 +8,10 @@
 const express = require('express');
 const router = express.Router();
 const voiceChannelController = require('../controllers/voiceChannelController');
+const moderationController = require('../controllers/moderationController');
 const { authenticate } = require('../middleware');
 const { validateCreateVoiceChannel } = require('../middleware/validate');
+const { checkIsModerator, checkIsOwner, checkCanModerateTarget } = require('../middleware/voiceChannelPermissions');
 
 // All voice channel endpoints require authentication
 router.use(authenticate);
@@ -22,6 +24,9 @@ router.post('/invitations/:id/accept', voiceChannelController.acceptInvitation);
 
 // Decline invitation
 router.post('/invitations/:id/decline', voiceChannelController.declineInvitation);
+
+// Get user's bookmarked channels (must be before /:id routes)
+router.get('/bookmarks', voiceChannelController.getBookmarkedChannels);
 
 // Get online friends in channels (must be before /:id routes)
 router.get('/friends-online', voiceChannelController.getOnlineFriendsInChannels);
@@ -38,6 +43,9 @@ router.get('/', voiceChannelController.getVoiceChannels);
 // Get specific voice channel
 router.get('/:id', voiceChannelController.getVoiceChannel);
 
+// Get channel activity feed
+router.get('/:id/activity', voiceChannelController.getChannelActivity);
+
 // Create new voice channel
 router.post('/', validateCreateVoiceChannel, voiceChannelController.createVoiceChannel);
 
@@ -50,10 +58,33 @@ router.post('/:id/join', voiceChannelController.joinVoiceChannel);
 // Send invitation (updated to use new method)
 router.post('/:id/invite', voiceChannelController.sendInvitation);
 
+// Bookmark channel
+router.post('/:id/bookmark', voiceChannelController.bookmarkChannel);
+
+// Remove bookmark
+router.delete('/:id/bookmark', voiceChannelController.unbookmarkChannel);
+
 // Leave voice channel
 router.post('/:id/leave', voiceChannelController.leaveVoiceChannel);
 
+// Update voice channel (owner or moderator only)
+router.put('/:id', voiceChannelController.updateVoiceChannel);
+
 // Delete voice channel (creator only)
 router.delete('/:id', voiceChannelController.deleteVoiceChannel);
+
+// Moderation endpoints (require moderator or owner role)
+router.post('/:id/moderate/mute', checkIsModerator(), checkCanModerateTarget(), moderationController.muteUser);
+router.post('/:id/moderate/unmute', checkIsModerator(), checkCanModerateTarget(), moderationController.unmuteUser);
+router.post('/:id/moderate/kick', checkIsModerator(), checkCanModerateTarget(), moderationController.kickUser);
+router.post('/:id/moderate/ban', checkIsModerator(), checkCanModerateTarget(), moderationController.banUser);
+router.post('/:id/moderate/unban', checkIsModerator(), moderationController.unbanUser);
+
+// Role management endpoints (require owner role)
+router.post('/:id/moderate/promote', checkIsOwner(), checkCanModerateTarget(), moderationController.promoteToModerator);
+router.post('/:id/moderate/demote', checkIsOwner(), checkCanModerateTarget(), moderationController.demoteToMember);
+
+// Get moderation logs (require moderator or owner role)
+router.get('/:id/moderate/logs', checkIsModerator(), moderationController.getModerationLogs);
 
 module.exports = router;

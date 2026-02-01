@@ -20,3 +20,14 @@ tasks/
 !tasks/pending/.gitkeep
 !tasks/completed/.gitkeep
 !tasks/archived/.gitkeep
+
+# Kiro AI Work Mode Logs (keep templates, ignore generated logs)
+.kiro/logs/activity/*.md
+.kiro/logs/packages/*.md
+.kiro/logs/errors/*.md
+!.kiro/logs/activity/README.md
+!.kiro/logs/packages/README.md
+!.kiro/logs/errors/README.md
+!.kiro/logs/activity/.gitkeep
+!.kiro/logs/packages/.gitkeep
+!.kiro/logs/errors/.gitkeep

@@ -9,6 +9,7 @@
 const { VoiceChannel, VoiceChannelInvitation, User } = require('../models');
 const { NotFoundError, ValidationError, ForbiddenError } = require('../utils/errors');
 const logger = require('../utils/logger');
+const channelActivityService = require('./channelActivityService');
 const { 
   emitChannelCreated, 
   emitChannelUpdated, 
@@ -62,7 +63,7 @@ async function getVoiceChannelById(channelId) {
  * @returns {Promise<Object>} Created voice channel
  */
 async function createVoiceChannel(userId, data) {
-  const { name, description, maxParticipants = 10 } = data;
+  const { name, description, maxParticipants = 10, category, tags, isPublic = true } = data;
 
   // Validate input
   if (!name || name.trim().length === 0) {
@@ -77,26 +78,62 @@ async function createVoiceChannel(userId, data) {
     throw new ValidationError('Max participants must be between 2 and 50');
   }
 
-  // Create channel
+  // Validate category if provided
+  const validCategories = ['Gaming', 'Study', 'Music', 'Social', 'Work', 'Other'];
+  let finalCategory = 'Other'; // Default
+  
+  if (category) {
+    if (!validCategories.includes(category)) {
+      throw new ValidationError(`Invalid category. Must be one of: ${validCategories.join(', ')}`);
+    }
+    finalCategory = category;
+  }
+
+  // Process tags - normalize to lowercase and trim
+  let processedTags = [];
+  if (tags && Array.isArray(tags) && tags.length > 0) {
+    processedTags = tags
+      .filter(tag => tag && typeof tag === 'string') // Filter out empty/invalid tags
+      .map(tag => tag.trim().toLowerCase()) // Normalize
+      .filter(tag => tag.length > 0); // Remove empty strings after trim
+  }
+
+  // Create channel with creator as owner
   const channel = await VoiceChannel.create({
     name: name.trim(),
     description: description?.trim() || '',
+    category: finalCategory,
+    tags: processedTags,
+    isPublic,
     creator: userId,
-    participants: [userId],
+    participants: [{
+      user: userId,
+      role: 'owner',
+      joinedAt: new Date(),
+      isMuted: false,
+      isSpeaking: false
+    }],
     memberCount: 1,
     maxParticipants,
     active: true,
-    isActive: true
+    isActive: true,
+    bannedUsers: []
   });
 
   // Populate creator info
   await channel.populate('creator', '_id handle name avatar');
+  await channel.populate('participants.user', '_id handle name avatar');
 
   logger.info('Voice channel created', { 
     channelId: channel._id, 
     userId, 
-    name: channel.name 
+    name: channel.name,
+    category: channel.category,
+    tags: channel.tags
   });
+
+  // Log activity
+  await channelActivityService.logChannelCreated(channel._id, userId);
 
   // Emit WebSocket event
   if (global.io) {
@@ -123,8 +160,17 @@ async function joinVoiceChannel(channelId, userId) {
     throw new ForbiddenError('Voice channel is not active');
   }
 
+  // Check if user is banned
+  if (channel.bannedUsers && channel.bannedUsers.includes(userId)) {
+    throw new ForbiddenError('You are banned from this channel');
+  }
+
   // Check if already a participant
-  if (channel.participants.includes(userId)) {
+  const isParticipant = channel.participants.some(
+    p => p.user.toString() === userId.toString()
+  );
+
+  if (isParticipant) {
     throw new ValidationError('Already in this voice channel');
   }
 
@@ -133,21 +179,30 @@ async function joinVoiceChannel(channelId, userId) {
     throw new ForbiddenError('Voice channel is full');
   }
 
-  // Add participant
-  channel.participants.push(userId);
+  // Add participant with role
+  channel.participants.push({
+    user: userId,
+    role: 'member',
+    joinedAt: new Date(),
+    isMuted: false,
+    isSpeaking: false
+  });
   channel.memberCount = channel.participants.length;
   await channel.save();
 
   // Populate and return
   await channel.populate('creator', '_id handle name avatar');
-  await channel.populate('participants', '_id handle name avatar');
+  await channel.populate('participants.user', '_id handle name avatar');
 
   logger.info('User joined voice channel', { channelId, userId });
 
+  // Log activity
+  await channelActivityService.logUserJoined(channelId, userId);
+
   // Emit WebSocket event
   if (global.io) {
-    const user = channel.participants.find(p => p._id.toString() === userId.toString());
-    emitUserJoined(global.io, channelId, user, channel.toObject());
+    const participant = channel.participants.find(p => p.user._id.toString() === userId.toString());
+    emitUserJoined(global.io, channelId, participant, channel.toObject());
   }
 
   return channel;
@@ -168,7 +223,7 @@ async function leaveVoiceChannel(channelId, userId) {
 
   // Remove participant
   channel.participants = channel.participants.filter(
-    p => p.toString() !== userId.toString()
+    p => p.user.toString() !== userId.toString()
   );
   channel.memberCount = channel.participants.length;
 
@@ -185,9 +240,13 @@ async function leaveVoiceChannel(channelId, userId) {
     return null;
   }
 
-  // If creator left, assign new creator
+  // If creator left, assign new creator (first owner or moderator, or first member)
   if (channel.creator.toString() === userId.toString()) {
-    channel.creator = channel.participants[0];
+    // Find new owner - prioritize existing moderators
+    const newOwner = channel.participants.find(p => p.role === 'moderator') || channel.participants[0];
+    channel.creator = newOwner.user;
+    newOwner.role = 'owner';
+    
     logger.info('Voice channel creator changed', { 
       channelId, 
       oldCreator: userId, 
@@ -197,9 +256,12 @@ async function leaveVoiceChannel(channelId, userId) {
 
   await channel.save();
   await channel.populate('creator', '_id handle name avatar');
-  await channel.populate('participants', '_id handle name avatar');
+  await channel.populate('participants.user', '_id handle name avatar');
 
   logger.info('User left voice channel', { channelId, userId });
+
+  // Log activity
+  await channelActivityService.logUserLeft(channelId, userId);
 
   // Emit WebSocket event
   if (global.io) {
@@ -227,6 +289,9 @@ async function deleteVoiceChannel(channelId, userId) {
     throw new ForbiddenError('Only the creator can delete this voice channel');
   }
 
+  // Log activity before deletion
+  await channelActivityService.logChannelDeleted(channelId, userId);
+
   await VoiceChannel.findByIdAndDelete(channelId);
 
   logger.info('Voice channel deleted by creator', { channelId, userId });
@@ -235,6 +300,124 @@ async function deleteVoiceChannel(channelId, userId) {
   if (global.io) {
     emitChannelDeleted(global.io, channelId);
   }
+}
+
+/**
+ * Update a voice channel
+ * @param {String} channelId - Voice channel ID
+ * @param {String} userId - User ID (must be creator or moderator)
+ * @param {Object} data - Update data
+ * @returns {Promise<Object>} Updated voice channel
+ */
+async function updateVoiceChannel(channelId, userId, data) {
+  const channel = await VoiceChannel.findById(channelId);
+
+  if (!channel) {
+    throw new NotFoundError('Voice channel not found');
+  }
+
+  // Check if user is creator or moderator
+  const participant = channel.participants.find(
+    p => p.user.toString() === userId.toString()
+  );
+
+  if (!participant || (participant.role !== 'owner' && participant.role !== 'moderator')) {
+    throw new ForbiddenError('Only channel owner or moderators can update settings');
+  }
+
+  // Validate and update fields
+  const { name, description, category, tags, isPublic, maxParticipants, settings } = data;
+
+  if (name !== undefined) {
+    if (!name || name.trim().length === 0) {
+      throw new ValidationError('Channel name is required');
+    }
+    if (name.length > 100) {
+      throw new ValidationError('Channel name must be less than 100 characters');
+    }
+    channel.name = name.trim();
+  }
+
+  if (description !== undefined) {
+    if (description.length > 500) {
+      throw new ValidationError('Description must be less than 500 characters');
+    }
+    channel.description = description.trim();
+  }
+
+  if (category !== undefined) {
+    const validCategories = ['Gaming', 'Study', 'Music', 'Social', 'Work', 'Other'];
+    if (!validCategories.includes(category)) {
+      throw new ValidationError(`Invalid category. Must be one of: ${validCategories.join(', ')}`);
+    }
+    channel.category = category;
+  }
+
+  if (tags !== undefined) {
+    if (!Array.isArray(tags)) {
+      throw new ValidationError('Tags must be an array');
+    }
+    if (tags.length > 5) {
+      throw new ValidationError('Maximum 5 tags allowed');
+    }
+    channel.tags = tags
+      .filter(tag => tag && typeof tag === 'string')
+      .map(tag => tag.trim().toLowerCase())
+      .filter(tag => tag.length > 0 && tag.length <= 20);
+  }
+
+  if (isPublic !== undefined) {
+    channel.isPublic = Boolean(isPublic);
+  }
+
+  if (maxParticipants !== undefined) {
+    const max = parseInt(maxParticipants);
+    if (isNaN(max) || max < 2 || max > 50) {
+      throw new ValidationError('Max participants must be between 2 and 50');
+    }
+    // Don't allow reducing below current participant count
+    if (max < channel.participants.length) {
+      throw new ValidationError('Cannot reduce max participants below current participant count');
+    }
+    channel.maxParticipants = max;
+  }
+
+  if (settings !== undefined) {
+    if (!channel.settings) {
+      channel.settings = {};
+    }
+    if (settings.allowScreenShare !== undefined) {
+      channel.settings.allowScreenShare = Boolean(settings.allowScreenShare);
+    }
+    if (settings.allowRecording !== undefined) {
+      channel.settings.allowRecording = Boolean(settings.allowRecording);
+    }
+    if (settings.requireApproval !== undefined) {
+      channel.settings.requireApproval = Boolean(settings.requireApproval);
+    }
+  }
+
+  await channel.save();
+
+  // Populate for response
+  await channel.populate('creator', '_id handle name avatar');
+  await channel.populate('participants.user', '_id handle name avatar');
+
+  logger.info('Voice channel updated', { 
+    channelId, 
+    userId, 
+    updatedFields: Object.keys(data) 
+  });
+
+  // Log activity
+  await channelActivityService.logChannelUpdated(channelId, userId, Object.keys(data));
+
+  // Emit WebSocket event
+  if (global.io) {
+    emitChannelUpdated(global.io, channel.toObject());
+  }
+
+  return channel;
 }
 
 /**
@@ -291,13 +474,22 @@ async function joinByCode(code, userId) {
     throw new NotFoundError('Channel not found with this code');
   }
 
+  // Check if user is banned
+  if (channel.bannedUsers && channel.bannedUsers.includes(userId)) {
+    throw new ForbiddenError('You are banned from this channel');
+  }
+
   // Check if private and user is invited
   if (!channel.isPublic && !channel.invitedUsers.includes(userId)) {
     throw new ForbiddenError('You are not invited to this private channel');
   }
 
   // Check if already a participant
-  if (channel.participants.includes(userId)) {
+  const isParticipant = channel.participants.some(
+    p => p.user.toString() === userId.toString()
+  );
+
+  if (isParticipant) {
     throw new ValidationError('Already in this voice channel');
   }
 
@@ -307,19 +499,25 @@ async function joinByCode(code, userId) {
   }
 
   // Add participant
-  channel.participants.push(userId);
+  channel.participants.push({
+    user: userId,
+    role: 'member',
+    joinedAt: new Date(),
+    isMuted: false,
+    isSpeaking: false
+  });
   channel.memberCount = channel.participants.length;
   await channel.save();
 
   await channel.populate('creator', '_id handle name avatar');
-  await channel.populate('participants', '_id handle name avatar');
+  await channel.populate('participants.user', '_id handle name avatar');
 
   logger.info('User joined channel by code', { code, userId, channelId: channel._id });
 
   // Emit WebSocket event
   if (global.io) {
-    const user = channel.participants.find(p => p._id.toString() === userId.toString());
-    emitUserJoined(global.io, channel._id.toString(), user, channel.toObject());
+    const participant = channel.participants.find(p => p.user._id.toString() === userId.toString());
+    emitUserJoined(global.io, channel._id.toString(), participant, channel.toObject());
   }
 
   return channel;
@@ -532,8 +730,17 @@ async function acceptInvitation(invitationId, userId) {
     throw new ForbiddenError('Channel is full');
   }
 
+  // Check if user is banned
+  if (channel.bannedUsers && channel.bannedUsers.includes(userId)) {
+    throw new ForbiddenError('You are banned from this channel');
+  }
+
   // Check if already in channel
-  if (channel.participants.includes(userId)) {
+  const isParticipant = channel.participants.some(
+    p => p.user.toString() === userId.toString()
+  );
+
+  if (isParticipant) {
     throw new ValidationError('You are already in this channel');
   }
 
@@ -543,19 +750,25 @@ async function acceptInvitation(invitationId, userId) {
   await invitation.save();
 
   // Add user to channel
-  channel.participants.push(userId);
+  channel.participants.push({
+    user: userId,
+    role: 'member',
+    joinedAt: new Date(),
+    isMuted: false,
+    isSpeaking: false
+  });
   channel.memberCount = channel.participants.length;
   await channel.save();
 
   await channel.populate('creator', '_id handle name avatar');
-  await channel.populate('participants', '_id handle name avatar');
+  await channel.populate('participants.user', '_id handle name avatar');
 
   logger.info('Invitation accepted', { invitationId, userId, channelId: channel._id });
 
   // Emit WebSocket event
   if (global.io) {
-    const user = channel.participants.find(p => p._id.toString() === userId.toString());
-    emitUserJoined(global.io, channel._id.toString(), user, channel.toObject());
+    const participant = channel.participants.find(p => p.user._id.toString() === userId.toString());
+    emitUserJoined(global.io, channel._id.toString(), participant, channel.toObject());
   }
 
   return channel;
@@ -592,6 +805,81 @@ async function declineInvitation(invitationId, userId) {
   logger.info('Invitation declined', { invitationId, userId });
 }
 
+/**
+ * Bookmark a channel
+ * @param {String} channelId - Channel ID
+ * @param {String} userId - User ID
+ * @returns {Promise<Object>} Bookmark object
+ */
+async function bookmarkChannel(channelId, userId) {
+  const ChannelBookmark = require('../models/ChannelBookmark');
+
+  // Verify channel exists
+  const channel = await VoiceChannel.findById(channelId);
+  if (!channel) {
+    throw new NotFoundError('Voice channel not found');
+  }
+
+  // Check if already bookmarked
+  const existingBookmark = await ChannelBookmark.findOne({ user: userId, channel: channelId });
+  if (existingBookmark) {
+    logger.info('Channel already bookmarked', { channelId, userId });
+    return existingBookmark;
+  }
+
+  // Create bookmark
+  const bookmark = await ChannelBookmark.create({
+    user: userId,
+    channel: channelId
+  });
+
+  logger.info('Channel bookmarked', { channelId, userId });
+  return bookmark;
+}
+
+/**
+ * Remove bookmark from a channel
+ * @param {String} channelId - Channel ID
+ * @param {String} userId - User ID
+ */
+async function unbookmarkChannel(channelId, userId) {
+  const ChannelBookmark = require('../models/ChannelBookmark');
+
+  const result = await ChannelBookmark.deleteOne({ user: userId, channel: channelId });
+
+  if (result.deletedCount === 0) {
+    throw new NotFoundError('Bookmark not found');
+  }
+
+  logger.info('Bookmark removed', { channelId, userId });
+}
+
+/**
+ * Get user's bookmarked channels
+ * @param {String} userId - User ID
+ * @returns {Promise<Array>} List of bookmarked channels
+ */
+async function getBookmarkedChannels(userId) {
+  const ChannelBookmark = require('../models/ChannelBookmark');
+
+  const bookmarks = await ChannelBookmark.find({ user: userId })
+    .populate({
+      path: 'channel',
+      populate: {
+        path: 'creator',
+        select: '_id handle name avatar'
+      }
+    })
+    .sort({ createdAt: -1 })
+    .lean();
+
+  // Filter out bookmarks where channel was deleted
+  const validBookmarks = bookmarks.filter(bookmark => bookmark.channel);
+
+  logger.info('Fetched bookmarked channels', { userId, count: validBookmarks.length });
+  return validBookmarks;
+}
+
 module.exports = {
   getVoiceChannels,
   getVoiceChannelById,
@@ -599,6 +887,7 @@ module.exports = {
   joinVoiceChannel,
   leaveVoiceChannel,
   deleteVoiceChannel,
+  updateVoiceChannel,
   getChannelsByCategory,
   searchChannelsByTags,
   joinByCode,
@@ -607,5 +896,8 @@ module.exports = {
   sendInvitation,
   getUserInvitations,
   acceptInvitation,
-  declineInvitation
+  declineInvitation,
+  bookmarkChannel,
+  unbookmarkChannel,
+  getBookmarkedChannels
 };

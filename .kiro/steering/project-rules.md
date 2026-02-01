@@ -6,6 +6,24 @@ inclusion: always
 
 **Auto-included in all AI interactions**
 
+## 🤖 Work Mode System
+
+Kiro AI supports two work modes controlled by `.env` variable `KIRO_WORK_MODE`:
+
+- **supervised** (default): User present - request approvals for major operations
+- **automated**: User away - work autonomously within safety boundaries
+
+See `.kiro/docs/WORK_MODE_GUIDE.md` for complete documentation.
+
+### Automated Mode Behavior
+- ✅ Auto-install packages (with detailed reports)
+- ✅ Auto-run tests and servers
+- ✅ Auto-create/modify files
+- ❌ NO git push/pull operations
+- ❌ NO major deletions (halt with report)
+- ✅ Smart server management (restart vs new port)
+- ✅ Generate activity logs and reminders
+
 ## 🎯 Quick Reference
 
 ### Architecture Pattern (MANDATORY)

@@ -1,0 +1,241 @@
+# Cursor AI Rules for ChatApp Project
+
+## 🤖 AI Work Mode System
+
+**CRITICAL**: This project uses a unified work mode system for ALL AI tools.
+
+**Current Mode**: Read from `.env` file → `KIRO_WORK_MODE` variable
+- `supervised` = User present, request approvals for major operations
+- `automated` = User away, work autonomously within safety boundaries
+
+**Full Documentation**: `.kiro/docs/WORK_MODE_GUIDE.md`
+
+---
+
+## Mode-Specific Behavior
+
+### SUPERVISED Mode (Default)
+When `KIRO_WORK_MODE=supervised`:
+- ✅ Suggest code improvements
+- ✅ Explain changes before implementing
+- ❓ Ask before major refactors
+- ❓ Ask before installing packages
+- ❓ Ask before deleting files
+- ❓ Ask before modifying critical files
+
+### AUTOMATED Mode
+When `KIRO_WORK_MODE=automated`:
+- ✅ Implement changes directly
+- ✅ Install packages automatically
+- ✅ Create/modify files freely
+- ✅ Run tests and builds
+- ✅ Start/restart servers
+- ❌ NEVER git push/pull/merge
+- ❌ NEVER delete protected paths
+- ✅ Log all operations to `.kiro/logs/activity/`
+- ✅ Generate package reports in `.kiro/logs/packages/`
+- ✅ Create reminders in `.kiro/reminders.md`
+
+---
+
+## Safety Rules (ALWAYS ENFORCED)
+
+### Protected Paths (Never Delete)
+Read from: `.kiro/config/safety-rules.json`
+- `.git/` directory
+- `.env` files
+- `package.json`
+- `architecture/` folder
+- Database files
+- `.kiro/` configuration
+
+### Blocked Operations (Automated Mode)
+- ❌ `git push`, `git pull`, `git merge`
+- ❌ `rm -rf` on protected paths
+- ❌ `DROP DATABASE`, `DELETE FROM users`
+- ❌ Modifying database connection strings
+- ❌ Publishing to npm/docker
+
+### Auto-Halt Conditions
+If any of these occur in automated mode, STOP and create crash report:
+1. Attempting to delete `architecture/` directory
+2. Attempting git push
+3. More than 10 consecutive errors
+4. Database configuration changes
+5. Dangerous command patterns detected
+
+---
+
+## Project Architecture (MANDATORY)
+
+### Code Organization
+- **Services** (`/src/services/`) - Business logic ONLY
+- **Controllers** (`/src/controllers/`) - HTTP handlers (5-15 lines max)
+- **Models** (`/src/models/`) - Database schemas
+- **Middleware** (`/src/middleware/`) - Request processing
+- **Utils** (`/src/utils/`) - Helper functions
+
+### Error Handling Pattern
+```javascript
+// Services - THROW errors
+throw new NotFoundError('User not found');
+
+// Controllers - CATCH and pass to next
+try {
+    const result = await service.method();
+    res.json({ success: true, data: result });
+} catch (error) {
+    next(error);
+}
+```
+
+### Logging (MANDATORY)
+```javascript
+const logger = require('./utils/logger');
+logger.info('Message', { context });
+// NEVER use console.log
+```
+
+---
+
+## File Organization
+
+### Task/Report Files
+**NEVER create in root directory!**
+
+Use structured directories:
+- `/tasks/pending/` - In-progress tasks
+- `/tasks/completed/` - Finished tasks and reports
+- `/tasks/archived/` - Old/reference files
+
+### Allowed in Root
+- `README.md` - Project documentation
+- `AI_CODING_RULES.md` - Coding standards
+- `/architecture/*` - Business architecture docs
+
+---
+
+## Package Installation (Automated Mode)
+
+When installing packages, create detailed report:
+
+**Template**: `.kiro/templates/package-report.md`
+
+**Include**:
+1. Package name and version
+2. Why it was needed
+3. What problem it solves
+4. Security analysis (vulnerabilities, license)
+5. Integration points (files modified)
+6. Rollback instructions
+
+**Save to**: `.kiro/logs/packages/YYYY-MM-DD-HHMMSS-{package-name}.md`
+
+---
+
+## Activity Logging (Automated Mode)
+
+Log all operations to: `.kiro/logs/activity/activity-YYYY-MM-DD-HHMMSS.md`
+
+**Log Format**: Use template from `.kiro/templates/activity-log.md`
+
+**Include**:
+- File operations (create, modify, delete attempts)
+- Commands executed
+- Tests run
+- Server operations
+- Safety events
+- Reminders created
+
+---
+
+## Smart Behaviors (Automated Mode)
+
+### Server Management
+- **Port conflicts**: Stop existing server, restart on same port (don't use new port)
+- **Check active connections**: Before stopping servers
+- **Graceful shutdown**: Always
+
+### Cache Management
+- **Clear Vite cache**: On build errors, dependency changes, or explicit reminder
+- **Reinstall node_modules**: On lock file conflicts, resolution errors
+
+### Testing
+- Run tests in band
+- Don't stop on failure
+- Generate reports
+
+---
+
+## Reminders System
+
+Create reminders in `.kiro/reminders.md` for:
+- Manual actions needed (git operations blocked)
+- Review required (multiple packages installed)
+- Optimization opportunities
+- Security updates available
+
+**Format**:
+```markdown
+## YYYY-MM-DD - [PRIORITY] - [Action Required]
+**Context**: Brief description
+**Reason**: Why manual attention needed
+**Status**: Pending
+**Files**: Related files/logs
+```
+
+---
+
+## Critical Rules
+
+### NEVER
+- ❌ Delete `/architecture` directory
+- ❌ Put business logic in controllers
+- ❌ Use console.log (use logger)
+- ❌ Skip input validation
+- ❌ Commit secrets/API keys
+- ❌ Break WebSocket functionality
+- ❌ Git push in automated mode
+
+### ALWAYS
+- ✅ Follow service layer pattern
+- ✅ Use try-catch in controllers
+- ✅ Validate all input
+- ✅ Add JSDoc comments
+- ✅ Use structured logging
+- ✅ Check authentication/authorization
+- ✅ Log operations in automated mode
+
+---
+
+## Before Making Changes
+
+1. Check current work mode in `.env`
+2. Read existing code
+3. Understand dependencies
+4. Check `AI_CODING_RULES.md` for detailed rules
+5. If supervised mode: Ask user for major changes
+6. If automated mode: Log everything, respect safety rules
+
+---
+
+## Configuration Files
+
+- `.kiro/config/work-mode.json` - Mode behaviors
+- `.kiro/config/safety-rules.json` - Safety boundaries
+- `.kiro/docs/WORK_MODE_GUIDE.md` - Complete documentation
+- `.kiro/QUICK_START.md` - Quick reference
+
+---
+
+## Support
+
+For questions about work mode system:
+1. Read `.kiro/docs/WORK_MODE_GUIDE.md`
+2. Check `.kiro/reminders.md`
+3. Review crash reports in `.kiro/logs/errors/`
+
+---
+
+**Last Updated**: 2026-02-01  
+**System Version**: 1.0.0

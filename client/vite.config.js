@@ -22,7 +22,9 @@ export default defineConfig({
     host : true,
     port: 5173,
     allowedHosts: [
-      '.ngrok-free.app'
+      '.ngrok-free.app',
+      '.trycloudflare.com',
+      'defendant-extreme-boxed-westminster.trycloudflare.com'
     ],
     proxy: {
       '/api': {

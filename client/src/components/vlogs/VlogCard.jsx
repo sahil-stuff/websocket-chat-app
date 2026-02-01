@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { useSelector } from 'react-redux'
 import { formatDistanceToNow } from 'date-fns'
+import GlassCard from '../ui/GlassCard'
 import UserProfile from '../common/UserProfile'
 
 export default function VlogCard({ vlog, onPlay, onEdit, onDelete, autoPlay = false }) {
@@ -48,7 +49,7 @@ export default function VlogCard({ vlog, onPlay, onEdit, onDelete, autoPlay = fa
   }
 
   return (
-    <div className="group cursor-pointer">
+    <GlassCard className="p-4">
       {/* Video or Thumbnail */}
       <div className="relative aspect-video mb-3 rounded-xl overflow-hidden bg-slate-200 dark:bg-white/5">
         {autoPlay ? (
@@ -174,7 +175,7 @@ export default function VlogCard({ vlog, onPlay, onEdit, onDelete, autoPlay = fa
                   className="fixed inset-0 z-10"
                   onClick={() => setShowMenu(false)}
                 />
-                <div className="absolute right-0 mt-1 w-40 bg-white dark:bg-slate-800 rounded-lg shadow-xl border border-slate-200 dark:border-white/10 z-20 overflow-hidden">
+                <div className="absolute right-0 mt-1 w-40 backdrop-blur-[10px] bg-white/10 dark:bg-black/20 rounded-lg shadow-glass border border-white/20 dark:border-white/10 z-20 overflow-hidden">
                   <button
                     onClick={(e) => {
                       e.stopPropagation()
@@ -203,6 +204,6 @@ export default function VlogCard({ vlog, onPlay, onEdit, onDelete, autoPlay = fa
           </div>
         )}
       </div>
-    </div>
+    </GlassCard>
   )
 }

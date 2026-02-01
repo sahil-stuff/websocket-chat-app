@@ -7,6 +7,8 @@
  */
 
 const logger = require('../utils/logger');
+const Friendship = require('../models/Friendship');
+const notificationService = require('../services/notificationService');
 
 /**
  * Initialize voice channel event handlers
@@ -87,6 +89,75 @@ module.exports = (io, socket) => {
       });
     }
   });
+
+  /**
+   * Handle mute status update
+   */
+  socket.on('voice:mute-status', ({ channelId, isMuted }) => {
+    try {
+      logger.info('User mute status updated', {
+        userId: socket.userId,
+        channelId,
+        isMuted
+      });
+
+      // Broadcast mute status to all users in the channel
+      socket.to(`voice-channel:${channelId}`).emit('voice:user-muted', {
+        userId: socket.userId,
+        isMuted
+      });
+    } catch (error) {
+      logger.error('Error handling mute status', {
+        userId: socket.userId,
+        channelId,
+        error: error.message
+      });
+    }
+  });
+
+  /**
+   * Handle speaking status update (voice activity detection)
+   */
+  socket.on('voice:speaking-status', ({ channelId, isSpeaking }) => {
+    try {
+      // Broadcast speaking status to all users in the channel
+      socket.to(`voice-channel:${channelId}`).emit('voice:speaking-status', {
+        userId: socket.userId,
+        isSpeaking
+      });
+    } catch (error) {
+      logger.error('Error handling speaking status', {
+        userId: socket.userId,
+        channelId,
+        error: error.message
+      });
+    }
+  });
+
+  /**
+   * Handle screen share status update
+   */
+  socket.on('voice:screen-share-status', ({ channelId, isSharing }) => {
+    try {
+      logger.info('User screen share status updated', {
+        userId: socket.userId,
+        channelId,
+        isSharing
+      });
+
+      // Broadcast screen share status to all users in the channel
+      socket.to(`voice-channel:${channelId}`).emit('voice:screen-share-status', {
+        userId: socket.userId,
+        isSharing
+      });
+    } catch (error) {
+      logger.error('Error handling screen share status', {
+        userId: socket.userId,
+        channelId,
+        error: error.message
+      });
+    }
+  });
 };
 
 /**
@@ -117,13 +188,24 @@ function emitChannelUpdated(io, channel) {
  * @param {Object} user - User who joined
  * @param {Object} channel - Updated channel
  */
-function emitUserJoined(io, channelId, user, channel) {
+async function emitUserJoined(io, channelId, user, channel) {
   io.to('voice-channels:list').emit('voice-channel:updated', channel);
   io.to(`voice-channel:${channelId}`).emit('voice-channel:user-joined', { 
     user, 
     channel 
   });
   logger.info('Emitted user joined event', { channelId, userId: user._id });
+
+  // Notify friends when user joins a channel
+  try {
+    await notifyFriendsOfChannelJoin(io, user, channel);
+  } catch (error) {
+    logger.error('Error notifying friends of channel join', { 
+      userId: user._id, 
+      channelId, 
+      error: error.message 
+    });
+  }
 }
 
 /**
@@ -173,9 +255,246 @@ function emitInvitationReceived(io, inviteeId, invitation) {
   });
 }
 
+/**
+ * Emit user muted event
+ * @param {Object} io - Socket.IO server instance
+ * @param {String} channelId - Channel ID
+ * @param {String} targetUserId - User ID who was muted
+ * @param {String} moderatorId - Moderator user ID
+ * @param {Object} channel - Updated channel
+ */
+function emitUserMuted(io, channelId, targetUserId, moderatorId, channel) {
+  io.to(`voice-channel:${channelId}`).emit('voice-channel:user-muted', {
+    targetUserId,
+    moderatorId,
+    channel
+  });
+  io.to(`user:${targetUserId}`).emit('voice-channel:you-were-muted', {
+    channelId,
+    moderatorId
+  });
+  logger.info('Emitted user muted event', { channelId, targetUserId, moderatorId });
+}
+
+/**
+ * Emit user unmuted event
+ * @param {Object} io - Socket.IO server instance
+ * @param {String} channelId - Channel ID
+ * @param {String} targetUserId - User ID who was unmuted
+ * @param {String} moderatorId - Moderator user ID
+ * @param {Object} channel - Updated channel
+ */
+function emitUserUnmuted(io, channelId, targetUserId, moderatorId, channel) {
+  io.to(`voice-channel:${channelId}`).emit('voice-channel:user-unmuted', {
+    targetUserId,
+    moderatorId,
+    channel
+  });
+  io.to(`user:${targetUserId}`).emit('voice-channel:you-were-unmuted', {
+    channelId,
+    moderatorId
+  });
+  logger.info('Emitted user unmuted event', { channelId, targetUserId, moderatorId });
+}
+
+/**
+ * Emit user kicked event
+ * @param {Object} io - Socket.IO server instance
+ * @param {String} channelId - Channel ID
+ * @param {String} targetUserId - User ID who was kicked
+ * @param {String} moderatorId - Moderator user ID
+ * @param {String} reason - Reason for kick
+ * @param {Object} channel - Updated channel
+ */
+function emitUserKicked(io, channelId, targetUserId, moderatorId, reason, channel) {
+  io.to(`voice-channel:${channelId}`).emit('voice-channel:user-kicked', {
+    targetUserId,
+    moderatorId,
+    reason,
+    channel
+  });
+  io.to(`user:${targetUserId}`).emit('voice-channel:you-were-kicked', {
+    channelId,
+    moderatorId,
+    reason
+  });
+  logger.info('Emitted user kicked event', { channelId, targetUserId, moderatorId, reason });
+}
+
+/**
+ * Emit user banned event
+ * @param {Object} io - Socket.IO server instance
+ * @param {String} channelId - Channel ID
+ * @param {String} targetUserId - User ID who was banned
+ * @param {String} moderatorId - Moderator user ID
+ * @param {String} reason - Reason for ban
+ * @param {Object} channel - Updated channel
+ */
+function emitUserBanned(io, channelId, targetUserId, moderatorId, reason, channel) {
+  io.to(`voice-channel:${channelId}`).emit('voice-channel:user-banned', {
+    targetUserId,
+    moderatorId,
+    reason,
+    channel
+  });
+  io.to(`user:${targetUserId}`).emit('voice-channel:you-were-banned', {
+    channelId,
+    moderatorId,
+    reason
+  });
+  logger.info('Emitted user banned event', { channelId, targetUserId, moderatorId, reason });
+}
+
+/**
+ * Emit user unbanned event
+ * @param {Object} io - Socket.IO server instance
+ * @param {String} channelId - Channel ID
+ * @param {String} targetUserId - User ID who was unbanned
+ * @param {String} moderatorId - Moderator user ID
+ */
+function emitUserUnbanned(io, channelId, targetUserId, moderatorId) {
+  io.to(`user:${targetUserId}`).emit('voice-channel:you-were-unbanned', {
+    channelId,
+    moderatorId
+  });
+  logger.info('Emitted user unbanned event', { channelId, targetUserId, moderatorId });
+}
+
+/**
+ * Emit user role changed event
+ * @param {Object} io - Socket.IO server instance
+ * @param {String} channelId - Channel ID
+ * @param {String} targetUserId - User ID whose role changed
+ * @param {String} newRole - New role
+ * @param {Object} channel - Updated channel
+ */
+function emitUserRoleChanged(io, channelId, targetUserId, newRole, channel) {
+  io.to(`voice-channel:${channelId}`).emit('voice-channel:user-role-changed', {
+    targetUserId,
+    newRole,
+    channel
+  });
+  io.to(`user:${targetUserId}`).emit('voice-channel:your-role-changed', {
+    channelId,
+    newRole
+  });
+  logger.info('Emitted user role changed event', { channelId, targetUserId, newRole });
+}
+
+/**
+ * Notify friends when a user joins a voice channel
+ * @param {Object} io - Socket.IO server instance
+ * @param {Object} user - User who joined the channel
+ * @param {Object} channel - Channel that was joined
+ */
+async function notifyFriendsOfChannelJoin(io, user, channel) {
+  try {
+    // Get user's friends
+    const friendships = await Friendship.find({
+      status: 'accepted',
+      $or: [
+        { user1: user.handle },
+        { user2: user.handle }
+      ]
+    });
+
+    if (friendships.length === 0) {
+      return;
+    }
+
+    // Extract friend handles
+    const friendHandles = friendships.map(f => 
+      f.user1 === user.handle ? f.user2 : f.user1
+    );
+
+    // Get friend user IDs
+    const User = require('../models/User');
+    const friends = await User.find({ handle: { $in: friendHandles } }).select('_id handle name');
+
+    // Rate limiting: Track notifications sent in last 5 minutes
+    const notificationKey = `friend-join-${user._id}-${channel._id}`;
+    const recentNotifications = global.notificationCache || new Map();
+    
+    if (!global.notificationCache) {
+      global.notificationCache = recentNotifications;
+    }
+
+    const lastNotificationTime = recentNotifications.get(notificationKey);
+    const now = Date.now();
+    
+    // Don't send if notification was sent in last 5 minutes
+    if (lastNotificationTime && (now - lastNotificationTime) < 300000) {
+      logger.info('Skipping friend join notification due to rate limit', {
+        userId: user._id,
+        channelId: channel._id
+      });
+      return;
+    }
+
+    // Update rate limit cache
+    recentNotifications.set(notificationKey, now);
+    
+    // Clean up old entries (older than 5 minutes)
+    for (const [key, time] of recentNotifications.entries()) {
+      if (now - time > 300000) {
+        recentNotifications.delete(key);
+      }
+    }
+
+    // Send notifications to each friend
+    for (const friend of friends) {
+      try {
+        // Create in-app notification
+        const notification = await notificationService.createNotification({
+          recipient: friend._id,
+          type: 'friend_joined_channel',
+          title: 'Friend Joined Voice Channel',
+          body: `${user.name || user.handle} joined "${channel.name}"`,
+          data: {
+            userId: user._id,
+            userName: user.name || user.handle,
+            channelId: channel._id,
+            channelName: channel.name,
+            channelCode: channel.code
+          },
+          actionUrl: `/channels/${channel._id}`,
+          priority: 'normal',
+          channels: ['inApp', 'push']
+        });
+
+        logger.info('Sent friend join notification', {
+          friendId: friend._id,
+          userId: user._id,
+          channelId: channel._id
+        });
+      } catch (error) {
+        logger.error('Error sending friend join notification', {
+          friendId: friend._id,
+          userId: user._id,
+          channelId: channel._id,
+          error: error.message
+        });
+      }
+    }
+  } catch (error) {
+    logger.error('Error in notifyFriendsOfChannelJoin', {
+      userId: user._id,
+      channelId: channel._id,
+      error: error.message
+    });
+    throw error;
+  }
+}
+
 module.exports.emitChannelCreated = emitChannelCreated;
 module.exports.emitChannelUpdated = emitChannelUpdated;
 module.exports.emitUserJoined = emitUserJoined;
 module.exports.emitUserLeft = emitUserLeft;
 module.exports.emitChannelDeleted = emitChannelDeleted;
 module.exports.emitInvitationReceived = emitInvitationReceived;
+module.exports.emitUserMuted = emitUserMuted;
+module.exports.emitUserUnmuted = emitUserUnmuted;
+module.exports.emitUserKicked = emitUserKicked;
+module.exports.emitUserBanned = emitUserBanned;
+module.exports.emitUserUnbanned = emitUserUnbanned;
+module.exports.emitUserRoleChanged = emitUserRoleChanged;

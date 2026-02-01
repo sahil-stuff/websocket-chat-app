@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import Avatar from '../common/Avatar'
 import UserProfile from '../common/UserProfile'
+import GlassCard from '../ui/GlassCard'
 import { storyService } from '../../services'
 
 const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
@@ -151,7 +152,7 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
   }
   
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+    <GlassCard className="overflow-hidden mb-4" hover={false}>
       {/* Post Header */}
       <div className="p-4 flex items-start justify-between">
         <UserProfile
@@ -377,7 +378,7 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
           )}
         </div>
       )}
-    </div>
+    </GlassCard>
   )
 }
 

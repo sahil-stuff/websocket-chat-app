@@ -1,0 +1,86 @@
+{
+  "version": "1.0.0",
+  "description": "Kiro AI Work Mode Configuration - Controls automated vs supervised behavior",
+  "modes": {
+    "supervised": {
+      "description": "User is present - request approvals for major operations",
+      "autoApprove": {
+        "fileRead": true,
+        "fileWrite": false,
+        "fileCreate": false,
+        "fileDelete": false,
+        "packageInstall": false,
+        "testRun": true,
+        "serverStart": false,
+        "serverRestart": false
+      }
+    },
+    "automated": {
+      "description": "User is away - work autonomously within safety boundaries",
+      "autoApprove": {
+        "fileRead": true,
+        "fileWrite": true,
+        "fileCreate": true,
+        "fileDelete": false,
+        "packageInstall": true,
+        "testRun": true,
+        "serverStart": true,
+        "serverRestart": true
+      }
+    }
+  },
+  "safetyRules": {
+    "protectedPaths": [
+      ".git/",
+      ".env",
+      ".env.example",
+      "package.json",
+      "package-lock.json",
+      "architecture/",
+      "node_modules/",
+      ".kiro/config/",
+      "database/",
+      ".github/"
+    ],
+    "protectedOperations": [
+      "git push",
+      "git pull",
+      "git merge",
+      "git rebase",
+      "rm -rf /",
+      "DROP DATABASE",
+      "DELETE FROM users",
+      "npm publish",
+      "docker rm",
+      "docker system prune"
+    ],
+    "allowedCommands": {
+      "automated": [
+        "npm install",
+        "npm run dev",
+        "npm run build",
+        "npm test",
+        "npm run lint",
+        "node",
+        "npx",
+        "mkdir",
+        "touch",
+        "cat",
+        "ls",
+        "grep"
+      ]
+    }
+  },
+  "logging": {
+    "activityLog": ".kiro/logs/activity/",
+    "packageLog": ".kiro/logs/packages/",
+    "errorLog": ".kiro/logs/errors/",
+    "reminderLog": ".kiro/reminders.md"
+  },
+  "notifications": {
+    "onPackageInstall": true,
+    "onMajorFileChange": true,
+    "onError": true,
+    "onSafetyBlock": true
+  }
+}

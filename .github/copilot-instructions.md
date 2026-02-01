@@ -1,3 +1,33 @@
+# GitHub Copilot Instructions for ChatApp Project
+
+## 🤖 AI Work Mode System
+
+**IMPORTANT**: This project uses a unified work mode system for ALL AI tools (Copilot, Kiro, Cursor, etc.)
+
+**Current Mode**: Check `.env` file → `KIRO_WORK_MODE` variable
+- `supervised` = User present, ask for approvals
+- `automated` = User away, work autonomously within safety rules
+
+**Read full guide**: `.kiro/docs/WORK_MODE_GUIDE.md`
+
+### Quick Rules by Mode
+
+**SUPERVISED Mode** (User Present):
+- ✅ Suggest code changes
+- ❓ Ask before major refactors
+- ❓ Ask before package installations
+- ❓ Ask before file deletions
+
+**AUTOMATED Mode** (User Away):
+- ✅ Auto-implement changes
+- ✅ Auto-install packages (log in `.kiro/logs/packages/`)
+- ❌ NEVER git push/pull
+- ❌ NEVER delete protected paths (see `.kiro/config/safety-rules.json`)
+- ✅ Log all actions in `.kiro/logs/activity/`
+- ✅ Create reminders in `.kiro/reminders.md` for manual review
+
+---
+
 # GitHub Copilot Instructions
 
 **Project**: WebSocket Chat Application  

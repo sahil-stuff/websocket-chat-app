@@ -1,0 +1,40 @@
+# Aider AI Configuration for ChatApp Project
+
+# Work Mode System Integration
+# Read current mode from .env file: KIRO_WORK_MODE
+# supervised = Ask for approvals
+# automated = Work autonomously within safety rules
+
+# Model Configuration
+model: gpt-4
+edit-format: diff
+
+# Git Integration
+auto-commits: false  # Never auto-commit (safety rule)
+dirty-commits: false
+git: true
+
+# File Handling
+watch-files: true
+
+# Read-only files (never modify)
+read:
+  - .kiro/config/work-mode.json
+  - .kiro/config/safety-rules.json
+  - .kiro/docs/WORK_MODE_GUIDE.md
+  - AI_CODING_RULES.md
+  - architecture/**/*
+
+# Instructions
+# CRITICAL: Check .env for KIRO_WORK_MODE before proceeding
+# - supervised: Ask before major changes
+# - automated: Work autonomously, log everything
+#
+# Safety Rules (ALWAYS):
+# - NEVER git push/pull in automated mode
+# - NEVER delete protected paths (see .kiro/config/safety-rules.json)
+# - ALWAYS log operations to .kiro/logs/activity/
+# - ALWAYS create package reports in .kiro/logs/packages/
+# - ALWAYS create reminders in .kiro/reminders.md for manual review
+#
+# Full documentation: .kiro/docs/WORK_MODE_GUIDE.md

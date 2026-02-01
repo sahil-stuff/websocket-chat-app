@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useSelector } from 'react-redux'
+import GlassModal from '../ui/GlassModal'
 
 export default function CreateVoiceChannelModal({ isOpen, onClose, onCreate }) {
   const { user } = useSelector((state) => state.auth)
@@ -65,35 +66,15 @@ export default function CreateVoiceChannelModal({ isOpen, onClose, onCreate }) {
     }
   }
 
-  if (!isOpen) return null
-
   return (
-    <>
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50"
-        onClick={onClose}
-      />
-
-      {/* Modal */}
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
-          {/* Header */}
-          <div className="flex items-center justify-between p-6 border-b border-slate-200 dark:border-slate-700">
-            <h2 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <span className="material-symbols-outlined text-purple-500">call</span>
-              Create Voice Channel
-            </h2>
-            <button
-              onClick={onClose}
-              className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors"
-            >
-              <span className="material-symbols-outlined text-slate-600 dark:text-slate-400">close</span>
-            </button>
-          </div>
-
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="p-6 space-y-4">
+    <GlassModal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Create Voice Channel"
+      size="md"
+    >
+      {/* Form */}
+      <form onSubmit={handleSubmit} className="space-y-4">
             {/* Channel Name */}
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
@@ -238,8 +219,7 @@ export default function CreateVoiceChannelModal({ isOpen, onClose, onCreate }) {
               </button>
             </div>
           </form>
-        </div>
-      </div>
-    </>
-  )
-}
+        </GlassModal>
+      )
+    }
+    

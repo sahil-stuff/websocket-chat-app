@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import GlassModal from '../ui/GlassModal'
 import voiceChannelService from '../../services/voiceChannelService'
 import { getAvatarUrl, getFallbackAvatarUrl } from '../../utils/avatarUtils'
 
@@ -109,43 +110,22 @@ export default function InvitationsModal({ isOpen, onClose, onInvitationAccepted
     return date.toLocaleDateString()
   }
 
-  if (!isOpen) return null
-
   return (
-    <>
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50"
-        onClick={onClose}
-      />
+    <GlassModal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Channel Invitations"
+      size="2xl"
+    >
+      {/* Content */}
+      <div>
+        {invitations.length > 0 && (
+          <p className="text-sm text-slate-600 dark:text-slate-300 mb-4">
+            You have {invitations.length} pending invitation{invitations.length !== 1 ? 's' : ''}
+          </p>
+        )}
 
-      {/* Modal */}
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[80vh] overflow-hidden flex flex-col">
-          {/* Header */}
-          <div className="flex items-center justify-between p-6 border-b border-slate-200 dark:border-slate-700">
-            <div>
-              <h2 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span className="material-symbols-outlined text-blue-500">mail</span>
-                Channel Invitations
-              </h2>
-              {invitations.length > 0 && (
-                <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-                  You have {invitations.length} pending invitation{invitations.length !== 1 ? 's' : ''}
-                </p>
-              )}
-            </div>
-            <button
-              onClick={onClose}
-              className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition-colors"
-            >
-              <span className="material-symbols-outlined text-slate-600 dark:text-slate-400">close</span>
-            </button>
-          </div>
-
-          {/* Content */}
-          <div className="flex-1 overflow-y-auto p-6">
-            {loading ? (
+        {loading ? (
               <div className="text-center py-12">
                 <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-blue-500/20 flex items-center justify-center">
                   <span className="material-symbols-outlined text-blue-500 text-2xl animate-spin">refresh</span>
@@ -162,7 +142,7 @@ export default function InvitationsModal({ isOpen, onClose, onInvitationAccepted
                   return (
                     <div
                       key={invitation._id}
-                      className="bg-slate-50 dark:bg-slate-700/50 rounded-xl p-4 border border-slate-200 dark:border-slate-600"
+                      className="backdrop-blur-[10px] bg-white/10 dark:bg-black/20 border border-white/20 dark:border-white/10 rounded-xl p-4 shadow-glass"
                     >
                       <div className="flex items-start gap-4">
                         {/* Inviter Avatar */}
@@ -188,7 +168,7 @@ export default function InvitationsModal({ isOpen, onClose, onInvitationAccepted
                           </div>
 
                           {/* Channel Info */}
-                          <div className="flex items-center gap-3 mb-3 p-3 bg-white dark:bg-slate-800 rounded-lg">
+                          <div className="flex items-center gap-3 mb-3 p-3 bg-white/10 dark:bg-black/10 rounded-lg border border-white/10">
                             <div className={`w-10 h-10 rounded-lg bg-${color}-500/20 flex items-center justify-center flex-shrink-0`}>
                               <span className={`material-symbols-outlined text-${color}-500`}>{icon}</span>
                             </div>
@@ -253,8 +233,7 @@ export default function InvitationsModal({ isOpen, onClose, onInvitationAccepted
               </div>
             )}
           </div>
-        </div>
-      </div>
-    </>
-  )
-}
+        </GlassModal>
+      )
+    }
+    

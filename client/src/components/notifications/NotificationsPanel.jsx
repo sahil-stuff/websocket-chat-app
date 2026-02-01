@@ -37,7 +37,13 @@ export default function NotificationsPanel({ isOpen, onClose }) {
       case 'community_invite':
         navigate(`/communities/${notification.data?.communityId}`)
         break
+      case 'friend_joined_channel':
+        navigate(`/channels/${notification.data?.channelId}`)
+        break
       default:
+        if (notification.actionUrl) {
+          navigate(notification.actionUrl)
+        }
         break
     }
     onClose()
@@ -65,6 +71,8 @@ export default function NotificationsPanel({ isOpen, onClose }) {
         return 'alternate_email'
       case 'video_call':
         return 'videocam'
+      case 'friend_joined_channel':
+        return 'voice_chat'
       default:
         return 'notifications'
     }
@@ -88,6 +96,8 @@ export default function NotificationsPanel({ isOpen, onClose }) {
         return 'yellow'
       case 'video_call':
         return 'pink'
+      case 'friend_joined_channel':
+        return 'cyan'
       default:
         return 'slate'
     }

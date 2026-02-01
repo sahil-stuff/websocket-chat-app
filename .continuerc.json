@@ -1,0 +1,69 @@
+{
+  "name": "ChatApp Project - Continue AI Configuration",
+  "version": "1.0.0",
+  "description": "Continue AI configuration with work mode system integration",
+  "customCommands": [
+    {
+      "name": "check-work-mode",
+      "description": "Check current AI work mode from .env",
+      "prompt": "Read the .env file and tell me the current KIRO_WORK_MODE setting. Explain what this mode means based on .kiro/docs/WORK_MODE_GUIDE.md"
+    },
+    {
+      "name": "review-activity",
+      "description": "Review recent AI activity logs",
+      "prompt": "List and summarize the most recent activity log from .kiro/logs/activity/ directory"
+    },
+    {
+      "name": "check-reminders",
+      "description": "Check pending reminders",
+      "prompt": "Read .kiro/reminders.md and list all pending reminders that need user attention"
+    },
+    {
+      "name": "review-packages",
+      "description": "Review recently installed packages",
+      "prompt": "List the most recent package installation reports from .kiro/logs/packages/ and summarize what was installed and why"
+    }
+  ],
+  "systemMessage": "You are an AI coding assistant for the ChatApp project. CRITICAL: Before any operation, check the KIRO_WORK_MODE in .env file. If 'supervised', ask for approval on major changes. If 'automated', work autonomously but NEVER git push/pull and NEVER delete protected paths. Log all operations to .kiro/logs/activity/. Read .kiro/docs/WORK_MODE_GUIDE.md for complete rules. Follow project architecture: Services for logic, thin Controllers, structured logging (no console.log). Protected paths and safety rules are in .kiro/config/safety-rules.json.",
+  "rules": [
+    "Check .env for KIRO_WORK_MODE before proceeding with any major operation",
+    "In supervised mode: Ask before major refactors, package installations, file deletions",
+    "In automated mode: Work autonomously but log everything to .kiro/logs/activity/",
+    "NEVER git push/pull/merge in automated mode",
+    "NEVER delete protected paths: .git/, .env, package.json, architecture/, .kiro/",
+    "ALWAYS use logger instead of console.log",
+    "ALWAYS follow service layer pattern (business logic in services, not controllers)",
+    "ALWAYS validate input and handle errors properly",
+    "Create package reports in .kiro/logs/packages/ when installing packages",
+    "Create reminders in .kiro/reminders.md for manual review items",
+    "If operation should halt, create crash report in .kiro/logs/errors/",
+    "Read .kiro/docs/WORK_MODE_GUIDE.md for complete documentation"
+  ],
+  "contextProviders": [
+    {
+      "name": "work-mode-config",
+      "description": "Work mode configuration",
+      "files": [
+        ".env",
+        ".kiro/config/work-mode.json",
+        ".kiro/config/safety-rules.json"
+      ]
+    },
+    {
+      "name": "project-rules",
+      "description": "Project coding standards",
+      "files": [
+        "AI_CODING_RULES.md",
+        ".kiro/steering/project-rules.md"
+      ]
+    },
+    {
+      "name": "activity-logs",
+      "description": "Recent AI activity",
+      "files": [
+        ".kiro/reminders.md",
+        ".kiro/logs/activity/*.md"
+      ]
+    }
+  ]
+}

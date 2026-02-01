@@ -189,6 +189,45 @@ export const voiceChannelService = {
       console.error('Error declining invitation:', error)
       throw error
     }
+  },
+
+  /**
+   * Bookmark a channel
+   */
+  async bookmarkChannel(channelId) {
+    try {
+      const response = await api.post(`/voice-channels/${channelId}/bookmark`)
+      return response
+    } catch (error) {
+      console.error('Error bookmarking channel:', error)
+      throw error
+    }
+  },
+
+  /**
+   * Remove bookmark from a channel
+   */
+  async unbookmarkChannel(channelId) {
+    try {
+      const response = await api.delete(`/voice-channels/${channelId}/bookmark`)
+      return response
+    } catch (error) {
+      console.error('Error removing bookmark:', error)
+      throw error
+    }
+  },
+
+  /**
+   * Get user's bookmarked channels
+   */
+  async getBookmarkedChannels() {
+    try {
+      const response = await api.get('/voice-channels/bookmarks')
+      return response
+    } catch (error) {
+      console.error('Error fetching bookmarked channels:', error)
+      throw error
+    }
   }
 }
 
