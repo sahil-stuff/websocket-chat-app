@@ -24,23 +24,53 @@ export default function VoiceChannelCard({ channel, onJoin, onCopyCode, onBookma
     return icons[category] || 'call'
   }
 
-  const getCategoryColor = (category) => {
-    const colors = {
-      Gaming: 'purple',
-      Study: 'blue',
-      Music: 'pink',
-      Social: 'green',
-      Work: 'orange',
-      Other: 'slate'
+  const getCategoryStyles = (category) => {
+    const styles = {
+      Gaming: {
+        bgClass: 'bg-purple-500/20',
+        textClass: 'text-purple-500',
+        badgeBgClass: 'bg-purple-500/20',
+        badgeTextClass: 'text-purple-600 dark:text-purple-400'
+      },
+      Study: {
+        bgClass: 'bg-blue-500/20',
+        textClass: 'text-blue-500',
+        badgeBgClass: 'bg-blue-500/20',
+        badgeTextClass: 'text-blue-600 dark:text-blue-400'
+      },
+      Music: {
+        bgClass: 'bg-pink-500/20',
+        textClass: 'text-pink-500',
+        badgeBgClass: 'bg-pink-500/20',
+        badgeTextClass: 'text-pink-600 dark:text-pink-400'
+      },
+      Social: {
+        bgClass: 'bg-green-500/20',
+        textClass: 'text-green-500',
+        badgeBgClass: 'bg-green-500/20',
+        badgeTextClass: 'text-green-600 dark:text-green-400'
+      },
+      Work: {
+        bgClass: 'bg-orange-500/20',
+        textClass: 'text-orange-500',
+        badgeBgClass: 'bg-orange-500/20',
+        badgeTextClass: 'text-orange-600 dark:text-orange-400'
+      },
+      Other: {
+        bgClass: 'bg-slate-500/20',
+        textClass: 'text-slate-500',
+        badgeBgClass: 'bg-slate-500/20',
+        badgeTextClass: 'text-slate-600 dark:text-slate-400'
+      }
     }
-    return colors[category] || 'slate'
+    return styles[category] || styles.Other
   }
 
-  const color = getCategoryColor(channel.category)
   const icon = getCategoryIcon(channel.category)
+  const categoryStyles = getCategoryStyles(channel.category)
 
   return (
-    <GlassCard className="p-6 hover:scale-[1.02] hover:-translate-y-1">
+    <GlassCard className="p-6">
       {/* Header with Bookmark */}
       <div className="flex items-start justify-between mb-4">
         <div className="flex-1">
@@ -48,7 +78,7 @@ export default function VoiceChannelCard({ channel, onJoin, onCopyCode, onBookma
             {channel.name}
           </h3>
           {channel.description && (
-            <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
+            <p className="text-sm text-slate-600 dark:text-slate-300 mt-1 line-clamp-2">
               {channel.description}
             </p>
           )}
@@ -59,10 +89,11 @@ export default function VoiceChannelCard({ channel, onJoin, onCopyCode, onBookma
               e.stopPropagation()
               onBookmark(channel._id)
             }}
-            className="ml-2 p-2 rounded-xl bg-white/20 dark:bg-white/10 hover:bg-yellow-500/20 dark:hover:bg-yellow-500/20 transition-all duration-300 group"
+            className="ml-2 p-2 rounded-xl bg-white/20 dark:bg-white/10 hover:bg-yellow-500/20 dark:hover:bg-yellow-500/20 transition-all duration-300 group flex-shrink-0"
             title={isBookmarked ? 'Remove bookmark' : 'Bookmark channel'}
+            aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark channel'}
           >
-            <span className={`material-symbols-outlined transition-colors ${
+            <span className={`material-symbols-outlined transition-colors duration-300 ${
               isBookmarked 
                 ? 'text-yellow-500' 
                 : 'text-slate-400 group-hover:text-yellow-500'
@@ -75,16 +106,16 @@ export default function VoiceChannelCard({ channel, onJoin, onCopyCode, onBookma
 
       {/* Category Icon & Info */}
       <div className="flex items-center gap-3 mb-4">
-        <div className={`w-12 h-12 rounded-xl bg-${color}-500/20 flex items-center justify-center flex-shrink-0`}>
-          <span className={`material-symbols-outlined text-${color}-500`}>{icon}</span>
+        <div className={`w-12 h-12 rounded-xl ${categoryStyles.bgClass} backdrop-blur-sm flex items-center justify-center flex-shrink-0 transition-all duration-300`}>
+          <span className={`material-symbols-outlined ${categoryStyles.textClass} transition-colors duration-300`}>{icon}</span>
         </div>
-        <div className="flex-1">
-          <div className="flex items-center gap-2 mb-2">
-            <span className="px-2 py-1 rounded-full bg-green-500/20 text-green-600 dark:text-green-400 text-xs font-medium flex items-center gap-1">
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-2 flex-wrap">
+            <span className="px-2 py-1 rounded-full bg-green-500/20 text-green-600 dark:text-green-400 text-xs font-medium flex items-center gap-1 transition-all duration-300">
               <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
               LIVE
             </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
+            <span className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1">
               <span className="material-symbols-outlined text-sm">group</span>
               {channel.memberCount || 0}/{channel.maxParticipants}
             </span>
@@ -94,16 +125,16 @@ export default function VoiceChannelCard({ channel, onJoin, onCopyCode, onBookma
 
       {/* Category & Tags */}
       <div className="flex flex-wrap gap-2 mb-4">
-        <span className={`px-3 py-1 rounded-full bg-${color}-500/20 text-${color}-600 dark:text-${color}-400 text-xs font-medium`}>
+        <span className={`px-3 py-1 rounded-full ${categoryStyles.badgeBgClass} ${categoryStyles.badgeTextClass} text-xs font-medium transition-all duration-300`}>
           {channel.category}
         </span>
         {channel.isPublic ? (
-          <span className="px-3 py-1 rounded-full bg-green-500/20 text-green-600 dark:text-green-400 text-xs font-medium flex items-center gap-1">
+          <span className="px-3 py-1 rounded-full bg-green-500/20 text-green-600 dark:text-green-400 text-xs font-medium flex items-center gap-1 transition-all duration-300">
             <span className="material-symbols-outlined text-xs">public</span>
             Public
           </span>
         ) : (
-          <span className="px-3 py-1 rounded-full bg-orange-500/20 text-orange-600 dark:text-orange-400 text-xs font-medium flex items-center gap-1">
+          <span className="px-3 py-1 rounded-full bg-orange-500/20 text-orange-600 dark:text-orange-400 text-xs font-medium flex items-center gap-1 transition-all duration-300">
             <span className="material-symbols-outlined text-xs">lock</span>
             Private
           </span>
@@ -111,7 +142,7 @@ export default function VoiceChannelCard({ channel, onJoin, onCopyCode, onBookma
         {channel.tags && channel.tags.length > 0 && (
           <>
             {channel.tags.slice(0, 3).map(tag => (
-              <span key={tag} className="px-3 py-1 rounded-full bg-slate-500/20 text-slate-600 dark:text-slate-400 text-xs">
+              <span key={tag} className="px-3 py-1 rounded-full bg-slate-500/20 text-slate-600 dark:text-slate-400 text-xs transition-all duration-300">
                 #{tag}
               </span>
             ))}
@@ -127,14 +158,15 @@ export default function VoiceChannelCard({ channel, onJoin, onCopyCode, onBookma
               e.stopPropagation()
               onCopyCode(channel.uniqueCode)
             }}
-            className="px-3 py-2 bg-white/20 dark:bg-white/10 hover:bg-white/30 dark:hover:bg-white/20 text-slate-700 dark:text-slate-300 text-sm rounded-xl font-medium transition-all duration-300 flex items-center gap-2 group"
+            className="px-3 py-2 bg-white/20 dark:bg-white/10 hover:bg-white/30 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 text-sm rounded-xl font-medium transition-all duration-300 flex items-center gap-2 group"
             title="Copy channel code"
+            aria-label="Copy channel code"
           >
-            <span className="material-symbols-outlined text-base group-hover:scale-110 transition-transform">content_copy</span>
+            <span className="material-symbols-outlined text-base group-hover:scale-110 transition-transform duration-300">content_copy</span>
             <span className="font-mono">{channel.uniqueCode}</span>
           </button>
           {channel.creator && (
-            <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
+            <span className="text-xs text-slate-600 dark:text-slate-300 truncate">
               by {channel.creator.name || channel.creator.handle}
             </span>
           )}
@@ -145,7 +177,8 @@ export default function VoiceChannelCard({ channel, onJoin, onCopyCode, onBookma
             onJoin(channel._id)
           }}
           disabled={channel.memberCount >= channel.maxParticipants}
-          className="ml-3 px-6 py-3 bg-blue-500 hover:bg-blue-600 disabled:bg-slate-400 disabled:cursor-not-allowed text-white rounded-xl font-medium transition-all duration-300 hover:scale-105 disabled:hover:scale-100 flex items-center gap-2"
+          className="ml-3 px-6 py-3 bg-blue-500 hover:bg-blue-600 disabled:bg-slate-400 disabled:cursor-not-allowed text-white rounded-xl font-medium transition-all duration-300 hover:scale-105 disabled:hover:scale-100 flex items-center gap-2 shadow-md hover:shadow-lg"
+          aria-label={channel.memberCount >= channel.maxParticipants ? 'Channel is full' : 'Join channel'}
         >
           {channel.memberCount >= channel.maxParticipants ? (
             <>

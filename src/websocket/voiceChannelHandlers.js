@@ -56,6 +56,81 @@ module.exports = (io, socket) => {
   });
 
   /**
+   * Join voice channel (for WebRTC voice chat)
+   * Fetches channel data and notifies other participants
+   */
+  socket.on('voice:join', async ({ channelId }) => {
+    try {
+      const VoiceChannel = require('../models/VoiceChannel');
+      
+      // Fetch channel with populated participants
+      const channel = await VoiceChannel.findById(channelId)
+        .populate('participants.user', 'name handle avatar displayName')
+        .populate('creator', 'name handle avatar displayName');
+
+      if (!channel) {
+        socket.emit('voice:error', { message: 'Channel not found' });
+        return;
+      }
+
+      // Join the socket room
+      socket.join(`voice-channel:${channelId}`);
+
+      // Send channel data back to the joining user
+      socket.emit('voice:joined', {
+        channel,
+        participants: channel.participants
+      });
+
+      // Notify other participants that a new user joined
+      socket.to(`voice-channel:${channelId}`).emit('voice:user-joined', {
+        userId: socket.userId,
+        participants: channel.participants,
+        channel
+      });
+
+      logger.info('User joined voice channel for WebRTC', {
+        userId: socket.userId,
+        channelId,
+        participantCount: channel.participants.length
+      });
+    } catch (error) {
+      logger.error('Error joining voice channel', {
+        userId: socket.userId,
+        channelId,
+        error: error.message
+      });
+      socket.emit('voice:error', { message: 'Failed to join voice channel' });
+    }
+  });
+
+  /**
+   * Leave voice channel (for WebRTC voice chat)
+   */
+  socket.on('voice:leave', async ({ channelId }) => {
+    try {
+      // Leave the socket room
+      socket.leave(`voice-channel:${channelId}`);
+
+      // Notify other participants
+      socket.to(`voice-channel:${channelId}`).emit('voice:user-left', {
+        userId: socket.userId
+      });
+
+      logger.info('User left voice channel', {
+        userId: socket.userId,
+        channelId
+      });
+    } catch (error) {
+      logger.error('Error leaving voice channel', {
+        userId: socket.userId,
+        channelId,
+        error: error.message
+      });
+    }
+  });
+
+  /**
    * Join channels list room
    * Allows user to receive updates about all channels
    */

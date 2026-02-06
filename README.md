@@ -93,13 +93,34 @@ A real-time chat application built with Node.js, Express, Socket.IO, React, and 
 - **Message privacy** - Delete messages for yourself only
 - **Conversation clearing** - Clear chat history
 
+### 🎙️ **Voice Channels** (NEW!)
+- **Public voice rooms** - Create and join community voice channels
+- **Real-time P2P audio** - WebRTC peer-to-peer voice chat with < 200ms latency
+- **Screen sharing** - Share your screen with channel participants
+- **Voice activity detection** - Visual indicators show who's speaking
+- **Mute/unmute controls** - Keyboard shortcut (M key) for quick muting
+- **Channel categories** - Gaming, Study, Music, Social, Work, Other
+- **Channel discovery** - Browse channels by category and tags
+- **Bookmarks** - Save your favorite channels for quick access
+- **Moderation system**:
+  - Role-based permissions (Owner, Moderator, Member)
+  - Mute/unmute users
+  - Kick users from channel
+  - Ban/unban users permanently
+  - Moderation logs for accountability
+- **Channel settings** - Customize name, description, capacity (2-50 users)
+- **Activity logging** - Track joins, leaves, and moderation actions
+- **Friend notifications** - Get notified when friends join channels
+- **Unique channel codes** - Share 6-character codes for easy joining
+- **Invitation system** - Invite specific users to private channels
+- **Glassmorphism UI** - Modern, beautiful card-based design
+
 ### 📱 **Additional Features**
 - **Chat list** - View all active conversations
 - **Unread indicators** - See unread message counts
 - **Last message preview** - Quick glance at recent messages
 - **Search functionality** - Find specific chats
 - **Settings page** - Customize app preferences
-- **Voice channels** - Public voice rooms
 - **Message context menu** - Right-click for options
 - **Clear conversations** - Remove all messages from a chat
 - **Delete chats** - Remove entire chat threads
@@ -127,8 +148,8 @@ A real-time chat application built with Node.js, Express, Socket.IO, React, and 
 - **React Router** - Client-side routing
 - **Vite** - Fast build tool and dev server
 - **Socket.IO Client** - WebSocket client
-- **WebRTC** - Peer-to-peer audio/video
-- **Tailwind CSS** - Utility-first CSS framework
+- **WebRTC** - Peer-to-peer audio/video (simple-peer)
+- **Tailwind CSS** - Utility-first CSS framework with glassmorphism
 - **Axios** - HTTP client for API calls
 - **Framer Motion** - Animation library (optional)
 
@@ -330,6 +351,30 @@ websocket_chat_app/
 - `POST /api/upload` - Upload files
 - `GET /uploads/:filename` - Download file
 
+### **Voice Channels**
+- `POST /api/voice-channels` - Create voice channel
+- `GET /api/voice-channels` - Get all active channels
+- `GET /api/voice-channels/:id` - Get channel details
+- `PUT /api/voice-channels/:id` - Update channel settings
+- `DELETE /api/voice-channels/:id` - Delete channel
+- `POST /api/voice-channels/:id/join` - Join channel
+- `POST /api/voice-channels/:id/leave` - Leave channel
+- `POST /api/voice-channels/join-by-code` - Join by unique code
+- `POST /api/voice-channels/:id/invite` - Invite user to channel
+- `POST /api/voice-channels/:id/bookmarks` - Bookmark channel
+- `DELETE /api/voice-channels/:id/bookmarks` - Remove bookmark
+- `GET /api/voice-channels/:id/activity` - Get activity log
+
+### **Moderation**
+- `POST /api/voice-channels/:id/moderate/mute` - Mute user
+- `POST /api/voice-channels/:id/moderate/unmute` - Unmute user
+- `POST /api/voice-channels/:id/moderate/kick` - Kick user
+- `POST /api/voice-channels/:id/moderate/ban` - Ban user
+- `POST /api/voice-channels/:id/moderate/unban` - Unban user
+- `POST /api/voice-channels/:id/moderate/promote` - Promote to moderator
+- `POST /api/voice-channels/:id/moderate/demote` - Demote to member
+- `GET /api/voice-channels/:id/moderate/logs` - Get moderation logs
+
 ---
 
 ## 🔌 Socket.IO Events
@@ -360,6 +405,24 @@ websocket_chat_app/
 - `joinGroup` - Join group chat
 - `groupMessage` - Group message
 - `groupMessageReaction` - React to group message
+
+### **Voice Channels**
+- `voice:join` - Join voice channel
+- `voice:leave` - Leave voice channel
+- `voice:user-joined` - User joined channel
+- `voice:user-left` - User left channel
+- `voice:channel-created` - New channel created
+- `voice:channel-updated` - Channel settings updated
+- `voice:channel-deleted` - Channel deleted
+- `voice:mute-status` - User mute status changed
+- `voice:speaking-status` - User speaking status
+- `voice:screen-share-status` - Screen share status
+
+### **WebRTC Signaling**
+- `webrtc:signal` - Exchange WebRTC signals (SDP/ICE)
+- `webrtc:offer` - Send connection offer
+- `webrtc:answer` - Send connection answer
+- `webrtc:ice-candidate` - Exchange ICE candidates
 
 ---
 
@@ -506,6 +569,43 @@ npm run dev
 4. Add members from your friends list
 5. Start group messaging immediately
 
+### **Using Voice Channels**
+
+**Creating a Channel:**
+1. Navigate to Channels page
+2. Click "Create Channel" button
+3. Fill in details:
+   - Name (required)
+   - Description (optional)
+   - Category (Gaming, Study, Music, etc.)
+   - Max participants (2-50)
+   - Privacy (Public/Private)
+   - Tags (up to 5)
+4. Click "Create" - Get unique 6-character code
+5. Share code or invite friends directly
+
+**Joining a Channel:**
+- **Browse & Join**: Click "Join" on any channel card
+- **Join by Code**: Enter 6-character code
+- **Accept Invitation**: Click accept on invitation notification
+- **Join Friend**: Click "Join" next to friend in online list
+
+**Voice Chat Controls:**
+- **Mute/Unmute**: Click mic button or press M key
+- **Leave Channel**: Click "Leave" button or press Escape
+- **Screen Share**: Click "Share Screen" button
+- **Device Selection**: Choose microphone from settings
+
+**Moderation (Owner/Moderator only):**
+1. Right-click on participant
+2. Select action:
+   - Mute/Unmute user
+   - Kick user (with reason)
+   - Ban user (permanent)
+   - Promote to Moderator (owner only)
+3. Confirm action
+4. View moderation logs in panel
+
 ### **React Component Usage**
 ```jsx
 // Example: Using chat service in a component
@@ -566,8 +666,19 @@ This application is **100% ready** for React Native migration! 🎉
 - File upload size limited to 10MB per file
 - Voice messages require user interaction to unlock audio
 - Browser notification permission required for call alerts
-- Maximum 50 users per voice channel
+- Voice channels support up to 50 users (configurable per channel)
+- Voice channels use P2P mesh topology (best for < 10 users, consider SFU for larger channels)
+- Screen sharing only works on desktop browsers (mobile users can view)
+- Safari has limited WebRTC support (iOS 14.3+ required)
 - Static HTML files removed (React-only from v2.0.0)
+
+## 📚 Documentation
+
+For detailed documentation, see:
+- **Voice Channels Guide**: `docs/VOICE_CHANNELS_GUIDE.md` - Complete user guide
+- **WebRTC Architecture**: `docs/WEBRTC_ARCHITECTURE.md` - Technical architecture
+- **API Documentation**: `docs/API_DOCUMENTATION.md` - Complete API reference
+- **Troubleshooting**: `docs/TROUBLESHOOTING.md` - Common issues and solutions
 
 ---
 

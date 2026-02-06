@@ -87,7 +87,17 @@ app.use('/avatars', cors(), express.static(path.join(__dirname, 'public/avatars'
 
 // Serve React app in production
 if (process.env.NODE_ENV === 'production') {
-  app.use(express.static(path.join(__dirname, 'client/dist')));
+  const clientDistPath = path.join(__dirname, 'client/dist');
+  const fs = require('fs');
+  
+  // Check if client/dist exists
+  if (fs.existsSync(clientDistPath)) {
+    app.use(express.static(clientDistPath));
+    console.log('✅ Serving frontend from:', clientDistPath);
+  } else {
+    console.warn('⚠️ Frontend build not found at:', clientDistPath);
+    console.warn('⚠️ API-only mode - frontend will not be served');
+  }
 }
 
 // ==========================================
@@ -250,8 +260,21 @@ registerRoutes(app);
 
 // Catch-all for React app (must be after API routes)
 if (process.env.NODE_ENV === 'production') {
+  const fs = require('fs');
+  const indexPath = path.join(__dirname, 'client/dist/index.html');
+  
   app.get('*', (req, res) => {
-    res.sendFile(path.join(__dirname, 'client/dist/index.html'));
+    // Check if index.html exists
+    if (fs.existsSync(indexPath)) {
+      res.sendFile(indexPath);
+    } else {
+      // Fallback if frontend not built
+      res.status(503).json({
+        success: false,
+        message: 'Frontend not available. API is running at /api',
+        apiDocs: '/api'
+      });
+    }
   });
 }
 

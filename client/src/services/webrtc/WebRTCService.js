@@ -1,302 +1,318 @@
 /**
  * WebRTC Service
  * 
- * Handles peer-to-peer audio connections for voice channels
- * Uses simple-peer library for WebRTC abstraction
+ * Manages WebRTC peer connections for voice chat
+ * Uses simple-peer library for peer-to-peer audio streaming
  * 
  * @module services/webrtc/WebRTCService
  */
 
 import SimplePeer from 'simple-peer';
 
+// Logger for client-side (console wrapper with formatting)
+const logger = {
+  info: (msg, data) => console.log(`[WebRTC] ${msg}`, data || ''),
+  warn: (msg, data) => console.warn(`[WebRTC] ${msg}`, data || ''),
+  error: (msg, data) => console.error(`[WebRTC] ${msg}`, data || '')
+};
+
+/**
+ * WebRTC Service Class
+ * Handles peer connections, media streams, and signaling
+ */
 class WebRTCService {
   constructor() {
-    this.peers = new Map(); // userId -> Peer instance
+    /**
+     * Map of peer connections: userId -> Peer instance
+     * @type {Map<string, SimplePeer.Instance>}
+     */
+    this.peers = new Map();
+
+    /**
+     * Local media stream (microphone)
+     * @type {MediaStream|null}
+     */
     this.localStream = null;
+
+    /**
+     * Screen sharing stream
+     * @type {MediaStream|null}
+     */
     this.screenStream = null;
-    this.isMuted = false;
-    this.isSpeaking = false;
-    this.audioContext = null;
-    this.analyser = null;
-    this.audioLevelInterval = null;
-    this.eventHandlers = {};
+
+    /**
+     * Current channel ID
+     * @type {string|null}
+     */
+    this.currentChannelId = null;
+
+    /**
+     * Socket service instance (injected)
+     * @type {Object|null}
+     */
     this.socketService = null;
-    
-    // STUN servers for NAT traversal
+
+    /**
+     * ICE servers configuration (STUN/TURN servers)
+     * Supports environment variables for custom configuration
+     * @type {Object}
+     */
     this.config = {
-      iceServers: [
+      iceServers: this.getIceServers()
+    };
+
+    /**
+     * Callbacks for remote streams
+     * @type {Map<string, Function>}
+     */
+    this.streamCallbacks = new Map();
+
+    /**
+     * Callbacks for peer errors
+     * @type {Function|null}
+     */
+    this.errorCallback = null;
+
+    /**
+     * Callback for connection state changes
+     * @type {Function|null}
+     */
+    this.connectionStateCallback = null;
+
+    /**
+     * Is local audio muted
+     * @type {boolean}
+     */
+    this.isMuted = false;
+
+    /**
+     * Connection retry attempts per peer
+     * @type {Map<string, number>}
+     */
+    this.retryAttempts = new Map();
+
+    /**
+     * Maximum retry attempts for failed connections
+     * @type {number}
+     */
+    this.maxRetries = 3;
+
+    /**
+     * Peer connection states
+     * @type {Map<string, string>}
+     */
+    this.connectionStates = new Map();
+  }
+
+  /**
+   * Get ICE servers configuration
+   * Supports environment variables for custom STUN/TURN servers
+   * @returns {Array} Array of ICE server configurations
+   * @private
+   */
+  getIceServers() {
+    const iceServers = [];
+
+    // Add STUN servers
+    const stunServer = import.meta.env.VITE_STUN_SERVER_URL;
+    if (stunServer) {
+      iceServers.push({ urls: stunServer });
+    } else {
+      // Default Google STUN servers
+      iceServers.push(
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun2.l.google.com:19302' }
-      ]
-    };
+        { urls: 'stun:stun2.l.google.com:19302' },
+        { urls: 'stun:stun3.l.google.com:19302' },
+        { urls: 'stun:stun4.l.google.com:19302' }
+      );
+    }
 
-    // Audio quality settings
-    this.audioConstraints = {
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true,
-      sampleRate: 48000,
-      channelCount: 1
-    };
+    // Add TURN server if configured
+    const turnServer = import.meta.env.VITE_TURN_SERVER_URL;
+    const turnUsername = import.meta.env.VITE_TURN_USERNAME;
+    const turnCredential = import.meta.env.VITE_TURN_CREDENTIAL;
 
-    // Voice activity detection settings
-    this.vadSettings = {
-      threshold: 30, // Audio level threshold (0-100)
-      smoothing: 0.8, // Smoothing factor for audio level
-      interval: 100 // Check interval in ms
-    };
+    if (turnServer && turnUsername && turnCredential) {
+      iceServers.push({
+        urls: turnServer,
+        username: turnUsername,
+        credential: turnCredential
+      });
+      logger.info('TURN server configured');
+    }
+
+    logger.info('ICE servers configured', { count: iceServers.length });
+    return iceServers;
   }
 
   /**
-   * Initialize WebRTC service with socket connection
+   * Set socket service instance
    * @param {Object} socketService - Socket service instance
    */
-  initialize(socketService) {
+  setSocketService(socketService) {
     this.socketService = socketService;
-    console.log('[WebRTC] Service initialized');
-  }
-
-  /**
-   * Set event handlers for WebRTC events
-   * @param {Object} handlers - Event handler callbacks
-   */
-  setEventHandlers(handlers) {
-    this.eventHandlers = {
-      onRemoteStream: handlers.onRemoteStream || (() => {}),
-      onPeerConnected: handlers.onPeerConnected || (() => {}),
-      onPeerDisconnected: handlers.onPeerDisconnected || (() => {}),
-      onError: handlers.onError || (() => {}),
-      onSpeakingChange: handlers.onSpeakingChange || (() => {})
-    };
   }
 
   /**
    * Initialize local media stream (microphone)
-   * @returns {Promise<MediaStream>}
+   * @returns {Promise<MediaStream>} Local media stream
+   * @throws {Error} If microphone access is denied or unavailable
    */
   async initializeMedia() {
     try {
-      // Check if browser supports getUserMedia
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error('Your browser does not support audio capture');
-      }
-
-      // Request microphone permission
+      logger.info('Requesting microphone access...');
+      
       this.localStream = await navigator.mediaDevices.getUserMedia({
-        audio: this.audioConstraints,
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          sampleRate: 48000,
+          channelCount: 1
+        },
         video: false
       });
-      
-      console.log('[WebRTC] Local media initialized');
 
-      // Initialize voice activity detection
-      this.initializeVoiceActivityDetection();
-
-      // Handle device changes
-      this.setupDeviceChangeHandlers();
+      logger.info('Microphone access granted', {
+        audioTracks: this.localStream.getAudioTracks().length
+      });
 
       return this.localStream;
     } catch (error) {
-      console.error('[WebRTC] Failed to get media:', error);
+      logger.error('Failed to get media:', error);
       
       // Provide user-friendly error messages
-      let errorMessage = 'Failed to access microphone';
       if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
-        errorMessage = 'Microphone permission denied. Please allow microphone access.';
+        throw new Error('Microphone access denied. Please allow microphone access in your browser settings.');
       } else if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') {
-        errorMessage = 'No microphone found. Please connect a microphone.';
+        throw new Error('No microphone found. Please connect a microphone and try again.');
       } else if (error.name === 'NotReadableError' || error.name === 'TrackStartError') {
-        errorMessage = 'Microphone is already in use by another application.';
+        throw new Error('Microphone is already in use by another application.');
+      } else {
+        throw new Error(`Failed to access microphone: ${error.message}`);
       }
-
-      this.eventHandlers.onError?.({
-        type: 'MEDIA_ERROR',
-        message: errorMessage,
-        originalError: error
-      });
-
-      throw new Error(errorMessage);
     }
   }
 
   /**
-   * Initialize voice activity detection using Web Audio API
-   */
-  initializeVoiceActivityDetection() {
-    try {
-      // Create audio context
-      this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
-      
-      // Create analyser node
-      this.analyser = this.audioContext.createAnalyser();
-      this.analyser.fftSize = 512;
-      this.analyser.smoothingTimeConstant = this.vadSettings.smoothing;
-
-      // Connect local stream to analyser
-      const source = this.audioContext.createMediaStreamSource(this.localStream);
-      source.connect(this.analyser);
-
-      // Start monitoring audio levels
-      this.startVoiceActivityDetection();
-
-      console.log('[WebRTC] Voice activity detection initialized');
-    } catch (error) {
-      console.error('[WebRTC] Failed to initialize VAD:', error);
-    }
-  }
-
-  /**
-   * Start voice activity detection monitoring
-   */
-  startVoiceActivityDetection() {
-    if (this.audioLevelInterval) {
-      clearInterval(this.audioLevelInterval);
-    }
-
-    this.audioLevelInterval = setInterval(() => {
-      const audioLevel = this.getAudioLevel();
-      const wasSpeaking = this.isSpeaking;
-      this.isSpeaking = !this.isMuted && audioLevel > this.vadSettings.threshold;
-
-      // Notify if speaking status changed
-      if (wasSpeaking !== this.isSpeaking) {
-        this.eventHandlers.onSpeakingChange?.(this.isSpeaking);
-      }
-    }, this.vadSettings.interval);
-  }
-
-  /**
-   * Stop voice activity detection monitoring
-   */
-  stopVoiceActivityDetection() {
-    if (this.audioLevelInterval) {
-      clearInterval(this.audioLevelInterval);
-      this.audioLevelInterval = null;
-    }
-  }
-
-  /**
-   * Setup handlers for audio device changes
-   */
-  setupDeviceChangeHandlers() {
-    if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
-      navigator.mediaDevices.addEventListener('devicechange', async () => {
-        console.log('[WebRTC] Audio devices changed');
-        
-        try {
-          // Check if current device is still available
-          const devices = await navigator.mediaDevices.enumerateDevices();
-          const audioInputs = devices.filter(d => d.kind === 'audioinput');
-          
-          if (audioInputs.length === 0) {
-            this.eventHandlers.onError?.({
-              type: 'DEVICE_ERROR',
-              message: 'No microphone detected'
-            });
-          }
-        } catch (error) {
-          console.error('[WebRTC] Error checking devices:', error);
-        }
-      });
-    }
-  }
-
-  /**
-   * Create peer connection
+   * Create a peer connection
    * @param {string} userId - Remote user ID
    * @param {boolean} initiator - Whether this peer initiates the connection
-   * @param {MediaStream} stream - Local media stream
-   * @returns {SimplePeer}
+   * @param {string} channelId - Voice channel ID
+   * @returns {SimplePeer.Instance} Peer instance
    */
-  createPeer(userId, initiator, stream) {
+  createPeer(userId, initiator, channelId) {
     try {
-      // Don't create duplicate peers
+      logger.info(`Creating peer connection for user ${userId}`, { initiator });
+
+      // Check if peer already exists
       if (this.peers.has(userId)) {
-        console.log(`[WebRTC] Peer already exists for user ${userId}`);
-        return this.peers.get(userId);
+        logger.info(`Peer already exists for user ${userId}, destroying old peer`);
+        this.removePeer(userId);
       }
 
+      // Validate local stream
+      if (!this.localStream) {
+        throw new Error('Local stream not initialized. Call initializeMedia() first.');
+      }
+
+      // Initialize retry counter
+      if (!this.retryAttempts.has(userId)) {
+        this.retryAttempts.set(userId, 0);
+      }
+
+      // Create peer with simple-peer
       const peer = new SimplePeer({
         initiator,
-        stream,
+        stream: this.localStream,
         config: this.config,
         trickle: true,
         reconnectTimer: 3000,
         iceTransportPolicy: 'all'
       });
 
-      // Handle signaling data
+      // Track connection state
+      this.connectionStates.set(userId, 'connecting');
+      this.notifyConnectionState(userId, 'connecting');
+
+      // Handle signaling data (offer/answer/ice-candidate)
       peer.on('signal', (signal) => {
-        console.log(`[WebRTC] Signal for user ${userId}:`, signal.type);
+        logger.info(`Signal generated for user ${userId}`, { type: signal.type });
         
-        // Send signal via WebSocket
         if (this.socketService) {
           this.socketService.emit('webrtc:signal', {
             targetUserId: userId,
-            signal
+            signal,
+            channelId
           });
+        } else {
+          logger.error('Socket service not available');
+          throw new Error('Socket service not initialized');
         }
       });
 
-      // Handle incoming stream
+      // Handle incoming remote stream
       peer.on('stream', (remoteStream) => {
-        console.log(`[WebRTC] Received stream from user ${userId}`);
-        this.eventHandlers.onRemoteStream?.(userId, remoteStream);
+        logger.info(`Received remote stream from user ${userId}`);
+        this.connectionStates.set(userId, 'connected');
+        this.notifyConnectionState(userId, 'connected');
+        this.retryAttempts.set(userId, 0); // Reset retry counter on success
+        this.handleRemoteStream(userId, remoteStream);
       });
 
-      // Handle connection events
+      // Handle connection established
       peer.on('connect', () => {
-        console.log(`[WebRTC] Connected to user ${userId}`);
-        this.eventHandlers.onPeerConnected?.(userId);
+        logger.info(`Peer connection established with user ${userId}`);
+        this.connectionStates.set(userId, 'connected');
+        this.notifyConnectionState(userId, 'connected');
       });
 
-      peer.on('close', () => {
-        console.log(`[WebRTC] Connection closed with user ${userId}`);
-        this.removePeer(userId);
-        this.eventHandlers.onPeerDisconnected?.(userId);
-      });
-
+      // Handle peer errors
       peer.on('error', (error) => {
-        console.error(`[WebRTC] Peer error with user ${userId}:`, error);
+        logger.error(`Peer error for user ${userId}:`, error);
+        this.connectionStates.set(userId, 'failed');
+        this.notifyConnectionState(userId, 'failed');
         
-        // Provide user-friendly error messages
-        let errorMessage = 'Connection error';
-        if (error.code === 'ERR_CONNECTION_FAILURE') {
-          errorMessage = 'Failed to establish connection. Please check your network.';
-        } else if (error.code === 'ERR_DATA_CHANNEL') {
-          errorMessage = 'Data channel error. Trying to reconnect...';
-        }
-
-        this.eventHandlers.onError?.({
-          type: 'PEER_ERROR',
-          message: errorMessage,
-          userId,
-          originalError: error
-        });
-
-        // Attempt to reconnect after a delay
-        setTimeout(() => {
-          if (!this.peers.has(userId)) {
-            console.log(`[WebRTC] Attempting to reconnect to user ${userId}`);
-            this.createPeer(userId, initiator, stream);
+        // Attempt retry if under max attempts
+        const attempts = this.retryAttempts.get(userId) || 0;
+        if (attempts < this.maxRetries) {
+          logger.info(`Retrying connection for user ${userId} (attempt ${attempts + 1}/${this.maxRetries})`);
+          this.retryAttempts.set(userId, attempts + 1);
+          
+          // Retry after delay
+          setTimeout(() => {
+            if (this.currentChannelId === channelId) {
+              this.removePeer(userId);
+              this.createPeer(userId, initiator, channelId);
+            }
+          }, 2000 * (attempts + 1)); // Exponential backoff
+        } else {
+          logger.error(`Max retry attempts reached for user ${userId}`);
+          if (this.errorCallback) {
+            this.errorCallback(userId, error);
           }
-        }, 3000);
+          this.removePeer(userId);
+        }
+      });
 
+      // Handle peer close
+      peer.on('close', () => {
+        logger.info(`Peer connection closed for user ${userId}`);
+        this.connectionStates.set(userId, 'closed');
+        this.notifyConnectionState(userId, 'closed');
         this.removePeer(userId);
       });
 
+      // Store peer
       this.peers.set(userId, peer);
-      console.log(`[WebRTC] Created peer for user ${userId} (initiator: ${initiator})`);
+      logger.info(`Peer created and stored for user ${userId}`);
+
       return peer;
     } catch (error) {
-      console.error('[WebRTC] Failed to create peer:', error);
-      this.eventHandlers.onError?.({
-        type: 'PEER_CREATION_ERROR',
-        message: 'Failed to create peer connection',
-        userId,
-        originalError: error
-      });
+      logger.error(`Error creating peer for user ${userId}:`, error);
+      this.connectionStates.set(userId, 'failed');
+      this.notifyConnectionState(userId, 'failed');
       throw error;
     }
   }
@@ -304,52 +320,116 @@ class WebRTCService {
   /**
    * Handle incoming signal from remote peer
    * @param {string} userId - Remote user ID
-   * @param {Object} signal - Signaling data
+   * @param {Object} signal - WebRTC signal data
    */
   handleSignal(userId, signal) {
-    const peer = this.peers.get(userId);
-    if (peer) {
-      try {
-        peer.signal(signal);
-        console.log(`[WebRTC] Processed signal from user ${userId}`);
-      } catch (error) {
-        console.error(`[WebRTC] Failed to process signal from user ${userId}:`, error);
-        this.eventHandlers.onError?.({
-          type: 'SIGNAL_ERROR',
-          message: 'Failed to process connection signal',
-          userId,
-          originalError: error
-        });
+    try {
+      if (!signal || typeof signal !== 'object') {
+        logger.error(`Invalid signal received from user ${userId}`);
+        return;
       }
-    } else {
-      console.warn(`[WebRTC] No peer found for user ${userId}, creating new peer`);
-      // Create peer if it doesn't exist (non-initiator)
-      if (this.localStream) {
-        const newPeer = this.createPeer(userId, false, this.localStream);
-        try {
-          newPeer.signal(signal);
-        } catch (error) {
-          console.error(`[WebRTC] Failed to signal new peer:`, error);
+
+      const peer = this.peers.get(userId);
+      
+      if (peer) {
+        logger.info(`Processing signal from user ${userId}`, { type: signal.type });
+        peer.signal(signal);
+      } else {
+        logger.warn(`Received signal from unknown peer ${userId}, creating peer`);
+        
+        // Ensure we have local stream before creating peer
+        if (!this.localStream) {
+          logger.error('Cannot create peer: local stream not initialized');
+          if (this.errorCallback) {
+            this.errorCallback(userId, new Error('Local stream not initialized'));
+          }
+          return;
         }
+        
+        // If we receive a signal from a peer we don't have, create one (non-initiator)
+        const newPeer = this.createPeer(userId, false, this.currentChannelId);
+        newPeer.signal(signal);
+      }
+    } catch (error) {
+      logger.error(`Error handling signal from user ${userId}:`, error);
+      if (this.errorCallback) {
+        this.errorCallback(userId, error);
       }
     }
   }
 
   /**
-   * Remove peer connection
-   * @param {string} userId - User ID to remove
+   * Handle remote stream from peer
+   * @param {string} userId - Remote user ID
+   * @param {MediaStream} stream - Remote media stream
    */
-  removePeer(userId) {
-    const peer = this.peers.get(userId);
-    if (peer) {
-      try {
-        peer.destroy();
-      } catch (error) {
-        console.error(`[WebRTC] Error destroying peer ${userId}:`, error);
-      }
-      this.peers.delete(userId);
-      console.log(`[WebRTC] Removed peer ${userId}`);
+  handleRemoteStream(userId, stream) {
+    logger.info(`Handling remote stream from user ${userId}`);
+    
+    // Call registered callback if exists
+    const callback = this.streamCallbacks.get(userId);
+    if (callback) {
+      callback(stream);
     }
+
+    // Also call global stream callback if exists
+    if (this.onRemoteStream) {
+      this.onRemoteStream(userId, stream);
+    }
+  }
+
+  /**
+   * Register callback for remote stream
+   * @param {string} userId - Remote user ID
+   * @param {Function} callback - Callback function (stream) => void
+   */
+  onStream(userId, callback) {
+    this.streamCallbacks.set(userId, callback);
+  }
+
+  /**
+   * Register global callback for any remote stream
+   * @param {Function} callback - Callback function (userId, stream) => void
+   */
+  setRemoteStreamCallback(callback) {
+    this.onRemoteStream = callback;
+  }
+
+  /**
+   * Register callback for peer errors
+   * @param {Function} callback - Callback function (userId, error) => void
+   */
+  setErrorCallback(callback) {
+    this.errorCallback = callback;
+  }
+
+  /**
+   * Register callback for connection state changes
+   * @param {Function} callback - Callback function (userId, state) => void
+   */
+  setConnectionStateCallback(callback) {
+    this.connectionStateCallback = callback;
+  }
+
+  /**
+   * Notify connection state change
+   * @param {string} userId - User ID
+   * @param {string} state - Connection state (connecting, connected, failed, closed)
+   * @private
+   */
+  notifyConnectionState(userId, state) {
+    if (this.connectionStateCallback) {
+      this.connectionStateCallback(userId, state);
+    }
+  }
+
+  /**
+   * Get connection state for a peer
+   * @param {string} userId - User ID
+   * @returns {string|null} Connection state or null if not found
+   */
+  getConnectionState(userId) {
+    return this.connectionStates.get(userId) || null;
   }
 
   /**
@@ -362,14 +442,7 @@ class WebRTCService {
       if (audioTrack) {
         audioTrack.enabled = !audioTrack.enabled;
         this.isMuted = !audioTrack.enabled;
-        console.log(`[WebRTC] Audio ${this.isMuted ? 'muted' : 'unmuted'}`);
-        
-        // Reset speaking status when muted
-        if (this.isMuted) {
-          this.isSpeaking = false;
-          this.eventHandlers.onSpeakingChange?.(false);
-        }
-        
+        logger.info(`Audio ${this.isMuted ? 'muted' : 'unmuted'}`);
         return this.isMuted;
       }
     }
@@ -377,102 +450,90 @@ class WebRTCService {
   }
 
   /**
-   * Set mute status
-   * @param {boolean} muted - Mute status
-   */
-  setMuted(muted) {
-    if (this.localStream) {
-      const audioTrack = this.localStream.getAudioTracks()[0];
-      if (audioTrack) {
-        audioTrack.enabled = !muted;
-        this.isMuted = muted;
-        console.log(`[WebRTC] Audio ${this.isMuted ? 'muted' : 'unmuted'}`);
-        
-        if (this.isMuted) {
-          this.isSpeaking = false;
-          this.eventHandlers.onSpeakingChange?.(false);
-        }
-      }
-    }
-  }
-
-  /**
    * Get current mute status
-   * @returns {boolean}
+   * @returns {boolean} Is muted
    */
   getMuteStatus() {
     return this.isMuted;
   }
 
   /**
-   * Get current speaking status
-   * @returns {boolean}
+   * Mute local audio
    */
-  getSpeakingStatus() {
-    return this.isSpeaking;
+  mute() {
+    if (this.localStream && !this.isMuted) {
+      const audioTrack = this.localStream.getAudioTracks()[0];
+      if (audioTrack) {
+        audioTrack.enabled = false;
+        this.isMuted = true;
+        logger.info('Audio muted');
+      }
+    }
+  }
+
+  /**
+   * Unmute local audio
+   */
+  unmute() {
+    if (this.localStream && this.isMuted) {
+      const audioTrack = this.localStream.getAudioTracks()[0];
+      if (audioTrack) {
+        audioTrack.enabled = true;
+        this.isMuted = false;
+        logger.info('Audio unmuted');
+      }
+    }
   }
 
   /**
    * Start screen sharing
-   * @returns {Promise<MediaStream>}
+   * @returns {Promise<MediaStream>} Screen share stream
+   * @throws {Error} If screen sharing fails
    */
   async startScreenShare() {
     try {
-      // Check if browser supports screen sharing
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-        throw new Error('Screen sharing is not supported in your browser');
-      }
+      logger.info('Starting screen share...');
 
       this.screenStream = await navigator.mediaDevices.getDisplayMedia({
         video: {
           cursor: 'always',
           displaySurface: 'monitor',
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
-          frameRate: { ideal: 30 }
+          logicalSurface: true,
+          width: { ideal: 1920, max: 1920 },
+          height: { ideal: 1080, max: 1080 },
+          frameRate: { ideal: 30, max: 30 }
         },
         audio: false
       });
 
-      // Add screen track to all existing peers
+      logger.info('Screen share started');
+
+      // Replace video track for all peers
       const videoTrack = this.screenStream.getVideoTracks()[0];
-      
       this.peers.forEach((peer, userId) => {
         try {
           peer.addTrack(videoTrack, this.screenStream);
-          console.log(`[WebRTC] Added screen share track to peer ${userId}`);
+          logger.info(`Added screen share track to peer ${userId}`);
         } catch (error) {
-          console.error(`[WebRTC] Failed to add screen track to peer ${userId}:`, error);
+          logger.error(`Error adding screen share track to peer ${userId}:`, error);
         }
       });
 
-      // Handle screen share stop (user clicks browser's stop button)
+      // Handle screen share stop (user clicks browser's stop sharing button)
       videoTrack.onended = () => {
-        console.log('[WebRTC] Screen share ended by user');
+        logger.info('Screen share ended by user');
         this.stopScreenShare();
       };
 
-      console.log('[WebRTC] Screen sharing started');
       return this.screenStream;
     } catch (error) {
-      console.error('[WebRTC] Failed to start screen share:', error);
+      logger.error('Failed to start screen share:', error);
       
-      let errorMessage = 'Failed to start screen sharing';
       if (error.name === 'NotAllowedError') {
-        errorMessage = 'Screen sharing permission denied';
-      } else if (error.name === 'NotFoundError') {
-        errorMessage = 'No screen available to share';
-      } else if (error.name === 'NotSupportedError') {
-        errorMessage = 'Screen sharing is not supported in your browser';
+        throw new Error('Screen sharing permission denied.');
+      } else {
+        throw new Error(`Failed to start screen sharing: ${error.message}`);
       }
-
-      this.eventHandlers.onError?.({
-        type: 'SCREEN_SHARE_ERROR',
-        message: errorMessage,
-        originalError: error
-      });
-
-      throw new Error(errorMessage);
     }
   }
 
@@ -481,182 +542,112 @@ class WebRTCService {
    */
   stopScreenShare() {
     if (this.screenStream) {
-      // Stop all tracks
-      this.screenStream.getTracks().forEach(track => track.stop());
+      logger.info('Stopping screen share...');
       
-      // Remove screen track from all peers
-      this.peers.forEach((peer, userId) => {
-        try {
-          const senders = peer._pc?.getSenders() || [];
-          const screenSender = senders.find(s => 
-            s.track && s.track.kind === 'video' && s.track.label.includes('screen')
-          );
-          
-          if (screenSender) {
-            peer.removeTrack(screenSender.track, this.screenStream);
-            console.log(`[WebRTC] Removed screen share track from peer ${userId}`);
-          }
-        } catch (error) {
-          console.error(`[WebRTC] Failed to remove screen track from peer ${userId}:`, error);
-        }
+      // Stop all tracks
+      this.screenStream.getTracks().forEach(track => {
+        track.stop();
       });
 
       this.screenStream = null;
-      console.log('[WebRTC] Screen sharing stopped');
+      logger.info('Screen share stopped');
     }
   }
 
   /**
-   * Get current audio level for voice activity detection
-   * @returns {number} Audio level (0-100)
+   * Remove a peer connection
+   * @param {string} userId - User ID to remove
    */
-  getAudioLevel() {
-    if (!this.analyser || this.isMuted) {
-      return 0;
-    }
-
-    try {
-      const dataArray = new Uint8Array(this.analyser.frequencyBinCount);
-      this.analyser.getByteFrequencyData(dataArray);
-
-      // Calculate average volume
-      let sum = 0;
-      for (let i = 0; i < dataArray.length; i++) {
-        sum += dataArray[i];
+  removePeer(userId) {
+    const peer = this.peers.get(userId);
+    if (peer) {
+      logger.info(`Removing peer ${userId}`);
+      try {
+        peer.destroy();
+      } catch (error) {
+        logger.error(`Error destroying peer ${userId}:`, error);
       }
-      const average = sum / dataArray.length;
-
-      // Normalize to 0-100 scale
-      const normalized = Math.min(100, (average / 255) * 100);
-      
-      return Math.round(normalized);
-    } catch (error) {
-      console.error('[WebRTC] Error getting audio level:', error);
-      return 0;
+      this.peers.delete(userId);
+      this.streamCallbacks.delete(userId);
+      this.connectionStates.delete(userId);
+      this.retryAttempts.delete(userId);
     }
   }
 
   /**
-   * Get list of available audio input devices
-   * @returns {Promise<Array>} List of audio input devices
+   * Get all connected peer user IDs
+   * @returns {string[]} Array of user IDs
    */
-  async getAudioDevices() {
-    try {
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      return devices.filter(device => device.kind === 'audioinput');
-    } catch (error) {
-      console.error('[WebRTC] Failed to enumerate devices:', error);
-      return [];
-    }
+  getConnectedPeers() {
+    return Array.from(this.peers.keys());
   }
 
   /**
-   * Switch to a different audio input device
-   * @param {string} deviceId - Device ID to switch to
-   * @returns {Promise<void>}
+   * Check if peer is connected
+   * @param {string} userId - User ID to check
+   * @returns {boolean} Is connected
    */
-  async switchAudioDevice(deviceId) {
-    try {
-      // Stop current stream
-      if (this.localStream) {
-        this.localStream.getTracks().forEach(track => track.stop());
-      }
-
-      // Get new stream with selected device
-      this.localStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          ...this.audioConstraints,
-          deviceId: { exact: deviceId }
-        },
-        video: false
-      });
-
-      // Update all peer connections with new stream
-      this.peers.forEach((peer, userId) => {
-        try {
-          const audioTrack = this.localStream.getAudioTracks()[0];
-          const sender = peer._pc?.getSenders().find(s => s.track?.kind === 'audio');
-          
-          if (sender) {
-            sender.replaceTrack(audioTrack);
-            console.log(`[WebRTC] Switched audio device for peer ${userId}`);
-          }
-        } catch (error) {
-          console.error(`[WebRTC] Failed to switch audio device for peer ${userId}:`, error);
-        }
-      });
-
-      // Reinitialize voice activity detection
-      this.stopVoiceActivityDetection();
-      this.initializeVoiceActivityDetection();
-
-      console.log('[WebRTC] Switched to audio device:', deviceId);
-    } catch (error) {
-      console.error('[WebRTC] Failed to switch audio device:', error);
-      this.eventHandlers.onError?.({
-        type: 'DEVICE_SWITCH_ERROR',
-        message: 'Failed to switch audio device',
-        originalError: error
-      });
-      throw error;
-    }
+  isPeerConnected(userId) {
+    const peer = this.peers.get(userId);
+    return peer && peer.connected;
   }
 
   /**
-   * Clean up all connections and streams
+   * Set current channel ID
+   * @param {string} channelId - Channel ID
+   */
+  setChannelId(channelId) {
+    this.currentChannelId = channelId;
+  }
+
+  /**
+   * Clean up all resources
+   * Destroys all peer connections and stops all media streams
    */
   destroy() {
-    console.log('[WebRTC] Destroying all connections');
-    
-    // Stop voice activity detection
-    this.stopVoiceActivityDetection();
+    logger.info('Destroying WebRTC service...');
 
-    // Close audio context
-    if (this.audioContext) {
-      try {
-        this.audioContext.close();
-      } catch (error) {
-        console.error('[WebRTC] Error closing audio context:', error);
-      }
-      this.audioContext = null;
-      this.analyser = null;
-    }
-    
-    // Destroy all peer connections
+    // Destroy all peers
     this.peers.forEach((peer, userId) => {
       try {
         peer.destroy();
       } catch (error) {
-        console.error(`[WebRTC] Error destroying peer ${userId}:`, error);
+        logger.error(`Error destroying peer ${userId}:`, error);
       }
     });
     this.peers.clear();
-    
+    this.streamCallbacks.clear();
+    this.connectionStates.clear();
+    this.retryAttempts.clear();
+
     // Stop local stream
     if (this.localStream) {
-      this.localStream.getTracks().forEach(track => track.stop());
+      this.localStream.getTracks().forEach(track => {
+        track.stop();
+      });
       this.localStream = null;
     }
-    
+
     // Stop screen stream
     if (this.screenStream) {
-      this.screenStream.getTracks().forEach(track => track.stop());
+      this.screenStream.getTracks().forEach(track => {
+        track.stop();
+      });
       this.screenStream = null;
     }
 
-    // Reset state
+    this.currentChannelId = null;
     this.isMuted = false;
-    this.isSpeaking = false;
-    
-    console.log('[WebRTC] Cleanup complete');
+
+    logger.info('WebRTC service destroyed');
   }
 
   /**
-   * Get connection statistics for a peer
+   * Get statistics for a peer connection
    * @param {string} userId - User ID
    * @returns {Promise<Object>} Connection statistics
    */
-  async getConnectionStats(userId) {
+  async getPeerStats(userId) {
     const peer = this.peers.get(userId);
     if (!peer || !peer._pc) {
       return null;
@@ -664,43 +655,38 @@ class WebRTCService {
 
     try {
       const stats = await peer._pc.getStats();
-      const result = {
-        audio: {},
-        connection: {}
-      };
-
+      const statsObj = {};
+      
       stats.forEach(report => {
-        if (report.type === 'inbound-rtp' && report.kind === 'audio') {
-          result.audio.bytesReceived = report.bytesReceived;
-          result.audio.packetsReceived = report.packetsReceived;
-          result.audio.packetsLost = report.packetsLost;
-          result.audio.jitter = report.jitter;
-        } else if (report.type === 'candidate-pair' && report.state === 'succeeded') {
-          result.connection.currentRoundTripTime = report.currentRoundTripTime;
-          result.connection.availableOutgoingBitrate = report.availableOutgoingBitrate;
+        if (report.type === 'inbound-rtp' || report.type === 'outbound-rtp') {
+          statsObj[report.type] = {
+            bytesReceived: report.bytesReceived,
+            bytesSent: report.bytesSent,
+            packetsLost: report.packetsLost,
+            jitter: report.jitter,
+            timestamp: report.timestamp
+          };
         }
       });
 
-      return result;
+      return statsObj;
     } catch (error) {
-      console.error(`[WebRTC] Failed to get stats for peer ${userId}:`, error);
+      logger.error(`Error getting stats for peer ${userId}:`, error);
       return null;
     }
   }
-
-  /**
-   * Check if WebRTC is supported in the browser
-   * @returns {Object} Support status
-   */
-  static checkSupport() {
-    return {
-      webrtc: !!(window.RTCPeerConnection || window.webkitRTCPeerConnection),
-      getUserMedia: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
-      getDisplayMedia: !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia),
-      audioContext: !!(window.AudioContext || window.webkitAudioContext)
-    };
-  }
 }
 
-// Export singleton instance
-export default new WebRTCService();
+// Export the class for testing and custom instances
+export { WebRTCService };
+
+// Create singleton instance
+const webRTCService = new WebRTCService();
+
+// Make it available globally for debugging
+if (typeof window !== 'undefined') {
+  window.webRTCService = webRTCService;
+}
+
+// Export singleton as default
+export default webRTCService;

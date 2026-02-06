@@ -109,8 +109,39 @@ const VoiceRoom = () => {
       // Set up WebSocket listeners
       setupSocketListeners();
 
-      // Join voice channel
+      // Join voice channel via WebSocket
+      console.log('=== EMITTING voice:join ===', { channelId });
       socketService.emit('voice:join', { channelId });
+      console.log('=== voice:join EMITTED ===');
+
+      // FALLBACK: Also fetch channel data via HTTP to ensure we have all participants
+      // This is more reliable than waiting for WebSocket response
+      try {
+        console.log('=== FETCHING CHANNEL DATA VIA HTTP ===');
+        const response = await voiceChannelAPI.getById(channelId);
+        console.log('=== HTTP RESPONSE ===', response);
+        
+        // The axios interceptor returns response.data directly, so response IS the data
+        if (response && response.data && response.data.channel) {
+          const channelData = response.data.channel;
+          setChannel(channelData);
+          setParticipants(channelData.participants);
+          console.log('=== PARTICIPANTS SET FROM HTTP ===', channelData.participants);
+          
+          // Create peer connections for all existing participants (except self)
+          channelData.participants.forEach(participant => {
+            if (participant.user._id !== currentUser?._id && participant.user._id !== socketService.socket?.userId) {
+              console.log('Creating peer for participant:', participant.user._id);
+              webRTCService.createPeer(participant.user._id, true, webRTCService.localStream);
+            }
+          });
+        } else {
+          console.error('Unexpected response structure:', response);
+        }
+      } catch (httpError) {
+        console.error('Failed to fetch channel via HTTP:', httpError);
+        // Continue anyway, WebSocket might still work
+      }
 
     } catch (error) {
       console.error('Failed to initialize voice room:', error);
@@ -125,8 +156,19 @@ const VoiceRoom = () => {
    * Set up WebSocket event listeners
    */
   const setupSocketListeners = () => {
+    console.log('=== SETTING UP SOCKET LISTENERS ===');
+    
+    // Initial channel data when joining
+    socketService.on('voice:joined', (data) => {
+      console.log('voice:joined event received!', data);
+      handleVoiceJoined(data);
+    });
+
     // User joined channel
-    socketService.on('voice:user-joined', handleUserJoined);
+    socketService.on('voice:user-joined', (data) => {
+      console.log('voice:user-joined event received!', data);
+      handleUserJoined(data);
+    });
 
     // User left channel
     socketService.on('voice:user-left', handleUserLeft);
@@ -153,6 +195,48 @@ const VoiceRoom = () => {
     socketService.on('voice-channel:you-were-banned', handleYouWereBanned);
     socketService.on('voice-channel:you-were-muted', handleYouWereMuted);
     socketService.on('voice-channel:user-role-changed', handleRoleChanged);
+
+    // Error handling
+    socketService.on('voice:error', (data) => {
+      console.log('voice:error event received!', data);
+      handleVoiceError(data);
+    });
+    
+    console.log('=== SOCKET LISTENERS SET UP COMPLETE ===');
+  };
+
+  /**
+   * Handle initial voice channel data when joining
+   */
+  const handleVoiceJoined = ({ channel, participants }) => {
+    console.log('=== VOICE JOINED EVENT RECEIVED ===');
+    console.log('Channel:', channel);
+    console.log('Participants:', participants);
+    console.log('Participants count:', participants?.length);
+    console.log('Current user:', currentUser);
+    console.log('Socket userId:', socketService.socket?.userId);
+    
+    setChannel(channel);
+    setParticipants(participants);
+
+    // Create peer connections for all existing participants (except self)
+    participants.forEach(participant => {
+      console.log('Checking participant:', participant.user._id, 'vs current:', currentUser?._id);
+      if (participant.user._id !== currentUser?._id && participant.user._id !== socketService.socket?.userId) {
+        console.log('Creating peer for existing participant:', participant.user._id);
+        webRTCService.createPeer(participant.user._id, true, webRTCService.localStream);
+      }
+    });
+
+    toast.success(`Joined ${channel.name}`);
+  };
+
+  /**
+   * Handle voice error
+   */
+  const handleVoiceError = ({ message }) => {
+    console.error('Voice error:', message);
+    toast.error(message);
   };
 
   /**
@@ -534,6 +618,7 @@ const VoiceRoom = () => {
    */
   const cleanup = () => {
     webRTCService.destroy();
+    socketService.off('voice:joined');
     socketService.off('voice:user-joined');
     socketService.off('voice:user-left');
     socketService.off('voice:channel-updated');
@@ -542,6 +627,7 @@ const VoiceRoom = () => {
     socketService.off('webrtc:signal');
     socketService.off('webrtc:connect-request');
     socketService.off('webrtc:peer-disconnected');
+    socketService.off('voice:error');
   };
 
   /**

@@ -49,7 +49,7 @@ export default function VlogCard({ vlog, onPlay, onEdit, onDelete, autoPlay = fa
   }
 
   return (
-    <GlassCard className="p-4">
+    <GlassCard className="p-4 group">
       {/* Video or Thumbnail */}
       <div className="relative aspect-video mb-3 rounded-xl overflow-hidden bg-slate-200 dark:bg-white/5">
         {autoPlay ? (

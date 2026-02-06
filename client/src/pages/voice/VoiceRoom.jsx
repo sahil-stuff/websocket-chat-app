@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
@@ -10,9 +10,17 @@ import {
   Cog6ToothIcon,
   Bars3Icon,
   XMarkIcon,
-  ShieldCheckIcon
+  ShieldCheckIcon,
+  EllipsisVerticalIcon,
+  UserMinusIcon,
+  NoSymbolIcon,
+  SpeakerXMarkIcon as MuteIcon
 } from '@heroicons/react/24/solid';
 import useVoiceRoom from '../../hooks/useVoiceRoom';
+import socketService from '../../services/socketService';
+import { voiceChannelAPI } from '../../services/api';
+import { getAvatarUrl } from '../../utils/avatarUtils';
+import ConfirmModal from '../../components/common/ConfirmModal';
 import toast from 'react-hot-toast';
 
 const VoiceRoom = () => {
@@ -44,11 +52,105 @@ const VoiceRoom = () => {
   const [showSidebar, setShowSidebar] = useState(true);
   const [sessionDuration, setSessionDuration] = useState(0);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [showModMenu, setShowModMenu] = useState(null); // Track which participant's menu is open
+  const [showEndChannelModal, setShowEndChannelModal] = useState(false);
+  
+  // Confirmation modals
+  const [confirmModal, setConfirmModal] = useState({
+    isOpen: false,
+    title: '',
+    message: '',
+    onConfirm: () => {},
+    confirmText: 'Confirm',
+    confirmButtonClass: 'bg-red-500 hover:bg-red-600'
+  });
 
   // Join voice room on mount
   useEffect(() => {
     joinRoom();
   }, [joinRoom]);
+
+  // Setup WebSocket listeners for voice channel updates
+  useEffect(() => {
+    const socket = socketService.socket;
+    if (!socket) return;
+
+    // Listen for voice:joined event (initial channel data)
+    const handleVoiceJoined = ({ channel, participants: channelParticipants }) => {
+      console.log('[VoiceRoom] voice:joined event received:', {
+        channelName: channel?.name,
+        participantCount: channelParticipants?.length || 0,
+        participants: channelParticipants
+      });
+      
+      if (channel) {
+        setChannelInfo(channel);
+        const creatorId = typeof channel.creator === 'object' ? channel.creator._id : channel.creator;
+        setIsAdmin(creatorId === user._id);
+      }
+    };
+
+    // Listen for voice:user-joined event (new user joined) - CRITICAL FIX
+    const handleUserJoinedChannel = ({ userId, participants: channelParticipants, channel }) => {
+      console.log('[VoiceRoom] voice:user-joined event received:', {
+        newUserId: userId,
+        participantCount: channelParticipants?.length || 0,
+        fullChannel: channel
+      });
+      
+      // CRITICAL: Update channelInfo with the new channel data
+      // This ensures ALL users see the updated participant list
+      if (channel) {
+        console.log('[VoiceRoom] Updating channelInfo with new participant data');
+        setChannelInfo(channel); // This will trigger re-render with new participants
+      }
+    };
+
+    // Listen for voice:user-left event (user left)
+    const handleUserLeft = ({ userId, channel }) => {
+      console.log('[VoiceRoom] voice:user-left event received:', { userId });
+      if (channel) {
+        setChannelInfo(channel);
+      }
+    };
+
+    // Listen for channel deleted event
+    const handleChannelDeleted = ({ channelId: deletedChannelId }) => {
+      console.log('[VoiceRoom] voice-channel:deleted event received:', { deletedChannelId });
+      if (deletedChannelId === channelId) {
+        toast.error('Channel has been ended by the owner');
+        navigate('/channels');
+      }
+    };
+
+    socket.on('voice:joined', handleVoiceJoined);
+    socket.on('voice:user-joined', handleUserJoinedChannel);
+    socket.on('voice:user-left', handleUserLeft);
+    socket.on('voice-channel:deleted', handleChannelDeleted);
+
+    // Emit voice:join to get initial channel data
+    socket.emit('voice:join', { channelId });
+    console.log('[VoiceRoom] Emitted voice:join for channel:', channelId);
+
+    return () => {
+      socket.off('voice:joined', handleVoiceJoined);
+      socket.off('voice:user-joined', handleUserJoinedChannel);
+      socket.off('voice:user-left', handleUserLeft);
+      socket.off('voice-channel:deleted', handleChannelDeleted);
+    };
+  }, [channelId, user._id, navigate]);
+
+  // Close moderation menu when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (showModMenu && !event.target.closest('.mod-menu-container')) {
+        setShowModMenu(null);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showModMenu]);
 
   // Fetch channel info
   useEffect(() => {
@@ -149,9 +251,23 @@ const VoiceRoom = () => {
       });
       const data = await response.json();
       
-      if (data.success) {
-        setChannelInfo(data.channel);
-        setIsAdmin(data.channel.createdBy === user._id);
+      console.log('[VoiceRoom] Fetched channel data:', data);
+      
+      if (data.success && data.data && data.data.channel) {
+        const channel = data.data.channel;
+        setChannelInfo(channel);
+        
+        // Check if current user is the creator (owner)
+        const creatorId = typeof channel.creator === 'object' ? channel.creator._id : channel.creator;
+        setIsAdmin(creatorId === user._id);
+        
+        console.log('[VoiceRoom] Channel info set:', {
+          channelName: channel.name,
+          creatorId,
+          currentUserId: user._id,
+          isAdmin: creatorId === user._id,
+          participantCount: channel.participants?.length || 0
+        });
       }
     } catch (error) {
       console.error('Error fetching channel info:', error);
@@ -166,11 +282,130 @@ const VoiceRoom = () => {
   };
 
   const handleInviteMembers = () => {
+    console.log('[VoiceRoom] Invite members clicked');
     toast('Invite members feature coming soon!', { icon: '👥' });
   };
 
   const handleChannelSettings = () => {
+    console.log('[VoiceRoom] Channel settings clicked');
     toast('Channel settings coming soon!', { icon: '⚙️' });
+  };
+
+  // Moderation functions
+  const handleKickUser = (participantId, participantName) => {
+    console.log('[VoiceRoom] Kick user clicked:', { participantId, participantName });
+    setConfirmModal({
+      isOpen: true,
+      title: 'Kick User',
+      message: `Are you sure you want to kick ${participantName} from the channel?`,
+      confirmText: 'Kick',
+      confirmButtonClass: 'bg-red-500 hover:bg-red-600',
+      onConfirm: async () => {
+        try {
+          console.log('[VoiceRoom] Calling kick API...');
+          await voiceChannelAPI.kickUser(channelId, participantId, 'Kicked by owner');
+          toast.success(`${participantName} has been kicked`);
+          setShowModMenu(null);
+        } catch (error) {
+          console.error('[VoiceRoom] Kick error:', error);
+          toast.error('Failed to kick user');
+        }
+      }
+    });
+  };
+
+  const handleMuteUser = (participantId, participantName) => {
+    console.log('[VoiceRoom] Mute user clicked:', { participantId, participantName });
+    setConfirmModal({
+      isOpen: true,
+      title: 'Mute User',
+      message: `Mute ${participantName}? They won't be able to unmute themselves.`,
+      confirmText: 'Mute',
+      confirmButtonClass: 'bg-orange-500 hover:bg-orange-600',
+      onConfirm: async () => {
+        try {
+          console.log('[VoiceRoom] Calling mute API...');
+          await voiceChannelAPI.muteUser(channelId, participantId, 'Muted by owner');
+          toast.success(`${participantName} has been muted`);
+          setShowModMenu(null);
+        } catch (error) {
+          console.error('[VoiceRoom] Mute error:', error);
+          toast.error('Failed to mute user');
+        }
+      }
+    });
+  };
+
+  const handleBanUser = (participantId, participantName) => {
+    console.log('[VoiceRoom] Ban user clicked:', { participantId, participantName });
+    setConfirmModal({
+      isOpen: true,
+      title: 'Ban User',
+      message: `Ban ${participantName} from the channel? They won't be able to rejoin.`,
+      confirmText: 'Ban',
+      confirmButtonClass: 'bg-red-600 hover:bg-red-700',
+      onConfirm: async () => {
+        try {
+          console.log('[VoiceRoom] Calling ban API...');
+          await voiceChannelAPI.banUser(channelId, participantId, 'Banned by owner');
+          toast.success(`${participantName} has been banned`);
+          setShowModMenu(null);
+        } catch (error) {
+          console.error('[VoiceRoom] Ban error:', error);
+          toast.error('Failed to ban user');
+        }
+      }
+    });
+  };
+
+  const handleMuteAll = () => {
+    console.log('[VoiceRoom] Mute all clicked');
+    setConfirmModal({
+      isOpen: true,
+      title: 'Mute All Participants',
+      message: 'Mute all participants in the channel?',
+      confirmText: 'Mute All',
+      confirmButtonClass: 'bg-orange-500 hover:bg-orange-600',
+      onConfirm: async () => {
+        try {
+          console.log('[VoiceRoom] Muting all participants:', allParticipants.filter(p => !p.isMe));
+          const mutePromises = allParticipants
+            .filter(p => !p.isMe)
+            .map(p => {
+              console.log('[VoiceRoom] Muting:', p.name, p.id);
+              return voiceChannelAPI.muteUser(channelId, p.id, 'Muted all by owner');
+            });
+          
+          await Promise.all(mutePromises);
+          toast.success('All participants muted');
+        } catch (error) {
+          console.error('[VoiceRoom] Mute all error:', error);
+          toast.error('Failed to mute all participants');
+        }
+      }
+    });
+  };
+
+  const handleEndChannel = () => {
+    console.log('[VoiceRoom] End channel clicked');
+    setConfirmModal({
+      isOpen: true,
+      title: 'End Channel',
+      message: 'End this channel for everyone? This will kick all participants and delete the channel permanently.',
+      confirmText: 'End Channel',
+      confirmButtonClass: 'bg-red-600 hover:bg-red-700',
+      onConfirm: async () => {
+        try {
+          console.log('[VoiceRoom] Deleting channel...');
+          await voiceChannelAPI.delete(channelId);
+          toast.success('Channel ended');
+          navigate('/channels');
+        } catch (error) {
+          console.error('[VoiceRoom] End channel error:', error);
+          toast.error('Failed to end channel');
+        }
+      }
+    });
   };
 
   const formatDuration = (seconds) => {
@@ -183,22 +418,47 @@ const VoiceRoom = () => {
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const allParticipants = [
-    {
+  // Build participants list from channelInfo (real data from backend)
+  const allParticipants = useMemo(() => {
+    const participantsList = [];
+    
+    // Add current user first
+    participantsList.push({
       id: user._id,
-      name: 'You',
+      name: user.name || user.handle || 'You',
+      handle: user.handle,
+      avatar: user.avatar,
       isMuted: !isAudioEnabled,
       audioLevel: audioLevel || 0,
-      isMe: true
-    },
-    ...participants.map((p) => ({
-      id: p.userId,
-      name: p.userName,
-      isMuted: p.isMuted,
-      audioLevel: p.audioLevel || 0,
-      isMe: false
-    }))
-  ];
+      isMe: true,
+      isOwner: isAdmin
+    });
+    
+    // Add other participants from channelInfo
+    if (channelInfo?.participants) {
+      channelInfo.participants.forEach((p) => {
+        const participantUser = p.user;
+        const participantUserId = participantUser?._id || participantUser;
+        
+        // Skip if it's the current user
+        if (participantUserId === user._id) return;
+        
+        participantsList.push({
+          id: participantUserId,
+          name: participantUser?.name || participantUser?.handle || 'Unknown User',
+          handle: participantUser?.handle || 'unknown',
+          avatar: participantUser?.avatar,
+          isMuted: p.isMuted || false,
+          audioLevel: 0,
+          isMe: false,
+          isOwner: false
+        });
+      });
+    }
+    
+    console.log('[VoiceRoom] All participants:', participantsList);
+    return participantsList;
+  }, [channelInfo, user, isAudioEnabled, audioLevel, isAdmin]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-violet-600 via-purple-600 to-indigo-700 dark:from-violet-900 dark:via-purple-900 dark:to-indigo-950">
@@ -237,6 +497,14 @@ const VoiceRoom = () => {
               {isAdmin && (
                 <>
                   <button
+                    onClick={handleMuteAll}
+                    className="hidden md:flex items-center space-x-2 px-3 py-2 bg-orange-500/80 hover:bg-orange-600 text-white rounded-lg transition-colors text-sm font-medium"
+                    title="Mute All Participants"
+                  >
+                    <MuteIcon className="w-4 h-4" />
+                    <span>Mute All</span>
+                  </button>
+                  <button
                     onClick={handleInviteMembers}
                     className="p-2.5 bg-white/10 hover:bg-white/20 text-white rounded-lg transition-colors"
                     title="Invite Members"
@@ -249,6 +517,14 @@ const VoiceRoom = () => {
                     title="Channel Settings"
                   >
                     <Cog6ToothIcon className="w-5 h-5" />
+                  </button>
+                  <button
+                    onClick={handleEndChannel}
+                    className="hidden md:flex items-center space-x-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors text-sm font-medium shadow-lg"
+                    title="End Channel for Everyone"
+                  >
+                    <NoSymbolIcon className="w-4 h-4" />
+                    <span>End Channel</span>
                   </button>
                 </>
               )}
@@ -263,7 +539,7 @@ const VoiceRoom = () => {
         </div>
       </div>
 
-      <div className="flex h-[calc(100vh-80px)]">
+      <div className="flex h-[calc(100vh-80px-80px)]"> {/* Adjusted for header and bottom panel */}
         {/* Main Content */}
         <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12">
           {/* Connection Status */}
@@ -303,31 +579,99 @@ const VoiceRoom = () => {
             />
           </div>
 
-          {/* Control Buttons */}
-          <div className="flex items-center justify-center space-x-4">
-            <button
-              onClick={toggleSpeaker}
-              className={`p-4 rounded-xl font-semibold transition-all transform hover:scale-105 ${
-                isSpeakerEnabled
-                  ? 'bg-white/10 hover:bg-white/20 text-white'
-                  : 'bg-white/20 text-white/60'
-              }`}
-              title={isSpeakerEnabled ? 'Mute Speaker' : 'Unmute Speaker'}
-            >
-              {isSpeakerEnabled ? (
-                <SpeakerWaveIcon className="w-6 h-6" />
-              ) : (
-                <SpeakerXMarkIcon className="w-6 h-6" />
-              )}
-            </button>
+          {/* Control Buttons - Moved to Bottom Panel */}
+        </div>
 
-            <button
-              onClick={handleLeaveRoom}
-              className="p-4 bg-red-500 hover:bg-red-600 text-white rounded-xl font-semibold transition-all transform hover:scale-105 shadow-lg shadow-red-500/50"
-              title="Leave Room"
-            >
-              <PhoneXMarkIcon className="w-6 h-6" />
-            </button>
+        {/* Bottom Control Panel - Glassmorphism */}
+        <div className="fixed bottom-0 left-0 right-0 z-40 backdrop-blur-xl bg-gradient-to-t from-black/60 to-black/40 border-t border-white/10">
+          <div className="max-w-7xl mx-auto px-4 py-4">
+            <div className="flex items-center justify-center space-x-3 flex-wrap gap-2">
+              {/* Speaker Toggle */}
+              <button
+                onClick={toggleSpeaker}
+                className={`p-3 rounded-xl font-semibold transition-all transform hover:scale-105 ${
+                  isSpeakerEnabled
+                    ? 'bg-white/10 hover:bg-white/20 text-white'
+                    : 'bg-white/20 text-white/60'
+                }`}
+                title={isSpeakerEnabled ? 'Mute Speaker' : 'Unmute Speaker'}
+              >
+                {isSpeakerEnabled ? (
+                  <SpeakerWaveIcon className="w-6 h-6" />
+                ) : (
+                  <SpeakerXMarkIcon className="w-6 h-6" />
+                )}
+              </button>
+
+              {/* Mute Toggle */}
+              <button
+                onClick={toggleMute}
+                className={`px-6 py-3 rounded-xl font-semibold transition-all transform hover:scale-105 flex items-center space-x-2 ${
+                  isAudioEnabled
+                    ? 'bg-green-500 hover:bg-green-600 text-white'
+                    : 'bg-red-500 hover:bg-red-600 text-white'
+                }`}
+              >
+                {isAudioEnabled ? (
+                  <>
+                    <MicrophoneIcon className="w-5 h-5" />
+                    <span>Mute</span>
+                  </>
+                ) : (
+                  <>
+                    <SpeakerXMarkIcon className="w-5 h-5" />
+                    <span>Unmute</span>
+                  </>
+                )}
+              </button>
+
+              {/* Owner Controls */}
+              {isAdmin && (
+                <>
+                  <button
+                    onClick={handleInviteMembers}
+                    className="p-3 bg-white/10 hover:bg-white/20 text-white rounded-xl transition-all transform hover:scale-105"
+                    title="Invite Members"
+                  >
+                    <UserPlusIcon className="w-6 h-6" />
+                  </button>
+
+                  <button
+                    onClick={handleChannelSettings}
+                    className="p-3 bg-white/10 hover:bg-white/20 text-white rounded-xl transition-all transform hover:scale-105"
+                    title="Channel Settings"
+                  >
+                    <Cog6ToothIcon className="w-6 h-6" />
+                  </button>
+
+                  <button
+                    onClick={handleMuteAll}
+                    className="px-4 py-3 bg-orange-500/80 hover:bg-orange-600 text-white rounded-xl transition-all transform hover:scale-105 flex items-center space-x-2"
+                    title="Mute All Participants"
+                  >
+                    <MuteIcon className="w-5 h-5" />
+                    <span className="hidden sm:inline">Mute All</span>
+                  </button>
+
+                  <button
+                    onClick={handleEndChannel}
+                    className="px-4 py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl transition-all transform hover:scale-105 flex items-center space-x-2 shadow-lg"
+                    title="End Channel for Everyone"
+                  >
+                    <NoSymbolIcon className="w-5 h-5" />
+                    <span className="hidden sm:inline">End Channel</span>
+                  </button>
+                </>
+              )}
+
+              {/* Leave Room */}
+              <button
+                onClick={handleLeaveRoom}
+                className="px-6 py-3 bg-red-500 hover:bg-red-600 text-white rounded-xl font-semibold transition-all transform hover:scale-105 shadow-lg"
+              >
+                Leave Room
+              </button>
+            </div>
           </div>
         </div>
 
@@ -352,65 +696,125 @@ const VoiceRoom = () => {
             </div>
 
             <div className="space-y-3">
-              {allParticipants.map((participant) => (
-                <div
-                  key={participant.id}
-                  className={`p-4 rounded-xl transition-all ${
-                    participant.isMe
-                      ? 'bg-gradient-to-br from-green-500/30 to-green-600/30 border-2 border-green-400/50'
-                      : 'bg-white/10 hover:bg-white/20'
-                  }`}
-                >
-                  <div className="flex items-center space-x-3">
-                    {/* Avatar */}
-                    <div className="relative">
-                      <div
-                        className={`w-12 h-12 rounded-full flex items-center justify-center text-xl font-bold ${
-                          participant.isMe
-                            ? 'bg-green-500 text-white'
-                            : 'bg-indigo-500 text-white'
-                        }`}
-                      >
-                        {participant.name?.[0]?.toUpperCase() || 'U'}
-                      </div>
-                      {/* Speaking Indicator */}
-                      {!participant.isMuted && participant.audioLevel > 0.1 && (
-                        <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-green-400 rounded-full border-2 border-white animate-pulse" />
-                      )}
-                    </div>
-
-                    {/* User Info */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center space-x-1.5">
-                        <p className="font-semibold text-white truncate">
-                          {participant.name}
-                        </p>
-                        {isAdmin && participant.isMe && (
-                          <ShieldCheckIcon className="w-4 h-4 text-yellow-400" title="Admin" />
-                        )}
-                      </div>
-                      <div className="flex items-center space-x-2 mt-1">
-                        <span className={`text-xs ${participant.isMuted ? 'text-red-300' : 'text-green-300'}`}>
-                          {participant.isMuted ? 'Muted' : 'Active'}
-                        </span>
-                        {!participant.isMuted && (
-                          <div className="flex-1 h-1.5 bg-white/20 rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-green-400 transition-all duration-100"
-                              style={{ width: `${Math.min(participant.audioLevel * 100, 100)}%` }}
-                            />
+              {allParticipants.map((participant) => {
+                // Determine if this participant is the channel owner
+                const creatorId = channelInfo?.creator?._id || channelInfo?.creator;
+                const isChannelOwner = creatorId === participant.id;
+                
+                return (
+                  <div
+                    key={participant.id}
+                    className={`p-4 rounded-xl transition-all ${
+                      participant.isMe
+                        ? 'bg-gradient-to-br from-green-500/30 to-green-600/30 border-2 border-green-400/50'
+                        : 'bg-white/10 hover:bg-white/20'
+                    }`}
+                  >
+                    <div className="flex items-center space-x-3">
+                      {/* Avatar */}
+                      <div className="relative">
+                        {participant.avatar ? (
+                          <img
+                            src={getAvatarUrl(participant.avatar)}
+                            alt={participant.name}
+                            className={`w-12 h-12 rounded-full object-cover ${
+                              participant.isMe ? 'ring-2 ring-green-400' : ''
+                            }`}
+                          />
+                        ) : (
+                          <div
+                            className={`w-12 h-12 rounded-full flex items-center justify-center text-xl font-bold ${
+                              participant.isMe
+                                ? 'bg-green-500 text-white'
+                                : 'bg-indigo-500 text-white'
+                            }`}
+                          >
+                            {participant.name?.[0]?.toUpperCase() || 'U'}
                           </div>
                         )}
+                        {/* Speaking Indicator */}
+                        {!participant.isMuted && participant.audioLevel > 0.1 && (
+                          <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-green-400 rounded-full border-2 border-white animate-pulse" />
+                        )}
                       </div>
-                    </div>
 
-                    {/* Mute Icon */}
-                    <div className="text-2xl">
-                      {participant.isMuted ? '🔇' : '🎤'}
+                      {/* User Info */}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center space-x-1.5">
+                          <p className="font-semibold text-white truncate">
+                            {participant.isMe ? 'You' : participant.name}
+                          </p>
+                          {!participant.isMe && participant.handle && (
+                            <span className="text-xs text-white/60">@{participant.handle}</span>
+                          )}
+                          {isChannelOwner && (
+                            <span className="px-2 py-0.5 bg-yellow-500/90 text-yellow-900 text-xs font-bold rounded">
+                              Owner
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center space-x-2 mt-1">
+                          <span className={`text-xs ${participant.isMuted ? 'text-red-300' : 'text-green-300'}`}>
+                            {participant.isMuted ? 'Muted' : 'Active'}
+                          </span>
+                          {!participant.isMuted && (
+                            <div className="flex-1 h-1.5 bg-white/20 rounded-full overflow-hidden">
+                              <div
+                                className="h-full bg-green-400 transition-all duration-100"
+                                style={{ width: `${Math.min(participant.audioLevel * 100, 100)}%` }}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Mute Icon or Moderation Menu */}
+                      {isAdmin && !participant.isMe && !isChannelOwner ? (
+                        <div className="relative mod-menu-container">
+                          <button
+                            onClick={() => setShowModMenu(showModMenu === participant.id ? null : participant.id)}
+                            className="p-2 hover:bg-white/10 rounded-lg transition-colors"
+                            title="Moderation Options"
+                          >
+                            <EllipsisVerticalIcon className="w-5 h-5 text-white" />
+                          </button>
+                          
+                          {/* Moderation Dropdown */}
+                          {showModMenu === participant.id && (
+                            <div className="absolute right-0 top-full mt-1 w-48 bg-gray-900 rounded-lg shadow-xl border border-white/10 z-50 overflow-hidden">
+                              <button
+                                onClick={() => handleMuteUser(participant.id, participant.name)}
+                                className="w-full px-4 py-2.5 text-left text-sm text-white hover:bg-orange-500/20 flex items-center space-x-2 transition-colors"
+                              >
+                                <MuteIcon className="w-4 h-4" />
+                                <span>Mute User</span>
+                              </button>
+                              <button
+                                onClick={() => handleKickUser(participant.id, participant.name)}
+                                className="w-full px-4 py-2.5 text-left text-sm text-white hover:bg-red-500/20 flex items-center space-x-2 transition-colors"
+                              >
+                                <UserMinusIcon className="w-4 h-4" />
+                                <span>Kick User</span>
+                              </button>
+                              <button
+                                onClick={() => handleBanUser(participant.id, participant.name)}
+                                className="w-full px-4 py-2.5 text-left text-sm text-white hover:bg-red-600/20 flex items-center space-x-2 transition-colors border-t border-white/10"
+                              >
+                                <NoSymbolIcon className="w-4 h-4" />
+                                <span>Ban User</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="text-2xl">
+                          {participant.isMuted ? '🔇' : '🎤'}
+                        </div>
+                      )}
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             {allParticipants.length === 1 && (
@@ -431,6 +835,17 @@ const VoiceRoom = () => {
           onClick={() => setShowSidebar(false)}
         />
       )}
+
+      {/* Confirmation Modal */}
+      <ConfirmModal
+        isOpen={confirmModal.isOpen}
+        onClose={() => setConfirmModal({ ...confirmModal, isOpen: false })}
+        onConfirm={confirmModal.onConfirm}
+        title={confirmModal.title}
+        message={confirmModal.message}
+        confirmText={confirmModal.confirmText}
+        confirmButtonClass={confirmModal.confirmButtonClass}
+      />
     </div>
   );
 };

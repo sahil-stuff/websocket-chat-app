@@ -77,10 +77,11 @@ export default function CreateVoiceChannelModal({ isOpen, onClose, onCreate }) {
       <form onSubmit={handleSubmit} className="space-y-4">
             {/* Channel Name */}
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+              <label htmlFor="channel-name" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                 Channel Name *
               </label>
               <input
+                id="channel-name"
                 type="text"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -93,10 +94,11 @@ export default function CreateVoiceChannelModal({ isOpen, onClose, onCreate }) {
 
             {/* Description */}
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+              <label htmlFor="channel-description" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                 Description (Optional)
               </label>
               <textarea
+                id="channel-description"
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 placeholder="What's this channel about?"
@@ -108,10 +110,11 @@ export default function CreateVoiceChannelModal({ isOpen, onClose, onCreate }) {
 
             {/* Category */}
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+              <label htmlFor="channel-category" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                 Category
               </label>
               <select
+                id="channel-category"
                 value={formData.category}
                 onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                 className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 text-slate-900 dark:text-white"
@@ -124,10 +127,11 @@ export default function CreateVoiceChannelModal({ isOpen, onClose, onCreate }) {
 
             {/* Tags */}
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+              <label htmlFor="channel-tags" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                 Tags (Optional)
               </label>
               <input
+                id="channel-tags"
                 type="text"
                 value={formData.tags}
                 onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
@@ -141,10 +145,11 @@ export default function CreateVoiceChannelModal({ isOpen, onClose, onCreate }) {
 
             {/* Max Participants */}
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+              <label htmlFor="channel-max-participants" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                 Max Participants
               </label>
               <select
+                id="channel-max-participants"
                 value={formData.maxParticipants}
                 onChange={(e) => setFormData({ ...formData, maxParticipants: parseInt(e.target.value) })}
                 className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 text-slate-900 dark:text-white"
@@ -158,7 +163,7 @@ export default function CreateVoiceChannelModal({ isOpen, onClose, onCreate }) {
 
             {/* Privacy */}
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+              <label htmlFor="channel-privacy" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                 Privacy
               </label>
               <div className="space-y-2">

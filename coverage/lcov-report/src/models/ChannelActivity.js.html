@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">80% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>8/10</span>
+                <span class='fraction'>0/10</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">80% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>8/10</span>
+                <span class='fraction'>0/10</span>
             </div>
         
             
@@ -61,7 +61,7 @@
             </div>
         </template>
     </div>
-    <div class='status-line high'></div>
+    <div class='status-line low'></div>
     <pre><table class="coverage">
 <tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
 <a name='L2'></a><a href='#L2'>2</a>
@@ -170,11 +170,9 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -227,16 +225,18 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -256,9 +256,9 @@
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">/**
  * Channel Activity Model
  * 
@@ -268,9 +268,9 @@
  * @module models/ChannelActivity
  */
 &nbsp;
-const mongoose = require('mongoose');
+const mongoose = <span class="cstat-no" title="statement not covered" >require('mongoose');</span>
 &nbsp;
-const ChannelActivitySchema = new mongoose.Schema({
+const ChannelActivitySchema = <span class="cstat-no" title="statement not covered" >new mongoose.Schema({</span>
   channel: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'VoiceChannel',
@@ -325,16 +325,16 @@ const ChannelActivitySchema = new mongoose.Schema({
 });
 &nbsp;
 // Compound index for efficient queries
-ChannelActivitySchema.index({ channel: 1, timestamp: -1 });
-ChannelActivitySchema.index({ channel: 1, activityType: 1, timestamp: -1 });
+<span class="cstat-no" title="statement not covered" >ChannelActivitySchema.index({ channel: 1, timestamp: -1 });</span>
+<span class="cstat-no" title="statement not covered" >ChannelActivitySchema.index({ channel: 1, activityType: 1, timestamp: -1 });</span>
 &nbsp;
 // TTL index - automatically delete activities older than 90 days
-ChannelActivitySchema.index({ timestamp: 1 }, { expireAfterSeconds: 7776000 }); // 90 days
+<span class="cstat-no" title="statement not covered" >ChannelActivitySchema.index({ timestamp: 1 }, { expireAfterSeconds: 7776000 }); </span>// 90 days
 &nbsp;
 /**
  * Get activity description for display
  */
-ChannelActivitySchema.methods.getDescription = <span class="fstat-no" title="function not covered" >fu</span>nction() {
+<span class="cstat-no" title="statement not covered" >ChannelActivitySchema.methods.getDescription = <span class="fstat-no" title="function not covered" >fu</span>nction() {</span>
   const descriptions = <span class="cstat-no" title="statement not covered" >{</span>
     user_joined: `joined the channel`,
     user_left: `left the channel`,
@@ -354,9 +354,9 @@ ChannelActivitySchema.methods.getDescription = <span class="fstat-no" title="fun
 <span class="cstat-no" title="statement not covered" >  return descriptions[this.activityType] || 'performed an action';</span>
 };
 &nbsp;
-const ChannelActivity = mongoose.model('ChannelActivity', ChannelActivitySchema);
+const ChannelActivity = <span class="cstat-no" title="statement not covered" >mongoose.model('ChannelActivity', ChannelActivitySchema);</span>
 &nbsp;
-module.exports = ChannelActivity;
+<span class="cstat-no" title="statement not covered" >module.exports = ChannelActivity;</span>
 &nbsp;</pre></td></tr></table></pre>
 
                 <div class='push'></div><!-- for sticky footer -->
@@ -364,7 +364,7 @@ module.exports = ChannelActivity;
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-02-01T00:10:32.014Z
+                at 2026-02-01T16:29:35.937Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

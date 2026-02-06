@@ -4,14 +4,57 @@ import { addMessage, updateMessage } from '../store/slices/messageSlice'
 import { incrementUnread, updateChat, setTyping } from '../store/slices/chatSlice'
 import { addNotification } from '../store/slices/notificationSlice'
 
+// Socket URLs
+const LOCAL_SOCKET_URL = 'http://localhost:4000'
+const PRODUCTION_SOCKET_URL = 'https://websocket-chat-app-x7xr.onrender.com'
+
+// Check if localhost socket is available
+const checkLocalhostSocket = async () => {
+  try {
+    const response = await fetch('http://localhost:4000/health', {
+      method: 'GET',
+      signal: AbortSignal.timeout(2000) // 2 second timeout
+    })
+    return response.ok
+  } catch (error) {
+    return false
+  }
+}
+
+// Initialize socket URL
+let SOCKET_URL = LOCAL_SOCKET_URL
+let isLocalSocketAvailable = false
+
+const initializeSocketUrl = async () => {
+  // If explicitly set in .env, use that
+  if (import.meta.env.VITE_SOCKET_URL) {
+    SOCKET_URL = import.meta.env.VITE_SOCKET_URL
+    console.log('[SocketService] Using .env configured URL:', SOCKET_URL)
+    return
+  }
+
+  // Otherwise, auto-detect
+  console.log('[SocketService] Auto-detecting socket backend...')
+  isLocalSocketAvailable = await checkLocalhostSocket()
+  
+  if (isLocalSocketAvailable) {
+    SOCKET_URL = LOCAL_SOCKET_URL
+    console.log('[SocketService] ✅ Localhost socket detected, using:', SOCKET_URL)
+  } else {
+    SOCKET_URL = PRODUCTION_SOCKET_URL
+    console.log('[SocketService] ⚠️ Localhost socket not available, using production:', SOCKET_URL)
+  }
+}
+
 class SocketService {
   constructor() {
     this.socket = null
     this.connected = false
     this.wasDisconnected = false
+    this.socketUrlInitialized = false
   }
 
-  connect(token) {
+  async connect(token) {
     console.log('[SocketService] connect() called')
     console.log('[SocketService] Token provided:', token ? 'Yes' : 'No')
     console.log('[SocketService] Current connected status:', this.connected)
@@ -29,7 +72,11 @@ class SocketService {
       this.socket = null
     }
 
-    const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:4000'
+    // Initialize socket URL if not done yet
+    if (!this.socketUrlInitialized) {
+      await initializeSocketUrl()
+      this.socketUrlInitialized = true
+    }
     
     console.log('[SocketService] Attempting to connect to:', SOCKET_URL)
     console.log('[SocketService] Token provided:', token ? 'Yes' : 'No')
@@ -45,6 +92,13 @@ class SocketService {
       timeout: 20000,
     })
 
+    this.setupConnectionListeners(token)
+    this.setupEventListeners()
+  }
+
+  setupConnectionListeners(token) {
+    if (!this.socket) return
+
     this.socket.on('connect', () => {
       this.connected = true
       console.log('[SocketService] Socket connected successfully')
@@ -59,10 +113,37 @@ class SocketService {
       }
     })
 
-    this.socket.on('connect_error', (error) => {
+    this.socket.on('connect_error', async (error) => {
       this.connected = false
       console.error('[SocketService] Connection error:', error.message)
       console.error('[SocketService] Error details:', error)
+      
+      // If localhost fails and we haven't tried production yet, switch to production
+      if (SOCKET_URL === LOCAL_SOCKET_URL && !import.meta.env.VITE_SOCKET_URL) {
+        console.log('[SocketService] Localhost connection failed, switching to production')
+        SOCKET_URL = PRODUCTION_SOCKET_URL
+        
+        // Disconnect and reconnect with production URL
+        if (this.socket) {
+          this.socket.disconnect()
+        }
+        
+        // Reconnect with production URL
+        this.socket = io(PRODUCTION_SOCKET_URL, {
+          auth: { token },
+          reconnection: true,
+          reconnectionDelay: 1000,
+          reconnectionDelayMax: 5000,
+          reconnectionAttempts: Infinity,
+          transports: ['websocket', 'polling'],
+          upgrade: true,
+          timeout: 20000,
+        })
+        
+        // Re-setup event listeners
+        this.setupConnectionListeners(token)
+        this.setupEventListeners()
+      }
     })
 
     this.socket.on('disconnect', (reason) => {
@@ -106,8 +187,6 @@ class SocketService {
     this.socket.on('chat:left', (data) => {
       console.log('[SocketService] Successfully left chat:', data)
     })
-
-    this.setupEventListeners()
   }
 
   setupEventListeners() {

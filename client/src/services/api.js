@@ -1,9 +1,58 @@
 import axios from 'axios'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api'
+// API URLs from environment
+const LOCAL_API_URL = 'http://localhost:4000/api'
+const PRODUCTION_API_URL = 'https://websocket-chat-app-x7xr.onrender.com/api'
+
+// Determine which API URL to use
+let API_URL = import.meta.env.VITE_API_URL || LOCAL_API_URL
+
+// Auto-detect: Try localhost first, fallback to production
+let isLocalAvailable = false
+
+// Check if localhost is available
+const checkLocalhost = async () => {
+  try {
+    const response = await fetch('http://localhost:4000/health', {
+      method: 'GET',
+      signal: AbortSignal.timeout(2000) // 2 second timeout
+    })
+    return response.ok
+  } catch (error) {
+    return false
+  }
+}
+
+// Initialize API URL on app load
+const initializeApiUrl = async () => {
+  // If explicitly set in .env, use that
+  if (import.meta.env.VITE_API_URL) {
+    API_URL = import.meta.env.VITE_API_URL
+    console.log('[API] Using .env configured URL:', API_URL)
+    return
+  }
+
+  // Otherwise, auto-detect
+  console.log('[API] Auto-detecting backend...')
+  isLocalAvailable = await checkLocalhost()
+  
+  if (isLocalAvailable) {
+    API_URL = LOCAL_API_URL
+    console.log('[API] ✅ Localhost detected, using:', API_URL)
+  } else {
+    API_URL = PRODUCTION_API_URL
+    console.log('[API] ⚠️ Localhost not available, using production:', API_URL)
+  }
+}
+
+// Initialize immediately
+await initializeApiUrl()
 
 // Base URL for static files (avatars, uploads) - without /api suffix
 export const BASE_URL = API_URL.replace(/\/api$/, '')
+
+// Export current API URL for debugging
+export const getCurrentApiUrl = () => API_URL
 
 // Create axios instance
 const api = axios.create({
@@ -11,6 +60,7 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
+  timeout: 10000, // 10 second timeout
 })
 
 // Request interceptor to add auth token
@@ -27,16 +77,31 @@ api.interceptors.request.use(
   }
 )
 
-// Response interceptor to handle errors
+// Response interceptor to handle errors and retry with fallback
 api.interceptors.response.use(
   (response) => response.data,
-  (error) => {
+  async (error) => {
+    const originalRequest = error.config
+
+    // If request failed and we're using localhost, try production
+    if (error.code === 'ECONNREFUSED' || error.code === 'ERR_NETWORK') {
+      if (API_URL === LOCAL_API_URL && !originalRequest._retry) {
+        console.log('[API] Localhost failed, switching to production')
+        API_URL = PRODUCTION_API_URL
+        api.defaults.baseURL = PRODUCTION_API_URL
+        originalRequest._retry = true
+        originalRequest.baseURL = PRODUCTION_API_URL
+        return api(originalRequest)
+      }
+    }
+
+    // Handle 401 Unauthorized
     if (error.response?.status === 401) {
-      // Unauthorized - clear token and redirect to login
       localStorage.removeItem('token')
       localStorage.removeItem('user')
       window.location.href = '/login'
     }
+    
     return Promise.reject(error)
   }
 )
