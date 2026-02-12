@@ -24,6 +24,16 @@ router.get('/:identifier',
     userController.getUserProfile
 );
 
+// Get relationship status with user
+router.get('/:userId/relationship',
+    authenticate,
+    [
+        param('userId').isMongoId().withMessage('Invalid user ID')
+    ],
+    validate,
+    userController.getRelationshipStatus
+);
+
 // Update own profile
 router.patch('/profile',
     authenticate,

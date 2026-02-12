@@ -128,8 +128,12 @@ const chatSlice = createSlice({
       .addCase(fetchChats.fulfilled, (state, action) => {
         console.log('chatSlice - fetchChats FULFILLED, payload:', action.payload)
         state.isLoading = false
-        // Backend returns { success, data: { chats, count } }
-        state.chats = action.payload.data?.chats || action.payload.chats || []
+        // Backend returns { success: true, data: [chats array] }
+        // action.payload.data is the array of chats directly
+        const chatsArray = Array.isArray(action.payload.data) 
+          ? action.payload.data 
+          : (action.payload.data?.chats || action.payload.chats || [])
+        state.chats = chatsArray
         state.unreadCount = action.payload.data?.unreadCount || action.payload.unreadCount || 0
         console.log('chatSlice - chats set to:', state.chats)
       })

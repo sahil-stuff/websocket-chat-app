@@ -9,15 +9,37 @@
 const FriendRequest = require('../models/FriendRequest');
 const Friendship = require('../models/Friendship');
 const User = require('../models/User');
+const notificationService = require('./notificationService');
+const logger = require('../utils/logger');
 
 /**
  * Send friend request
- * @param {string} senderId - Sender user ID
- * @param {string} receiverId - Receiver user ID
+ * @param {string} senderHandle - Sender user handle
+ * @param {string} receiverHandle - Receiver user handle
  * @returns {Promise<Object>} Created friend request
  */
-exports.sendFriendRequest = async (senderId, receiverId) => {
-    if (senderId === receiverId) {
+exports.sendFriendRequest = async (senderHandle, receiverHandle) => {
+    logger.info('Sending friend request', { senderHandle, receiverHandle });
+    
+    // Find users by handle
+    const sender = await User.findByHandle(senderHandle);
+    const receiver = await User.findByHandle(receiverHandle);
+    
+    if (!sender) {
+        logger.warn('Sender not found', { senderHandle });
+        throw new Error('Sender not found');
+    }
+    
+    if (!receiver) {
+        logger.warn('Receiver not found', { receiverHandle });
+        throw new Error('User not found');
+    }
+    
+    const senderId = sender._id;
+    const receiverId = receiver._id;
+    
+    if (senderId.equals(receiverId)) {
+        logger.warn('Attempted to send friend request to self', { senderHandle });
         throw new Error('Cannot send friend request to yourself');
     }
     
@@ -30,6 +52,7 @@ exports.sendFriendRequest = async (senderId, receiverId) => {
     });
     
     if (existingFriendship) {
+        logger.warn('Users already friends', { senderHandle, receiverHandle });
         throw new Error('Already friends');
     }
     
@@ -41,6 +64,7 @@ exports.sendFriendRequest = async (senderId, receiverId) => {
     });
     
     if (existingRequest) {
+        logger.warn('Friend request already exists', { senderHandle, receiverHandle });
         throw new Error('Friend request already sent');
     }
     
@@ -51,11 +75,48 @@ exports.sendFriendRequest = async (senderId, receiverId) => {
     
     await friendRequest.populate('sender', 'handle name avatar');
     
+    logger.info('Friend request created successfully', { 
+        senderHandle, 
+        receiverHandle,
+        requestId: friendRequest._id 
+    });
+    
+    // Create notification for receiver
+    try {
+        logger.debug('Creating friend request notification', {
+            recipientId: receiverId.toString(),
+            senderId: senderId.toString(),
+            senderHandle
+        });
+        
+        const notification = await notificationService.createFriendRequestNotification(
+            receiverId.toString(),
+            senderId.toString(),
+            senderHandle
+        );
+        
+        logger.info('Friend request notification created successfully', { 
+            notificationId: notification._id,
+            recipientId: receiverId.toString(),
+            senderId: senderId.toString()
+        });
+    } catch (error) {
+        logger.error('Failed to create friend request notification', { 
+            error: error.message,
+            stack: error.stack,
+            recipientId: receiverId.toString(),
+            senderId: senderId.toString(),
+            senderHandle
+        });
+        // Don't fail the friend request if notification fails
+    }
+    
     // Notify receiver via WebSocket
     if (global.io) {
         global.io.to(`user:${receiverId}`).emit('friend:request-received', {
             friendRequest
         });
+        logger.info('WebSocket notification sent', { receiverId });
     }
     
     return friendRequest;
@@ -63,23 +124,28 @@ exports.sendFriendRequest = async (senderId, receiverId) => {
 
 /**
  * Accept friend request
- * @param {string} requestId - Friend request ID
- * @param {string} userId - User ID accepting
+ * @param {string} fromHandle - Sender handle
+ * @param {string} toHandle - Receiver handle (user accepting)
  * @returns {Promise<Object>} Created friendship
  */
-exports.acceptFriendRequest = async (requestId, userId) => {
-    const friendRequest = await FriendRequest.findById(requestId);
+exports.acceptFriendRequest = async (fromHandle, toHandle) => {
+    // Find users by handle
+    const fromUser = await User.findByHandle(fromHandle);
+    const toUser = await User.findByHandle(toHandle);
+    
+    if (!fromUser || !toUser) {
+        throw new Error('User not found');
+    }
+    
+    // Find the pending friend request
+    const friendRequest = await FriendRequest.findOne({
+        sender: fromUser._id,
+        receiver: toUser._id,
+        status: 'pending'
+    });
     
     if (!friendRequest) {
         throw new Error('Friend request not found');
-    }
-    
-    if (!friendRequest.receiver.equals(userId)) {
-        throw new Error('You can only accept requests sent to you');
-    }
-    
-    if (friendRequest.status !== 'pending') {
-        throw new Error('Request already processed');
     }
     
     // Create friendship
@@ -92,7 +158,46 @@ exports.acceptFriendRequest = async (requestId, userId) => {
     friendRequest.status = 'accepted';
     await friendRequest.save();
     
-    // Notify sender
+    // Create notification for BOTH users
+    try {
+        // Notification for sender (original requester): "toHandle started following you"
+        logger.debug('Creating friend accepted notification for sender', {
+            recipientId: friendRequest.sender.toString(),
+            senderId: friendRequest.receiver.toString(),
+            senderHandle: toHandle
+        });
+        
+        await notificationService.createFriendAcceptedNotification(
+            friendRequest.sender.toString(),
+            friendRequest.receiver.toString(),
+            toHandle
+        );
+        
+        logger.info('Friend accepted notification created for sender');
+        
+        // Notification for receiver (user who accepted): "fromHandle started following you"
+        logger.debug('Creating friend accepted notification for receiver', {
+            recipientId: friendRequest.receiver.toString(),
+            senderId: friendRequest.sender.toString(),
+            senderHandle: fromHandle
+        });
+        
+        await notificationService.createFriendAcceptedNotification(
+            friendRequest.receiver.toString(),
+            friendRequest.sender.toString(),
+            fromHandle
+        );
+        
+        logger.info('Friend accepted notification created for receiver');
+    } catch (error) {
+        logger.error('Failed to create friend accepted notifications', { 
+            error: error.message,
+            stack: error.stack
+        });
+        // Don't fail the acceptance if notification fails
+    }
+    
+    // Notify sender via WebSocket
     if (global.io) {
         global.io.to(`user:${friendRequest.sender}`).emit('friend:request-accepted', {
             userId: friendRequest.receiver,
@@ -105,19 +210,28 @@ exports.acceptFriendRequest = async (requestId, userId) => {
 
 /**
  * Reject friend request
- * @param {string} requestId - Friend request ID
- * @param {string} userId - User ID rejecting
+ * @param {string} fromHandle - Sender handle
+ * @param {string} toHandle - Receiver handle (user rejecting)
  * @returns {Promise<void>}
  */
-exports.rejectFriendRequest = async (requestId, userId) => {
-    const friendRequest = await FriendRequest.findById(requestId);
+exports.rejectFriendRequest = async (fromHandle, toHandle) => {
+    // Find users by handle
+    const fromUser = await User.findByHandle(fromHandle);
+    const toUser = await User.findByHandle(toHandle);
+    
+    if (!fromUser || !toUser) {
+        throw new Error('User not found');
+    }
+    
+    // Find the pending friend request
+    const friendRequest = await FriendRequest.findOne({
+        sender: fromUser._id,
+        receiver: toUser._id,
+        status: 'pending'
+    });
     
     if (!friendRequest) {
         throw new Error('Friend request not found');
-    }
-    
-    if (!friendRequest.receiver.equals(userId)) {
-        throw new Error('You can only reject requests sent to you');
     }
     
     friendRequest.status = 'rejected';
@@ -126,19 +240,28 @@ exports.rejectFriendRequest = async (requestId, userId) => {
 
 /**
  * Cancel friend request
- * @param {string} requestId - Friend request ID
- * @param {string} userId - User ID canceling
+ * @param {string} fromHandle - Sender handle (user canceling)
+ * @param {string} toHandle - Receiver handle
  * @returns {Promise<void>}
  */
-exports.cancelFriendRequest = async (requestId, userId) => {
-    const friendRequest = await FriendRequest.findById(requestId);
+exports.cancelFriendRequest = async (fromHandle, toHandle) => {
+    // Find users by handle
+    const fromUser = await User.findByHandle(fromHandle);
+    const toUser = await User.findByHandle(toHandle);
+    
+    if (!fromUser || !toUser) {
+        throw new Error('User not found');
+    }
+    
+    // Find the pending friend request
+    const friendRequest = await FriendRequest.findOne({
+        sender: fromUser._id,
+        receiver: toUser._id,
+        status: 'pending'
+    });
     
     if (!friendRequest) {
         throw new Error('Friend request not found');
-    }
-    
-    if (!friendRequest.sender.equals(userId)) {
-        throw new Error('You can only cancel requests you sent');
     }
     
     await friendRequest.deleteOne();
@@ -146,14 +269,21 @@ exports.cancelFriendRequest = async (requestId, userId) => {
 
 /**
  * Get friend requests for a user
- * @param {string} userId - User ID
+ * @param {string} userHandle - User handle
  * @param {string} type - Type (received, sent)
  * @returns {Promise<Array>} Array of friend requests
  */
-exports.getFriendRequests = async (userId, type = 'received') => {
+exports.getFriendRequests = async (userHandle, type = 'received') => {
+    // Find user by handle
+    const user = await User.findByHandle(userHandle);
+    
+    if (!user) {
+        throw new Error('User not found');
+    }
+    
     const query = type === 'received' 
-        ? { receiver: userId, status: 'pending' }
-        : { sender: userId, status: 'pending' };
+        ? { receiver: user._id, status: 'pending' }
+        : { sender: user._id, status: 'pending' };
     
     const requests = await FriendRequest.find(query)
         .populate('sender', 'handle name avatar')
@@ -165,38 +295,77 @@ exports.getFriendRequests = async (userId, type = 'received') => {
 
 /**
  * Get friends list
- * @param {string} userId - User ID
+ * @param {string} userHandle - User handle
  * @returns {Promise<Array>} Array of friends
  */
-exports.getFriends = async (userId) => {
+exports.getFriends = async (userHandle) => {
+    // Find user by handle
+    const user = await User.findByHandle(userHandle);
+    
+    if (!user) {
+        throw new Error('User not found');
+    }
+    
     const friendships = await Friendship.find({
-        $or: [{ user1: userId }, { user2: userId }]
+        $or: [{ user1: user._id }, { user2: user._id }]
     })
-    .populate('user1', 'handle name avatar status.isOnline')
-    .populate('user2', 'handle name avatar status.isOnline')
+    .populate('user1', 'handle name avatar isOnline')
+    .populate('user2', 'handle name avatar isOnline')
     .sort({ createdAt: -1 });
     
-    // Extract friend data
+    // Extract friend data with friendship date
     const friends = friendships.map(friendship => {
-        return friendship.user1._id.equals(userId) 
+        // Handle cases where populate might return null or incomplete data
+        if (!friendship.user1 || !friendship.user2) {
+            logger.warn('Friendship with null user reference found', { 
+                friendshipId: friendship._id 
+            });
+            return null;
+        }
+        
+        // Additional check for _id
+        if (!friendship.user1._id || !friendship.user2._id || !user._id) {
+            logger.warn('Friendship with missing _id found', { 
+                friendshipId: friendship._id,
+                user1Id: friendship.user1._id,
+                user2Id: friendship.user2._id
+            });
+            return null;
+        }
+        
+        const friendData = friendship.user1._id.equals(user._id) 
             ? friendship.user2 
             : friendship.user1;
-    });
+        
+        // Add friendship date to the friend object
+        return {
+            ...friendData.toObject(),
+            friendsSince: friendship.createdAt
+        };
+    }).filter(friend => friend !== null); // Remove null entries
     
     return friends;
 };
 
 /**
  * Remove friend
- * @param {string} userId - User ID
- * @param {string} friendId - Friend user ID to remove
+ * @param {string} userHandle - User handle
+ * @param {string} friendHandle - Friend handle to remove
  * @returns {Promise<void>}
  */
-exports.removeFriend = async (userId, friendId) => {
+exports.removeFriend = async (userHandle, friendHandle) => {
+    // Find users by handle
+    const user = await User.findByHandle(userHandle);
+    const friend = await User.findByHandle(friendHandle);
+    
+    if (!user || !friend) {
+        throw new Error('User not found');
+    }
+    
     const friendship = await Friendship.findOne({
         $or: [
-            { user1: userId, user2: friendId },
-            { user1: friendId, user2: userId }
+            { user1: user._id, user2: friend._id },
+            { user1: friend._id, user2: user._id }
         ]
     });
     
@@ -208,23 +377,31 @@ exports.removeFriend = async (userId, friendId) => {
     
     // Notify the other user
     if (global.io) {
-        global.io.to(`user:${friendId}`).emit('friend:removed', {
-            userId
+        global.io.to(`user:${friend._id}`).emit('friend:removed', {
+            userId: user._id
         });
     }
 };
 
 /**
  * Check if users are friends
- * @param {string} userId1 - First user ID
- * @param {string} userId2 - Second user ID
+ * @param {string} userHandle1 - First user handle
+ * @param {string} userHandle2 - Second user handle
  * @returns {Promise<boolean>} Whether users are friends
  */
-exports.areFriends = async (userId1, userId2) => {
+exports.areFriends = async (userHandle1, userHandle2) => {
+    // Find users by handle
+    const user1 = await User.findByHandle(userHandle1);
+    const user2 = await User.findByHandle(userHandle2);
+    
+    if (!user1 || !user2) {
+        return false;
+    }
+    
     const friendship = await Friendship.findOne({
         $or: [
-            { user1: userId1, user2: userId2 },
-            { user1: userId2, user2: userId1 }
+            { user1: user1._id, user2: user2._id },
+            { user1: user2._id, user2: user1._id }
         ]
     });
     

@@ -5,19 +5,14 @@ import socketService from '../../services/socketService'
 import { logout } from '../../store/slices/authSlice'
 import { useOnlinePresence } from '../../hooks/useSocket'
 import NotificationsPanel from '../notifications/NotificationsPanel'
+import NotificationBell from '../notifications/NotificationBell'
 import GlobalSearch from '../search/GlobalSearch'
 import Avatar from '../common/Avatar'
 import UserProfile from '../common/UserProfile'
 import { useLayout } from '../../contexts/LayoutContext'
 
 export default function MainLayout({ children }) {
-  console.log('[MainLayout] ===== COMPONENT RENDERING =====')
-  
   const { token, user } = useSelector((state) => state.auth)
-  
-  console.log('[MainLayout] Token from Redux:', token ? 'exists (length: ' + token.length + ')' : 'MISSING')
-  console.log('[MainLayout] User from Redux:', user ? user.handle : 'MISSING')
-  
   const { unreadCount } = useSelector((state) => state.notifications)
   const dispatch = useDispatch()
   const navigate = useNavigate()
@@ -42,21 +37,11 @@ export default function MainLayout({ children }) {
   useOnlinePresence()
 
   useEffect(() => {
-    console.log('[MainLayout] ===== SOCKET CONNECTION USEEFFECT =====')
-    console.log('[MainLayout] useEffect - token:', token ? 'exists (length: ' + token.length + ')' : 'missing')
-    console.log('[MainLayout] useEffect - user:', user ? user.handle : 'missing')
-    
     if (token) {
-      console.log('[MainLayout] Token exists, calling socketService.connect')
-      console.log('[MainLayout] Token value (first 20 chars):', token.substring(0, 20) + '...')
       socketService.connect(token)
-      console.log('[MainLayout] socketService.connect called')
-    } else {
-      console.warn('[MainLayout] No token available, cannot connect socket')
     }
 
     return () => {
-      console.log('[MainLayout] Cleanup - disconnecting socket')
       socketService.disconnect()
     }
   }, [token])
@@ -240,17 +225,7 @@ export default function MainLayout({ children }) {
             >
               <span className="material-symbols-outlined">search</span>
             </button>
-            <button
-              onClick={() => setIsNotificationsOpen(true)}
-              className="p-2 rounded-full text-slate-900 dark:text-white hover:bg-white/10 transition-colors relative min-h-[44px] min-w-[44px] flex items-center justify-center"
-            >
-              <span className="material-symbols-outlined">notifications</span>
-              {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 w-4 h-4 sm:w-5 sm:h-5 bg-red-500 text-white text-[10px] sm:text-xs font-bold rounded-full flex items-center justify-center">
-                  {unreadCount}
-                </span>
-              )}
-            </button>
+            <NotificationBell />
           </div>
         </header>
 
@@ -266,17 +241,7 @@ export default function MainLayout({ children }) {
             </button>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => setIsNotificationsOpen(true)}
-              className="p-2 rounded-full text-slate-900 dark:text-white hover:bg-white/10 transition-colors relative min-h-[44px] min-w-[44px] flex items-center justify-center"
-            >
-              <span className="material-symbols-outlined">notifications</span>
-              {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full flex items-center justify-center">
-                  {unreadCount}
-                </span>
-              )}
-            </button>
+            <NotificationBell />
           </div>
         </header>
 

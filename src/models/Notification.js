@@ -31,13 +31,15 @@ const notificationSchema = new mongoose.Schema({
         type: String,
         enum: [
             // Social
-            'friend_request', 'friend_accept', 'follow', 'mention',
+            'friend_request', 'friend_accepted', 'follow', 'mention',
             // Messages
             'message', 'group_message', 'message_reaction',
             // Stories
-            'story_view', 'story_like', 'story_reply',
+            'story_post', 'story_view', 'story_like', 'story_reply',
             // Posts
-            'post_like', 'post_comment', 'post_share',
+            'post_like', 'comment', 'post_comment', 'post_share',
+            // Voice Channels
+            'voice_channel_join', 'voice_channel_invite',
             // Groups/Communities
             'group_invite', 'community_invite', 'role_assigned',
             // Calls
@@ -45,7 +47,7 @@ const notificationSchema = new mongoose.Schema({
             // Location
             'location_share', 'geofence_alert',
             // System
-            'announcement', 'security_alert', 'system'
+            'reminder', 'alert', 'announcement', 'security_alert', 'system'
         ],
         required: true,
         index: true
@@ -252,10 +254,11 @@ notificationSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 // ===== VIRTUALS =====
 notificationSchema.virtual('age').get(function() {
+    if (!this.createdAt) return 0;
     return Date.now() - this.createdAt.getTime();
 });
 
-notificationSchema.virtual('isNew').get(function() {
+notificationSchema.virtual('isNewNotification').get(function() {
     const fiveMinutes = 5 * 60 * 1000;
     return this.age < fiveMinutes;
 });
@@ -267,12 +270,6 @@ notificationSchema.methods.markAsRead = async function() {
         this.isRead = true;
         this.readAt = new Date();
         await this.save();
-        
-        // Update user's unread count
-        const User = mongoose.model('User');
-        await User.findByIdAndUpdate(this.recipient, {
-            $inc: { 'notifications.unreadCount': -1 }
-        });
     }
     return this;
 };
@@ -282,12 +279,6 @@ notificationSchema.methods.markAsUnread = async function() {
         this.isRead = false;
         this.readAt = null;
         await this.save();
-        
-        // Update user's unread count
-        const User = mongoose.model('User');
-        await User.findByIdAndUpdate(this.recipient, {
-            $inc: { 'notifications.unreadCount': 1 }
-        });
     }
     return this;
 };
@@ -396,12 +387,6 @@ notificationSchema.statics.markAllAsRead = async function(userId) {
         { isRead: true, readAt: new Date() }
     );
     
-    // Reset user's unread count
-    const User = mongoose.model('User');
-    await User.findByIdAndUpdate(userId, {
-        'notifications.unreadCount': 0
-    });
-    
     return result.modifiedCount;
 };
 
@@ -427,14 +412,23 @@ notificationSchema.statics.createNotification = async function(data) {
         await notification.sendSMS();
     }
     
-    // Update user's unread count
-    const User = mongoose.model('User');
-    await User.findByIdAndUpdate(data.recipient, {
-        $inc: { 'notifications.unreadCount': 1 }
-    });
-    
-    // Emit real-time event
-    // Socket.IO integration here
+    // Emit real-time event via Socket.IO
+    const io = global.io;
+    if (io) {
+        io.to(`user:${data.recipient}`).emit('notification:new', {
+            _id: notification._id.toString(),
+            id: notification._id.toString(),
+            type: notification.type,
+            category: notification.category,
+            title: notification.title,
+            message: notification.message,
+            sender: notification.sender,
+            actionUrl: notification.actionUrl,
+            priority: notification.priority,
+            isRead: false,
+            createdAt: notification.createdAt
+        });
+    }
     
     return notification;
 };
@@ -506,22 +500,7 @@ notificationSchema.statics.getNotificationStats = async function(userId) {
 };
 
 // ===== HOOKS =====
-
-notificationSchema.post('save', async function(doc) {
-    if (doc.isNew && !doc.isDeleted) {
-        // Emit real-time notification via Socket.IO
-        const io = global.io;
-        if (io) {
-            io.to(doc.recipient.toString()).emit('notification:new', {
-                id: doc._id,
-                type: doc.type,
-                title: doc.title,
-                message: doc.message,
-                priority: doc.priority
-            });
-        }
-    }
-});
+// Hooks removed - notification emission handled in service layer
 
 const Notification = mongoose.model('Notification', notificationSchema);
 

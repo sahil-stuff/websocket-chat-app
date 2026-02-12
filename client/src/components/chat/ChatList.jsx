@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import { fetchChats } from '../../store/slices/chatSlice'
 import api from '../../services/api'
+import socketService from '../../services/socketService'
 import { getAvatarUrl, getFallbackAvatarUrl } from '../../utils/avatarUtils'
+import { useMultipleUsersOnlineStatus, getOnlineStatus } from '../../hooks/useOnlineStatus'
 
 export default function ChatList() {
   const dispatch = useDispatch()
@@ -13,19 +15,50 @@ export default function ChatList() {
   const [searchQuery, setSearchQuery] = useState('')
   const [groupChats, setGroupChats] = useState([])
 
-  // Debug logging
-  console.log('ChatList - chats:', chats)
-  console.log('ChatList - isLoading:', isLoading)
-  console.log('ChatList - user:', user)
-  console.log('ChatList - token:', token ? 'exists' : 'missing')
+  // Extract all participants from chats for online status tracking (memoized to prevent infinite loop)
+  const allParticipants = useMemo(() => {
+    return chats.flatMap(chat => 
+      chat.participants?.filter(p => p._id !== user._id) || []
+    )
+  }, [chats, user._id])
+  
+  // Real-time online status tracking
+  const onlineStatusMap = useMultipleUsersOnlineStatus(allParticipants)
 
   useEffect(() => {
-    console.log('ChatList useEffect - dispatching fetchChats')
-    console.log('ChatList useEffect - user:', user)
-    console.log('ChatList useEffect - token:', token ? 'exists' : 'missing')
-    console.log('ChatList useEffect - user.privacySettings:', user?.privacySettings)
     dispatch(fetchChats())
     loadGroupChats()
+  }, [dispatch])
+
+  // Listen for real-time chat updates
+  useEffect(() => {
+    const handleNewMessage = () => {
+      // Reload chats when new message arrives
+      dispatch(fetchChats())
+    }
+
+    const handleSocketReconnect = () => {
+      console.log('[ChatList] Socket reconnected, reloading chats')
+      dispatch(fetchChats())
+      loadGroupChats()
+    }
+
+    // Listen to custom events
+    window.addEventListener('socket:reconnected', handleSocketReconnect)
+    
+    // Listen to socket events for new messages
+    if (socketService.isConnected()) {
+      socketService.on('chat:message', handleNewMessage)
+      socketService.on('group:message', handleNewMessage)
+    }
+
+    return () => {
+      window.removeEventListener('socket:reconnected', handleSocketReconnect)
+      if (socketService.isConnected()) {
+        socketService.off('chat:message', handleNewMessage)
+        socketService.off('group:message', handleNewMessage)
+      }
+    }
   }, [dispatch])
 
   const loadGroupChats = async () => {
@@ -225,9 +258,13 @@ export default function ChatList() {
                     className="w-12 h-12 rounded-full bg-cover bg-center"
                     style={{ backgroundImage: `url(${getChatAvatar(chat)})` }}
                   />
-                  {!chat.isGroup && (
-                    <div className="absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-white dark:border-background-dark bg-green-500" />
-                  )}
+                  {!chat.isGroup && (() => {
+                    const otherParticipant = chat.participants?.find(p => p._id !== user._id)
+                    const isOnline = otherParticipant ? getOnlineStatus(onlineStatusMap, otherParticipant._id, otherParticipant.isOnline) : false
+                    return isOnline && (
+                      <div className="absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-white dark:border-background-dark bg-green-500" />
+                    )
+                  })()}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between mb-1">

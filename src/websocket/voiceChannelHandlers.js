@@ -233,6 +233,295 @@ module.exports = (io, socket) => {
       });
     }
   });
+
+  /**
+   * WebRTC Signaling - Generic signal relay (for simple-peer)
+   * Used by WebRTCService for offer/answer/ice-candidate
+   */
+  socket.on('webrtc:signal', ({ targetUserId, signal, channelId }) => {
+    try {
+      logger.info('Relaying WebRTC signal', {
+        from: socket.userId,
+        to: targetUserId,
+        channelId,
+        signalType: signal.type
+      });
+
+      // Relay signal to target user
+      io.to(`user:${targetUserId}`).emit('webrtc:signal', {
+        fromUserId: socket.userId,
+        signal,
+        channelId
+      });
+    } catch (error) {
+      logger.error('Error relaying WebRTC signal', {
+        userId: socket.userId,
+        targetUserId,
+        channelId,
+        error: error.message
+      });
+    }
+  });
+
+  /**
+   * WebRTC Offer (alternative signaling method)
+   */
+  socket.on('voice:offer', ({ channelId, offer, targetUserId }) => {
+    try {
+      logger.info('Relaying WebRTC offer', {
+        from: socket.userId,
+        to: targetUserId,
+        channelId
+      });
+
+      // Relay offer to target user
+      io.to(`user:${targetUserId}`).emit('voice:offer', {
+        fromUserId: socket.userId,
+        fromUserName: socket.user?.name || socket.user?.handle || 'User',
+        offer,
+        channelId
+      });
+    } catch (error) {
+      logger.error('Error relaying WebRTC offer', {
+        userId: socket.userId,
+        targetUserId,
+        channelId,
+        error: error.message
+      });
+    }
+  });
+
+  /**
+   * WebRTC Answer (alternative signaling method)
+   */
+  socket.on('voice:answer', ({ channelId, answer, targetUserId }) => {
+    try {
+      logger.info('Relaying WebRTC answer', {
+        from: socket.userId,
+        to: targetUserId,
+        channelId
+      });
+
+      // Relay answer to target user
+      io.to(`user:${targetUserId}`).emit('voice:answer', {
+        fromUserId: socket.userId,
+        answer,
+        channelId
+      });
+    } catch (error) {
+      logger.error('Error relaying WebRTC answer', {
+        userId: socket.userId,
+        targetUserId,
+        channelId,
+        error: error.message
+      });
+    }
+  });
+
+  /**
+   * WebRTC ICE Candidate (alternative signaling method)
+   */
+  socket.on('voice:ice-candidate', ({ channelId, candidate, targetUserId }) => {
+    try {
+      logger.info('Relaying ICE candidate', {
+        from: socket.userId,
+        to: targetUserId,
+        channelId
+      });
+
+      // Relay ICE candidate to target user
+      io.to(`user:${targetUserId}`).emit('voice:ice-candidate', {
+        fromUserId: socket.userId,
+        candidate,
+        channelId
+      });
+    } catch (error) {
+      logger.error('Error relaying ICE candidate', {
+        userId: socket.userId,
+        targetUserId,
+        channelId,
+        error: error.message
+      });
+    }
+  });
+
+  /**
+   * Hand Raise - User raises hand
+   */
+  socket.on('voice:hand-raise', ({ channelId }) => {
+    try {
+      logger.info('User raised hand', {
+        userId: socket.userId,
+        channelId
+      });
+
+      // Broadcast to all users in channel
+      io.to(`voice-channel:${channelId}`).emit('voice:hand-raised', {
+        userId: socket.userId,
+        userName: socket.user?.name || socket.user?.handle || 'User'
+      });
+    } catch (error) {
+      logger.error('Error handling hand raise', {
+        userId: socket.userId,
+        channelId,
+        error: error.message
+      });
+    }
+  });
+
+  /**
+   * Hand Lower - User lowers hand
+   */
+  socket.on('voice:hand-lower', ({ channelId }) => {
+    try {
+      logger.info('User lowered hand', {
+        userId: socket.userId,
+        channelId
+      });
+
+      // Broadcast to all users in channel
+      io.to(`voice-channel:${channelId}`).emit('voice:hand-lowered', {
+        userId: socket.userId
+      });
+    } catch (error) {
+      logger.error('Error handling hand lower', {
+        userId: socket.userId,
+        channelId,
+        error: error.message
+      });
+    }
+  });
+
+  /**
+   * Reaction - User sends emoji reaction
+   */
+  socket.on('voice:reaction', ({ channelId, emoji }) => {
+    try {
+      logger.info('User sent reaction', {
+        userId: socket.userId,
+        channelId,
+        emoji
+      });
+
+      // Broadcast to all users in channel
+      io.to(`voice-channel:${channelId}`).emit('voice:reaction', {
+        userId: socket.userId,
+        userName: socket.user?.name || socket.user?.handle || 'User',
+        emoji
+      });
+    } catch (error) {
+      logger.error('Error handling reaction', {
+        userId: socket.userId,
+        channelId,
+        error: error.message
+      });
+    }
+  });
+
+  /**
+   * Chat Message - User sends text message in voice channel
+   */
+  socket.on('voice:chat-message', ({ channelId, message }) => {
+    try {
+      logger.info('User sent chat message', {
+        userId: socket.userId,
+        channelId,
+        messageLength: message?.length
+      });
+
+      // Broadcast to all users in channel
+      io.to(`voice-channel:${channelId}`).emit('voice:chat-message', {
+        id: Date.now(),
+        userId: socket.userId,
+        userName: socket.user?.name || socket.user?.handle || 'User',
+        avatar: socket.user?.avatar,
+        text: message,
+        timestamp: new Date(),
+        type: 'text'
+      });
+    } catch (error) {
+      logger.error('Error handling chat message', {
+        userId: socket.userId,
+        channelId,
+        error: error.message
+      });
+    }
+  });
+
+  /**
+   * Recording Started - Notify all participants
+   */
+  socket.on('voice:recording-started', ({ channelId }) => {
+    try {
+      logger.info('Recording started notification', {
+        userId: socket.userId,
+        channelId
+      });
+
+      // Broadcast to all users in channel
+      io.to(`voice-channel:${channelId}`).emit('voice:recording-started', {
+        startedBy: socket.userId,
+        startedByName: socket.user?.name || socket.user?.handle || 'User',
+        timestamp: new Date()
+      });
+    } catch (error) {
+      logger.error('Error handling recording started', {
+        userId: socket.userId,
+        channelId,
+        error: error.message
+      });
+    }
+  });
+
+  /**
+   * Recording Stopped - Notify all participants
+   */
+  socket.on('voice:recording-stopped', ({ channelId }) => {
+    try {
+      logger.info('Recording stopped notification', {
+        userId: socket.userId,
+        channelId
+      });
+
+      // Broadcast to all users in channel
+      io.to(`voice-channel:${channelId}`).emit('voice:recording-stopped', {
+        stoppedBy: socket.userId,
+        stoppedByName: socket.user?.name || socket.user?.handle || 'User',
+        timestamp: new Date()
+      });
+    } catch (error) {
+      logger.error('Error handling recording stopped', {
+        userId: socket.userId,
+        channelId,
+        error: error.message
+      });
+    }
+  });
+
+  /**
+   * Video Status - User toggles camera
+   */
+  socket.on('voice:video-status', ({ channelId, isVideoEnabled }) => {
+    try {
+      logger.info('User video status updated', {
+        userId: socket.userId,
+        channelId,
+        isVideoEnabled
+      });
+
+      // Broadcast to all users in channel
+      socket.to(`voice-channel:${channelId}`).emit('voice:video-status', {
+        userId: socket.userId,
+        isVideoEnabled
+      });
+    } catch (error) {
+      logger.error('Error handling video status', {
+        userId: socket.userId,
+        channelId,
+        error: error.message
+      });
+    }
+  });
 };
 
 /**

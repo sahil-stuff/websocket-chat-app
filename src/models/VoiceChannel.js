@@ -95,6 +95,137 @@ const voiceChannelSchema = new mongoose.Schema({
       default: false
     }
   },
+  // Enterprise Features - Join Settings
+  joinMode: {
+    type: String,
+    enum: ['open', 'approval'],
+    default: 'open'
+  },
+  isLocked: {
+    type: Boolean,
+    default: false
+  },
+  // Enterprise Features - Recording
+  recording: {
+    isRecording: {
+      type: Boolean,
+      default: false
+    },
+    isPaused: {
+      type: Boolean,
+      default: false
+    },
+    startedAt: {
+      type: Date,
+      default: null
+    },
+    startedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null
+    },
+    pausedAt: {
+      type: Date,
+      default: null
+    },
+    resumedAt: {
+      type: Date,
+      default: null
+    },
+    duration: {
+      type: Number,
+      default: 0
+    }
+  },
+  recordingEnabled: {
+    type: Boolean,
+    default: false
+  },
+  recordingStatus: {
+    type: String,
+    enum: ['idle', 'recording', 'paused'],
+    default: 'idle'
+  },
+  recordings: [{
+    url: String,
+    startedAt: Date,
+    endedAt: Date,
+    duration: Number,
+    size: Number
+  }],
+  // Enterprise Features - Waiting Room
+  waitingRoom: [{
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true
+    },
+    displayName: {
+      type: String,
+      required: true
+    },
+    requestedAt: {
+      type: Date,
+      default: Date.now
+    },
+    status: {
+      type: String,
+      enum: ['waiting', 'approved', 'rejected'],
+      default: 'waiting'
+    }
+  }],
+  // Enterprise Features - Participant Settings
+  participantSettings: {
+    maxParticipants: {
+      type: Number,
+      default: 100,
+      min: 2,
+      max: 500
+    },
+    allowScreenShare: {
+      type: Boolean,
+      default: true
+    },
+    allowChat: {
+      type: Boolean,
+      default: true
+    },
+    allowReactions: {
+      type: Boolean,
+      default: true
+    },
+    muteOnJoin: {
+      type: Boolean,
+      default: false
+    },
+    allowHandRaise: {
+      type: Boolean,
+      default: true
+    }
+  },
+  // Enterprise Features - Analytics
+  analytics: {
+    totalJoins: {
+      type: Number,
+      default: 0
+    },
+    peakParticipants: {
+      type: Number,
+      default: 0
+    },
+    totalDuration: {
+      type: Number,
+      default: 0
+    },
+    averageDuration: {
+      type: Number,
+      default: 0
+    },
+    lastActivity: {
+      type: Date,
+      default: Date.now
+    }
+  },
   active: {
     type: Boolean,
     default: true

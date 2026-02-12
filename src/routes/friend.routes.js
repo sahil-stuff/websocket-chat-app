@@ -21,4 +21,13 @@ router.post('/accept', friendController.acceptFriendRequest);
 // Reject friend request
 router.post('/reject', friendController.rejectFriendRequest);
 
+// Cancel friend request
+router.post('/cancel', friendController.cancelFriendRequest);
+
+// Remove friend
+router.delete('/:friendId', friendController.removeFriend);
+
+// Check friendship status
+router.get('/status/:handle', friendController.checkFriendshipStatus);
+
 module.exports = router;

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useSelector } from 'react-redux'
+import toast from 'react-hot-toast'
 import GlassModal from '../ui/GlassModal'
 
 export default function CreateVoiceChannelModal({ isOpen, onClose, onCreate }) {
@@ -20,12 +21,12 @@ export default function CreateVoiceChannelModal({ isOpen, onClose, onCreate }) {
     e.preventDefault()
     
     if (!formData.name.trim()) {
-      alert('Please enter a channel name')
+      toast.error('Please enter a channel name')
       return
     }
 
     if (!user || !user._id) {
-      alert('You must be logged in to create a voice channel')
+      toast.error('You must be logged in to create a voice channel')
       return
     }
 
@@ -60,7 +61,7 @@ export default function CreateVoiceChannelModal({ isOpen, onClose, onCreate }) {
       onClose()
     } catch (error) {
       console.error('Failed to create voice channel:', error)
-      alert('Failed to create voice channel. Please try again.')
+      toast.error('Failed to create voice channel. Please try again.')
     } finally {
       setIsSubmitting(false)
     }

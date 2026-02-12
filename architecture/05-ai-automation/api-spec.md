@@ -4,7 +4,7 @@
 
 ```
 Production: https://websocket-chat-app-x7xr.onrender.com/api
-Development: http://localhost:5000/api
+Development: http://localhost:4000/api
 ```
 
 ## Authentication

@@ -663,7 +663,9 @@ userSchema.methods.resetLoginAttempts = async function() {
  * @returns {Promise<User|null>} User document or null
  */
 userSchema.statics.findByHandle = function(handle) {
-    return this.findOne({ handle: new RegExp(`^${handle}$`, 'i') });
+    // Escape special regex characters to prevent regex injection
+    const escapedHandle = handle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return this.findOne({ handle: new RegExp(`^${escapedHandle}$`, 'i') });
 };
 
 /**

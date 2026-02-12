@@ -1,6 +1,7 @@
 const Post = require('../models/Post');
 const User = require('../models/User');
 const Friendship = require('../models/Friendship');
+const logger = require('../utils/logger');
 
 /**
  * Get home feed posts
@@ -21,24 +22,24 @@ exports.getHomeFeed = async (req, res) => {
             });
         }
         
-        // Get user's friends
+        // Get user's friends using ObjectId instead of handle
         const friendships = await Friendship.find({
             $or: [
-                { user1: currentUserHandle, status: 'accepted' },
-                { user2: currentUserHandle, status: 'accepted' }
+                { user1: currentUser._id },
+                { user2: currentUser._id }
             ]
+        }).populate('user1', '_id handle name photo')
+          .populate('user2', '_id handle name photo');
+        
+        // Extract friend IDs
+        const friendIds = friendships.map(f => {
+            // Return the friend's ID (not the current user's ID)
+            if (f.user1._id.equals(currentUser._id)) {
+                return f.user2._id;
+            } else {
+                return f.user1._id;
+            }
         });
-        
-        const friendHandles = friendships.map(f => 
-            f.user1 === currentUserHandle ? f.user2 : f.user1
-        );
-        
-        // Get friend user IDs
-        const friends = await User.find({ 
-            handle: { $in: friendHandles } 
-        }).select('_id handle name photo');
-        
-        const friendIds = friends.map(f => f._id);
         
         // Include current user's posts and friends' posts
         const authorIds = [currentUser._id, ...friendIds];
@@ -63,7 +64,11 @@ exports.getHomeFeed = async (req, res) => {
             data: { posts }
         });
     } catch (error) {
-        console.error('Error getting home feed:', error);
+        logger.error('Error getting home feed', { 
+            error: error.message,
+            stack: error.stack,
+            userHandle: req.user?.handle
+        });
         res.status(500).json({
             success: false,
             message: 'Failed to get home feed',

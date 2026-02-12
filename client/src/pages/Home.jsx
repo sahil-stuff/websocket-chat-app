@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import MainLayout from '../components/layouts/MainLayout'
-import Avatar from '../components/common/Avatar'
 import UserProfile from '../components/common/UserProfile'
 import CreatePostModal from '../components/posts/CreatePostModal'
 import PostCard from '../components/posts/PostCard'
@@ -13,8 +12,7 @@ import EnhancedStoryCreator from '../components/stories/EnhancedStoryCreator'
 import api from '../services/api'
 import { storyService } from '../services'
 import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils'
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
+import { useMultipleUsersOnlineStatus } from '../hooks/useOnlineStatus'
 
 export default function Home() {
   const { user, isAuthenticated, token } = useSelector((state) => state.auth)
@@ -45,6 +43,9 @@ export default function Home() {
   const [storyViewerOpen, setStoryViewerOpen] = useState(false)
   const [storyCreatorOpen, setStoryCreatorOpen] = useState(false)
   const [selectedStoryIndex, setSelectedStoryIndex] = useState(0)
+
+  // Real-time online status tracking
+  const onlineStatusMap = useMultipleUsersOnlineStatus(onlineUsers)
 
   // Public landing page for non-authenticated users
   if (!isAuthenticated) {
@@ -239,6 +240,46 @@ export default function Home() {
     const interval = setInterval(loadDashboardData, 30000)
     return () => clearInterval(interval)
   }, [token])
+
+  // Listen for real-time online/offline events to update the list
+  useEffect(() => {
+    const handleUserOnline = (event) => {
+      const { userId } = event.detail
+      // Add user to online list if not already there and not current user
+      if (userId !== user._id) {
+        setOnlineUsers(prev => {
+          // Check if user already in list
+          if (prev.some(u => u._id === userId)) {
+            return prev
+          }
+          // Fetch user data and add to list
+          api.get(`/users/${userId}`).then(res => {
+            if (res.success && res.user) {
+              setOnlineUsers(prevUsers => {
+                if (prevUsers.some(u => u._id === userId)) return prevUsers
+                return [...prevUsers, { ...res.user, isOnline: true }]
+              })
+            }
+          }).catch(err => console.error('Failed to fetch user:', err))
+          return prev
+        })
+      }
+    }
+
+    const handleUserOffline = (event) => {
+      const { userId } = event.detail
+      // Remove user from online list
+      setOnlineUsers(prev => prev.filter(u => u._id !== userId))
+    }
+
+    window.addEventListener('user:online', handleUserOnline)
+    window.addEventListener('user:offline', handleUserOffline)
+
+    return () => {
+      window.removeEventListener('user:online', handleUserOnline)
+      window.removeEventListener('user:offline', handleUserOffline)
+    }
+  }, [user._id])
 
   const formatTimeAgo = (timestamp) => {
     const date = new Date(timestamp)

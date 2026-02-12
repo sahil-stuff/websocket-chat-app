@@ -880,6 +880,7 @@ async function getBookmarkedChannels(userId) {
   return validBookmarks;
 }
 
+
 module.exports = {
   getVoiceChannels,
   getVoiceChannelById,

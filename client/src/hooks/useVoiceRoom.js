@@ -262,7 +262,7 @@ const useVoiceRoom = (channelId) => {
 
       // Add local audio track to connection
       if (localAudioStream) {
-        localAudioAudioStream.getAudioTracks().forEach(track => {
+        localAudioStream.getAudioTracks().forEach(track => {
           peerConnection.addTrack(track, localAudioStream);
         });
       }
@@ -353,7 +353,7 @@ const useVoiceRoom = (channelId) => {
 
         // Add local audio track
         if (localAudioStream) {
-          localAudioAudioStream.getAudioTracks().forEach(track => {
+          localAudioStream.getAudioTracks().forEach(track => {
             peerConnection.addTrack(track, localAudioStream);
           });
         }

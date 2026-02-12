@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
-import api from '../services/api'
+import toast from 'react-hot-toast'
+import api, { userAPI } from '../services/api'
 import PostCard from '../components/posts/PostCard'
 import PostCreator from '../components/posts/PostCreator'
 import StoryRing from '../components/stories/StoryRing'
@@ -34,16 +35,161 @@ export default function Profile() {
   const [friendRequestSent, setFriendRequestSent] = useState(false)
   const [isFriend, setIsFriend] = useState(false)
   const [friendshipLoading, setFriendshipLoading] = useState(true)
-
+  const [friendshipDate, setFriendshipDate] = useState(null)
+  const [hasPendingRequest, setHasPendingRequest] = useState(false)
+  
+  // Follow/Unfollow state
+  const [relationship, setRelationship] = useState(null)
+  const [followLoading, setFollowLoading] = useState(false)
+  
+  // Online status state
+  const [isOnline, setIsOnline] = useState(false)
+  const [lastSeen, setLastSeen] = useState(null)
+  
   const isOwn = !userId || userId === currentUser.handle
+  
+  // Profile data with proper counts
+  const profileData = profile || currentUser
 
   useEffect(() => {
     loadProfile()
     loadStories()
     if (!isOwn && userId) {
       checkFriendshipStatus()
+      loadRelationshipStatus()
     }
   }, [userId, token])
+  
+  // Real-time presence updates
+  useEffect(() => {
+    if (!profileData?._id) return
+    
+    const handleUserOnline = (event) => {
+      if (event.detail.userId === profileData._id) {
+        setIsOnline(true)
+        setLastSeen(null)
+      }
+    }
+    
+    const handleUserOffline = (event) => {
+      if (event.detail.userId === profileData._id) {
+        setIsOnline(false)
+        setLastSeen(event.detail.lastSeen)
+      }
+    }
+    
+    const handleUserFollowed = (event) => {
+      if (event.detail.followedId === profileData._id) {
+        // Update follower count
+        setProfile(prev => ({
+          ...prev,
+          followersCount: event.detail.followersCount
+        }))
+        // Reload relationship status
+        loadRelationshipStatus()
+      }
+    }
+    
+    const handleUserUnfollowed = (event) => {
+      if (event.detail.followedId === profileData._id) {
+        // Update follower count
+        setProfile(prev => ({
+          ...prev,
+          followersCount: event.detail.followersCount
+        }))
+        // Reload relationship status
+        loadRelationshipStatus()
+      }
+    }
+    
+    window.addEventListener('user:online', handleUserOnline)
+    window.addEventListener('user:offline', handleUserOffline)
+    window.addEventListener('user:followed', handleUserFollowed)
+    window.addEventListener('user:unfollowed', handleUserUnfollowed)
+    
+    // Set initial online status
+    setIsOnline(profileData.isOnline || false)
+    setLastSeen(profileData.lastSeen)
+    
+    return () => {
+      window.removeEventListener('user:online', handleUserOnline)
+      window.removeEventListener('user:offline', handleUserOffline)
+      window.removeEventListener('user:followed', handleUserFollowed)
+      window.removeEventListener('user:unfollowed', handleUserUnfollowed)
+    }
+  }, [profileData?._id])
+  
+  const loadRelationshipStatus = async () => {
+    if (isOwn || !profileData?._id) return
+    
+    try {
+      const response = await userAPI.getRelationshipStatus(profileData._id)
+      if (response.success) {
+        setRelationship(response.data.relationship)
+      }
+    } catch (error) {
+      console.error('Failed to load relationship status:', error)
+    }
+  }
+  
+  const handleFollow = async () => {
+    if (!profileData?._id || followLoading) return
+    
+    setFollowLoading(true)
+    try {
+      await userAPI.follow(profileData._id)
+      toast.success(`You are now following ${profileData.name}`)
+      
+      // Optimistic update
+      setRelationship(prev => ({ ...prev, isFollowing: true }))
+      setProfile(prev => ({
+        ...prev,
+        followersCount: (prev.followersCount || 0) + 1
+      }))
+      
+      // Reload to get accurate data
+      await loadRelationshipStatus()
+    } catch (error) {
+      console.error('Failed to follow user:', error)
+      toast.error(error.response?.data?.message || 'Failed to follow user')
+      // Reload to revert optimistic update
+      await loadRelationshipStatus()
+    } finally {
+      setFollowLoading(false)
+    }
+  }
+  
+  const handleUnfollow = async () => {
+    if (!profileData?._id || followLoading) return
+    
+    // Show confirmation
+    if (!window.confirm(`Unfollow ${profileData.name}?`)) {
+      return
+    }
+    
+    setFollowLoading(true)
+    try {
+      await userAPI.unfollow(profileData._id)
+      toast.success(`You unfollowed ${profileData.name}`)
+      
+      // Optimistic update
+      setRelationship(prev => ({ ...prev, isFollowing: false }))
+      setProfile(prev => ({
+        ...prev,
+        followersCount: Math.max(0, (prev.followersCount || 0) - 1)
+      }))
+      
+      // Reload to get accurate data
+      await loadRelationshipStatus()
+    } catch (error) {
+      console.error('Failed to unfollow user:', error)
+      toast.error(error.response?.data?.message || 'Failed to unfollow user')
+      // Reload to revert optimistic update
+      await loadRelationshipStatus()
+    } finally {
+      setFollowLoading(false)
+    }
+  }
 
   const loadStories = async () => {
     try {
@@ -74,17 +220,76 @@ export default function Profile() {
   const checkFriendshipStatus = async () => {
     try {
       setFriendshipLoading(true)
-      const response = await api.get('/friends')
-      if (response.success) {
-        const friendsList = response.data?.friends || response.friends || []
+      
+      // Check if users are friends
+      const friendsResponse = await api.get('/friends')
+      
+      // api.get() from utils/api.js returns data directly
+      // Backend returns { success: true, data: [...friends] }
+      if (friendsResponse && friendsResponse.success) {
+        const friendsList = friendsResponse.data || []
+        
         // Check if the profile user is in the friends list
-        const isAlreadyFriend = friendsList.some(
+        const friendData = friendsList.find(
           friend => friend.handle === userId || friend._id === userId
         )
-        setIsFriend(isAlreadyFriend)
+        
+        if (friendData) {
+          setIsFriend(true)
+          setHasPendingRequest(false)
+          setFriendRequestSent(false)
+          // Set friendship date if available
+          if (friendData.friendsSince) {
+            setFriendshipDate(friendData.friendsSince)
+          }
+          return // Already friends, no need to check requests
+        }
       }
+      
+      // Not friends, check for pending friend requests
+      setIsFriend(false)
+      setFriendshipDate(null)
+      
+      // IMPORTANT: Check received requests FIRST (higher priority)
+      // If profile user sent request to current user → Show "Accept Request" button
+      const receivedRequestsResponse = await api.get('/friends/requests?type=received')
+      if (receivedRequestsResponse && receivedRequestsResponse.success) {
+        const receivedRequests = receivedRequestsResponse.data || []
+        const hasReceivedRequest = receivedRequests.some(
+          req => req.sender?.handle === userId
+        )
+        if (hasReceivedRequest) {
+          setHasPendingRequest(true)
+          setFriendRequestSent(false)
+          return // Show "Accept Request" button
+        }
+      }
+      
+      // Check sent requests (from current user to profile user)
+      // If current user sent request to profile user → Show "Request Sent" button
+      const sentRequestsResponse = await api.get('/friends/requests?type=sent')
+      if (sentRequestsResponse && sentRequestsResponse.success) {
+        const sentRequests = sentRequestsResponse.data || []
+        const hasSentRequest = sentRequests.some(
+          req => req.receiver?.handle === userId
+        )
+        if (hasSentRequest) {
+          setFriendRequestSent(true)
+          setHasPendingRequest(false)
+          return // Show "Request Sent" button
+        }
+      }
+      
+      // No relationship at all
+      setHasPendingRequest(false)
+      setFriendRequestSent(false)
+      
     } catch (error) {
       console.error('Failed to check friendship status:', error)
+      setIsFriend(false)
+      setFriendshipDate(null)
+      setHasPendingRequest(false)
+      setFriendRequestSent(false)
     } finally {
       setFriendshipLoading(false)
     }
@@ -101,17 +306,13 @@ export default function Profile() {
         api.get('/friends')
       ])
 
-      console.log('[Profile] API responses:', { profileRes, postsRes, friendsRes });
-
       if (profileRes.status === 'fulfilled' && profileRes.value.success) {
         const user = profileRes.value.data.user
-        console.log('[Profile] User data:', user);
         setProfile(user)
       }
       
       if (postsRes.status === 'fulfilled' && postsRes.value.success) {
         const postsData = postsRes.value.data.posts || postsRes.value.posts || []
-        console.log('[Profile] Posts data:', postsData);
         setPosts(postsData)
       }
       
@@ -128,7 +329,6 @@ export default function Profile() {
       }
     } catch (error) {
       console.error('Failed to load profile:', error)
-      console.error('Error details:', error.response?.data)
     } finally {
       setLoading(false)
     }
@@ -146,9 +346,10 @@ export default function Profile() {
     try {
       await storyService.deletePost(postId)
       setPosts(posts.filter(p => p._id !== postId))
+      toast.success('Post deleted successfully')
     } catch (error) {
       console.error('Failed to delete post:', error)
-      alert('Failed to delete post. Please try again.')
+      toast.error('Failed to delete post. Please try again.')
     }
   }
 
@@ -182,22 +383,23 @@ export default function Profile() {
     
     // Check if profile is loaded
     if (!profile || !profile.handle) {
-      alert('⚠️ Profile not loaded yet. Please wait...')
+      toast.warning('Profile not loaded yet. Please wait...')
       return
     }
     
     setFriendRequestLoading(true)
     try {
-      const response = await api.post('/friends/request', { toHandle: profile.handle })
+      // Use 'recipientHandle' parameter as backend expects
+      const response = await api.post('/friends/request', { to: profile.handle })
       
       if (response.success) {
         setFriendRequestSent(true)
-        alert('✓ Friend request sent successfully!')
+        toast.success('Friend request sent successfully!')
       }
     } catch (error) {
       console.error('Failed to send friend request:', error)
-      const errorMessage = error.response?.data?.message || 'Failed to send friend request'
-      alert(`⚠️ ${errorMessage}`)
+      const errorMessage = error.message || 'Failed to send friend request'
+      toast.error(errorMessage)
     } finally {
       setFriendRequestLoading(false)
     }
@@ -210,14 +412,64 @@ export default function Profile() {
     }
     
     try {
-      const response = await api.post('/friends/remove', { friendHandle: profile.handle })
+      const response = await api.delete(`/friends/${profile.handle}`)
       if (response.success) {
         setIsFriend(false)
-        alert('✓ Unfriended successfully')
+        setFriendshipDate(null)
+        toast.success('Unfriended successfully')
       }
     } catch (error) {
       console.error('Failed to unfriend:', error)
-      alert('⚠️ Failed to unfriend. Please try again.')
+      toast.error('Failed to unfriend. Please try again.')
+    }
+  }
+
+  // Handle accept friend request
+  const handleAcceptRequest = async () => {
+    if (!profile || !profile.handle) {
+      toast.warning('Profile not loaded yet. Please wait...')
+      return
+    }
+    
+    setFriendRequestLoading(true)
+    try {
+      const response = await api.post('/friends/accept', { from: profile.handle })
+      
+      if (response.success) {
+        setIsFriend(true)
+        setHasPendingRequest(false)
+        setFriendRequestSent(false)
+        toast.success('Friend request accepted!')
+        // Reload to get friendship date
+        checkFriendshipStatus()
+      }
+    } catch (error) {
+      console.error('Failed to accept friend request:', error)
+      const errorMessage = error.message || 'Failed to accept friend request'
+      toast.error(errorMessage)
+    } finally {
+      setFriendRequestLoading(false)
+    }
+  }
+
+  // Handle decline friend request
+  const handleDeclineRequest = async () => {
+    if (!profile || !profile.handle) {
+      toast.warning('Profile not loaded yet. Please wait...')
+      return
+    }
+    
+    try {
+      const response = await api.post('/friends/reject', { from: profile.handle })
+      
+      if (response.success) {
+        setHasPendingRequest(false)
+        setFriendRequestSent(false)
+        toast.success('Friend request declined')
+      }
+    } catch (error) {
+      console.error('Failed to decline friend request:', error)
+      toast.error('Failed to decline request. Please try again.')
     }
   }
 
@@ -225,7 +477,7 @@ export default function Profile() {
   const handleMessage = async () => {
     // Check if profile is loaded
     if (!profile || !profile._id) {
-      alert('⚠️ Profile not loaded yet. Please wait...')
+      toast.warning('Profile not loaded yet. Please wait...')
       return
     }
     
@@ -240,13 +492,13 @@ export default function Profile() {
         if (chatId) {
           navigate(`/chat/${chatId}`)
         } else {
-          alert('⚠️ Failed to create chat. Please try again.')
+          toast.error('Failed to create chat. Please try again.')
         }
       }
     } catch (error) {
       console.error('Failed to open chat:', error)
       const errorMessage = error.response?.data?.message || 'Failed to open chat'
-      alert(`⚠️ ${errorMessage}`)
+      toast.error(errorMessage)
     }
   }
 
@@ -268,8 +520,6 @@ export default function Profile() {
     )
   }
 
-  const profileData = isOwn ? currentUser : profile
-
   return (
     <div className="min-h-screen bg-background-light dark:bg-background-dark">
       {/* Cover Photo */}
@@ -290,9 +540,34 @@ export default function Profile() {
 
             {/* Info */}
             <div className="flex-1 text-center md:text-left">
-                <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-1">
-                  {profileData?.name || 'User'}
-                </h1>
+                <div className="flex items-center justify-center md:justify-start gap-2 mb-1">
+                  <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
+                    {profileData?.name || 'User'}
+                  </h1>
+                  {/* Online Status Indicator */}
+                  {!isOwn && (
+                    <div className="flex items-center gap-1">
+                      {isOnline ? (
+                        <>
+                          <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
+                          <span className="text-xs text-green-600 dark:text-green-400 font-medium">Online</span>
+                        </>
+                      ) : lastSeen ? (
+                        <>
+                          <div className="w-3 h-3 bg-gray-400 rounded-full"></div>
+                          <span className="text-xs text-gray-500 dark:text-gray-400">
+                            Last seen {new Date(lastSeen).toLocaleString()}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <div className="w-3 h-3 bg-gray-400 rounded-full"></div>
+                          <span className="text-xs text-gray-500 dark:text-gray-400">Offline</span>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
                 <p className="text-slate-600 dark:text-slate-400 mb-3">@{profileData?.handle || 'user'}</p>
                 <div className="flex flex-wrap justify-center md:justify-start gap-6 text-sm">
                   <div>
@@ -304,14 +579,29 @@ export default function Profile() {
                     <span className="text-slate-600 dark:text-slate-400 ml-1">Friends</span>
                   </div>
                   <div>
-                    <span className="font-bold text-slate-900 dark:text-white">0</span>
+                    <span className="font-bold text-slate-900 dark:text-white">{profileData?.followersCount || 0}</span>
                     <span className="text-slate-600 dark:text-slate-400 ml-1">Followers</span>
                   </div>
+                  <div>
+                    <span className="font-bold text-slate-900 dark:text-white">{profileData?.followingCount || 0}</span>
+                    <span className="text-slate-600 dark:text-slate-400 ml-1">Following</span>
+                  </div>
                 </div>
+                
+                {/* Friends Since Display */}
+                {!isOwn && isFriend && friendshipDate && (
+                  <div className="mt-2 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+                    <span className="material-symbols-outlined text-base">group</span>
+                    <span>Friends since {new Date(friendshipDate).toLocaleDateString('en-US', { 
+                      month: 'long', 
+                      year: 'numeric' 
+                    })}</span>
+                  </div>
+                )}
               </div>
 
               {/* Actions */}
-              <div className="flex gap-3">
+              <div className="flex flex-wrap gap-3">
                 {isOwn ? (
                   <button 
                     onClick={() => navigate('/profile/edit')}
@@ -321,6 +611,48 @@ export default function Profile() {
                   </button>
                 ) : (
                   <>
+                    {/* Follow/Unfollow Button */}
+                    {relationship && (
+                      relationship.isFollowing ? (
+                        <button 
+                          onClick={handleUnfollow}
+                          disabled={followLoading}
+                          className="px-6 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-900 dark:text-white rounded-full font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                        >
+                          {followLoading ? (
+                            <>
+                              <span className="material-symbols-outlined animate-spin text-sm">refresh</span>
+                              Unfollowing...
+                            </>
+                          ) : (
+                            <>
+                              <span className="material-symbols-outlined text-sm">person_remove</span>
+                              Unfollow
+                            </>
+                          )}
+                        </button>
+                      ) : (
+                        <button 
+                          onClick={handleFollow}
+                          disabled={followLoading}
+                          className="px-6 py-2 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-full font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                        >
+                          {followLoading ? (
+                            <>
+                              <span className="material-symbols-outlined animate-spin text-sm">refresh</span>
+                              Following...
+                            </>
+                          ) : (
+                            <>
+                              <span className="material-symbols-outlined text-sm">person_add</span>
+                              Follow
+                            </>
+                          )}
+                        </button>
+                      )
+                    )}
+                    
+                    {/* Friend Request Buttons */}
                     {friendshipLoading ? (
                       <button 
                         disabled
@@ -330,28 +662,70 @@ export default function Profile() {
                         Loading...
                       </button>
                     ) : isFriend ? (
+                      <>
+                        <button 
+                          onClick={handleMessage}
+                          className="px-6 py-2 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-full font-semibold transition-colors flex items-center gap-2"
+                        >
+                          <span className="material-symbols-outlined text-sm">chat</span>
+                          Message
+                        </button>
+                        <button 
+                          onClick={handleUnfriend}
+                          className="px-6 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-500 rounded-full font-semibold transition-colors flex items-center gap-2"
+                        >
+                          <span className="material-symbols-outlined text-sm">person_remove</span>
+                          Unfriend
+                        </button>
+                      </>
+                    ) : hasPendingRequest && !friendRequestSent ? (
+                      // Profile user sent request to current user - Show Accept/Decline buttons
+                      <div className="flex gap-2">
+                        <button 
+                          onClick={handleAcceptRequest}
+                          disabled={friendRequestLoading}
+                          className="px-6 py-2 bg-green-500 hover:bg-green-600 text-white rounded-full font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                        >
+                          {friendRequestLoading ? (
+                            <>
+                              <span className="material-symbols-outlined animate-spin text-sm">refresh</span>
+                              Accepting...
+                            </>
+                          ) : (
+                            <>
+                              <span className="material-symbols-outlined text-sm">check</span>
+                              Accept Request
+                            </>
+                          )}
+                        </button>
+                        <button 
+                          onClick={handleDeclineRequest}
+                          className="px-6 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-500 rounded-full font-semibold transition-colors flex items-center gap-2"
+                        >
+                          <span className="material-symbols-outlined text-sm">close</span>
+                          Decline
+                        </button>
+                      </div>
+                    ) : friendRequestSent ? (
+                      // Current user sent request to profile user - Show disabled "Request Sent"
                       <button 
-                        onClick={handleUnfriend}
-                        className="px-6 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-500 rounded-full font-semibold transition-colors flex items-center gap-2"
+                        disabled
+                        className="px-6 py-2 bg-slate-500/20 text-slate-500 rounded-full font-semibold cursor-not-allowed flex items-center gap-2"
                       >
-                        <span className="material-symbols-outlined text-sm">person_remove</span>
-                        Unfriend
+                        <span className="material-symbols-outlined text-sm">schedule</span>
+                        Request Sent
                       </button>
                     ) : (
+                      // No relationship - Show "Add Friend"
                       <button 
                         onClick={handleAddFriend}
-                        disabled={friendRequestLoading || friendRequestSent}
+                        disabled={friendRequestLoading}
                         className="px-6 py-2 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-full font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                       >
                         {friendRequestLoading ? (
                           <>
                             <span className="material-symbols-outlined animate-spin text-sm">refresh</span>
                             Sending...
-                          </>
-                        ) : friendRequestSent ? (
-                          <>
-                            <span className="material-symbols-outlined text-sm">check</span>
-                            Request Sent
                           </>
                         ) : (
                           <>

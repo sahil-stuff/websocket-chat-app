@@ -51,13 +51,22 @@ exports.getFriendRequests = async (req, res, next) => {
 /**
  * Send friend request
  * POST /api/friends/request
+ * Body: { to: handle } or { toHandle: handle }
  */
 exports.sendFriendRequest = async (req, res, next) => {
     try {
-        const from = req.user.handle;
-        const { to } = req.body;
+        const fromHandle = req.user.handle;
+        // Support both 'to' and 'toHandle' for backwards compatibility
+        const toHandle = req.body.to || req.body.toHandle;
         
-        await friendService.sendFriendRequest(from, to);
+        if (!toHandle) {
+            return res.status(400).json({
+                success: false,
+                message: 'Recipient handle is required'
+            });
+        }
+        
+        await friendService.sendFriendRequest(fromHandle, toHandle);
         
         res.json({ 
             success: true, 

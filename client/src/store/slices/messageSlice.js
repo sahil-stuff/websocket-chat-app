@@ -16,8 +16,13 @@ export const fetchMessages = createAsyncThunk(
       const data = await messageService.getChatMessages(chatId)
       console.log('[fetchMessages] Response data:', data)
       console.log('[fetchMessages] Response data.data:', data.data)
-      console.log('[fetchMessages] Messages count:', data.data?.messages?.length || 0)
-      return { chatId, messages: data.data?.messages || [] }
+      
+      // Backend returns { success: true, data: [messages array] }
+      // So data.data is the messages array
+      const messages = Array.isArray(data.data) ? data.data : []
+      console.log('[fetchMessages] Messages count:', messages.length)
+      
+      return { chatId, messages }
     } catch (error) {
       console.error('[fetchMessages] Error:', error)
       return rejectWithValue(error.response?.data?.message || 'Failed to fetch messages')

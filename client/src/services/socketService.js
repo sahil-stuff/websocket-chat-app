@@ -2,7 +2,7 @@ import { io } from 'socket.io-client'
 import store from '../store'
 import { addMessage, updateMessage } from '../store/slices/messageSlice'
 import { incrementUnread, updateChat, setTyping } from '../store/slices/chatSlice'
-import { addNotification } from '../store/slices/notificationSlice'
+import { addNotification, markAsRead, updateUnreadCount } from '../store/slices/notificationSlice'
 
 // Socket URLs
 const LOCAL_SOCKET_URL = 'http://localhost:4000'
@@ -94,6 +94,15 @@ class SocketService {
 
     this.setupConnectionListeners(token)
     this.setupEventListeners()
+    
+    // Force check connection status after a short delay
+    setTimeout(() => {
+      if (this.socket && this.socket.connected && !this.connected) {
+        console.log('[SocketService] Socket connected but flag not set, fixing...')
+        this.connected = true
+        console.log('[SocketService] Socket ID:', this.socket.id)
+      }
+    }, 1000)
   }
 
   setupConnectionListeners(token) {
@@ -190,19 +199,16 @@ class SocketService {
   }
 
   setupEventListeners() {
-    console.log('[SocketService] Setting up event listeners')
+    if (!this.socket) return
+    
+    // Remove all existing listeners to prevent duplicates
+    this.socket.removeAllListeners()
     
     // Chat events
     this.socket.on('chat:message', (data) => {
-      console.log('[SocketService] ===== RECEIVED chat:message EVENT =====')
-      console.log('[SocketService] Received chat:message event:', data)
-      console.log('[SocketService] chatId:', data.chatId)
-      console.log('[SocketService] message:', data.message)
       const { chatId, message } = data
-      console.log('[SocketService] Dispatching addMessage to Redux')
       store.dispatch(addMessage({ chatId, message }))
       store.dispatch(incrementUnread(chatId))
-      console.log('[SocketService] ===== END chat:message EVENT =====')
     })
 
     this.socket.on('message:read', (data) => {
@@ -248,7 +254,7 @@ class SocketService {
     })
 
     this.socket.on('group:user-joined', (data) => {
-      const { groupId, user } = data
+      const { groupId } = data
       store.dispatch(updateChat({ 
         chatId: groupId, 
         updates: { lastActivity: new Date().toISOString() }
@@ -256,25 +262,112 @@ class SocketService {
     })
 
     this.socket.on('group:user-left', (data) => {
-      const { groupId, userId } = data
+      const { groupId } = data
       store.dispatch(updateChat({ 
         chatId: groupId, 
         updates: { lastActivity: new Date().toISOString() }
       }))
     })
 
-    // Notification events
-    this.socket.on('notification', (notification) => {
-      store.dispatch(addNotification(notification))
+    // Friend request events - CRITICAL FOR REAL-TIME UPDATES
+    this.socket.on('friend:request-received', (data) => {
+      console.log('[SocketService] Friend request received:', data)
+      // Dispatch custom event for components to listen
+      window.dispatchEvent(new CustomEvent('friend:request-received', { detail: data }))
     })
 
-    // Presence events
+    this.socket.on('friend:request-accepted', (data) => {
+      console.log('[SocketService] Friend request accepted:', data)
+      // Dispatch custom event for components to listen
+      window.dispatchEvent(new CustomEvent('friend:request-accepted', { detail: data }))
+    })
+
+    this.socket.on('friend:removed', (data) => {
+      console.log('[SocketService] Friend removed:', data)
+      // Dispatch custom event for components to listen
+      window.dispatchEvent(new CustomEvent('friend:removed', { detail: data }))
+    })
+
+    // Presence events - REAL-TIME ONLINE STATUS
     this.socket.on('user:online', (data) => {
-      // User online event received
+      console.log('[SocketService] User came online:', data)
+      // Dispatch custom event for components to listen
+      window.dispatchEvent(new CustomEvent('user:online', { detail: data }))
     })
 
     this.socket.on('user:offline', (data) => {
-      // User offline event received
+      console.log('[SocketService] User went offline:', data)
+      // Dispatch custom event for components to listen
+      window.dispatchEvent(new CustomEvent('user:offline', { detail: data }))
+    })
+
+    // Follow/Unfollow events - REAL-TIME FOLLOWER UPDATES
+    this.socket.on('user:followed', (data) => {
+      console.log('[SocketService] User followed:', data)
+      // Dispatch custom event for components to listen
+      window.dispatchEvent(new CustomEvent('user:followed', { detail: data }))
+    })
+
+    this.socket.on('user:unfollowed', (data) => {
+      console.log('[SocketService] User unfollowed:', data)
+      // Dispatch custom event for components to listen
+      window.dispatchEvent(new CustomEvent('user:unfollowed', { detail: data }))
+    })
+
+    // Call events - FOR VOICE/VIDEO CALLS
+    this.socket.on('call:incoming', (data) => {
+      console.log('[SocketService] Incoming call:', data)
+      // Dispatch custom event for call UI
+      window.dispatchEvent(new CustomEvent('call:incoming', { detail: data }))
+    })
+
+    this.socket.on('call:accepted', (data) => {
+      console.log('[SocketService] Call accepted:', data)
+      window.dispatchEvent(new CustomEvent('call:accepted', { detail: data }))
+    })
+
+    this.socket.on('call:rejected', (data) => {
+      console.log('[SocketService] Call rejected:', data)
+      window.dispatchEvent(new CustomEvent('call:rejected', { detail: data }))
+    })
+
+    this.socket.on('call:ended', (data) => {
+      console.log('[SocketService] Call ended:', data)
+      window.dispatchEvent(new CustomEvent('call:ended', { detail: data }))
+    })
+
+    this.socket.on('call:offer', (data) => {
+      console.log('[SocketService] Call offer received:', data)
+      window.dispatchEvent(new CustomEvent('call:offer', { detail: data }))
+    })
+
+    this.socket.on('call:answer', (data) => {
+      console.log('[SocketService] Call answer received:', data)
+      window.dispatchEvent(new CustomEvent('call:answer', { detail: data }))
+    })
+
+    this.socket.on('call:ice-candidate', (data) => {
+      console.log('[SocketService] ICE candidate received:', data)
+      window.dispatchEvent(new CustomEvent('call:ice-candidate', { detail: data }))
+    })
+
+    // Notification events - ONLY ONE LISTENER for notification:new
+    this.socket.on('notification:new', (notification) => {
+      store.dispatch(addNotification(notification))
+    })
+
+    this.socket.on('notification:read', (data) => {
+      const { notificationId } = data
+      if (notificationId) {
+        store.dispatch(markAsRead(notificationId))
+      }
+    })
+
+    this.socket.on('notification:count:result', (data) => {
+      const { count } = data
+      if (typeof count === 'number') {
+        store.dispatch(updateUnreadCount(count))
+      }
     })
 
     // Error events
@@ -406,6 +499,35 @@ class SocketService {
     }
   }
 
+  // Notification methods
+  markNotificationAsRead(notificationId) {
+    if (this.socket && this.connected) {
+      console.log('[SocketService] Marking notification as read:', notificationId);
+      this.socket.emit('notification:read', { notificationId });
+    }
+  }
+
+  markAllNotificationsAsRead() {
+    if (this.socket && this.connected) {
+      console.log('[SocketService] Marking all notifications as read');
+      this.socket.emit('notification:read-all');
+    }
+  }
+
+  deleteNotification(notificationId) {
+    if (this.socket && this.connected) {
+      console.log('[SocketService] Deleting notification:', notificationId);
+      this.socket.emit('notification:delete', { notificationId });
+    }
+  }
+
+  requestNotificationCount() {
+    if (this.socket && this.connected) {
+      console.log('[SocketService] Requesting notification count');
+      this.socket.emit('notification:count');
+    }
+  }
+
   // Get socket instance
   getSocket() {
     return this.socket
@@ -413,7 +535,16 @@ class SocketService {
 
   // Check if socket is connected
   isConnected() {
-    return this.connected && this.socket?.connected
+    // Check both our flag and the actual socket connection status
+    const actuallyConnected = this.socket?.connected || false
+    
+    // If socket is connected but our flag isn't set, update it
+    if (actuallyConnected && !this.connected) {
+      console.log('[SocketService] Detected connected socket, updating flag')
+      this.connected = true
+    }
+    
+    return this.connected && actuallyConnected
   }
 
   disconnect() {

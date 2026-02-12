@@ -45,8 +45,12 @@ const initializeApiUrl = async () => {
   }
 }
 
-// Initialize immediately
-await initializeApiUrl()
+// Initialize immediately (non-blocking)
+initializeApiUrl().catch(err => {
+  console.error('[API] Failed to initialize:', err)
+  // Fallback to production if initialization fails
+  API_URL = PRODUCTION_API_URL
+})
 
 // Base URL for static files (avatars, uploads) - without /api suffix
 export const BASE_URL = API_URL.replace(/\/api$/, '')
@@ -164,6 +168,44 @@ export const voiceChannelAPI = {
     api.post(`/voice-channels/invitations/${invitationId}/accept`),
   declineInvitation: (invitationId) => 
     api.post(`/voice-channels/invitations/${invitationId}/decline`),
+  
+  // Activity Logs
+  getActivityLogs: (channelId, limit = 50) => 
+    api.get(`/voice-channels/${channelId}/admin/audit-logs?limit=${limit}`),
+  
+  // Channel Settings
+  updateSettings: (channelId, settings) => 
+    api.put(`/voice-channels/${channelId}/admin/settings`, settings),
+  
+  // Recording
+  startRecording: (channelId) => 
+    api.post(`/voice-channels/${channelId}/recording/start`),
+  pauseRecording: (channelId) => 
+    api.post(`/voice-channels/${channelId}/recording/pause`),
+  resumeRecording: (channelId) => 
+    api.post(`/voice-channels/${channelId}/recording/resume`),
+  stopRecording: (channelId) => 
+    api.post(`/voice-channels/${channelId}/recording/stop`),
+  getRecordingStatus: (channelId) => 
+    api.get(`/voice-channels/${channelId}/recording/status`),
+}
+
+// User API - Follow/Unfollow and Relationship
+export const userAPI = {
+  // Get relationship status with another user
+  getRelationshipStatus: (userId) => api.get(`/users/${userId}/relationship`),
+  
+  // Follow a user
+  follow: (userId) => api.post(`/users/${userId}/follow`),
+  
+  // Unfollow a user
+  unfollow: (userId) => api.delete(`/users/${userId}/follow`),
+  
+  // Get user followers
+  getFollowers: (userId, params = {}) => api.get(`/users/${userId}/followers`, { params }),
+  
+  // Get user following
+  getFollowing: (userId, params = {}) => api.get(`/users/${userId}/following`, { params }),
 }
 
 export default api

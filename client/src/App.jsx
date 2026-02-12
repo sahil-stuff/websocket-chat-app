@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux'
 import { useEffect } from 'react'
 import { LayoutProvider } from './contexts/LayoutContext'
 import { CallProvider } from './contexts/CallContext'
+import { ToastProvider } from './contexts/ToastContext'
 import socketService from './services/socketService'
 
 // Layouts
@@ -31,6 +32,7 @@ import Location from './pages/Location'
 import Groups from './pages/groups/Groups'
 import GroupChat from './pages/groups/GroupChat'
 import VoiceRoom from './pages/voice/VoiceRoom'
+import PreJoin from './pages/voice/PreJoin'
 import Channels from './pages/Channels'
 import NotFound from './pages/NotFound'
 
@@ -80,9 +82,10 @@ function App() {
   }, [isAuthenticated, token]);
 
   return (
-    <LayoutProvider>
-      <CallProvider>
-        <Routes>
+    <ToastProvider>
+      <LayoutProvider>
+        <CallProvider>
+          <Routes>
         {/* Public Routes */}
         <Route path="/login" element={
           <PublicRoute>
@@ -241,6 +244,12 @@ function App() {
         </ProtectedRoute>
       } />
       
+      <Route path="/voice/:channelId/join" element={
+        <ProtectedRoute>
+          <PreJoin />
+        </ProtectedRoute>
+      } />
+      
       <Route path="/voice/:channelId" element={
         <ProtectedRoute>
           <VoiceRoom />
@@ -252,6 +261,7 @@ function App() {
     </Routes>
       </CallProvider>
     </LayoutProvider>
+    </ToastProvider>
   )
 }
 

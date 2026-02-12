@@ -139,7 +139,7 @@ const GlassModal = ({
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 dark:bg-black/70 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 dark:bg-black/60 backdrop-blur-xl animate-fadeIn"
       onClick={handleBackdropClick}
       role="dialog"
       aria-modal="true"

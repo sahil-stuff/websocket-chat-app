@@ -152,9 +152,12 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
   }
   
   return (
-    <GlassCard className="overflow-hidden mb-4" hover={false}>
+    <GlassCard className="overflow-hidden mb-4 relative group" hover={false}>
+      {/* Gradient Overlay for Modern Look */}
+      <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 via-transparent to-purple-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none rounded-[20px]" />
+      
       {/* Post Header */}
-      <div className="p-4 flex items-start justify-between">
+      <div className="p-4 flex items-start justify-between relative z-10">
         <UserProfile
           user={post.author}
           size="md"
@@ -240,7 +243,7 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
       </div>
       
       {/* Post Content */}
-      <div className="px-4 pb-3">
+      <div className="px-4 pb-3 relative z-10">
         <p className="text-slate-900 dark:text-white whitespace-pre-wrap">
           {post.content}
         </p>
@@ -248,7 +251,7 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
       
       {/* Post Media */}
       {post.media && post.media.length > 0 && (
-        <div className="px-4 pb-3">
+        <div className="px-4 pb-3 relative z-10">
           {post.media[0].type === 'image' ? (
             <img
               src={post.media[0].path}
@@ -272,7 +275,7 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
       )}
       
       {/* Post Stats */}
-      <div className="px-4 py-2 flex items-center justify-between text-sm text-slate-500 dark:text-slate-400 border-t border-slate-200 dark:border-slate-700">
+      <div className="px-4 py-2 flex items-center justify-between text-sm text-slate-500 dark:text-slate-400 border-t border-slate-200/50 dark:border-slate-700/50 relative z-10">
         <span>{likeCount} {likeCount === 1 ? 'like' : 'likes'}</span>
         <div className="flex items-center gap-4">
           <span>{commentCount} {commentCount === 1 ? 'comment' : 'comments'}</span>
@@ -281,7 +284,7 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
       </div>
       
       {/* Post Actions */}
-      <div className="px-4 py-2 flex items-center justify-around border-t border-slate-200 dark:border-slate-700">
+      <div className="px-4 py-2 flex items-center justify-around border-t border-slate-200/50 dark:border-slate-700/50 relative z-10">
         {/* Like Button */}
         <button
           onClick={handleLike}
@@ -316,7 +319,7 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
       
       {/* Comments Section */}
       {showComments && (
-        <div className="border-t border-slate-200 dark:border-slate-700 p-4 space-y-4">
+        <div className="border-t border-slate-200/50 dark:border-slate-700/50 p-4 space-y-4 relative z-10 backdrop-blur-sm bg-white/5 dark:bg-black/10">
           {/* Comment Input */}
           <div className="flex items-start gap-3">
             <Avatar user={{ name: 'You' }} size="sm" />

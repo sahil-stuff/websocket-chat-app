@@ -70,9 +70,22 @@ export default function VoiceChannelCard({ channel, onJoin, onCopyCode, onBookma
   const categoryStyles = getCategoryStyles(channel.category)
 
   return (
-    <GlassCard className="p-6">
+    <GlassCard className="p-6 relative group overflow-hidden">
+      {/* Gradient Overlay - Category-based */}
+      <div className={`absolute inset-0 bg-gradient-to-br ${
+        channel.category === 'Gaming' ? 'from-purple-500/10 via-transparent to-pink-500/10' :
+        channel.category === 'Study' ? 'from-blue-500/10 via-transparent to-cyan-500/10' :
+        channel.category === 'Music' ? 'from-pink-500/10 via-transparent to-rose-500/10' :
+        channel.category === 'Social' ? 'from-green-500/10 via-transparent to-emerald-500/10' :
+        channel.category === 'Work' ? 'from-orange-500/10 via-transparent to-amber-500/10' :
+        'from-slate-500/10 via-transparent to-gray-500/10'
+      } opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none rounded-[20px]`} />
+      
+      {/* Border Highlight on Hover */}
+      <div className="absolute inset-0 rounded-[20px] border-2 border-transparent group-hover:border-white/30 dark:group-hover:border-white/20 transition-all duration-500 pointer-events-none" />
+      
       {/* Header with Bookmark */}
-      <div className="flex items-start justify-between mb-4">
+      <div className="flex items-start justify-between mb-4 relative z-10">
         <div className="flex-1">
           <h3 className="text-xl font-semibold text-slate-900 dark:text-white mb-1">
             {channel.name}
@@ -105,8 +118,8 @@ export default function VoiceChannelCard({ channel, onJoin, onCopyCode, onBookma
       </div>
 
       {/* Category Icon & Info */}
-      <div className="flex items-center gap-3 mb-4">
-        <div className={`w-12 h-12 rounded-xl ${categoryStyles.bgClass} backdrop-blur-sm flex items-center justify-center flex-shrink-0 transition-all duration-300`}>
+      <div className="flex items-center gap-3 mb-4 relative z-10">
+        <div className={`w-12 h-12 rounded-xl ${categoryStyles.bgClass} backdrop-blur-md flex items-center justify-center flex-shrink-0 transition-all duration-300 group-hover:scale-110 group-hover:shadow-lg`}>
           <span className={`material-symbols-outlined ${categoryStyles.textClass} transition-colors duration-300`}>{icon}</span>
         </div>
         <div className="flex-1 min-w-0">
@@ -124,7 +137,7 @@ export default function VoiceChannelCard({ channel, onJoin, onCopyCode, onBookma
       </div>
 
       {/* Category & Tags */}
-      <div className="flex flex-wrap gap-2 mb-4">
+      <div className="flex flex-wrap gap-2 mb-4 relative z-10">
         <span className={`px-3 py-1 rounded-full ${categoryStyles.badgeBgClass} ${categoryStyles.badgeTextClass} text-xs font-medium transition-all duration-300`}>
           {channel.category}
         </span>
@@ -151,7 +164,7 @@ export default function VoiceChannelCard({ channel, onJoin, onCopyCode, onBookma
       </div>
 
       {/* Footer - Code & Join Button */}
-      <div className="flex items-center justify-between pt-4 border-t border-white/20 dark:border-white/10">
+      <div className="flex items-center justify-between pt-4 border-t border-white/20 dark:border-white/10 relative z-10">
         <div className="flex items-center gap-2 flex-1 min-w-0">
           <button
             onClick={(e) => {

@@ -10,6 +10,7 @@
 const socketIO = require('socket.io');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const logger = require('../utils/logger');
 
 // Import handlers
 const chatHandlers = require('./chatHandlers');
@@ -41,27 +42,42 @@ function initializeWebSocket(server) {
         try {
             const token = socket.handshake.auth.token || socket.handshake.headers.authorization?.split(' ')[1];
 
-            console.log('[WebSocket Auth] Token received:', token ? 'Yes' : 'No');
+            logger.debug('WebSocket authentication attempt', {
+                hasToken: !!token,
+                socketId: socket.id
+            });
 
             if (!token) {
-                console.error('[WebSocket Auth] No token provided');
+                logger.warn('WebSocket authentication failed: No token provided', {
+                    socketId: socket.id
+                });
                 return next(new Error('Authentication error: No token provided'));
             }
 
             // Verify token
             const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
-            console.log('[WebSocket Auth] Token decoded successfully, user ID:', decoded.id);
+            logger.debug('WebSocket token decoded successfully', {
+                userId: decoded.id,
+                socketId: socket.id
+            });
 
             // Get user
             const user = await User.findById(decoded.id).select('-password');
 
             if (!user) {
-                console.error('[WebSocket Auth] User not found:', decoded.id);
+                logger.warn('WebSocket authentication failed: User not found', {
+                    userId: decoded.id,
+                    socketId: socket.id
+                });
                 return next(new Error('Authentication error: User not found'));
             }
 
             if (user.accountStatus === 'suspended' || user.accountStatus === 'deleted') {
-                console.error('[WebSocket Auth] Account suspended or deleted:', user._id);
+                logger.warn('WebSocket authentication failed: Account suspended or deleted', {
+                    userId: user._id,
+                    socketId: socket.id,
+                    accountStatus: user.accountStatus
+                });
                 return next(new Error('Authentication error: Account suspended or deleted'));
             }
 
@@ -69,20 +85,36 @@ function initializeWebSocket(server) {
             socket.userId = user._id.toString();
             socket.user = user;
 
-            console.log('[WebSocket Auth] Authentication successful for user:', socket.userId);
+            logger.info('WebSocket authentication successful', {
+                userId: socket.userId,
+                handle: user.handle,
+                socketId: socket.id
+            });
             next();
         } catch (error) {
-            console.error('[WebSocket Auth] Authentication failed:', error.message);
+            logger.error('WebSocket authentication error', {
+                error: error.message,
+                socketId: socket.id
+            });
             next(new Error('Authentication error: Invalid token'));
         }
     });
 
     // Connection handler
     io.on('connection', (socket) => {
-        console.log(`User connected: ${socket.userId}`);
+        const roomName = `user:${socket.userId}`;
+        logger.info('User connected via WebSocket', {
+            userId: socket.userId,
+            socketId: socket.id,
+            handle: socket.user.handle
+        });
 
         // Join user room for notifications
-        socket.join(`user:${socket.userId}`);
+        socket.join(roomName);
+        logger.info('User joined notification room', {
+            userId: socket.userId,
+            room: roomName
+        });
 
         // Initialize handlers
         chatHandlers(io, socket);
@@ -94,12 +126,20 @@ function initializeWebSocket(server) {
 
         // Disconnect handler
         socket.on('disconnect', (reason) => {
-            console.log(`User disconnected: ${socket.userId}, Reason: ${reason}`);
+            logger.info('User disconnected from WebSocket', {
+                userId: socket.userId,
+                socketId: socket.id,
+                reason
+            });
         });
 
         // Error handler
         socket.on('error', (error) => {
-            console.error(`Socket error for user ${socket.userId}:`, error);
+            logger.error('Socket error', {
+                userId: socket.userId,
+                socketId: socket.id,
+                error: error.message
+            });
         });
     });
 

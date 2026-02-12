@@ -114,7 +114,7 @@ const Modal = ({
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 dark:bg-black/70 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 dark:bg-black/60 backdrop-blur-xl animate-fadeIn"
       onClick={handleBackdropClick}
       role="dialog"
       aria-modal="true"
@@ -124,8 +124,10 @@ const Modal = ({
         ref={modalRef}
         className={`
           relative w-full ${sizeClasses[size]} 
-          bg-white dark:bg-gray-800 
-          rounded-lg shadow-2xl 
+          backdrop-blur-[12px]
+          bg-white/90 dark:bg-gray-800/90
+          border border-white/30 dark:border-gray-700/50
+          rounded-[20px] shadow-2xl 
           transform transition-all duration-300 ease-out
           animate-scaleIn
           flex flex-col
@@ -134,7 +136,7 @@ const Modal = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200/50 dark:border-gray-700/50">
           <h2
             id="modal-title"
             className="text-xl font-semibold text-gray-900 dark:text-white"
@@ -178,7 +180,7 @@ const Modal = ({
 
         {/* Footer */}
         {footer && (
-          <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 rounded-b-lg">
+          <div className="px-6 py-4 border-t border-gray-200/50 dark:border-gray-700/50 bg-gray-50/80 dark:bg-gray-900/50 backdrop-blur-sm rounded-b-[20px]">
             {footer}
           </div>
         )}

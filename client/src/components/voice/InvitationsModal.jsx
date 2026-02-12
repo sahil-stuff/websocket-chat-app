@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import toast from 'react-hot-toast'
 import GlassModal from '../ui/GlassModal'
 import GlassCard from '../ui/GlassCard'
 import voiceChannelService from '../../services/voiceChannelService'
@@ -26,6 +27,7 @@ export default function InvitationsModal({ isOpen, onClose, onInvitationAccepted
       }
     } catch (error) {
       console.error('Failed to load invitations:', error)
+      toast.error('Failed to load invitations')
     } finally {
       setLoading(false)
     }
@@ -44,13 +46,15 @@ export default function InvitationsModal({ isOpen, onClose, onInvitationAccepted
           onInvitationAccepted()
         }
         
+        toast.success('Invitation accepted')
+        
         // Navigate to channel
         navigate(`/voice/${channelId}`)
         onClose()
       }
     } catch (error) {
       console.error('Failed to accept invitation:', error)
-      alert(error.response?.data?.message || 'Failed to accept invitation')
+      toast.error(error.response?.data?.message || 'Failed to accept invitation')
     } finally {
       setProcessingId(null)
     }
@@ -63,10 +67,11 @@ export default function InvitationsModal({ isOpen, onClose, onInvitationAccepted
       if (response.success) {
         // Remove from list
         setInvitations(prev => prev.filter(inv => inv._id !== invitationId))
+        toast.success('Invitation declined')
       }
     } catch (error) {
       console.error('Failed to decline invitation:', error)
-      alert('Failed to decline invitation')
+      toast.error('Failed to decline invitation')
     } finally {
       setProcessingId(null)
     }

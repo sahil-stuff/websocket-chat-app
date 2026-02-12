@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
 import { getAvatarUrl, getFallbackAvatarUrl } from '../../utils/avatarUtils'
 
 /**
@@ -15,6 +16,7 @@ import { getAvatarUrl, getFallbackAvatarUrl } from '../../utils/avatarUtils'
  * @param {boolean} showAvatar - Show avatar (default: true)
  * @param {string} nameClassName - Additional classes for name
  * @param {string} handleClassName - Additional classes for handle
+ * @param {function} onFriendshipChange - Callback when friendship status changes
  */
 export default function UserProfile({
   user,
@@ -25,9 +27,45 @@ export default function UserProfile({
   showAvatar = true,
   nameClassName = '',
   handleClassName = '',
-  onClick
+  onClick,
+  onFriendshipChange
 }) {
   const navigate = useNavigate()
+  const [refreshKey, setRefreshKey] = useState(0)
+
+  // Listen for real-time friend status changes
+  useEffect(() => {
+    const handleFriendRequestAccepted = (event) => {
+      console.log('[UserProfile] Friend request accepted event:', event.detail)
+      // Trigger refresh if this user is involved
+      if (event.detail?.userId === user?._id || event.detail?.userId === user?.id) {
+        setRefreshKey(prev => prev + 1)
+        if (onFriendshipChange) {
+          onFriendshipChange()
+        }
+      }
+    }
+
+    const handleFriendRemoved = (event) => {
+      console.log('[UserProfile] Friend removed event:', event.detail)
+      // Trigger refresh if this user is involved
+      if (event.detail?.userId === user?._id || event.detail?.userId === user?.id) {
+        setRefreshKey(prev => prev + 1)
+        if (onFriendshipChange) {
+          onFriendshipChange()
+        }
+      }
+    }
+
+    // Listen to custom events dispatched by socketService
+    window.addEventListener('friend:request-accepted', handleFriendRequestAccepted)
+    window.addEventListener('friend:removed', handleFriendRemoved)
+
+    return () => {
+      window.removeEventListener('friend:request-accepted', handleFriendRequestAccepted)
+      window.removeEventListener('friend:removed', handleFriendRemoved)
+    }
+  }, [user?._id, user?.id, onFriendshipChange])
 
   // Handle null/undefined user
   if (!user) {

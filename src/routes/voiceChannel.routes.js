@@ -9,6 +9,9 @@ const express = require('express');
 const router = express.Router();
 const voiceChannelController = require('../controllers/voiceChannelController');
 const moderationController = require('../controllers/moderationController');
+const voiceChannelAdminController = require('../controllers/voiceChannelAdminController');
+const voiceChannelAnalyticsController = require('../controllers/voiceChannelAnalyticsController');
+const recordingController = require('../controllers/recordingController');
 const { authenticate } = require('../middleware');
 const { validateCreateVoiceChannel } = require('../middleware/validate');
 const { checkIsModerator, checkIsOwner, checkCanModerateTarget } = require('../middleware/voiceChannelPermissions');
@@ -73,6 +76,13 @@ router.put('/:id', voiceChannelController.updateVoiceChannel);
 // Delete voice channel (creator only)
 router.delete('/:id', voiceChannelController.deleteVoiceChannel);
 
+// Recording endpoints (require moderator or owner role)
+router.post('/:id/recording/start', checkIsModerator(), recordingController.startRecording);
+router.post('/:id/recording/pause', checkIsModerator(), recordingController.pauseRecording);
+router.post('/:id/recording/resume', checkIsModerator(), recordingController.resumeRecording);
+router.post('/:id/recording/stop', checkIsModerator(), recordingController.stopRecording);
+router.get('/:id/recording/status', recordingController.getRecordingStatus);
+
 // Moderation endpoints (require moderator or owner role)
 router.post('/:id/moderate/mute', checkIsModerator(), checkCanModerateTarget(), moderationController.muteUser);
 router.post('/:id/moderate/unmute', checkIsModerator(), checkCanModerateTarget(), moderationController.unmuteUser);
@@ -88,3 +98,36 @@ router.post('/:id/moderate/demote', checkIsOwner(), checkCanModerateTarget(), mo
 router.get('/:id/moderate/logs', checkIsModerator(), moderationController.getModerationLogs);
 
 module.exports = router;
+
+// ============================================
+// ENTERPRISE ADMIN ROUTES
+// ============================================
+
+// Analytics endpoints (admin only)
+router.get('/analytics/platform', voiceChannelAnalyticsController.getPlatformStats);
+router.get('/analytics/moderation', voiceChannelAnalyticsController.getModerationStats);
+router.get('/analytics/timeseries', voiceChannelAnalyticsController.getTimeSeriesData);
+router.get('/analytics/waiting-room', voiceChannelAnalyticsController.getWaitingRoomStats);
+router.get('/analytics/export', voiceChannelAnalyticsController.getExportData);
+router.get('/analytics/user/:userId', voiceChannelAnalyticsController.getUserActivity);
+router.get('/analytics/channel/:id', voiceChannelAnalyticsController.getChannelAnalytics);
+
+// Admin control endpoints (require moderator or owner role)
+router.post('/:id/admin/kick', checkIsModerator(), voiceChannelAdminController.kickParticipant);
+router.post('/:id/admin/mute', checkIsModerator(), voiceChannelAdminController.muteParticipant);
+router.post('/:id/admin/unmute', checkIsModerator(), voiceChannelAdminController.unmuteParticipant);
+router.post('/:id/admin/mute-all', checkIsModerator(), voiceChannelAdminController.muteAllParticipants);
+router.post('/:id/admin/promote', checkIsOwner(), voiceChannelAdminController.promoteToModerator);
+router.post('/:id/admin/demote', checkIsOwner(), voiceChannelAdminController.demoteToParticipant);
+router.post('/:id/admin/lock', checkIsModerator(), voiceChannelAdminController.lockChannel);
+router.post('/:id/admin/unlock', checkIsModerator(), voiceChannelAdminController.unlockChannel);
+router.put('/:id/admin/settings', checkIsModerator(), voiceChannelAdminController.updateChannelSettings);
+
+// Waiting room endpoints (require moderator or owner role)
+router.get('/:id/admin/waiting-room', checkIsModerator(), voiceChannelAdminController.getWaitingRoom);
+router.post('/:id/admin/waiting-room/:userId/approve', checkIsModerator(), voiceChannelAdminController.approveWaitingRoomRequest);
+router.post('/:id/admin/waiting-room/:userId/reject', checkIsModerator(), voiceChannelAdminController.rejectWaitingRoomRequest);
+
+// Audit logs endpoint (require moderator or owner role)
+router.get('/:id/admin/audit-logs', checkIsModerator(), voiceChannelAdminController.getChannelAuditLogs);
+

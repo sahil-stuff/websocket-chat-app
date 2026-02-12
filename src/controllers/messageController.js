@@ -42,11 +42,7 @@ exports.sendMessage = async (req, res, next) => {
         const message = await messageService.sendMessage(
             chatId,
             userId,
-            content,
-            type,
-            mediaUrl,
-            attachments,
-            replyTo
+            { content, type, mediaUrl, attachments, replyTo }
         );
         
         res.status(201).json({

@@ -4,107 +4,164 @@ inclusion: always
 
 # Project Coding Standards & Rules
 
-**Auto-included in all AI interactions**
+## Architecture Pattern (MANDATORY)
 
-## 🤖 Work Mode System
+This is a Node.js/Express backend with React frontend following strict layered architecture:
 
-Kiro AI supports two work modes controlled by `.env` variable `KIRO_WORK_MODE`:
+**Backend Structure:**
+- **Controllers** (`/src/controllers/`) - Handle HTTP only. Keep under 15 lines. Call services, return responses.
+- **Services** (`/src/services/`) - All business logic lives here. Throw errors, don't catch them.
+- **Models** (`/src/models/`) - Mongoose schemas and database queries only.
+- **Middleware** (`/src/middleware/`) - Request processing (auth, validation, rate limiting).
+- **Routes** (`/src/routes/`) - Define endpoints and wire to controllers.
+- **Utils** (`/src/utils/`) - Pure helper functions with no side effects.
+- **WebSocket** (`/src/websocket/`) - Real-time event handlers.
 
-- **supervised** (default): User present - request approvals for major operations
-- **automated**: User away - work autonomously within safety boundaries
+**Frontend Structure:**
+- **Pages** (`/client/src/pages/`) - Route-level components.
+- **Components** (`/client/src/components/`) - Reusable UI components.
+- **Services** (`/client/src/services/`) - API calls and external integrations.
+- **Contexts** (`/client/src/contexts/`) - React context providers.
+- **Hooks** (`/client/src/hooks/`) - Custom React hooks.
+- **Store** (`/client/src/store/`) - State management.
 
-See `.kiro/docs/WORK_MODE_GUIDE.md` for complete documentation.
+## Code Patterns (MANDATORY)
 
-### Automated Mode Behavior
-- ✅ Auto-install packages (with detailed reports)
-- ✅ Auto-run tests and servers
-- ✅ Auto-create/modify files
-- ❌ NO git push/pull operations
-- ❌ NO major deletions (halt with report)
-- ✅ Smart server management (restart vs new port)
-- ✅ Generate activity logs and reminders
+### Error Handling
+Services throw, controllers catch:
 
-## 🎯 Quick Reference
-
-### Architecture Pattern (MANDATORY)
-- **Services** (`/src/services/`) - Business logic only
-- **Controllers** (`/src/controllers/`) - HTTP request/response only (5-15 lines)
-- **Models** (`/src/models/`) - Database schemas and queries
-- **Middleware** (`/src/middleware/`) - Request processing
-- **Utils** (`/src/utils/`) - Helper functions
-
-### Error Handling (MANDATORY)
 ```javascript
-// In Services - THROW errors
-throw new NotFoundError('User not found');
+// Service - THROW errors
+async function getUserById(id) {
+  const user = await User.findById(id);
+  if (!user) throw new NotFoundError('User not found');
+  return user;
+}
 
-// In Controllers - CATCH and pass to next
-try {
-    const result = await service.method();
-    res.json({ success: true, data: result });
-} catch (error) {
+// Controller - CATCH and delegate to error middleware
+async function getUser(req, res, next) {
+  try {
+    const user = await userService.getUserById(req.params.id);
+    res.json({ success: true, data: user });
+  } catch (error) {
     next(error);
+  }
 }
 ```
 
-### Validation (MANDATORY)
-- Use validation middleware from `/src/middleware/validate.js`
-- Add validation rules for ALL new endpoints
-- Never trust client input
+### Input Validation
+Always validate at route level using middleware:
 
-### Logging (MANDATORY)
 ```javascript
-const logger = require('./utils/logger');
-logger.info('Message', { context });
-// NEVER use console.log
+// In routes file
+router.post('/users', 
+  validate(userValidationRules.create),
+  userController.createUser
+);
 ```
 
-## 🚨 CRITICAL RULES
+### Logging
+Use structured logger, never console.log:
 
-### NEVER:
-- ❌ Delete `/architecture` directory
-- ❌ Put business logic in controllers
-- ❌ Use console.log (use logger)
-- ❌ Skip input validation
-- ❌ Commit secrets/API keys
-- ❌ Break WebSocket functionality
+```javascript
+const logger = require('./utils/logger');
+logger.info('User created', { userId, email });
+logger.error('Database error', { error: err.message, stack: err.stack });
+```
 
-### ALWAYS:
-- ✅ Follow service layer pattern
-- ✅ Use try-catch in controllers
-- ✅ Validate all input
-- ✅ Add JSDoc comments
-- ✅ Use structured logging
-- ✅ Check authentication/authorization
+### Authentication & Authorization
+Check auth in middleware, not in controllers or services:
 
-## 📋 Before Making Changes
+```javascript
+router.get('/admin/users', 
+  auth.requireAuth,
+  auth.requireRole('admin'),
+  adminController.listUsers
+);
+```
 
-1. Read existing code
-2. Understand dependencies
-3. Check `AI_CODING_RULES.md` for detailed rules
-4. Ask user for major changes
+## Critical Rules
 
-## 📁 File Organization (MANDATORY)
+**NEVER:**
+- Put business logic in controllers (belongs in services)
+- Use `console.log` (use logger from `/src/utils/logger.js`)
+- Skip input validation on endpoints
+- Delete or modify `/architecture` directory (business documentation)
+- Commit secrets, API keys, or `.env` files
+- Break WebSocket real-time functionality
+- Create task/report files in root directory
 
-### Task/Report Files
-**NEVER create task, report, or documentation files in root directory!**
+**ALWAYS:**
+- Follow the layered architecture pattern
+- Wrap controller logic in try-catch
+- Validate all user input
+- Use authentication middleware for protected routes
+- Add JSDoc comments to functions
+- Test changes before declaring completion
+- Check for syntax errors and missing imports
 
-Use structured `/tasks` directory:
-- `/tasks/pending/` - In-progress or not started tasks
-- `/tasks/completed/` - Finished tasks and reports
-- `/tasks/archived/` - Old/reference files
+## File Organization
+
+**Task and Report Files:**
+Use `/tasks` directory structure:
+- `/tasks/pending/` - Active work
+- `/tasks/completed/` - Finished work and reports
+- `/tasks/archived/` - Historical reference
+
+**Root-level exceptions:**
+- `README.md`, `AI_CODING_RULES.md`, `/architecture/*` only
 
 **Examples:**
-- ✅ `tasks/pending/FEATURE_IMPLEMENTATION.md`
-- ✅ `tasks/completed/PHASE_1_REPORT.md`
-- ❌ `TASK_TRACKER.md` (root - NO!)
-- ❌ `COMPLETION_REPORT.md` (root - NO!)
+- ✅ `tasks/pending/FEATURE_NAME.md`
+- ✅ `tasks/completed/COMPLETION_REPORT.md`
+- ❌ `TASK_TRACKER.md` (in root)
 
-**Exceptions (allowed in root):**
-- `README.md` - Project documentation
-- `AI_CODING_RULES.md` - Coding standards
-- `/architecture/*` - Business architecture docs
+## Testing & Verification (MANDATORY)
 
-## 🔗 Full Documentation
+**⚠️ CRITICAL: See `.kiro/steering/completion-checklist.md` for full checklist**
 
-See `AI_CODING_RULES.md` for complete rules and guidelines.
+Before marking any task complete:
+
+1. **Backend:** Run `node index.js` - server must start without errors
+2. **Frontend:** Run `cd client && npm run build` - must build without errors
+3. **Browser:** Open app and test EVERY feature manually
+4. **UI:** Verify design matches requirements (colors, glassmorphism, alignment)
+5. **Features:** Click every button, verify every feature works
+6. **Real-time:** Test WebSocket events with multiple users
+7. **Syntax:** Verify no duplicate declarations or missing imports
+8. **Routes:** Ensure new endpoints are properly wired
+9. **Tests:** Run existing test suites if modified related code
+
+**Never declare completion without verification.**
+
+**If you haven't tested it in a browser, it's NOT complete.**
+
+## Work Mode System
+
+Controlled by `KIRO_WORK_MODE` in `.env`:
+- **supervised** (default) - Request approval for major operations
+- **automated** - Work autonomously within safety boundaries
+
+In automated mode:
+- Auto-install packages (with reports)
+- Auto-run tests and servers
+- Auto-create/modify files
+- Never git push/pull
+- Never perform major deletions without user confirmation
+
+## WebSocket Architecture
+
+This app uses WebSocket for real-time features:
+- Friend requests and notifications
+- Voice channel updates
+- Chat messages
+- Presence/online status
+
+When modifying WebSocket handlers (`/src/websocket/`), ensure:
+- Events are properly emitted to correct rooms/users
+- Handlers are registered in `/src/websocket/index.js`
+- Client-side listeners match server events
+
+## Additional Resources
+
+See `AI_CODING_RULES.md` for comprehensive guidelines and examples.

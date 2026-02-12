@@ -1,10 +1,9 @@
 import { useState, useEffect } from 'react'
 import { useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
-import axios from 'axios'
+import api from '../services/api'
 import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils'
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
+import { useMultipleUsersOnlineStatus, getOnlineStatus } from '../hooks/useOnlineStatus'
 
 export default function Friends() {
   const navigate = useNavigate()
@@ -16,27 +15,73 @@ export default function Friends() {
   const [searchQuery, setSearchQuery] = useState('')
   const [loading, setLoading] = useState(true)
 
+  // Real-time online status tracking for all friends
+  const allUsers = [...friends, ...requests, ...suggestions]
+  const onlineStatusMap = useMultipleUsersOnlineStatus(allUsers)
+
   useEffect(() => {
     loadFriends()
   }, [token, activeTab])
 
+  // Real-time WebSocket event listeners for friend requests
+  useEffect(() => {
+    const handleFriendRequestReceived = (event) => {
+      console.log('[Friends] Friend request received event:', event.detail)
+      // Reload requests if on pending tab
+      if (activeTab === 'pending') {
+        loadFriends()
+      }
+    }
+
+    const handleFriendRequestAccepted = (event) => {
+      console.log('[Friends] Friend request accepted event:', event.detail)
+      // Reload friends list
+      loadFriends()
+    }
+
+    const handleFriendRemoved = (event) => {
+      console.log('[Friends] Friend removed event:', event.detail)
+      // Reload friends list
+      loadFriends()
+    }
+
+    // Listen to custom events dispatched by socketService
+    window.addEventListener('friend:request-received', handleFriendRequestReceived)
+    window.addEventListener('friend:request-accepted', handleFriendRequestAccepted)
+    window.addEventListener('friend:removed', handleFriendRemoved)
+
+    return () => {
+      window.removeEventListener('friend:request-received', handleFriendRequestReceived)
+      window.removeEventListener('friend:request-accepted', handleFriendRequestAccepted)
+      window.removeEventListener('friend:removed', handleFriendRemoved)
+    }
+  }, [activeTab])
+
   const loadFriends = async () => {
     try {
-      const headers = { Authorization: `Bearer ${token}` }
       if (activeTab === 'all') {
-        const response = await axios.get(`${API_URL}/friends`, { headers })
-        if (response.data.success) {
-          setFriends(response.data.data?.friends || response.data.friends || [])
+        const response = await api.get('/friends')
+        console.log('[Friends] API response:', response)
+        if (response.success) {
+          // Backend returns array directly in response.data
+          const friendsData = Array.isArray(response.data) ? response.data : (response.data?.friends || response.friends || [])
+          console.log('[Friends] Setting friends:', friendsData)
+          setFriends(friendsData)
         }
       } else if (activeTab === 'pending') {
-        const response = await axios.get(`${API_URL}/friends/requests`, { headers })
-        if (response.data.success) {
-          setRequests(response.data.data?.requests || response.data.requests || [])
+        const response = await api.get('/friends/requests')
+        console.log('[Friends] Requests response:', response)
+        if (response.success) {
+          // Backend returns array directly in response.data
+          const requestsData = Array.isArray(response.data) ? response.data : (response.data?.requests || response.requests || [])
+          console.log('[Friends] Setting requests:', requestsData)
+          setRequests(requestsData)
         }
       } else if (activeTab === 'suggestions') {
-        const response = await axios.get(`${API_URL}/friends/suggestions`, { headers })
-        if (response.data.success) {
-          setSuggestions(response.data.data?.suggestions || response.data.suggestions || [])
+        const response = await api.get('/friends/suggestions')
+        if (response.success) {
+          const suggestionsData = Array.isArray(response.data) ? response.data : (response.data?.suggestions || response.suggestions || [])
+          setSuggestions(suggestionsData)
         }
       }
     } catch (error) {
@@ -48,8 +93,7 @@ export default function Friends() {
 
   const handleSendRequest = async (userHandle) => {
     try {
-      const headers = { Authorization: `Bearer ${token}` }
-      await axios.post(`${API_URL}/friends/request`, { toHandle: userHandle }, { headers })
+      await api.post('/friends/request', { to: userHandle })
       loadFriends()
     } catch (error) {
       console.error('Failed to send friend request:', error)
@@ -58,8 +102,7 @@ export default function Friends() {
 
   const handleAcceptRequest = async (fromHandle) => {
     try {
-      const headers = { Authorization: `Bearer ${token}` }
-      await axios.post(`${API_URL}/friends/accept`, { fromHandle }, { headers })
+      await api.post('/friends/accept', { from: fromHandle })
       loadFriends()
     } catch (error) {
       console.error('Failed to accept request:', error)
@@ -68,8 +111,7 @@ export default function Friends() {
 
   const handleRejectRequest = async (fromHandle) => {
     try {
-      const headers = { Authorization: `Bearer ${token}` }
-      await axios.post(`${API_URL}/friends/reject`, { fromHandle }, { headers })
+      await api.post('/friends/reject', { from: fromHandle })
       loadFriends()
     } catch (error) {
       console.error('Failed to reject request:', error)
@@ -79,8 +121,7 @@ export default function Friends() {
   const handleUnfriend = async (friendHandle) => {
     if (confirm('Are you sure you want to unfriend this user?')) {
       try {
-        const headers = { Authorization: `Bearer ${token}` }
-        await axios.post(`${API_URL}/friends/remove`, { friendHandle }, { headers })
+        await api.post('/friends/remove', { friendHandle })
         loadFriends()
       } catch (error) {
         console.error('Failed to unfriend:', error)
@@ -90,15 +131,10 @@ export default function Friends() {
 
   const handleMessageFriend = async (friendUserId) => {
     try {
-      const headers = { Authorization: `Bearer ${token}` }
       // Create or get existing individual chat
-      const response = await axios.post(
-        `${API_URL}/chats/individual`,
-        { userId: friendUserId },
-        { headers }
-      )
-      if (response.data.success) {
-        const chatId = response.data.data?.chat?._id || response.data.chat?._id
+      const response = await api.post('/chats/individual', { userId: friendUserId })
+      if (response.success) {
+        const chatId = response.data?.chat?._id || response.chat?._id
         navigate(`/chat/${chatId}`)
       }
     } catch (error) {
@@ -202,12 +238,18 @@ export default function Friends() {
                     className="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-white/10"
                   >
                     <div className="flex items-center gap-4 mb-4">
-                      <img
-                        src={getAvatarUrl(person) || getFallbackAvatarUrl(person)}
-                        alt={person.name}
-                        className="w-16 h-16 rounded-full object-cover cursor-pointer"
-                        onClick={() => navigate(`/profile/${person.handle}`)}
-                      />
+                      <div className="relative">
+                        <img
+                          src={getAvatarUrl(person) || getFallbackAvatarUrl(person)}
+                          alt={person.name}
+                          className="w-16 h-16 rounded-full object-cover cursor-pointer"
+                          onClick={() => navigate(`/profile/${person.handle}`)}
+                        />
+                        {/* Online status indicator */}
+                        {getOnlineStatus(onlineStatusMap, person._id, person.isOnline) && (
+                          <div className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 rounded-full ring-2 ring-white dark:ring-slate-700" />
+                        )}
+                      </div>
                       <div className="flex-1 min-w-0">
                         <h3
                           className="font-bold text-slate-900 dark:text-white text-lg truncate cursor-pointer hover:text-[#0d59f2]"
@@ -216,6 +258,10 @@ export default function Friends() {
                           {person.name}
                         </h3>
                         <p className="text-sm text-slate-600 dark:text-slate-400 truncate">@{person.handle}</p>
+                        {/* Online status text */}
+                        {getOnlineStatus(onlineStatusMap, person._id, person.isOnline) && (
+                          <p className="text-xs text-green-500 font-medium mt-1">● Online</p>
+                        )}
                       </div>
                     </div>
 

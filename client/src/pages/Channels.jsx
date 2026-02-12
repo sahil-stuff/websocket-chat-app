@@ -17,6 +17,7 @@ export default function Channels() {
   const navigate = useNavigate()
 
   const [channels, setChannels] = useState([])
+  const [bookmarkedChannels, setBookmarkedChannels] = useState([])
   const [friendsInChannels, setFriendsInChannels] = useState([])
   const [invitations, setInvitations] = useState([])
   const [bookmarkedChannelIds, setBookmarkedChannelIds] = useState(new Set())
@@ -26,6 +27,7 @@ export default function Channels() {
   const [joinCode, setJoinCode] = useState('')
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [invitationsModalOpen, setInvitationsModalOpen] = useState(false)
+  const [showBookmarked, setShowBookmarked] = useState(false)
 
   // WebSocket event handlers
   const handleChannelCreated = (channel) => {
@@ -129,8 +131,13 @@ export default function Channels() {
     try {
       const response = await voiceChannelService.getBookmarkedChannels()
       if (response.success) {
+        // Store full bookmarked channels
+        const bookmarks = response.data.bookmarks || []
+        setBookmarkedChannels(bookmarks)
+        
+        // Store just the IDs for quick lookup
         const bookmarkedIds = new Set(
-          (response.data.bookmarks || []).map(bookmark => 
+          bookmarks.map(bookmark => 
             typeof bookmark === 'string' ? bookmark : bookmark._id || bookmark.channel?._id
           )
         )
@@ -152,9 +159,12 @@ export default function Channels() {
           newSet.delete(channelId)
           return newSet
         })
+        setBookmarkedChannels(prev => prev.filter(ch => ch._id !== channelId))
       } else {
         await voiceChannelService.bookmarkChannel(channelId)
         setBookmarkedChannelIds(prev => new Set([...prev, channelId]))
+        // Reload bookmarks to get full channel data
+        loadBookmarks()
       }
     } catch (error) {
       console.error('Failed to toggle bookmark:', error)
@@ -339,12 +349,39 @@ export default function Channels() {
 
               {/* Category Tabs */}
               <div className="flex gap-2 overflow-x-auto pb-2">
-                {CATEGORIES.map(category => (
+                <button
+                  onClick={() => {
+                    setShowBookmarked(false)
+                    setSelectedCategory('All')
+                  }}
+                  className={`px-4 py-2 rounded-xl font-medium transition-colors whitespace-nowrap flex items-center gap-2 ${
+                    !showBookmarked && selectedCategory === 'All'
+                      ? 'bg-blue-500 text-white'
+                      : 'bg-white/10 dark:bg-black/20 backdrop-blur-[10px] border border-white/20 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-white/20 dark:hover:bg-black/30'
+                  }`}
+                >
+                  All
+                </button>
+                <button
+                  onClick={() => setShowBookmarked(true)}
+                  className={`px-4 py-2 rounded-xl font-medium transition-colors whitespace-nowrap flex items-center gap-2 ${
+                    showBookmarked
+                      ? 'bg-yellow-500 text-white'
+                      : 'bg-white/10 dark:bg-black/20 backdrop-blur-[10px] border border-white/20 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-white/20 dark:hover:bg-black/30'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-sm">star</span>
+                  Bookmarked ({bookmarkedChannels.length})
+                </button>
+                {CATEGORIES.slice(1).map(category => (
                   <button
                     key={category}
-                    onClick={() => setSelectedCategory(category)}
+                    onClick={() => {
+                      setShowBookmarked(false)
+                      setSelectedCategory(category)
+                    }}
                     className={`px-4 py-2 rounded-xl font-medium transition-colors whitespace-nowrap ${
-                      selectedCategory === category
+                      !showBookmarked && selectedCategory === category
                         ? 'bg-blue-500 text-white'
                         : 'bg-white/10 dark:bg-black/20 backdrop-blur-[10px] border border-white/20 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-white/20 dark:hover:bg-black/30'
                     }`}
@@ -363,30 +400,63 @@ export default function Channels() {
                     </div>
                     <p className="text-slate-400">Loading channels...</p>
                   </div>
-                ) : channels.length > 0 ? (
-                  channels.map(channel => (
-                    <VoiceChannelCard
-                      key={channel._id}
-                      channel={channel}
-                      onJoin={handleJoinChannel}
-                      onCopyCode={copyChannelCode}
-                      onBookmark={handleBookmark}
-                      isBookmarked={bookmarkedChannelIds.has(channel._id)}
-                    />
-                  ))
-                ) : (
-                  <div className="text-center py-12">
-                    <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-500/20 flex items-center justify-center">
-                      <span className="material-symbols-outlined text-slate-400 text-2xl">call</span>
+                ) : showBookmarked ? (
+                  // Show bookmarked channels
+                  bookmarkedChannels.length > 0 ? (
+                    <>
+                      <div className="flex items-center gap-2 mb-4">
+                        <span className="material-symbols-outlined text-yellow-500">star</span>
+                        <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                          Your Bookmarked Channels
+                        </h2>
+                      </div>
+                      {bookmarkedChannels.map(channel => (
+                        <VoiceChannelCard
+                          key={channel._id}
+                          channel={channel}
+                          onJoin={handleJoinChannel}
+                          onCopyCode={copyChannelCode}
+                          onBookmark={handleBookmark}
+                          isBookmarked={true}
+                        />
+                      ))}
+                    </>
+                  ) : (
+                    <div className="text-center py-12">
+                      <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-yellow-500/20 flex items-center justify-center">
+                        <span className="material-symbols-outlined text-yellow-500 text-2xl">star_border</span>
+                      </div>
+                      <p className="text-slate-400 mb-2">No bookmarked channels yet</p>
+                      <p className="text-sm text-slate-500">Click the star icon on any channel to bookmark it</p>
                     </div>
-                    <p className="text-slate-400 mb-4">No channels found</p>
-                    <button
-                      onClick={() => setCreateModalOpen(true)}
-                      className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg font-semibold transition-colors"
-                    >
-                      Create First Channel
-                    </button>
-                  </div>
+                  )
+                ) : (
+                  // Show regular channels
+                  channels.length > 0 ? (
+                    channels.map(channel => (
+                      <VoiceChannelCard
+                        key={channel._id}
+                        channel={channel}
+                        onJoin={handleJoinChannel}
+                        onCopyCode={copyChannelCode}
+                        onBookmark={handleBookmark}
+                        isBookmarked={bookmarkedChannelIds.has(channel._id)}
+                      />
+                    ))
+                  ) : (
+                    <div className="text-center py-12">
+                      <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-500/20 flex items-center justify-center">
+                        <span className="material-symbols-outlined text-slate-400 text-2xl">call</span>
+                      </div>
+                      <p className="text-slate-400 mb-4">No channels found</p>
+                      <button
+                        onClick={() => setCreateModalOpen(true)}
+                        className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg font-semibold transition-colors"
+                      >
+                        Create First Channel
+                      </button>
+                    </div>
+                  )
                 )}
               </div>
             </div>

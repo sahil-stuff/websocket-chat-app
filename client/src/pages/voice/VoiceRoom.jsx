@@ -14,13 +14,26 @@ import {
   EllipsisVerticalIcon,
   UserMinusIcon,
   NoSymbolIcon,
-  SpeakerXMarkIcon as MuteIcon
+  SpeakerXMarkIcon as MuteIcon,
+  ComputerDesktopIcon,
+  StopIcon,
+  VideoCameraIcon,
+  ChatBubbleLeftIcon
 } from '@heroicons/react/24/solid';
 import useVoiceRoom from '../../hooks/useVoiceRoom';
+import useVideoStream from '../../hooks/useVideoStream';
 import socketService from '../../services/socketService';
 import { voiceChannelAPI } from '../../services/api';
 import { getAvatarUrl } from '../../utils/avatarUtils';
 import ConfirmModal from '../../components/common/ConfirmModal';
+import ChannelSettingsModal from '../../components/voice/ChannelSettingsModal';
+import ActivityLog from '../../components/voice/ActivityLog';
+import RecordingControls from '../../components/voice/RecordingControls';
+import HandRaiseButton from '../../components/voice/HandRaiseButton';
+import ReactionsPanel from '../../components/voice/ReactionsPanel';
+import ChatSidebar from '../../components/voice/ChatSidebar';
+import ConnectionQualityIndicator from '../../components/voice/ConnectionQualityIndicator';
+import KeyboardShortcutsModal from '../../components/voice/KeyboardShortcutsModal';
 import toast from 'react-hot-toast';
 
 const VoiceRoom = () => {
@@ -44,6 +57,13 @@ const VoiceRoom = () => {
     leaveRoom
   } = useVoiceRoom(channelId);
 
+  // Video stream hook
+  const {
+    videoStream,
+    isVideoEnabled,
+    toggleVideo
+  } = useVideoStream();
+
   const isAudioEnabled = !isMuted;
   const isSpeakerEnabled = speakerEnabled;
   const isConnected = !isConnecting && !error;
@@ -52,8 +72,23 @@ const VoiceRoom = () => {
   const [showSidebar, setShowSidebar] = useState(true);
   const [sessionDuration, setSessionDuration] = useState(0);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [showModMenu, setShowModMenu] = useState(null); // Track which participant's menu is open
+  const [showModMenu, setShowModMenu] = useState(null);
   const [showEndChannelModal, setShowEndChannelModal] = useState(false);
+  const [isScreenSharing, setIsScreenSharing] = useState(false);
+  const [screenStream, setScreenStream] = useState(null);
+  const screenVideoRef = useRef(null);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showActivityLog, setShowActivityLog] = useState(false);
+  
+  // New feature states
+  const [isHandRaised, setIsHandRaised] = useState(false);
+  const [raisedHands, setRaisedHands] = useState(new Set());
+  const [showChat, setShowChat] = useState(false);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [showKeyboardShortcuts, setShowKeyboardShortcuts] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [recordingDuration, setRecordingDuration] = useState(0);
   
   // Confirmation modals
   const [confirmModal, setConfirmModal] = useState({
@@ -69,6 +104,108 @@ const VoiceRoom = () => {
   useEffect(() => {
     joinRoom();
   }, [joinRoom]);
+
+  // Setup WebSocket listeners for new features
+  useEffect(() => {
+    const socket = socketService.socket;
+    if (!socket) return;
+
+    // Hand raise events
+    const handleHandRaised = ({ userId, userName }) => {
+      setRaisedHands(prev => new Set([...prev, userId]));
+      toast(`${userName} raised their hand`, { icon: '✋' });
+    };
+
+    const handleHandLowered = ({ userId }) => {
+      setRaisedHands(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(userId);
+        return newSet;
+      });
+    };
+
+    // Reaction events
+    const handleReaction = ({ userId, userName, emoji }) => {
+      toast(`${userName} reacted ${emoji}`, { duration: 2000 });
+    };
+
+    // Chat message events
+    const handleChatMessage = (message) => {
+      setChatMessages(prev => [...prev, message]);
+    };
+
+    // Recording events
+    const handleRecordingStarted = ({ startedByName }) => {
+      setIsRecording(true);
+      setIsPaused(false);
+      toast.success(`Recording started by ${startedByName}`);
+    };
+
+    const handleRecordingStopped = ({ stoppedByName }) => {
+      setIsRecording(false);
+      setIsPaused(false);
+      setRecordingDuration(0);
+      toast.success(`Recording stopped by ${stoppedByName}`);
+    };
+
+    // Video status events
+    const handleVideoStatus = ({ userId, isVideoEnabled }) => {
+      // Update participant video status
+      console.log(`User ${userId} video: ${isVideoEnabled}`);
+    };
+
+    socket.on('voice:hand-raised', handleHandRaised);
+    socket.on('voice:hand-lowered', handleHandLowered);
+    socket.on('voice:reaction', handleReaction);
+    socket.on('voice:chat-message', handleChatMessage);
+    socket.on('voice:recording-started', handleRecordingStarted);
+    socket.on('voice:recording-stopped', handleRecordingStopped);
+    socket.on('voice:video-status', handleVideoStatus);
+
+    return () => {
+      socket.off('voice:hand-raised', handleHandRaised);
+      socket.off('voice:hand-lowered', handleHandLowered);
+      socket.off('voice:reaction', handleReaction);
+      socket.off('voice:chat-message', handleChatMessage);
+      socket.off('voice:recording-started', handleRecordingStarted);
+      socket.off('voice:recording-stopped', handleRecordingStopped);
+      socket.off('voice:video-status', handleVideoStatus);
+    };
+  }, []);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      // Ctrl+D: Toggle mute
+      if (e.ctrlKey && e.key === 'd') {
+        e.preventDefault();
+        toggleMute();
+      }
+      // Ctrl+E: Toggle video
+      else if (e.ctrlKey && e.key === 'e') {
+        e.preventDefault();
+        toggleVideo();
+      }
+      // Ctrl+Shift+H: Toggle hand raise
+      else if (e.ctrlKey && e.shiftKey && e.key === 'H') {
+        e.preventDefault();
+        handleToggleHandRaise();
+      }
+      // Ctrl+Shift+C: Toggle chat
+      else if (e.ctrlKey && e.shiftKey && e.key === 'C') {
+        e.preventDefault();
+        setShowChat(prev => !prev);
+      }
+      // ?: Show keyboard shortcuts
+      else if (e.key === '?' && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        setShowKeyboardShortcuts(true);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [toggleMute, toggleVideo]);
 
   // Setup WebSocket listeners for voice channel updates
   useEffect(() => {
@@ -281,6 +418,133 @@ const VoiceRoom = () => {
     toast.success('Left voice room');
   };
 
+  /**
+   * Toggle hand raise
+   */
+  const handleToggleHandRaise = () => {
+    const socket = socketService.socket;
+    if (!socket) return;
+
+    if (isHandRaised) {
+      socket.emit('voice:hand-lower', { channelId });
+      setIsHandRaised(false);
+      setRaisedHands(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(user._id);
+        return newSet;
+      });
+    } else {
+      socket.emit('voice:hand-raise', { channelId });
+      setIsHandRaised(true);
+      setRaisedHands(prev => new Set([...prev, user._id]));
+    }
+  };
+
+  /**
+   * Send reaction
+   */
+  const handleReaction = (emoji) => {
+    const socket = socketService.socket;
+    if (!socket) return;
+
+    socket.emit('voice:reaction', { channelId, emoji });
+  };
+
+  /**
+   * Send chat message
+   */
+  const handleSendChatMessage = (message) => {
+    const socket = socketService.socket;
+    if (!socket) return;
+
+    socket.emit('voice:chat-message', { channelId, message });
+  };
+
+  /**
+   * Send file in chat
+   */
+  const handleSendChatFile = async (file) => {
+    // TODO: Implement file upload
+    toast.error('File upload coming soon');
+  };
+
+  /**
+   * Recording handlers
+   */
+  const handleStartRecording = async () => {
+    try {
+      await voiceChannelAPI.startRecording(channelId);
+      const socket = socketService.socket;
+      if (socket) {
+        socket.emit('voice:recording-started', { channelId });
+      }
+      setIsRecording(true);
+      setIsPaused(false);
+      toast.success('Recording started');
+    } catch (error) {
+      console.error('Start recording error:', error);
+      toast.error('Failed to start recording');
+    }
+  };
+
+  const handlePauseRecording = async () => {
+    try {
+      await voiceChannelAPI.pauseRecording(channelId);
+      setIsPaused(true);
+      toast.success('Recording paused');
+    } catch (error) {
+      console.error('Pause recording error:', error);
+      toast.error('Failed to pause recording');
+    }
+  };
+
+  const handleResumeRecording = async () => {
+    try {
+      await voiceChannelAPI.resumeRecording(channelId);
+      setIsPaused(false);
+      toast.success('Recording resumed');
+    } catch (error) {
+      console.error('Resume recording error:', error);
+      toast.error('Failed to resume recording');
+    }
+  };
+
+  const handleStopRecording = async () => {
+    try {
+      await voiceChannelAPI.stopRecording(channelId);
+      const socket = socketService.socket;
+      if (socket) {
+        socket.emit('voice:recording-stopped', { channelId });
+      }
+      setIsRecording(false);
+      setIsPaused(false);
+      setRecordingDuration(0);
+      toast.success('Recording stopped');
+    } catch (error) {
+      console.error('Stop recording error:', error);
+      toast.error('Failed to stop recording');
+    }
+  };
+
+  /**
+   * Toggle video
+   */
+  const handleToggleVideo = async () => {
+    try {
+      await toggleVideo();
+      const socket = socketService.socket;
+      if (socket) {
+        socket.emit('voice:video-status', { 
+          channelId, 
+          isVideoEnabled: !isVideoEnabled 
+        });
+      }
+    } catch (error) {
+      console.error('Toggle video error:', error);
+      toast.error('Failed to toggle video');
+    }
+  };
+
   const handleInviteMembers = () => {
     console.log('[VoiceRoom] Invite members clicked');
     toast('Invite members feature coming soon!', { icon: '👥' });
@@ -288,7 +552,111 @@ const VoiceRoom = () => {
 
   const handleChannelSettings = () => {
     console.log('[VoiceRoom] Channel settings clicked');
-    toast('Channel settings coming soon!', { icon: '⚙️' });
+    setShowSettingsModal(true);
+  };
+
+  /**
+   * Handle channel update from settings modal
+   */
+  const handleChannelUpdate = (updatedChannel) => {
+    console.log('[VoiceRoom] Channel updated:', updatedChannel);
+    setChannelInfo(updatedChannel);
+    toast.success('Channel settings updated');
+  };
+
+  /**
+   * Handle channel deletion from settings modal
+   */
+  const handleChannelDelete = () => {
+    console.log('[VoiceRoom] Channel deleted, navigating away');
+    navigate('/channels');
+  };
+
+  /**
+   * Start screen sharing
+   */
+  const handleStartScreenShare = async () => {
+    try {
+      console.log('[VoiceRoom] Starting screen share...');
+      
+      // Request screen share
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: {
+          cursor: 'always',
+          displaySurface: 'monitor',
+          logicalSurface: true,
+          width: { ideal: 1920, max: 1920 },
+          height: { ideal: 1080, max: 1080 },
+          frameRate: { ideal: 30, max: 30 }
+        },
+        audio: false
+      });
+
+      setScreenStream(stream);
+      setIsScreenSharing(true);
+
+      // Display screen share in video element
+      if (screenVideoRef.current) {
+        screenVideoRef.current.srcObject = stream;
+      }
+
+      // Notify other participants via WebSocket
+      if (socketService.socket) {
+        socketService.socket.emit('voice:screen-share-status', {
+          channelId,
+          isSharing: true
+        });
+      }
+
+      // Handle when user stops sharing via browser button
+      stream.getVideoTracks()[0].onended = () => {
+        handleStopScreenShare();
+      };
+
+      toast.success('Screen sharing started');
+      console.log('[VoiceRoom] Screen share started successfully');
+    } catch (error) {
+      console.error('[VoiceRoom] Screen share error:', error);
+      
+      if (error.name === 'NotAllowedError') {
+        toast.error('Screen sharing permission denied');
+      } else {
+        toast.error('Failed to start screen sharing');
+      }
+    }
+  };
+
+  /**
+   * Stop screen sharing
+   */
+  const handleStopScreenShare = () => {
+    console.log('[VoiceRoom] Stopping screen share...');
+    
+    if (screenStream) {
+      // Stop all tracks
+      screenStream.getTracks().forEach(track => {
+        track.stop();
+      });
+      
+      setScreenStream(null);
+      setIsScreenSharing(false);
+
+      // Clear video element
+      if (screenVideoRef.current) {
+        screenVideoRef.current.srcObject = null;
+      }
+
+      // Notify other participants
+      if (socketService.socket) {
+        socketService.socket.emit('voice:screen-share-status', {
+          channelId,
+          isSharing: false
+        });
+      }
+
+      toast.success('Screen sharing stopped');
+      console.log('[VoiceRoom] Screen share stopped');
+    }
   };
 
   // Moderation functions
@@ -461,9 +829,9 @@ const VoiceRoom = () => {
   }, [channelInfo, user, isAudioEnabled, audioLevel, isAdmin]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-violet-600 via-purple-600 to-indigo-700 dark:from-violet-900 dark:via-purple-900 dark:to-indigo-950">
+    <div className="min-h-screen bg-gradient-to-br from-[#0d59f2]/20 via-purple-900/40 to-indigo-950/60 dark:from-violet-900 dark:via-purple-900 dark:to-indigo-950">
       {/* Header */}
-      <div className="bg-black/20 dark:bg-black/40 backdrop-blur-sm border-b border-white/10">
+      <div className="bg-gradient-to-r from-[#0d59f2]/30 to-purple-900/30 backdrop-blur-sm border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
             <div className="flex-1">
@@ -579,98 +947,193 @@ const VoiceRoom = () => {
             />
           </div>
 
+          {/* Screen Share Display */}
+          {isScreenSharing && (
+            <div className="w-full max-w-4xl mb-8">
+              <div className="bg-black/40 backdrop-blur-md rounded-xl p-4 border border-white/20">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-white font-semibold flex items-center space-x-2">
+                    <ComputerDesktopIcon className="w-5 h-5" />
+                    <span>Your Screen Share</span>
+                  </h3>
+                  <button
+                    onClick={handleStopScreenShare}
+                    className="px-3 py-1.5 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm font-medium transition-colors flex items-center space-x-1"
+                  >
+                    <StopIcon className="w-4 h-4" />
+                    <span>Stop Sharing</span>
+                  </button>
+                </div>
+                <video
+                  ref={screenVideoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className="w-full rounded-lg bg-black"
+                />
+              </div>
+            </div>
+          )}
+
           {/* Control Buttons - Moved to Bottom Panel */}
         </div>
 
-        {/* Bottom Control Panel - Glassmorphism */}
-        <div className="fixed bottom-0 left-0 right-0 z-40 backdrop-blur-xl bg-gradient-to-t from-black/60 to-black/40 border-t border-white/10">
-          <div className="max-w-7xl mx-auto px-4 py-4">
-            <div className="flex items-center justify-center space-x-3 flex-wrap gap-2">
-              {/* Speaker Toggle */}
-              <button
-                onClick={toggleSpeaker}
-                className={`p-3 rounded-xl font-semibold transition-all transform hover:scale-105 ${
-                  isSpeakerEnabled
-                    ? 'bg-white/10 hover:bg-white/20 text-white'
-                    : 'bg-white/20 text-white/60'
-                }`}
-                title={isSpeakerEnabled ? 'Mute Speaker' : 'Unmute Speaker'}
-              >
-                {isSpeakerEnabled ? (
-                  <SpeakerWaveIcon className="w-6 h-6" />
-                ) : (
-                  <SpeakerXMarkIcon className="w-6 h-6" />
-                )}
-              </button>
+        {/* Bottom Control Panel - Glassmorphism with App Theme */}
+        <div className="fixed bottom-0 left-0 right-0 z-40">
+          <div className="backdrop-blur-xl bg-gradient-to-t from-[#0d59f2]/20 via-purple-900/30 to-transparent border-t border-white/10">
+            <div className="max-w-7xl mx-auto px-4 py-4">
+              {/* Main Controls Row */}
+              <div className="flex items-center justify-center gap-2 sm:gap-3 flex-wrap">
+                {/* Audio Controls Group */}
+                <div className="flex items-center gap-2 bg-white/5 backdrop-blur-md rounded-xl p-2 border border-white/10">
+                  {/* Speaker Toggle */}
+                  <button
+                    onClick={toggleSpeaker}
+                    className={`
+                      p-2.5 sm:p-3 rounded-lg backdrop-blur-md transition-all transform hover:scale-105
+                      ${isSpeakerEnabled
+                        ? 'bg-white/10 hover:bg-white/20 border border-white/20'
+                        : 'bg-red-500/30 hover:bg-red-500/40 border border-red-400/40'
+                      }
+                    `}
+                    title={isSpeakerEnabled ? 'Mute Speaker' : 'Unmute Speaker'}
+                  >
+                    {isSpeakerEnabled ? (
+                      <SpeakerWaveIcon className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
+                    ) : (
+                      <SpeakerXMarkIcon className="w-5 h-5 sm:w-6 sm:h-6 text-red-300" />
+                    )}
+                  </button>
 
-              {/* Mute Toggle */}
-              <button
-                onClick={toggleMute}
-                className={`px-6 py-3 rounded-xl font-semibold transition-all transform hover:scale-105 flex items-center space-x-2 ${
-                  isAudioEnabled
-                    ? 'bg-green-500 hover:bg-green-600 text-white'
-                    : 'bg-red-500 hover:bg-red-600 text-white'
-                }`}
-              >
-                {isAudioEnabled ? (
-                  <>
+                  {/* Mute Toggle - Primary Action */}
+                  <button
+                    onClick={toggleMute}
+                    className={`
+                      px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg backdrop-blur-md font-semibold transition-all transform hover:scale-105 
+                      flex items-center gap-2 border shadow-lg
+                      ${isAudioEnabled
+                        ? 'bg-green-500/90 hover:bg-green-600 border-green-400/50 text-white shadow-green-500/30'
+                        : 'bg-red-500/90 hover:bg-red-600 border-red-400/50 text-white shadow-red-500/30'
+                      }
+                    `}
+                  >
                     <MicrophoneIcon className="w-5 h-5" />
-                    <span>Mute</span>
-                  </>
-                ) : (
-                  <>
-                    <SpeakerXMarkIcon className="w-5 h-5" />
-                    <span>Unmute</span>
-                  </>
+                    <span className="hidden sm:inline">{isAudioEnabled ? 'Mute' : 'Unmute'}</span>
+                  </button>
+                </div>
+
+                {/* Video & Screen Share Group */}
+                <div className="flex items-center gap-2 bg-white/5 backdrop-blur-md rounded-xl p-2 border border-white/10">
+                  {/* Video Toggle */}
+                  <button
+                    onClick={handleToggleVideo}
+                    className={`
+                      p-2.5 sm:p-3 rounded-lg backdrop-blur-md transition-all transform hover:scale-105 border
+                      ${isVideoEnabled
+                        ? 'bg-[#0d59f2]/90 hover:bg-[#0d59f2] border-[#0d59f2]/50 shadow-lg shadow-[#0d59f2]/30'
+                        : 'bg-white/10 hover:bg-white/20 border-white/20'
+                      }
+                    `}
+                    title={isVideoEnabled ? 'Turn Off Camera' : 'Turn On Camera'}
+                  >
+                    <VideoCameraIcon className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
+                  </button>
+
+                  {/* Screen Share Toggle */}
+                  <button
+                    onClick={isScreenSharing ? handleStopScreenShare : handleStartScreenShare}
+                    className={`
+                      p-2.5 sm:p-3 rounded-lg backdrop-blur-md transition-all transform hover:scale-105 border
+                      ${isScreenSharing
+                        ? 'bg-[#0d59f2]/90 hover:bg-[#0d59f2] border-[#0d59f2]/50 shadow-lg shadow-[#0d59f2]/30'
+                        : 'bg-white/10 hover:bg-white/20 border-white/20'
+                      }
+                    `}
+                    title={isScreenSharing ? 'Stop Screen Share' : 'Share Screen'}
+                  >
+                    {isScreenSharing ? (
+                      <StopIcon className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
+                    ) : (
+                      <ComputerDesktopIcon className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
+                    )}
+                  </button>
+                </div>
+
+                {/* Interactive Features Group */}
+                <div className="flex items-center gap-2 bg-white/5 backdrop-blur-md rounded-xl p-2 border border-white/10">
+                  {/* Hand Raise */}
+                  <HandRaiseButton
+                    isHandRaised={isHandRaised}
+                    onToggle={handleToggleHandRaise}
+                  />
+
+                  {/* Reactions */}
+                  <ReactionsPanel onReaction={handleReaction} />
+
+                  {/* Chat Toggle */}
+                  <button
+                    onClick={() => setShowChat(!showChat)}
+                    className={`
+                      p-2.5 sm:p-3 rounded-lg backdrop-blur-md transition-all transform hover:scale-105 border
+                      ${showChat
+                        ? 'bg-violet-500/90 hover:bg-violet-600 border-violet-400/50 shadow-lg shadow-violet-500/30'
+                        : 'bg-white/10 hover:bg-white/20 border-white/20'
+                      }
+                    `}
+                    title="Toggle Chat"
+                  >
+                    <ChatBubbleLeftIcon className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
+                  </button>
+                </div>
+
+                {/* Recording Controls (Admin Only) */}
+                {isAdmin && (
+                  <div className="bg-white/5 backdrop-blur-md rounded-xl p-2 border border-white/10">
+                    <RecordingControls
+                      channelId={channelId}
+                      isRecording={isRecording}
+                      isPaused={isPaused}
+                      recordingDuration={recordingDuration}
+                      onStartRecording={handleStartRecording}
+                      onPauseRecording={handlePauseRecording}
+                      onResumeRecording={handleResumeRecording}
+                      onStopRecording={handleStopRecording}
+                    />
+                  </div>
                 )}
-              </button>
 
-              {/* Owner Controls */}
-              {isAdmin && (
-                <>
-                  <button
-                    onClick={handleInviteMembers}
-                    className="p-3 bg-white/10 hover:bg-white/20 text-white rounded-xl transition-all transform hover:scale-105"
-                    title="Invite Members"
-                  >
-                    <UserPlusIcon className="w-6 h-6" />
-                  </button>
+                {/* Admin Controls Group */}
+                {isAdmin && (
+                  <div className="flex items-center gap-2 bg-white/5 backdrop-blur-md rounded-xl p-2 border border-white/10">
+                    <button
+                      onClick={handleMuteAll}
+                      className="px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg backdrop-blur-md bg-orange-500/90 hover:bg-orange-600 border border-orange-400/50 text-white transition-all transform hover:scale-105 flex items-center gap-2 shadow-lg shadow-orange-500/30"
+                      title="Mute All Participants"
+                    >
+                      <MuteIcon className="w-4 h-4 sm:w-5 sm:h-5" />
+                      <span className="hidden md:inline text-sm font-medium">Mute All</span>
+                    </button>
 
-                  <button
-                    onClick={handleChannelSettings}
-                    className="p-3 bg-white/10 hover:bg-white/20 text-white rounded-xl transition-all transform hover:scale-105"
-                    title="Channel Settings"
-                  >
-                    <Cog6ToothIcon className="w-6 h-6" />
-                  </button>
+                    <button
+                      onClick={handleEndChannel}
+                      className="px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg backdrop-blur-md bg-red-600/90 hover:bg-red-700 border border-red-500/50 text-white transition-all transform hover:scale-105 flex items-center gap-2 shadow-lg shadow-red-600/30"
+                      title="End Channel for Everyone"
+                    >
+                      <NoSymbolIcon className="w-4 h-4 sm:w-5 sm:h-5" />
+                      <span className="hidden md:inline text-sm font-medium">End Channel</span>
+                    </button>
+                  </div>
+                )}
 
-                  <button
-                    onClick={handleMuteAll}
-                    className="px-4 py-3 bg-orange-500/80 hover:bg-orange-600 text-white rounded-xl transition-all transform hover:scale-105 flex items-center space-x-2"
-                    title="Mute All Participants"
-                  >
-                    <MuteIcon className="w-5 h-5" />
-                    <span className="hidden sm:inline">Mute All</span>
-                  </button>
-
-                  <button
-                    onClick={handleEndChannel}
-                    className="px-4 py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl transition-all transform hover:scale-105 flex items-center space-x-2 shadow-lg"
-                    title="End Channel for Everyone"
-                  >
-                    <NoSymbolIcon className="w-5 h-5" />
-                    <span className="hidden sm:inline">End Channel</span>
-                  </button>
-                </>
-              )}
-
-              {/* Leave Room */}
-              <button
-                onClick={handleLeaveRoom}
-                className="px-6 py-3 bg-red-500 hover:bg-red-600 text-white rounded-xl font-semibold transition-all transform hover:scale-105 shadow-lg"
-              >
-                Leave Room
-              </button>
+                {/* Leave Room - Always Visible */}
+                <button
+                  onClick={handleLeaveRoom}
+                  className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg backdrop-blur-md bg-red-500/90 hover:bg-red-600 border border-red-400/50 text-white font-semibold transition-all transform hover:scale-105 shadow-lg shadow-red-500/30"
+                >
+                  <span className="hidden sm:inline">Leave Room</span>
+                  <span className="sm:hidden">Leave</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -682,11 +1145,30 @@ const VoiceRoom = () => {
           } lg:translate-x-0 z-30`}
         >
           <div className="p-6">
+            {/* Tabs */}
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-bold text-white flex items-center space-x-2">
-                <span>👥</span>
-                <span>Participants ({allParticipants.length})</span>
-              </h2>
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => setShowActivityLog(false)}
+                  className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
+                    !showActivityLog
+                      ? 'bg-white/20 text-white'
+                      : 'text-white/70 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  👥 Participants
+                </button>
+                <button
+                  onClick={() => setShowActivityLog(true)}
+                  className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
+                    showActivityLog
+                      ? 'bg-white/20 text-white'
+                      : 'text-white/70 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  📋 Activity
+                </button>
+              </div>
               <button
                 onClick={() => setShowSidebar(false)}
                 className="lg:hidden p-1.5 text-white/70 hover:text-white hover:bg-white/10 rounded-lg"
@@ -695,11 +1177,26 @@ const VoiceRoom = () => {
               </button>
             </div>
 
-            <div className="space-y-3">
+            {/* Content */}
+            {showActivityLog ? (
+              /* Activity Log Tab */
+              <ActivityLog channelId={channelId} limit={20} refreshInterval={30000} />
+            ) : (
+              /* Participants Tab */
+              <>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-xl font-bold text-white flex items-center space-x-2">
+                    <span>👥</span>
+                    <span>Participants ({allParticipants.length})</span>
+                  </h2>
+                </div>
+
+                <div className="space-y-3">
               {allParticipants.map((participant) => {
                 // Determine if this participant is the channel owner
                 const creatorId = channelInfo?.creator?._id || channelInfo?.creator;
                 const isChannelOwner = creatorId === participant.id;
+                const hasHandRaised = raisedHands.has(participant.id);
                 
                 return (
                   <div
@@ -707,6 +1204,8 @@ const VoiceRoom = () => {
                     className={`p-4 rounded-xl transition-all ${
                       participant.isMe
                         ? 'bg-gradient-to-br from-green-500/30 to-green-600/30 border-2 border-green-400/50'
+                        : hasHandRaised
+                        ? 'bg-gradient-to-br from-yellow-500/30 to-yellow-600/30 border-2 border-yellow-400/50'
                         : 'bg-white/10 hover:bg-white/20'
                     }`}
                   >
@@ -732,9 +1231,19 @@ const VoiceRoom = () => {
                             {participant.name?.[0]?.toUpperCase() || 'U'}
                           </div>
                         )}
-                        {/* Speaking Indicator */}
+                        {/* Enhanced Speaking Indicator */}
                         {!participant.isMuted && participant.audioLevel > 0.1 && (
-                          <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-green-400 rounded-full border-2 border-white animate-pulse" />
+                          <>
+                            <div className="absolute -inset-2 rounded-full border-4 border-green-400 animate-ping opacity-75" />
+                            <div className="absolute -inset-1 rounded-full border-3 border-green-400 shadow-[0_0_20px_rgba(74,222,128,0.8)] animate-pulse" />
+                            <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-green-400 rounded-full border-2 border-white shadow-[0_0_15px_rgba(74,222,128,0.9)] animate-pulse" />
+                          </>
+                        )}
+                        {/* Hand Raised Indicator */}
+                        {hasHandRaised && (
+                          <div className="absolute -top-2 -right-2 text-2xl animate-bounce">
+                            ✋
+                          </div>
                         )}
                       </div>
 
@@ -752,15 +1261,17 @@ const VoiceRoom = () => {
                               Owner
                             </span>
                           )}
+                          {/* Connection Quality */}
+                          <ConnectionQualityIndicator quality="good" />
                         </div>
                         <div className="flex items-center space-x-2 mt-1">
-                          <span className={`text-xs ${participant.isMuted ? 'text-red-300' : 'text-green-300'}`}>
+                          <span className={`text-xs font-medium ${participant.isMuted ? 'text-red-300' : 'text-green-300'}`}>
                             {participant.isMuted ? 'Muted' : 'Active'}
                           </span>
                           {!participant.isMuted && (
-                            <div className="flex-1 h-1.5 bg-white/20 rounded-full overflow-hidden">
+                            <div className="flex-1 h-2.5 bg-white/20 rounded-full overflow-hidden shadow-inner">
                               <div
-                                className="h-full bg-green-400 transition-all duration-100"
+                                className="h-full bg-gradient-to-r from-green-400 to-green-500 transition-all duration-100 shadow-[0_0_10px_rgba(74,222,128,0.6)]"
                                 style={{ width: `${Math.min(participant.audioLevel * 100, 100)}%` }}
                               />
                             </div>
@@ -824,6 +1335,8 @@ const VoiceRoom = () => {
                 <p className="mt-1">Invite others to join!</p>
               </div>
             )}
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -845,6 +1358,33 @@ const VoiceRoom = () => {
         message={confirmModal.message}
         confirmText={confirmModal.confirmText}
         confirmButtonClass={confirmModal.confirmButtonClass}
+      />
+
+      {/* Channel Settings Modal */}
+      <ChannelSettingsModal
+        isOpen={showSettingsModal}
+        onClose={() => setShowSettingsModal(false)}
+        channel={channelInfo}
+        onUpdate={handleChannelUpdate}
+        onDelete={handleChannelDelete}
+      />
+
+      {/* Chat Sidebar */}
+      {showChat && (
+        <div className="fixed right-0 top-0 bottom-0 w-96 z-50 shadow-2xl">
+          <ChatSidebar
+            channelId={channelId}
+            messages={chatMessages}
+            onSendMessage={handleSendChatMessage}
+            onSendFile={handleSendChatFile}
+          />
+        </div>
+      )}
+
+      {/* Keyboard Shortcuts Modal */}
+      <KeyboardShortcutsModal
+        isOpen={showKeyboardShortcuts}
+        onClose={() => setShowKeyboardShortcuts(false)}
       />
     </div>
   );

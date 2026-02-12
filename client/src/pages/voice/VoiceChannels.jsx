@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 import { api } from '../../services';
 import { useSocketEvent } from '../../hooks/useSocket';
+import socketService from '../../services/socketService';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import Modal from '../../components/ui/Modal';
@@ -29,6 +30,20 @@ const VoiceChannels = () => {
   const [isPublic, setIsPublic] = useState(true);
   const [category, setCategory] = useState('general');
 
+  // Join WebSocket room for real-time updates
+  useEffect(() => {
+    const socket = socketService.getSocket();
+    if (socket && socketService.isConnected()) {
+      console.log('[VoiceChannels] Joining voice-channels:list room');
+      socket.emit('voice-channels:join-list');
+      
+      return () => {
+        console.log('[VoiceChannels] Leaving voice-channels:list room');
+        socket.emit('voice-channels:leave-list');
+      };
+    }
+  }, []);
+
   // Categories for filtering
   const categories = [
     { id: 'all', label: 'All Channels', icon: 'grid_view' },
@@ -49,7 +64,9 @@ const VoiceChannels = () => {
       const response = await api.get('/voice-channels');
       
       if (response.success) {
-        setChannels(response.channels || []);
+        // Handle both response formats
+        const channelsList = response.channels || response.data?.channels || [];
+        setChannels(channelsList);
       } else {
         toast.error(response.message || 'Failed to load channels');
       }
@@ -65,22 +82,8 @@ const VoiceChannels = () => {
    * Join a voice channel
    */
   const handleJoinChannel = async (channelId) => {
-    try {
-      const response = await api.post(`/voice-channels/${channelId}/join`, {
-        handle: user?.chatHandle || user?.username,
-      });
-
-      if (response.success) {
-        toast.success('Joined voice channel!');
-        // Navigate to the voice room
-        navigate(`/voice-channels/${channelId}`);
-      } else {
-        toast.error(response.message || 'Failed to join channel');
-      }
-    } catch (error) {
-      console.error('Error joining channel:', error);
-      toast.error(error.response?.data?.message || 'Failed to join channel');
-    }
+    // Navigate to pre-join screen instead of joining directly
+    navigate(`/voice/${channelId}/join`);
   };
 
   /**
@@ -94,7 +97,13 @@ const VoiceChannels = () => {
 
       if (response.success) {
         toast.success('Left voice channel');
-        loadChannels();
+        // Update local state
+        const updatedChannel = response.data?.channel || response.channel;
+        if (updatedChannel) {
+          setChannels(prev => prev.map(c => c._id === channelId ? updatedChannel : c));
+        } else {
+          loadChannels();
+        }
       } else {
         toast.error(response.message || 'Failed to leave channel');
       }
@@ -119,7 +128,8 @@ const VoiceChannels = () => {
 
       if (response.success) {
         toast.success('Voice channel deleted');
-        loadChannels();
+        // Remove from local state
+        setChannels(prev => prev.filter(c => c._id !== channelId));
       } else {
         toast.error(response.message || 'Failed to delete channel');
       }
@@ -161,9 +171,12 @@ const VoiceChannels = () => {
         setShowCreateModal(false);
         resetCreateForm();
         
+        // Get the created channel from response
+        const createdChannel = response.data?.channel || response.channel;
+        
         // Auto-join and navigate to the created channel
-        if (response.channel?._id) {
-          navigate(`/voice-channels/${response.channel._id}`);
+        if (createdChannel?._id) {
+          navigate(`/voice-channels/${createdChannel._id}`);
         } else {
           loadChannels();
         }
@@ -216,30 +229,33 @@ const VoiceChannels = () => {
   };
 
   // WebSocket real-time listeners
-  useSocketEvent('voice-channel:created', (data) => {
-    loadChannels();
+  useSocketEvent('voice-channel:created', (channel) => {
+    console.log('[VoiceChannels] New channel created:', channel);
+    setChannels(prev => [channel, ...prev]);
+    toast.success(`New channel "${channel.name}" created!`);
   });
 
-  useSocketEvent('voice-channel:updated', (data) => {
-    loadChannels();
+  useSocketEvent('voice-channel:updated', (channel) => {
+    console.log('[VoiceChannels] Channel updated:', channel);
+    setChannels(prev => prev.map(c => c._id === channel._id ? channel : c));
   });
 
-  useSocketEvent('voice-channel:deleted', (data) => {
+  useSocketEvent('voice-channel:deleted', ({ channelId }) => {
+    console.log('[VoiceChannels] Channel deleted:', channelId);
+    setChannels(prev => prev.filter(c => c._id !== channelId));
     toast.info('A voice channel was closed');
-    loadChannels();
   });
 
-  useSocketEvent('voiceChannelUserJoined', (data) => {
-    loadChannels();
+  useSocketEvent('voice-channel:user-joined', ({ channel }) => {
+    console.log('[VoiceChannels] User joined channel:', channel);
+    setChannels(prev => prev.map(c => c._id === channel._id ? channel : c));
   });
 
-  useSocketEvent('voiceChannelUserLeft', (data) => {
-    loadChannels();
-  });
-
-  useSocketEvent('voiceChannelClosed', (data) => {
-    toast.info('A voice channel was closed');
-    loadChannels();
+  useSocketEvent('voice-channel:user-left', ({ channel }) => {
+    console.log('[VoiceChannels] User left channel:', channel);
+    if (channel) {
+      setChannels(prev => prev.map(c => c._id === channel._id ? channel : c));
+    }
   });
 
   // Load channels on mount
@@ -366,56 +382,68 @@ const VoiceChannels = () => {
                 return (
                   <div
                     key={channel._id}
-                    className="bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-750 rounded-2xl p-6 shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1"
+                    className="relative overflow-hidden rounded-2xl p-6 shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-1 backdrop-blur-xl bg-white/70 dark:bg-gray-800/70 border border-white/20 dark:border-gray-700/30"
+                    style={{
+                      background: 'linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.05) 100%)',
+                      backdropFilter: 'blur(20px)',
+                    }}
                   >
-                    <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+                    {/* Glassmorphism overlay */}
+                    <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent dark:from-gray-700/10 pointer-events-none" />
+                    
+                    <div className="relative z-10 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
                       {/* Channel Info */}
                       <div className="flex-1">
                         <div className="flex items-center gap-3 mb-2 flex-wrap">
-                          <h3 className="text-2xl font-bold text-gray-900 dark:text-white">
+                          <h3 className="text-2xl font-bold text-gray-900 dark:text-white drop-shadow-sm">
                             {channel.name}
                           </h3>
                           <span
                             className={`
-                              px-3 py-1 rounded-lg text-xs font-bold uppercase
+                              px-3 py-1 rounded-lg text-xs font-bold uppercase backdrop-blur-sm
                               ${channel.isPublic
-                                ? 'bg-green-500 text-white'
-                                : 'bg-orange-500 text-white'
+                                ? 'bg-green-500/90 text-white shadow-lg shadow-green-500/30'
+                                : 'bg-orange-500/90 text-white shadow-lg shadow-orange-500/30'
                               }
                             `}
                           >
                             {channel.isPublic ? 'Public' : 'Private'}
                           </span>
                           {channel.category && channel.category !== 'general' && (
-                            <span className="px-3 py-1 rounded-lg text-xs font-bold uppercase bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300">
+                            <span className="px-3 py-1 rounded-lg text-xs font-bold uppercase bg-purple-500/20 dark:bg-purple-500/30 text-purple-700 dark:text-purple-300 backdrop-blur-sm border border-purple-500/30">
                               {channel.category}
                             </span>
                           )}
                           {isInChannel && (
-                            <span className="px-3 py-1 rounded-lg text-xs font-bold uppercase bg-blue-500 text-white animate-pulse">
+                            <span className="px-3 py-1 rounded-lg text-xs font-bold uppercase bg-blue-500/90 text-white animate-pulse shadow-lg shadow-blue-500/30">
                               YOU'RE HERE
                             </span>
                           )}
                         </div>
 
                         {channel.description && (
-                          <p className="text-gray-600 dark:text-gray-400 mb-3 text-sm">
+                          <p className="text-gray-700 dark:text-gray-300 mb-3 text-sm">
                             {channel.description}
                           </p>
                         )}
 
-                        <div className="flex items-center gap-4 text-gray-500 dark:text-gray-500 text-sm">
-                          <span className="flex items-center gap-1">
+                        <div className="flex items-center gap-4 text-gray-600 dark:text-gray-400 text-sm flex-wrap">
+                          <span className="flex items-center gap-1 bg-white/50 dark:bg-gray-700/50 px-2 py-1 rounded-lg backdrop-blur-sm">
                             <span className="material-symbols-outlined text-base">group</span>
                             <span className="font-semibold">
                               {participantCount}/{channel.maxParticipants}
                             </span>
                           </span>
-                          <span>•</span>
-                          <span className="flex items-center gap-1">
+                          <span className="flex items-center gap-1 bg-white/50 dark:bg-gray-700/50 px-2 py-1 rounded-lg backdrop-blur-sm">
                             <span className="material-symbols-outlined text-base">person</span>
-                            <span>@{channel.creator}</span>
+                            <span>@{channel.creator?.handle || channel.creator}</span>
                           </span>
+                          {channel.code && (
+                            <span className="flex items-center gap-1 bg-indigo-500/20 dark:bg-indigo-500/30 px-2 py-1 rounded-lg backdrop-blur-sm border border-indigo-500/30">
+                              <span className="material-symbols-outlined text-base text-indigo-600 dark:text-indigo-400">key</span>
+                              <span className="font-mono font-bold text-indigo-700 dark:text-indigo-300">{channel.code}</span>
+                            </span>
+                          )}
                         </div>
                       </div>
 
@@ -425,9 +453,9 @@ const VoiceChannels = () => {
                           <>
                             <Button
                               variant="primary"
-                              onClick={() => navigate(`/voice-channels/${channel._id}`)}
+                              onClick={() => navigate(`/voice/${channel._id}`)}
                               leftIcon={() => <span className="material-symbols-outlined">login</span>}
-                              className="bg-purple-600 hover:bg-purple-700"
+                              className="bg-purple-600/90 hover:bg-purple-700/90 backdrop-blur-sm shadow-lg shadow-purple-500/30"
                             >
                               Enter Room
                             </Button>
@@ -435,6 +463,7 @@ const VoiceChannels = () => {
                               variant="danger"
                               onClick={() => handleLeaveChannel(channel._id)}
                               leftIcon={() => <span className="material-symbols-outlined">logout</span>}
+                              className="backdrop-blur-sm"
                             >
                               Leave
                             </Button>
@@ -449,7 +478,7 @@ const VoiceChannels = () => {
                                 {isFull ? 'block' : 'login'}
                               </span>
                             )}
-                            className={isFull ? 'opacity-50 cursor-not-allowed' : ''}
+                            className={`backdrop-blur-sm ${isFull ? 'opacity-50 cursor-not-allowed' : 'shadow-lg shadow-green-500/30'}`}
                           >
                             {isFull ? 'Full' : 'Join'}
                           </Button>
@@ -459,6 +488,7 @@ const VoiceChannels = () => {
                             variant="danger"
                             onClick={() => handleDeleteChannel(channel._id)}
                             leftIcon={() => <span className="material-symbols-outlined">delete</span>}
+                            className="backdrop-blur-sm"
                           >
                             Delete
                           </Button>

@@ -7,6 +7,106 @@
  */
 
 const User = require('../models/User');
+const userService = require('../services/userService');
+const logger = require('../utils/logger');
+
+/**
+ * Get relationship status with another user
+ * GET /api/users/:userId/relationship
+ */
+exports.getRelationshipStatus = async (req, res, next) => {
+    try {
+        const { userId } = req.params;
+        const currentUserId = req.user.id;
+
+        const relationship = await userService.getRelationshipStatus(currentUserId, userId);
+
+        res.json({
+            success: true,
+            data: { relationship }
+        });
+
+    } catch (error) {
+        logger.error('[UserController] Get relationship status error:', error);
+        next(error);
+    }
+};
+
+/**
+ * Follow user
+ * POST /api/users/:userId/follow
+ */
+exports.followUser = async (req, res, next) => {
+    try {
+        const { userId } = req.params;
+        const currentUserId = req.user.id;
+
+        const result = await userService.followUser(currentUserId, userId);
+
+        res.json({
+            success: true,
+            message: result.message
+        });
+
+    } catch (error) {
+        logger.error('[UserController] Follow user error:', error);
+        
+        if (error.message === 'Cannot follow yourself' || 
+            error.message === 'Already following this user' ||
+            error.message === 'Cannot follow this user') {
+            return res.status(400).json({
+                success: false,
+                message: error.message
+            });
+        }
+
+        if (error.message === 'User not found') {
+            return res.status(404).json({
+                success: false,
+                message: error.message
+            });
+        }
+
+        next(error);
+    }
+};
+
+/**
+ * Unfollow user
+ * DELETE /api/users/:userId/follow
+ */
+exports.unfollowUser = async (req, res, next) => {
+    try {
+        const { userId } = req.params;
+        const currentUserId = req.user.id;
+
+        const result = await userService.unfollowUser(currentUserId, userId);
+
+        res.json({
+            success: true,
+            message: result.message
+        });
+
+    } catch (error) {
+        logger.error('[UserController] Unfollow user error:', error);
+        
+        if (error.message === 'Not following this user') {
+            return res.status(400).json({
+                success: false,
+                message: error.message
+            });
+        }
+
+        if (error.message === 'User not found') {
+            return res.status(404).json({
+                success: false,
+                message: error.message
+            });
+        }
+
+        next(error);
+    }
+};
 
 /**
  * Get user profile by handle or ID

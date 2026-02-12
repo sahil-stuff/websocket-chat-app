@@ -2,20 +2,33 @@
  * Presence WebSocket Handlers
  * 
  * Online/offline status, last seen, typing indicators
+ * Enhanced with immediate broadcasts and grace period handling
  * 
  * @module websocket/presenceHandlers
  */
 
 const User = require('../models/User');
+const logger = require('../utils/logger');
+
+// Track disconnect timers for grace period
+const disconnectTimers = new Map();
 
 module.exports = (io, socket) => {
     const userId = socket.userId;
 
     /**
-     * User goes online
+     * User goes online - IMMEDIATE broadcast
      */
     const setOnline = async () => {
         try {
+            // Clear any pending disconnect timer
+            if (disconnectTimers.has(userId)) {
+                clearTimeout(disconnectTimers.get(userId));
+                disconnectTimers.delete(userId);
+                logger.debug(`[Presence] Cleared disconnect timer for user ${userId}`);
+            }
+
+            // Update database
             await User.findByIdAndUpdate(userId, {
                 'presence.status': 'online',
                 'presence.lastSeen': new Date(),
@@ -23,39 +36,50 @@ module.exports = (io, socket) => {
                 lastSeen: new Date()
             });
 
-            // Notify followers/friends
-            socket.broadcast.emit('user:online', {
+            // IMMEDIATE broadcast to ALL connected clients
+            io.emit('user:online', {
                 userId,
                 timestamp: new Date()
             });
 
-            console.log(`[PresenceHandlers] User ${userId} set to online`);
+            logger.info(`[Presence] User ${userId} is now ONLINE - broadcasted immediately`);
         } catch (error) {
-            console.error('Set online error:', error);
+            logger.error('[Presence] Set online error:', error);
         }
     };
 
     /**
-     * User goes offline
+     * User goes offline - with 5-second grace period
      */
     const setOffline = async () => {
         try {
-            await User.findByIdAndUpdate(userId, {
-                'presence.status': 'offline',
-                'presence.lastSeen': new Date(),
-                isOnline: false,
-                lastSeen: new Date()
-            });
+            // Set a grace period timer (5 seconds)
+            const timer = setTimeout(async () => {
+                try {
+                    await User.findByIdAndUpdate(userId, {
+                        'presence.status': 'offline',
+                        'presence.lastSeen': new Date(),
+                        isOnline: false,
+                        lastSeen: new Date()
+                    });
 
-            // Notify followers/friends
-            socket.broadcast.emit('user:offline', {
-                userId,
-                timestamp: new Date()
-            });
+                    // Broadcast offline status
+                    io.emit('user:offline', {
+                        userId,
+                        lastSeen: new Date()
+                    });
 
-            console.log(`[PresenceHandlers] User ${userId} set to offline`);
+                    disconnectTimers.delete(userId);
+                    logger.info(`[Presence] User ${userId} is now OFFLINE after grace period`);
+                } catch (error) {
+                    logger.error('[Presence] Set offline error:', error);
+                }
+            }, 5000); // 5-second grace period
+
+            disconnectTimers.set(userId, timer);
+            logger.debug(`[Presence] Set disconnect timer for user ${userId}`);
         } catch (error) {
-            console.error('Set offline error:', error);
+            logger.error('[Presence] Set offline error:', error);
         }
     };
 
@@ -91,17 +115,19 @@ module.exports = (io, socket) => {
     });
 
     /**
-     * Heartbeat to keep connection alive
+     * Heartbeat to keep connection alive and update lastSeen
      */
     socket.on('presence:heartbeat', async () => {
         try {
             await User.findByIdAndUpdate(userId, {
-                'presence.lastSeen': new Date()
+                'presence.lastSeen': new Date(),
+                lastSeen: new Date()
             });
 
             socket.emit('presence:heartbeat:ack');
+            logger.debug(`[Presence] Heartbeat received from user ${userId}`);
         } catch (error) {
-            console.error('Heartbeat error:', error);
+            logger.error('[Presence] Heartbeat error:', error);
         }
     });
 
