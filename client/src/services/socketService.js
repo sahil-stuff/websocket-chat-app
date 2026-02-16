@@ -241,16 +241,99 @@ class SocketService {
     // NOTE: chat:typing is handled locally in ChatWindow component via useSocketEvent
     // to avoid Redux overhead for temporary UI state
 
-    // Group events
+    // ==================== Enterprise Group Events ====================
+    
+    // Group message events
+    this.socket.on('group:message:new', (data) => {
+      console.log('[SocketService] New group message:', data)
+      const { groupId, message } = data
+      store.dispatch(addMessage({ chatId: groupId, message }))
+      store.dispatch(incrementUnread(groupId))
+      window.dispatchEvent(new CustomEvent('group:message:new', { detail: data }))
+    })
+
+    this.socket.on('group:message:edited', (data) => {
+      console.log('[SocketService] Group message edited:', data)
+      const { groupId, messageId, content } = data
+      store.dispatch(updateMessage({ chatId: groupId, messageId, updates: { content, isEdited: true } }))
+      window.dispatchEvent(new CustomEvent('group:message:edited', { detail: data }))
+    })
+
+    this.socket.on('group:message:deleted', (data) => {
+      console.log('[SocketService] Group message deleted:', data)
+      const { groupId, messageId } = data
+      store.dispatch(updateMessage({ chatId: groupId, messageId, updates: { isDeleted: true } }))
+      window.dispatchEvent(new CustomEvent('group:message:deleted', { detail: data }))
+    })
+
+    this.socket.on('group:message:reaction', (data) => {
+      console.log('[SocketService] Group message reaction:', data)
+      window.dispatchEvent(new CustomEvent('group:message:reaction', { detail: data }))
+    })
+
+    this.socket.on('group:message:mention', (data) => {
+      console.log('[SocketService] Mentioned in group:', data)
+      window.dispatchEvent(new CustomEvent('group:message:mention', { detail: data }))
+    })
+
+    this.socket.on('group:message:mention-all', (data) => {
+      console.log('[SocketService] @all mention in group:', data)
+      window.dispatchEvent(new CustomEvent('group:message:mention-all', { detail: data }))
+    })
+
+    // Group member events
+    this.socket.on('group:member:added', (data) => {
+      console.log('[SocketService] Member added to group:', data)
+      window.dispatchEvent(new CustomEvent('group:member:added', { detail: data }))
+    })
+
+    this.socket.on('group:member:removed', (data) => {
+      console.log('[SocketService] Member removed from group:', data)
+      window.dispatchEvent(new CustomEvent('group:member:removed', { detail: data }))
+    })
+
+    this.socket.on('group:member:role-changed', (data) => {
+      console.log('[SocketService] Member role changed:', data)
+      window.dispatchEvent(new CustomEvent('group:member:role-changed', { detail: data }))
+    })
+
+    this.socket.on('group:member:online', (data) => {
+      console.log('[SocketService] Group member came online:', data)
+      window.dispatchEvent(new CustomEvent('group:member:online', { detail: data }))
+    })
+
+    this.socket.on('group:member:offline', (data) => {
+      console.log('[SocketService] Group member went offline:', data)
+      window.dispatchEvent(new CustomEvent('group:member:offline', { detail: data }))
+    })
+
+    // Group typing indicator
+    this.socket.on('group:typing', (data) => {
+      console.log('[SocketService] Group typing indicator:', data)
+      const { groupId, userId, userName, isTyping } = data
+      store.dispatch(setTyping({ chatId: groupId, userId, userName, isTyping }))
+      window.dispatchEvent(new CustomEvent('group:typing', { detail: data }))
+    })
+
+    // Group read receipts
+    this.socket.on('group:message:read-receipt', (data) => {
+      console.log('[SocketService] Group message read receipt:', data)
+      window.dispatchEvent(new CustomEvent('group:message:read-receipt', { detail: data }))
+    })
+
+    // Group updates
+    this.socket.on('group:updated', (data) => {
+      console.log('[SocketService] Group updated:', data)
+      const { groupId, updates } = data
+      store.dispatch(updateChat({ chatId: groupId, updates }))
+      window.dispatchEvent(new CustomEvent('group:updated', { detail: data }))
+    })
+
+    // Legacy group events (for backward compatibility)
     this.socket.on('group:message', (data) => {
       const { groupId, message } = data
       store.dispatch(addMessage({ chatId: groupId, message }))
       store.dispatch(incrementUnread(groupId))
-    })
-
-    this.socket.on('group:typing', (data) => {
-      const { groupId, userId, userName, isTyping } = data
-      store.dispatch(setTyping({ chatId: groupId, userId, userName, isTyping }))
     })
 
     this.socket.on('group:user-joined', (data) => {
@@ -409,28 +492,82 @@ class SocketService {
     }
   }
 
-  // Group methods
+  // ==================== Group Methods ====================
+  
+  // Join group room
   joinGroup(groupId) {
-    if (this.socket) {
-      this.socket.emit('join-group', groupId)
+    if (this.socket && this.connected) {
+      console.log(`[SocketService] Joining group: ${groupId}`)
+      this.socket.emit('group:join', { groupId })
+    } else {
+      console.error('[SocketService] Cannot join group - socket not connected')
     }
   }
 
+  // Leave group room
   leaveGroup(groupId) {
-    if (this.socket) {
-      this.socket.emit('leave-group', groupId)
+    if (this.socket && this.connected) {
+      console.log(`[SocketService] Leaving group: ${groupId}`)
+      this.socket.emit('group:leave', { groupId })
     }
   }
 
+  // Send group message
+  sendGroupMessage(groupId, messageData) {
+    if (this.socket && this.connected) {
+      console.log('[SocketService] Sending group message:', { groupId, messageData })
+      this.socket.emit('group:message:send', { groupId, ...messageData })
+    } else {
+      console.error('[SocketService] Cannot send group message - socket not connected')
+    }
+  }
+
+  // Send typing indicator
   sendGroupTyping(groupId, isTyping) {
-    if (this.socket) {
-      this.socket.emit('group:typing', { groupId, isTyping })
+    if (this.socket && this.connected) {
+      const event = isTyping ? 'group:typing:start' : 'group:typing:stop'
+      console.log(`[SocketService] Sending group typing: ${event}`, groupId)
+      this.socket.emit(event, { groupId })
     }
   }
 
-  sendGroupMessage(messageData) {
-    if (this.socket) {
-      this.socket.emit('group:message', messageData)
+  // Mark group message as read
+  markGroupMessageAsRead(groupId, messageId) {
+    if (this.socket && this.connected) {
+      console.log('[SocketService] Marking group message as read:', { groupId, messageId })
+      this.socket.emit('group:message:read', { groupId, messageId })
+    }
+  }
+
+  // Edit group message
+  editGroupMessage(groupId, messageId, content) {
+    if (this.socket && this.connected) {
+      console.log('[SocketService] Editing group message:', { groupId, messageId })
+      this.socket.emit('group:message:edit', { groupId, messageId, content })
+    }
+  }
+
+  // Delete group message
+  deleteGroupMessage(groupId, messageId) {
+    if (this.socket && this.connected) {
+      console.log('[SocketService] Deleting group message:', { groupId, messageId })
+      this.socket.emit('group:message:delete', { groupId, messageId })
+    }
+  }
+
+  // React to group message
+  reactToGroupMessage(groupId, messageId, emoji) {
+    if (this.socket && this.connected) {
+      console.log('[SocketService] Reacting to group message:', { groupId, messageId, emoji })
+      this.socket.emit('group:message:react', { groupId, messageId, emoji })
+    }
+  }
+
+  // Remove reaction from group message
+  unreactToGroupMessage(groupId, messageId, emoji) {
+    if (this.socket && this.connected) {
+      console.log('[SocketService] Removing reaction from group message:', { groupId, messageId, emoji })
+      this.socket.emit('group:message:unreact', { groupId, messageId, emoji })
     }
   }
 

@@ -18,6 +18,7 @@ const presenceHandlers = require('./presenceHandlers');
 const callHandlers = require('./callHandlers');
 const notificationHandlers = require('./notificationHandlers');
 const voiceChannelHandlers = require('./voiceChannelHandlers');
+const groupHandlers = require('./groupHandlers');
 const { registerWebRTCHandlers } = require('./webRTCSignaling');
 
 /**
@@ -122,6 +123,7 @@ function initializeWebSocket(server) {
         callHandlers(io, socket);
         notificationHandlers(io, socket);
         voiceChannelHandlers(io, socket);
+        groupHandlers(io, socket);
         registerWebRTCHandlers(io, socket);
 
         // Disconnect handler

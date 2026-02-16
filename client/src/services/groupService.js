@@ -1,9 +1,11 @@
 import api from './api'
 
 const groupService = {
+  // ==================== Group Operations ====================
+  
   // Get all groups user is member of
-  getUserGroups: async () => {
-    return api.get('/groups')
+  getUserGroups: async (params = {}) => {
+    return api.get('/groups', { params })
   },
 
   // Get group details by ID
@@ -26,70 +28,6 @@ const groupService = {
     return api.delete(`/groups/${groupId}`)
   },
 
-  // Join public group
-  joinGroup: async (groupId) => {
-    return api.post(`/groups/${groupId}/join`)
-  },
-
-  // Leave group
-  leaveGroup: async (groupId) => {
-    return api.post(`/groups/${groupId}/leave`)
-  },
-
-  // Invite user to group
-  inviteToGroup: async (groupId, userId) => {
-    return api.post(`/groups/${groupId}/invite`, { userId })
-  },
-
-  // Remove member from group
-  removeFromGroup: async (groupId, userId) => {
-    return api.delete(`/groups/${groupId}/members/${userId}`)
-  },
-
-  // Get group members list
-  getGroupMembers: async (groupId) => {
-    return api.get(`/groups/${groupId}/members`)
-  },
-
-  // Update member role (admin, moderator, member)
-  updateMemberRole: async (groupId, userId, role) => {
-    return api.patch(`/groups/${groupId}/members/${userId}/role`, { role })
-  },
-
-  // Get group chat messages with pagination
-  getGroupMessages: async (groupId, page = 1, limit = 50) => {
-    return api.get(`/groups/${groupId}/messages`, {
-      params: { page, limit }
-    })
-  },
-
-  // Send message to group
-  sendGroupMessage: async (groupId, message) => {
-    return api.post(`/groups/${groupId}/messages`, { message })
-  },
-
-  // Search public groups
-  searchGroups: async (query) => {
-    return api.get('/groups/search', {
-      params: { q: query }
-    })
-  },
-
-  // Get suggested groups
-  getGroupSuggestions: async () => {
-    return api.get('/groups/suggestions')
-  },
-
-  // Mute group notifications
-  muteGroup: async (groupId, duration) => {
-    return api.post(`/groups/${groupId}/mute`, { duration })
-  },
-
-  // Unmute group notifications
-  unmuteGroup: async (groupId) => {
-    return api.delete(`/groups/${groupId}/mute`)
-  },
-
   // Archive group
   archiveGroup: async (groupId) => {
     return api.post(`/groups/${groupId}/archive`)
@@ -97,36 +35,21 @@ const groupService = {
 
   // Unarchive group
   unarchiveGroup: async (groupId) => {
-    return api.delete(`/groups/${groupId}/archive`)
+    return api.post(`/groups/${groupId}/unarchive`)
   },
 
-  // Upload group icon/avatar
-  uploadGroupIcon: async (groupId, file) => {
-    const formData = new FormData()
-    formData.append('icon', file)
-    
-    return api.post(`/groups/${groupId}/icon`, formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data'
-      }
-    })
+  // Transfer ownership
+  transferOwnership: async (groupId, newOwnerId) => {
+    return api.post(`/groups/${groupId}/transfer-ownership`, { newOwnerId })
   },
 
-  // Mark group messages as read
-  markAsRead: async (groupId) => {
-    return api.post(`/groups/${groupId}/read`)
+  // Search groups
+  searchGroups: async (query) => {
+    return api.get('/groups/search', { params: { q: query } })
   },
 
-  // Pin group
-  pinGroup: async (groupId) => {
-    return api.post(`/groups/${groupId}/pin`)
-  },
-
-  // Unpin group
-  unpinGroup: async (groupId) => {
-    return api.delete(`/groups/${groupId}/pin`)
-  },
-
+  // ==================== Group Settings ====================
+  
   // Get group settings
   getGroupSettings: async (groupId) => {
     return api.get(`/groups/${groupId}/settings`)
@@ -137,19 +60,159 @@ const groupService = {
     return api.patch(`/groups/${groupId}/settings`, settings)
   },
 
-  // Block user from group (admin only)
-  blockUserFromGroup: async (groupId, userId) => {
-    return api.post(`/groups/${groupId}/block`, { userId })
+  // ==================== Member Operations ====================
+  
+  // Get group members list
+  getGroupMembers: async (groupId, params = {}) => {
+    return api.get(`/groups/${groupId}/members`, { params })
   },
 
-  // Unblock user from group (admin only)
-  unblockUserFromGroup: async (groupId, userId) => {
-    return api.delete(`/groups/${groupId}/block/${userId}`)
+  // Add member to group
+  addMember: async (groupId, userId, role = 'member') => {
+    return api.post(`/groups/${groupId}/members`, { userId, role })
   },
 
-  // Report group
-  reportGroup: async (groupId, reason) => {
-    return api.post(`/groups/${groupId}/report`, { reason })
+  // Remove member from group
+  removeMember: async (groupId, userId) => {
+    return api.delete(`/groups/${groupId}/members/${userId}`)
+  },
+
+  // Update member role
+  updateMemberRole: async (groupId, userId, role) => {
+    return api.patch(`/groups/${groupId}/members/${userId}/role`, { role })
+  },
+
+  // Mute member
+  muteMember: async (groupId, userId, duration) => {
+    return api.post(`/groups/${groupId}/members/${userId}/mute`, { duration })
+  },
+
+  // Unmute member
+  unmuteMember: async (groupId, userId) => {
+    return api.post(`/groups/${groupId}/members/${userId}/unmute`)
+  },
+
+  // Ban member
+  banMember: async (groupId, userId, reason) => {
+    return api.post(`/groups/${groupId}/members/${userId}/ban`, { reason })
+  },
+
+  // Unban member
+  unbanMember: async (groupId, userId) => {
+    return api.post(`/groups/${groupId}/members/${userId}/unban`)
+  },
+
+  // ==================== Message Operations ====================
+  
+  // Get group messages with cursor pagination
+  getGroupMessages: async (groupId, params = {}) => {
+    return api.get(`/groups/${groupId}/messages`, { params })
+  },
+
+  // Send message to group
+  sendGroupMessage: async (groupId, messageData) => {
+    return api.post(`/groups/${groupId}/messages`, messageData)
+  },
+
+  // Edit message
+  editMessage: async (groupId, messageId, content) => {
+    return api.patch(`/groups/${groupId}/messages/${messageId}`, { content })
+  },
+
+  // Delete message
+  deleteMessage: async (groupId, messageId) => {
+    return api.delete(`/groups/${groupId}/messages/${messageId}`)
+  },
+
+  // React to message
+  reactToMessage: async (groupId, messageId, emoji) => {
+    return api.post(`/groups/${groupId}/messages/${messageId}/reactions`, { emoji })
+  },
+
+  // Remove reaction
+  removeReaction: async (groupId, messageId, emoji) => {
+    return api.delete(`/groups/${groupId}/messages/${messageId}/reactions/${emoji}`)
+  },
+
+  // Pin message
+  pinMessage: async (groupId, messageId) => {
+    return api.post(`/groups/${groupId}/messages/${messageId}/pin`)
+  },
+
+  // Unpin message
+  unpinMessage: async (groupId, messageId) => {
+    return api.delete(`/groups/${groupId}/messages/${messageId}/pin`)
+  },
+
+  // Get pinned messages
+  getPinnedMessages: async (groupId) => {
+    return api.get(`/groups/${groupId}/messages/pinned`)
+  },
+
+  // Search messages
+  searchMessages: async (groupId, params = {}) => {
+    return api.get(`/groups/${groupId}/messages/search`, { params })
+  },
+
+  // Report message
+  reportMessage: async (groupId, messageId, reason) => {
+    return api.post(`/groups/${groupId}/messages/${messageId}/report`, { reason })
+  },
+
+  // ==================== Invite Operations ====================
+  
+  // Create invite link
+  createInvite: async (groupId, options = {}) => {
+    return api.post(`/groups/${groupId}/invites`, options)
+  },
+
+  // Get group invites
+  getInvites: async (groupId) => {
+    return api.get(`/groups/${groupId}/invites`)
+  },
+
+  // Revoke invite
+  revokeInvite: async (groupId, inviteId) => {
+    return api.delete(`/groups/${groupId}/invites/${inviteId}`)
+  },
+
+  // Validate invite code
+  validateInvite: async (code) => {
+    return api.get(`/groups/invites/${code}/validate`)
+  },
+
+  // Join via invite code
+  joinViaInvite: async (code) => {
+    return api.post(`/groups/invites/${code}/join`)
+  },
+
+  // ==================== Join Request Operations ====================
+  
+  // Create join request
+  createJoinRequest: async (groupId, message) => {
+    return api.post(`/groups/${groupId}/join-requests`, { message })
+  },
+
+  // Get join requests
+  getJoinRequests: async (groupId, params = {}) => {
+    return api.get(`/groups/${groupId}/join-requests`, { params })
+  },
+
+  // Approve join request
+  approveJoinRequest: async (groupId, requestId) => {
+    return api.post(`/groups/${groupId}/join-requests/${requestId}/approve`)
+  },
+
+  // Reject join request
+  rejectJoinRequest: async (groupId, requestId, reason) => {
+    return api.post(`/groups/${groupId}/join-requests/${requestId}/reject`, { reason })
+  },
+
+  // ==================== Analytics ====================
+  
+  // Get group analytics
+  getGroupAnalytics: async (groupId, timeRange = '30d') => {
+    return api.get(`/groups/${groupId}/analytics`, { params: { timeRange } })
   },
 }
 

@@ -130,10 +130,34 @@ async function followUser(currentUserId, targetUserId) {
         // Add to following/followers
         await currentUser.follow(targetUserId);
 
+        // Create notification for the followed user
+        const notificationService = require('./notificationService');
+        try {
+            await notificationService.createNotification({
+                recipient: targetUserId,
+                sender: currentUserId,
+                type: 'follow',
+                title: 'New Follower',
+                message: `@${currentUser.handle} started following you`,
+                actionUrl: `/profile/${currentUser.handle}`,
+                actionType: 'navigate',
+                priority: 'normal',
+                icon: 'user-plus',
+                color: '#10b981'
+            });
+            logger.info(`[UserService] Follow notification created for user ${targetUserId}`);
+        } catch (notifError) {
+            logger.error('[UserService] Failed to create follow notification:', notifError);
+            // Don't fail the follow operation if notification fails
+        }
+
         // Emit WebSocket event
         if (global.io) {
             global.io.to(`user:${targetUserId}`).emit('user:followed', {
                 followerId: currentUserId,
+                followerHandle: currentUser.handle,
+                followerName: currentUser.name,
+                followerAvatar: currentUser.avatar,
                 followedId: targetUserId,
                 followersCount: targetUser.followersCount + 1,
                 timestamp: new Date()

@@ -16,6 +16,10 @@ const Location = require('./Location');
 const Notification = require('./Notification');
 const CallLog = require('./CallLog');
 const Group = require('./Group');
+const GroupMember = require('./GroupMember');
+const GroupMessage = require('./GroupMessage');
+const GroupInvite = require('./GroupInvite');
+const GroupJoinRequest = require('./GroupJoinRequest');
 const VoiceChannel = require('./VoiceChannel');
 const VoiceChannelInvitation = require('./VoiceChannelInvitation');
 const VoiceChannelParticipant = require('./VoiceChannelParticipant');
@@ -42,6 +46,10 @@ module.exports = {
     Notification,
     CallLog,
     Group,
+    GroupMember,
+    GroupMessage,
+    GroupInvite,
+    GroupJoinRequest,
     VoiceChannel,
     VoiceChannelInvitation,
     VoiceChannelParticipant,
