@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              colors: {
+                "primary": "#3576f8",
+                "background-light": "#f5f6f8",
+                "background-dark": "#0f1623",
+              },
+              fontFamily: {
+                "display": ["Inter"]
+              },
+              borderRadius: {"DEFAULT": "0.5rem", "lg": "1rem", "xl": "1.5rem", "full": "9999px"},
+            },
+          },
+        }
+    </script>
+<style>
+        .glass {
+            background: rgba(15, 22, 35, 0.6);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .active-speaker-ring {
+            box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.8);
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+    </style>
+<title>Stitch Meetings - Quarterly Sync</title>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-slate-100 h-screen overflow-hidden flex flex-col">
+<!-- Top Utility Bar -->
+<header class="h-16 flex items-center justify-between px-6 glass z-20">
+<div class="flex items-center gap-4">
+<div class="flex items-center gap-2">
+<div class="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
+<span class="material-icons text-white text-sm">grid_view</span>
+</div>
+<h1 class="font-bold text-lg tracking-tight">Quarterly Sync</h1>
+</div>
+<div class="h-4 w-px bg-slate-700 mx-2"></div>
+<div class="flex items-center gap-2 px-3 py-1 bg-slate-800/50 rounded-full border border-slate-700">
+<span class="material-icons text-sm text-slate-400">lock</span>
+<span class="text-xs font-medium text-slate-400 uppercase tracking-widest">End-to-End Encrypted</span>
+</div>
+</div>
+<div class="absolute left-1/2 -translate-x-1/2 flex items-center gap-3">
+<span class="font-mono text-xl tracking-wider font-semibold">00:45:32</span>
+</div>
+<div class="flex items-center gap-6">
+<div class="flex items-center gap-2">
+<div class="w-2.5 h-2.5 bg-red-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.8)]"></div>
+<span class="text-xs font-bold uppercase tracking-widest text-red-500">REC</span>
+</div>
+<div class="flex items-center -space-x-2">
+<img class="w-8 h-8 rounded-full border-2 border-background-dark object-cover" data-alt="User profile picture of a team member" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAw7M6FBAzQNa2a7aDFmIiVpiDt5dTVmcuLbwXRX3xtCWLFT57iVlNNgOqNzPIHwZ4ywOzIq5Nskd21IGalQTyGN7angX975y-z7lpTgSt19cJekMXSxv_4Zi5Bafi87fTXpmV6JDR6a1IjcAbGNYPj78wQ3N1oGfWXmTGrz9XWvBpLSj9SapYqmHIaBB4_0rRBH9sNg3YsLbVydx5KiWQ583ghDaZ7I7y8OYhu8uo1Ok1Nq1wzp2sHcKkovWj1I77kJAqK6JEo-FPp"/>
+<img class="w-8 h-8 rounded-full border-2 border-background-dark object-cover" data-alt="User profile picture of a female participant" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBkgb9UHkaQ3EZjoUEpAAn1ieKYloU1I8x4nwPgDr0uI08IAfzLPGdEvXtwxBHJ1uGqq4zR7YTu0P1iwMsm2Zlyg6YfRFnEncv3hBV0qF0XFqKdpwT0VcFTZcWAVjHBZvCdCpxVl3zHED85o4HrzaJp_r_5aF10tk3fyINYYtM4BlSW1bsbuTcOCqd3yP-DA-9kDXgAFqk7DUZ1rktpeCW3XhVdiaW1r88qpFbyruCnsl8yTg2Yz2Rwe5hYeOb6D7f8yKIjlKm_g9Kl"/>
+<div class="w-8 h-8 rounded-full border-2 border-background-dark bg-slate-800 flex items-center justify-center text-[10px] font-bold">+12</div>
+</div>
+</div>
+</header>
+<!-- Main Content Area -->
+<main class="flex-1 flex overflow-hidden relative">
+<!-- Video Grid Area -->
+<div class="flex-1 p-4 grid grid-cols-3 grid-rows-2 gap-4">
+<!-- Participant 1: Active Speaker -->
+<div class="relative rounded-xl overflow-hidden group active-speaker-ring ring-2 ring-green-500 border-2 border-green-500/50">
+<img class="w-full h-full object-cover" data-alt="Young man speaking during a video conference" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCCKWhQ9KbIAxP0IAm0KWqho9XIS4WloRvMVfV09bXfXZRBsHA3r6lR9mVt2HI3bdZn32bA3k8cORs8sNs9Emt1RdfUtJ0DFiWK5oFapsy0K4bqszQmA9Igx9ParVmWIW4ntm5gqDVOY7K99tazLpp7Vis9cnU1jcT7js5bZcCdjDMk6t9NjpI_n24Nogfw2MUcYoqvfSXq4ydE-3aX2lxTxyhVhGcw9w-CSeHWXk9uB9ftTDbCF6zf06x0XuoS_wIhk3d1T2TNHBdn"/>
+<div class="absolute bottom-3 left-3 flex items-center gap-2 glass px-3 py-1.5 rounded-lg">
+<span class="text-sm font-medium">Alex Rivera</span>
+<span class="material-icons text-green-400 text-xs">mic</span>
+</div>
+<div class="absolute top-3 right-3">
+<div class="bg-green-500/20 text-green-400 px-2 py-0.5 rounded text-[10px] font-bold uppercase border border-green-500/30">Speaking</div>
+</div>
+</div>
+<!-- Participant 2 -->
+<div class="relative rounded-xl overflow-hidden group bg-slate-900">
+<img class="w-full h-full object-cover" data-alt="Professional woman in a minimalist home office" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC2Oqy76BvzXmXVUX736H_UjQKVMZSeASAhJqOSbVa5aXPgQOxxUFEWAQ6dhZj9-tHjhkp1TIOVl0SPHGBveTmc6kfDk4tFGp1defMpYYWdGaWNyFOhV7E5Zhcj52eh2NK-c0eex2DVA_gpo-0KcVtpGeyrPLoU1h3_ZctRx0D2Bbq3k2cBjZvSN3Dx8w0kONmO5diQlDYowcFnbD5FYiTUm3i45naLM8US9bJgaFluzmMhzL_096SW1RVVqKsZ54FUz_hhMHzkMSd3"/>
+<div class="absolute bottom-3 left-3 flex items-center gap-2 glass px-3 py-1.5 rounded-lg">
+<span class="text-sm font-medium">Sarah Chen</span>
+<span class="material-icons text-slate-400 text-xs">mic_off</span>
+</div>
+</div>
+<!-- Participant 3 -->
+<div class="relative rounded-xl overflow-hidden group bg-slate-900">
+<img class="w-full h-full object-cover" data-alt="Man with glasses looking at camera" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD0Z8RqZ4ORNmM1ze45z7S5URTUi8X585-EAzxEpddv31ADKDQukvvjGd4-hACvCKx0wYWQ2OicYgre-QX2obbVCyotHUG5hY90H9kPdS2NjsooY3N5sIyQ8Tj_cEvw5g2smQ5FxE6YtOU3B_EnssxztJk5bNIF-6c1nRXGvy2aIvkpi90rfPoaN_5C6vyzTCRhxrUVSrMsWpS59C2WNHv0RF76bUYfW9f-CL__JuYV41hPBbZ44Y0Dcoi87xZj21ywa8PcFgmXfyc4"/>
+<div class="absolute bottom-3 left-3 flex items-center gap-2 glass px-3 py-1.5 rounded-lg">
+<span class="text-sm font-medium">Jordan Smith</span>
+<span class="material-icons text-slate-400 text-xs">mic</span>
+</div>
+</div>
+<!-- Participant 4 -->
+<div class="relative rounded-xl overflow-hidden group bg-slate-900">
+<img class="w-full h-full object-cover" data-alt="Woman executive presenting during the call" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCYe1V0ns7k44qI54rAOvhWVoJiNHtaNvWFVSDKqbTsyCseIwYekgLO2n9eVpYU1WKhvMB5Os5swYPtgM7zEE_C8Q43ej6eN0srngXUNfex-0bbQ54--JaJqZOIDCUEq6jw6_kueOmsghGOvhUtZmWSTRzkAiY4AuxScNmziShyU0m6nP7cxrVZXfF3MiKDqaMPcDeDkLfPO_H5NE7Hhvx_pgRnxmjOPPzIlrESkM4Soi4xyv33J5x3cHCiLiMZIqxAXqsY4ve2yR9j"/>
+<div class="absolute bottom-3 left-3 flex items-center gap-2 glass px-3 py-1.5 rounded-lg">
+<span class="text-sm font-medium">Elena Rodriguez</span>
+<span class="material-icons text-slate-400 text-xs">mic</span>
+</div>
+</div>
+<!-- Participant 5 (Screen Share Mockup) -->
+<div class="relative rounded-xl overflow-hidden group bg-slate-900 border border-primary/40">
+<div class="w-full h-full flex flex-col items-center justify-center bg-slate-900/80 p-8 text-center">
+<div class="mb-4 text-primary">
+<span class="material-icons text-6xl">analytics</span>
+</div>
+<h3 class="font-bold text-lg mb-1">Marcus Blake's Presentation</h3>
+<p class="text-xs text-slate-400 mb-4">Sharing: Q3 Analytics Report.pdf</p>
+<button class="bg-primary/20 text-primary border border-primary/30 px-4 py-2 rounded-lg text-sm font-semibold">View Presentation</button>
+</div>
+<div class="absolute bottom-3 left-3 flex items-center gap-2 glass px-3 py-1.5 rounded-lg">
+<span class="text-sm font-medium">Marcus Blake (Screen)</span>
+</div>
+</div>
+<!-- Participant 6 -->
+<div class="relative rounded-xl overflow-hidden group bg-slate-900">
+<img class="w-full h-full object-cover opacity-80" data-alt="Business person in professional attire" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAnHORFT1LoSyYSzJx6pSkzqzIWAuGzU0UYLHdWJun0wjI28GKv9b9WCzzZ8xWxTmYY0_GX0a7VUVFtxqYu8gcS77t7btKr1vtu_aXRDk6WrckLTT_OrtvpaXS_HyGiRdZEek2VOV85pFKIn2Dc_YbHCZjJpv9qJvWFFplTTWqcozVtBA-nQVH-OExKGABp69WR9kqAVAP1gXdSkKgskNg_ComRF5Z_LydiFrbOzQOc49Veh2yTk7YQuzwgJzn1eIZTaTFpmHoqpg4s"/>
+<div class="absolute bottom-3 left-3 flex items-center gap-2 glass px-3 py-1.5 rounded-lg">
+<span class="text-sm font-medium">David Park</span>
+<span class="material-icons text-red-400 text-xs">mic_off</span>
+</div>
+</div>
+</div>
+<!-- Chat Sidebar -->
+<aside class="w-80 border-l border-slate-800 glass flex flex-col">
+<div class="p-4 border-bottom border-slate-800 flex items-center justify-between">
+<h2 class="font-bold flex items-center gap-2">
+<span class="material-icons text-primary">chat_bubble_outline</span>
+                    Meeting Chat
+                </h2>
+<button class="text-slate-400 hover:text-white">
+<span class="material-icons">close</span>
+</button>
+</div>
+<div class="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
+<!-- Message 1 -->
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-2">
+<span class="text-xs font-bold text-primary">Sarah Chen</span>
+<span class="text-[10px] text-slate-500">10:42 AM</span>
+</div>
+<div class="bg-slate-800/50 p-3 rounded-lg rounded-tl-none border border-slate-700/50">
+<p class="text-sm leading-relaxed">Could you share the Q4 roadmap link here?</p>
+</div>
+</div>
+<!-- Message 2 -->
+<div class="flex flex-col gap-1 items-end">
+<div class="flex items-center gap-2 flex-row-reverse">
+<span class="text-xs font-bold text-slate-300">You</span>
+<span class="text-[10px] text-slate-500">10:44 AM</span>
+</div>
+<div class="bg-primary/20 p-3 rounded-lg rounded-tr-none border border-primary/30">
+<p class="text-sm leading-relaxed text-slate-100">Sure, uploading it now.</p>
+</div>
+</div>
+<!-- Attachment -->
+<div class="bg-slate-800/30 border border-slate-700 rounded-lg p-3 flex items-center gap-3">
+<div class="w-10 h-10 bg-primary/20 rounded flex items-center justify-center">
+<span class="material-icons text-primary">picture_as_pdf</span>
+</div>
+<div class="flex-1">
+<p class="text-xs font-semibold">Q3_Report_Final.pdf</p>
+<p class="text-[10px] text-slate-500">12.4 MB</p>
+</div>
+<button class="text-slate-400 hover:text-primary">
+<span class="material-icons text-sm">download</span>
+</button>
+</div>
+<!-- Message 3 -->
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-2">
+<span class="text-xs font-bold text-green-400">Alex Rivera</span>
+<span class="text-[10px] text-slate-500">10:45 AM</span>
+</div>
+<div class="bg-slate-800/50 p-3 rounded-lg rounded-tl-none border border-slate-700/50">
+<p class="text-sm leading-relaxed">Looking great! The growth metrics exceed expectations.</p>
+</div>
+</div>
+</div>
+<div class="p-4 border-t border-slate-800">
+<div class="relative glass rounded-xl border border-slate-700 focus-within:border-primary/50 transition-colors">
+<textarea class="w-full bg-transparent border-none focus:ring-0 text-sm p-3 resize-none custom-scrollbar" placeholder="Type a message..." rows="2"></textarea>
+<div class="flex items-center justify-between p-2 pt-0">
+<div class="flex items-center gap-1">
+<button class="text-slate-400 hover:text-primary p-1 rounded-md transition-colors">
+<span class="material-icons text-xl">sentiment_satisfied</span>
+</button>
+<button class="text-slate-400 hover:text-primary p-1 rounded-md transition-colors">
+<span class="material-icons text-xl">attach_file</span>
+</button>
+</div>
+<button class="bg-primary hover:bg-primary/90 text-white w-8 h-8 rounded-lg flex items-center justify-center transition-all">
+<span class="material-icons text-sm">send</span>
+</button>
+</div>
+</div>
+</div>
+</aside>
+</main>
+<!-- Bottom Controls Bar -->
+<footer class="h-24 glass z-20 flex items-center justify-center relative">
+<div class="flex items-center gap-4 bg-slate-900/80 p-2 rounded-2xl border border-white/5 shadow-2xl">
+<div class="flex items-center gap-2 pr-2">
+<button class="w-12 h-12 flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-white transition-all">
+<span class="material-icons">mic</span>
+</button>
+<button class="w-12 h-12 flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-white transition-all">
+<span class="material-icons">videocam</span>
+</button>
+</div>
+<div class="w-px h-8 bg-slate-700"></div>
+<div class="flex items-center gap-2 px-2">
+<button class="h-12 px-6 flex items-center gap-2 rounded-xl bg-primary text-white shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all font-semibold">
+<span class="material-icons">screen_share</span>
+<span class="text-sm">Presenting</span>
+</button>
+<button class="w-12 h-12 flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-white transition-all relative">
+<span class="material-icons">people</span>
+<span class="absolute -top-1 -right-1 bg-primary text-[9px] w-5 h-5 rounded-full flex items-center justify-center border-2 border-background-dark font-bold">18</span>
+</button>
+<button class="w-12 h-12 flex items-center justify-center rounded-xl bg-primary/20 text-primary border border-primary/20 transition-all">
+<span class="material-icons">chat</span>
+</button>
+<button class="w-12 h-12 flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-white transition-all">
+<span class="material-icons">more_horiz</span>
+</button>
+</div>
+<div class="w-px h-8 bg-slate-700"></div>
+<div class="pl-2">
+<button class="h-12 px-6 flex items-center gap-2 rounded-xl bg-red-500 hover:bg-red-600 text-white transition-all font-bold">
+<span class="material-icons">call_end</span>
+<span class="text-sm">Leave Meeting</span>
+</button>
+</div>
+</div>
+<div class="absolute right-8 flex items-center gap-4">
+<div class="flex flex-col items-end">
+<span class="text-[10px] uppercase tracking-tighter text-slate-500 font-bold">Connection</span>
+<div class="flex items-center gap-1">
+<div class="w-1 h-2 bg-primary rounded-full"></div>
+<div class="w-1 h-3 bg-primary rounded-full"></div>
+<div class="w-1 h-4 bg-primary rounded-full"></div>
+<div class="w-1 h-5 bg-primary rounded-full"></div>
+</div>
+</div>
+<button class="w-10 h-10 rounded-full border border-slate-700 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800">
+<span class="material-icons text-lg">settings</span>
+</button>
+</div>
+</footer>
+</body></html>

@@ -549,17 +549,17 @@ export default function Home() {
                 </div>
               </div>
               <div 
-                onClick={() => navigate('/channels')}
-                className="stats-card rounded-2xl p-4 border border-white/10 bg-gradient-to-br from-blue-500/20 to-purple-500/20 cursor-pointer hover:scale-105 transition-transform"
+                onClick={() => navigate('/meetings/discover')}
+                className="stats-card rounded-2xl p-4 border border-white/10 bg-gradient-to-br from-purple-500/20 to-blue-500/20 cursor-pointer hover:scale-105 transition-transform"
               >
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm text-slate-600 dark:text-slate-400">Voice Channels</p>
-                    <p className="text-lg font-semibold text-blue-500">
+                    <p className="text-sm text-slate-600 dark:text-slate-400">Meetings</p>
+                    <p className="text-lg font-semibold text-purple-500">
                       Browse →
                     </p>
                   </div>
-                  <span className="material-symbols-outlined text-blue-500 text-2xl">call</span>
+                  <span className="material-symbols-outlined text-purple-500 text-2xl">videocam</span>
                 </div>
               </div>
               <div className="stats-card rounded-2xl p-4 border border-white/10 bg-gradient-to-br from-[#0d59f2]/10 to-purple-500/10">
@@ -718,29 +718,29 @@ export default function Home() {
             </div>
           </section>
 
-          {/* Voice Channels CTA */}
+          {/* Meetings & Webinars CTA */}
           <section className="card-animate">
-            <div className="bg-gradient-to-r from-blue-500 to-purple-500 rounded-2xl p-8 text-white">
+            <div className="bg-gradient-to-r from-purple-500 to-blue-500 rounded-2xl p-8 text-white">
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-2xl font-bold mb-2 flex items-center gap-2">
-                    <span className="material-symbols-outlined text-3xl">call</span>
-                    Voice Channels
+                    <span className="material-symbols-outlined text-3xl">videocam</span>
+                    Meetings & Webinars
                   </h2>
                   <p className="text-white/90 mb-4">
-                    Join voice channels, connect with friends, and discover communities
+                    Host professional meetings, webinars, and virtual events with HD video
                   </p>
                   <button 
-                    onClick={() => navigate('/channels')}
+                    onClick={() => navigate('/meetings/discover')}
                     className="px-6 py-3 bg-white/20 hover:bg-white/30 backdrop-blur-sm text-white rounded-xl font-semibold transition-colors flex items-center gap-2"
                   >
                     <span className="material-symbols-outlined">explore</span>
-                    Browse Channels
+                    Browse Meetings
                   </button>
                 </div>
                 <div className="hidden lg:block">
                   <div className="w-32 h-32 rounded-full bg-white/20 flex items-center justify-center">
-                    <span className="material-symbols-outlined text-6xl">headset_mic</span>
+                    <span className="material-symbols-outlined text-6xl">groups</span>
                   </div>
                 </div>
               </div>

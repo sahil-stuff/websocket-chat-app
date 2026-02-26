@@ -200,6 +200,38 @@ const locationSchema = new mongoose.Schema({
         min: 0 // total distance in meters
     },
     
+    // ===== DISCOVERY (NEW FOR MAPS & LOCATION SERVICES) =====
+    discoveryEnabled: {
+        type: Boolean,
+        default: false,
+        index: true
+    },
+    
+    discoveryRadius: {
+        type: Number,
+        default: 10000, // 10km in meters
+        min: 1000,
+        max: 100000
+    },
+    
+    lastSeenAt: {
+        type: Date,
+        default: Date.now,
+        index: true
+    },
+    
+    isApproximate: {
+        type: Boolean,
+        default: false
+    },
+    
+    blurRadius: {
+        type: Number,
+        default: 0, // meters
+        min: 0,
+        max: 5000
+    },
+    
     // ===== GEOFENCING =====
     geofences: [{
         name: { type: String, required: true },
@@ -221,6 +253,37 @@ const locationSchema = new mongoose.Schema({
         },
         timestamp: { type: Date, default: Date.now }
     }],
+    
+    // ===== DISCOVERY FIELDS (Maps & Location Services) =====
+    discoveryEnabled: {
+        type: Boolean,
+        default: false
+    },
+    
+    discoveryRadius: {
+        type: Number,
+        default: 10000, // 10km in meters
+        min: 1000,
+        max: 100000
+    },
+    
+    lastSeenAt: {
+        type: Date,
+        default: Date.now,
+        index: true
+    },
+    
+    isApproximate: {
+        type: Boolean,
+        default: false
+    },
+    
+    blurRadius: {
+        type: Number,
+        default: 0, // meters
+        min: 0,
+        max: 5000
+    },
     
     // ===== STATUS =====
     isActive: {
@@ -252,6 +315,10 @@ locationSchema.index({ 'coordinates': '2dsphere' });
 locationSchema.index({ user: 1, createdAt: -1 });
 locationSchema.index({ isLive: 1, liveUntil: 1 });
 locationSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+locationSchema.index({ user: 1, discoveryEnabled: 1, lastSeenAt: -1 });
+locationSchema.index({ discoveryEnabled: 1, lastSeenAt: -1 });
+locationSchema.index({ user: 1, discoveryEnabled: 1, lastSeenAt: -1 });
+locationSchema.index({ discoveryEnabled: 1, lastSeenAt: -1 });
 
 // ===== VIRTUALS =====
 locationSchema.virtual('isExpired').get(function() {

@@ -12,9 +12,13 @@ const groupInviteService = require('../services/groupInviteService');
 exports.createGroup = async (req, res, next) => {
     try {
         const group = await groupService.createGroup(req.user.id, req.body);
+        
+        // Populate the group with owner and member info for immediate display
+        const populatedGroup = await groupService.getGroup(group._id, req.user.id);
+        
         res.status(201).json({
             success: true,
-            data: group
+            data: populatedGroup
         });
     } catch (error) {
         next(error);
@@ -167,6 +171,25 @@ exports.searchGroups = async (req, res, next) => {
         res.json({
             success: true,
             data: groups
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+// Discover public groups
+exports.discoverGroups = async (req, res, next) => {
+    try {
+        const { page, limit, category, tags, search, sortBy } = req.query;
+        
+        const result = await groupService.discoverGroups(
+            { category, tags: tags ? tags.split(',') : [], search, sortBy },
+            { page: parseInt(page) || 1, limit: parseInt(limit) || 20 }
+        );
+        
+        res.json({
+            success: true,
+            data: result
         });
     } catch (error) {
         next(error);

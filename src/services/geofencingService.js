@@ -1,0 +1,149 @@
+/**
+ * Geofencing Service
+ * 
+ * Handles geofence management and event detection
+ * 
+ * @module services/geofencingService
+ */
+
+const { Geofence, GeofenceEvent, Location, LocationAnalytics } = require('../models');
+const { NotFoundError, ForbiddenError } = require('../utils/errors');
+const logger = require('../utils/logger');
+
+class GeofencingService {
+    async createGeofence(userId, data) {
+        try {
+            const geofence = await Geofence.create({
+                owner: userId,
+                ownerType: data.ownerType || 'user',
+                name: data.name,
+                description: data.description,
+                center: data.center,
+                radius: data.radius,
+                notifyOnEnter: data.notifyOnEnter !== false,
+                notifyOnExit: data.notifyOnExit !== false,
+                enterMessage: data.enterMessage,
+                exitMessage: data.exitMessage,
+                promotion: data.promotion,
+                activeHours: data.activeHours || []
+            });
+
+            logger.info('Geofence created', { geofenceId: geofence._id, userId });
+            return geofence;
+        } catch (error) {
+            logger.error('Error creating geofence', { error: error.message, userId });
+            throw error;
+        }
+    }
+
+    async getUserGeofences(userId) {
+        try {
+            return await Geofence.find({ owner: userId, isActive: true }).lean();
+        } catch (error) {
+            logger.error('Error getting geofences', { error: error.message, userId });
+            throw error;
+        }
+    }
+
+    async updateGeofence(geofenceId, userId, updates) {
+        try {
+            const geofence = await Geofence.findById(geofenceId);
+            if (!geofence) throw new NotFoundError('Geofence not found');
+            if (!geofence.owner.equals(userId)) throw new ForbiddenError('Not your geofence');
+
+            Object.assign(geofence, updates);
+            await geofence.save();
+
+            logger.info('Geofence updated', { geofenceId, userId });
+            return geofence;
+        } catch (error) {
+            logger.error('Error updating geofence', { error: error.message, geofenceId });
+            throw error;
+        }
+    }
+
+    async deleteGeofence(geofenceId, userId) {
+        try {
+            const geofence = await Geofence.findById(geofenceId);
+            if (!geofence) throw new NotFoundError('Geofence not found');
+            if (!geofence.owner.equals(userId)) throw new ForbiddenError('Not your geofence');
+
+            geofence.isActive = false;
+            await geofence.save();
+
+            logger.info('Geofence deleted', { geofenceId, userId });
+            return geofence;
+        } catch (error) {
+            logger.error('Error deleting geofence', { error: error.message, geofenceId });
+            throw error;
+        }
+    }
+
+    async checkGeofences(userId, location) {
+        try {
+            const nearbyGeofences = await Geofence.findNear(location.latitude, location.longitude);
+            const events = [];
+
+            for (const geofence of nearbyGeofences) {
+                if (!geofence.isActiveNow()) continue;
+
+                const isInside = geofence.containsPoint(location.latitude, location.longitude);
+                const wasInside = await GeofenceEvent.isUserInside(userId, geofence._id);
+
+                if (isInside && !wasInside && geofence.notifyOnEnter) {
+                    const event = await GeofenceEvent.create({
+                        geofence: geofence._id,
+                        user: userId,
+                        eventType: 'enter',
+                        location: { latitude: location.latitude, longitude: location.longitude }
+                    });
+                    events.push({ geofence, event: 'enter', data: event });
+                    await LocationAnalytics.incrementMetric(userId, 'geofencesEntered');
+                } else if (!isInside && wasInside && geofence.notifyOnExit) {
+                    const event = await GeofenceEvent.create({
+                        geofence: geofence._id,
+                        user: userId,
+                        eventType: 'exit',
+                        location: { latitude: location.latitude, longitude: location.longitude }
+                    });
+                    events.push({ geofence, event: 'exit', data: event });
+                    await LocationAnalytics.incrementMetric(userId, 'geofencesExited');
+                }
+            }
+
+            return events;
+        } catch (error) {
+            logger.error('Error checking geofences', { error: error.message, userId });
+            throw error;
+        }
+    }
+
+    async getGeofenceEvents(geofenceId, userId, pagination = {}) {
+        try {
+            const geofence = await Geofence.findById(geofenceId);
+            if (!geofence) throw new NotFoundError('Geofence not found');
+            if (!geofence.owner.equals(userId)) throw new ForbiddenError('Not your geofence');
+
+            const { page = 1, limit = 50 } = pagination;
+            const skip = (page - 1) * limit;
+
+            const events = await GeofenceEvent.find({ geofence: geofenceId })
+                .sort({ timestamp: -1 })
+                .skip(skip)
+                .limit(limit)
+                .lean();
+
+            const total = await GeofenceEvent.countDocuments({ geofence: geofenceId });
+
+            return {
+                events,
+                pagination: { page, limit, total, pages: Math.ceil(total / limit) }
+            };
+        } catch (error) {
+            logger.error('Error getting geofence events', { error: error.message, geofenceId });
+            throw error;
+        }
+    }
+}
+
+module.exports = new GeofencingService();

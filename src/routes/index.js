@@ -24,6 +24,17 @@ const voiceChannelRoutes = require('./voiceChannel.routes');
 const settingsRoutes = require('./settings.routes');
 const notificationRoutes = require('./notification.routes');
 
+// Maps & Location-Based Services routes
+const discoveryRoutes = require('./discovery.routes');
+const businessRoutes = require('./business.routes');
+const eventRoutes = require('./event.routes');
+const geofenceRoutes = require('./geofence.routes');
+const analyticsRoutes = require('./analytics.routes');
+const mapRoutes = require('./map.routes');
+
+// Dating System routes (Dual-Profile Architecture)
+const datingRoutes = require('./dating.routes');
+
 /**
  * Register all routes with Express app
  */
@@ -49,9 +60,26 @@ function registerRoutes(app) {
     app.use('/api/vlogs', vlogRoutes);
     app.use('/api/calls', callRoutes);
     app.use('/api/voice-channels', voiceChannelRoutes);
+    // Meetings alias - professional meetings and webinars platform
+    app.use('/api/meetings', voiceChannelRoutes);
+    // Rooms alias - backward compatibility
+    app.use('/api/rooms', voiceChannelRoutes);
     app.use('/api/settings', settingsRoutes);
     app.use('/api/notifications', notificationRoutes);
-    app.use('/api', uploadRoutes(app)); // Upload routes need app for multer configs
+    app.use('/api/upload', uploadRoutes(app)); // Upload routes need app for multer configs
+    
+    // Maps & Location-Based Services routes
+    app.use('/api/discovery', discoveryRoutes);
+    // Preferences alias - mount at /api/preferences to match architecture spec
+    app.use('/api/preferences', discoveryRoutes);
+    app.use('/api/businesses', businessRoutes);
+    app.use('/api/events', eventRoutes);
+    app.use('/api/geofences', geofenceRoutes);
+    app.use('/api/analytics', analyticsRoutes);
+    app.use('/api/map', mapRoutes);
+    
+    // Dating System routes (Dual-Profile Architecture)
+    app.use('/api/dating', datingRoutes);
     
     // Dashboard routes - for home page stats
     app.use('/api', dashboardRoutes);

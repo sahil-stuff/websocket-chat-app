@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Meeting Settings Modal</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#3576f8",
+                        "background-light": "#f5f6f8",
+                        "background-dark": "#0f1623",
+                    },
+                    fontFamily: {
+                        "display": ["Inter"]
+                    },
+                    borderRadius: { "DEFAULT": "0.5rem", "lg": "1rem", "xl": "1.5rem", "full": "9999px" },
+                },
+            },
+        }
+    </script>
+<style>
+        .glass-panel {
+            background: rgba(15, 22, 35, 0.8);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(53, 118, 248, 0.3);
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-slate-100 min-h-screen flex items-center justify-center p-4 lg:p-8 overflow-hidden">
+<!-- Background Decoration -->
+<div class="fixed inset-0 z-0 overflow-hidden pointer-events-none">
+<div class="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-primary/20 blur-[120px]"></div>
+<div class="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-primary/10 blur-[120px]"></div>
+</div>
+<!-- Main Modal Container -->
+<div class="relative z-10 w-full max-w-5xl h-[85vh] glass-panel rounded-xl shadow-2xl flex flex-col overflow-hidden">
+<!-- Header -->
+<div class="flex items-center justify-between px-8 py-5 border-b border-white/10">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary text-3xl">settings</span>
+<h1 class="text-xl font-bold tracking-tight">Meeting Settings</h1>
+</div>
+<button class="p-2 hover:bg-white/10 rounded-full transition-colors">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+<div class="flex flex-1 overflow-hidden">
+<!-- Sidebar Navigation -->
+<aside class="w-64 border-r border-white/10 p-4 flex flex-col gap-2">
+<button class="flex items-center gap-3 px-4 py-3 rounded-lg bg-primary text-white transition-all">
+<span class="material-symbols-outlined">videocam</span>
+<span class="font-medium">Video</span>
+</button>
+<button class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-white/5 text-slate-400 hover:text-slate-100 transition-all">
+<span class="material-symbols-outlined">mic</span>
+<span class="font-medium">Audio</span>
+</button>
+<button class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-white/5 text-slate-400 hover:text-slate-100 transition-all">
+<span class="material-symbols-outlined">person</span>
+<span class="font-medium">General</span>
+</button>
+<button class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-white/5 text-slate-400 hover:text-slate-100 transition-all">
+<span class="material-symbols-outlined">shield</span>
+<span class="font-medium">Privacy</span>
+</button>
+<div class="mt-auto p-4 bg-primary/10 rounded-lg border border-primary/20">
+<p class="text-xs text-primary font-semibold uppercase tracking-wider mb-2">Network Status</p>
+<div class="flex items-center gap-2">
+<div class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
+<span class="text-sm font-medium">Excellent Connection</span>
+</div>
+</div>
+</aside>
+<!-- Content Area -->
+<main class="flex-1 overflow-y-auto custom-scrollbar p-8">
+<!-- Video Section (Active) -->
+<section class="space-y-8">
+<div>
+<h2 class="text-2xl font-bold mb-1">Video Configuration</h2>
+<p class="text-slate-400 text-sm">Adjust your camera settings and preview your feed</p>
+</div>
+<!-- Camera Preview Card -->
+<div class="relative aspect-video w-full max-w-2xl bg-slate-800 rounded-xl overflow-hidden border border-white/10 shadow-lg group">
+<img alt="Live camera preview of the user" class="w-full h-full object-cover grayscale-[0.2]" data-alt="Professional woman in business casual looking at camera" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC5N6bWYdQ6_mP5LMTrGqRyDplggLfD3NmEe5XsaRbzkX-GVcm-hnIoHTP5hSueKEEWdD8U5xupXzZ2PVQOqCCV1uBCt6Hd-GBSfdUFh7O5TzXrgDat0ij4VMwmMqxTI0owe_Xp5XkvG_k8Tc135OsGGAtvIWfE5iW-K-p199E95igR8LQWwp8nGnSUoCYEbbmVsOLFJP68kAyOOaWrqvEbVZvGpDPwpQJtCnY9r2zMGcNq_uI8FoDMf3fkf7gkYW_TviSW8Ynhgrup"/>
+<div class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
+<div class="absolute bottom-4 left-4 flex items-center gap-2 px-3 py-1.5 bg-black/40 backdrop-blur-md rounded-lg border border-white/10">
+<span class="w-2 h-2 rounded-full bg-red-500"></span>
+<span class="text-xs font-medium text-white uppercase tracking-widest">Live Preview</span>
+</div>
+<div class="absolute top-4 right-4 flex gap-2">
+<button class="p-2 bg-black/40 backdrop-blur-md rounded-lg border border-white/10 text-white hover:bg-primary transition-colors">
+<span class="material-symbols-outlined text-sm">fullscreen</span>
+</button>
+</div>
+</div>
+<!-- Video Controls -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl">
+<div class="space-y-2">
+<label class="text-sm font-semibold text-slate-300 ml-1">Camera Source</label>
+<div class="relative">
+<select class="w-full bg-white/5 border border-white/10 rounded-lg py-3 px-4 appearance-none focus:ring-2 focus:ring-primary focus:border-primary outline-none transition-all">
+<option>FaceTime HD Camera (Built-in)</option>
+<option>Logitech C920 Pro HD</option>
+<option>OBS Virtual Camera</option>
+</select>
+<span class="material-symbols-outlined absolute right-3 top-3 pointer-events-none text-slate-500">expand_more</span>
+</div>
+</div>
+<div class="space-y-2">
+<label class="text-sm font-semibold text-slate-300 ml-1">Video Quality</label>
+<div class="pt-4 px-2">
+<div class="relative h-2 w-full bg-white/10 rounded-full">
+<div class="absolute left-0 top-0 h-full w-[70%] bg-primary rounded-full"></div>
+<div class="absolute left-[70%] top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 bg-white rounded-full shadow-lg cursor-pointer border-2 border-primary"></div>
+</div>
+<div class="flex justify-between mt-3 text-[10px] text-slate-500 font-bold uppercase tracking-tighter">
+<span>360p</span>
+<span>720p (HD)</span>
+<span class="text-primary">1080p (FHD)</span>
+</div>
+</div>
+</div>
+</div>
+<div class="pt-6 border-t border-white/10 max-w-2xl">
+<h3 class="text-lg font-semibold mb-4">Advanced Audio Settings</h3>
+<div class="space-y-4">
+<!-- Toggle Item -->
+<div class="flex items-center justify-between p-4 rounded-lg bg-white/5 border border-white/5">
+<div class="flex items-center gap-4">
+<div class="p-2 bg-primary/20 rounded-lg">
+<span class="material-symbols-outlined text-primary">noise_control_off</span>
+</div>
+<div>
+<p class="font-medium">AI Noise Suppression</p>
+<p class="text-xs text-slate-500">Remove background noise automatically</p>
+</div>
+</div>
+<div class="w-12 h-6 bg-primary rounded-full relative cursor-pointer">
+<div class="absolute right-1 top-1 w-4 h-4 bg-white rounded-full"></div>
+</div>
+</div>
+<!-- Audio Test Item -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<div class="p-4 rounded-lg bg-white/5 border border-white/5 flex flex-col gap-3">
+<div class="flex items-center justify-between">
+<span class="text-sm font-medium">Microphone Level</span>
+<span class="text-xs text-emerald-400 font-mono">-12dB</span>
+</div>
+<div class="flex gap-1 h-4">
+<div class="flex-1 bg-emerald-500/80 rounded-sm"></div>
+<div class="flex-1 bg-emerald-500/80 rounded-sm"></div>
+<div class="flex-1 bg-emerald-500/80 rounded-sm"></div>
+<div class="flex-1 bg-emerald-500/80 rounded-sm"></div>
+<div class="flex-1 bg-emerald-500/80 rounded-sm"></div>
+<div class="flex-1 bg-emerald-500/80 rounded-sm"></div>
+<div class="flex-1 bg-emerald-500/80 rounded-sm"></div>
+<div class="flex-1 bg-white/10 rounded-sm"></div>
+<div class="flex-1 bg-white/10 rounded-sm"></div>
+<div class="flex-1 bg-white/10 rounded-sm"></div>
+</div>
+<button class="w-full py-2 bg-white/5 hover:bg-white/10 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors border border-white/5">
+                                        Test Microphone
+                                    </button>
+</div>
+<div class="p-4 rounded-lg bg-white/5 border border-white/5 flex flex-col gap-3">
+<div class="flex items-center justify-between">
+<span class="text-sm font-medium">Speaker Test</span>
+<span class="material-symbols-outlined text-sm text-slate-500">volume_up</span>
+</div>
+<div class="flex-1 flex items-center justify-center">
+<div class="w-full h-1 bg-white/10 rounded-full overflow-hidden">
+<div class="h-full bg-primary w-[45%]"></div>
+</div>
+</div>
+<button class="w-full py-2 bg-white/5 hover:bg-white/10 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors border border-white/5">
+                                        Test Speaker
+                                    </button>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Spacer -->
+<div class="h-12"></div>
+<!-- General Section Placeholder -->
+<section class="opacity-40 pointer-events-none space-y-4">
+<h2 class="text-xl font-bold">General Preferences</h2>
+<div class="space-y-4 max-w-2xl">
+<div class="space-y-2">
+<label class="text-sm font-semibold text-slate-300 ml-1">Display Name</label>
+<input class="w-full bg-white/5 border border-white/10 rounded-lg py-3 px-4 outline-none" placeholder="Sarah Jenkins" type="text"/>
+</div>
+</div>
+</section>
+</main>
+</div>
+<!-- Footer Actions -->
+<div class="px-8 py-5 border-t border-white/10 bg-white/5 flex items-center justify-between">
+<p class="text-xs text-slate-500 italic">Settings are saved locally for future meetings</p>
+<div class="flex gap-3">
+<button class="px-6 py-2.5 rounded-lg border border-white/10 hover:bg-white/5 font-semibold text-sm transition-all">
+                    Reset Defaults
+                </button>
+<button class="px-8 py-2.5 rounded-lg bg-primary hover:bg-primary/90 text-white font-bold text-sm shadow-lg shadow-primary/20 transition-all">
+                    Save Changes
+                </button>
+</div>
+</div>
+</div>
+<!-- Background UI Elements (Simulating the App behind the modal) -->
+<div class="fixed inset-0 -z-10 grid grid-cols-3 gap-6 p-12 opacity-20 pointer-events-none">
+<div class="bg-slate-800 rounded-xl aspect-video border border-white/10"></div>
+<div class="bg-slate-800 rounded-xl aspect-video border border-white/10"></div>
+<div class="bg-slate-800 rounded-xl aspect-video border border-white/10"></div>
+<div class="bg-slate-800 rounded-xl aspect-video border border-white/10"></div>
+<div class="bg-slate-800 rounded-xl aspect-video border border-white/10"></div>
+<div class="bg-slate-800 rounded-xl aspect-video border border-white/10"></div>
+</div>
+</body></html>

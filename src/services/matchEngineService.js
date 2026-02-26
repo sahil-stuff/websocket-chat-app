@@ -1,0 +1,429 @@
+/**
+ * Match Engine Service
+ * 
+ * Generates discovery feeds, calculates compatibility, and manages matches
+ * Part of Dual-Profile Dating System architecture
+ * 
+ * @module services/matchEngineService
+ */
+
+const { DatingProfile, Match, DiscoveryAction } = require('../models');
+const { NotFoundError, ValidationError } = require('../utils/errors');
+const logger = require('../utils/logger');
+const datingLocationService = require('./datingLocationService');
+
+class MatchEngineService {
+  /**
+   * Generate discovery feed for a dating profile
+   */
+  async generateDiscoveryFeed(datingProfileId, pagination = {}) {
+    try {
+      const { page = 1, limit = 20 } = pagination;
+      const skip = (page - 1) * limit;
+
+      // Get and validate dating profile
+      const userProfile = await DatingProfile.findById(datingProfileId);
+      if (!userProfile) {
+        throw new NotFoundError('Dating profile not found');
+      }
+
+      if (!userProfile.isActive) {
+        throw new ValidationError('Dating profile is not active');
+      }
+
+      // Get nearby profiles
+      const nearbyLocations = await datingLocationService.getNearbyDatingProfiles(
+        datingProfileId,
+        userProfile.preferences.searchRadius
+      );
+
+      // Get excluded profile IDs (already actioned)
+      const excludedIds = await DiscoveryAction.getExcludedProfileIds(datingProfileId);
+
+      // Get blocked profile IDs (both directions)
+      const blockedByUser = userProfile.blockedProfiles;
+      const profilesBlockingUser = await DatingProfile.find({
+        blockedProfiles: datingProfileId
+      }).select('_id');
+      const blockingUserIds = profilesBlockingUser.map(p => p._id);
+
+      // Combine all exclusions
+      const allExcludedIds = [
+        datingProfileId, // Exclude self
+        ...excludedIds,
+        ...blockedByUser,
+        ...blockingUserIds
+      ];
+
+      // Get nearby profile IDs
+      const nearbyProfileIds = nearbyLocations
+        .map(loc => loc.datingProfile)
+        .filter(id => !allExcludedIds.some(excludedId => excludedId.equals(id)));
+
+      // Load profiles with preference filtering
+      const candidateProfiles = await DatingProfile.find({
+        _id: { $in: nearbyProfileIds },
+        isActive: true,
+        'privacy.pauseProfile': false,
+        'privacy.incognitoMode': false,
+        age: {
+          $gte: userProfile.preferences.ageRange.min,
+          $lte: userProfile.preferences.ageRange.max
+        }
+      });
+
+      // Apply gender preference filter
+      let filteredProfiles = candidateProfiles;
+      if (userProfile.preferences.genderPreference && 
+          !userProfile.preferences.genderPreference.includes('any')) {
+        filteredProfiles = candidateProfiles.filter(profile =>
+          userProfile.preferences.genderPreference.includes(profile.gender)
+        );
+      }
+
+      // Apply verified-only filter
+      if (userProfile.preferences.verifiedOnly) {
+        filteredProfiles = filteredProfiles.filter(profile => profile.isVerified);
+      }
+
+      // Calculate compatibility for each profile
+      const profilesWithScores = await Promise.all(
+        filteredProfiles.map(async (profile) => {
+          const compatibilityScore = await this.calculateCompatibility(
+            datingProfileId,
+            profile._id
+          );
+
+          // Get distance from nearby locations
+          const locationData = nearbyLocations.find(loc =>
+            loc.datingProfile.equals(profile._id)
+          );
+
+          // Apply privacy settings
+          const profileData = profile.toObject();
+          
+          if (!profile.privacy.showAge) {
+            delete profileData.age;
+          }
+          
+          if (!profile.privacy.showLastActive) {
+            delete profileData.lastActiveAt;
+          }
+
+          return {
+            ...profileData,
+            compatibilityScore,
+            distance: profile.privacy.showDistance ? locationData?.distance : undefined
+          };
+        })
+      );
+
+      // Sort by compatibility score descending
+      profilesWithScores.sort((a, b) => b.compatibilityScore - a.compatibilityScore);
+
+      // Paginate results
+      const paginatedProfiles = profilesWithScores.slice(skip, skip + limit);
+
+      logger.info('Discovery feed generated', {
+        datingProfileId,
+        totalCandidates: profilesWithScores.length,
+        returned: paginatedProfiles.length
+      });
+
+      return {
+        profiles: paginatedProfiles,
+        pagination: {
+          page,
+          limit,
+          total: profilesWithScores.length,
+          pages: Math.ceil(profilesWithScores.length / limit)
+        }
+      };
+    } catch (error) {
+      logger.error('Error generating discovery feed', {
+        error: error.message,
+        datingProfileId
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Calculate compatibility score between two dating profiles
+   * Returns integer score 0-100
+   */
+  async calculateCompatibility(profile1Id, profile2Id) {
+    try {
+      const [profile1, profile2] = await Promise.all([
+        DatingProfile.findById(profile1Id),
+        DatingProfile.findById(profile2Id)
+      ]);
+
+      if (!profile1 || !profile2) {
+        throw new NotFoundError('One or both dating profiles not found');
+      }
+
+      let score = 0;
+
+      // Shared interests (30% weight)
+      if (profile1.interests && profile1.interests.length > 0) {
+        const sharedInterests = profile1.interests.filter(interest =>
+          profile2.interests.includes(interest)
+        );
+        const interestsScore = (sharedInterests.length / profile1.interests.length) * 30;
+        score += interestsScore;
+      }
+
+      // Shared activities (20% weight)
+      if (profile1.activities && profile1.activities.length > 0) {
+        const sharedActivities = profile1.activities.filter(activity =>
+          profile2.activities.includes(activity)
+        );
+        const activitiesScore = (sharedActivities.length / profile1.activities.length) * 20;
+        score += activitiesScore;
+      }
+
+      // Age compatibility (15% weight)
+      if (profile2.age >= profile1.preferences.ageRange.min &&
+          profile2.age <= profile1.preferences.ageRange.max) {
+        score += 15;
+      }
+
+      // Profession synergy (15% weight)
+      // For now, simple match - can be enhanced with profession compatibility matrix
+      if (profile1.profession && profile2.profession) {
+        if (profile1.profession === profile2.profession) {
+          score += 15;
+        }
+      }
+
+      // Relationship goals alignment (20% weight)
+      if (profile1.preferences.relationshipGoals && 
+          profile1.preferences.relationshipGoals.length > 0) {
+        const sharedGoals = profile1.preferences.relationshipGoals.filter(goal =>
+          profile2.preferences.relationshipGoals.includes(goal)
+        );
+        const goalsScore = (sharedGoals.length / profile1.preferences.relationshipGoals.length) * 20;
+        score += goalsScore;
+      }
+
+      // Return rounded integer score, capped at 100
+      return Math.min(Math.round(score), 100);
+    } catch (error) {
+      logger.error('Error calculating compatibility', {
+        error: error.message,
+        profile1Id,
+        profile2Id
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Check if mutual like exists between two profiles
+   */
+  async checkForMatch(likerProfileId, likedProfileId) {
+    try {
+      const mutualLike = await DiscoveryAction.checkMutualLike(
+        likerProfileId,
+        likedProfileId
+      );
+      return mutualLike;
+    } catch (error) {
+      logger.error('Error checking for match', {
+        error: error.message,
+        likerProfileId,
+        likedProfileId
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Create a match between two dating profiles
+   */
+  async createMatch(profile1Id, profile2Id, compatibilityScore) {
+    try {
+      // Check if match already exists
+      const existingMatch = await Match.findBetweenProfiles(profile1Id, profile2Id);
+      if (existingMatch) {
+        return existingMatch;
+      }
+
+      // Load both profiles
+      const [profile1, profile2] = await Promise.all([
+        DatingProfile.findById(profile1Id),
+        DatingProfile.findById(profile2Id)
+      ]);
+
+      if (!profile1 || !profile2) {
+        throw new NotFoundError('One or both dating profiles not found');
+      }
+
+      // Calculate shared interests and activities
+      const sharedInterests = profile1.interests.filter(interest =>
+        profile2.interests.includes(interest)
+      );
+      const sharedActivities = profile1.activities.filter(activity =>
+        profile2.activities.includes(activity)
+      );
+
+      // Get distance between profiles
+      let distanceAtMatch = null;
+      try {
+        distanceAtMatch = await datingLocationService.calculateDistance(
+          profile1Id,
+          profile2Id
+        );
+      } catch (err) {
+        logger.warn('Could not calculate distance for match', {
+          error: err.message
+        });
+      }
+
+      // Create match
+      const match = await Match.create({
+        datingProfiles: [profile1Id, profile2Id],
+        compatibilityScore,
+        distanceAtMatch,
+        sharedInterests,
+        sharedActivities,
+        status: 'active',
+        matchedAt: new Date()
+      });
+
+      // Populate profiles for WebSocket event
+      await match.populate('datingProfiles', 'displayName age photos bio');
+
+      logger.info('Match created', {
+        matchId: match._id,
+        profile1Id,
+        profile2Id,
+        compatibilityScore
+      });
+
+      // Emit WebSocket event to both profiles
+      if (global.io) {
+        const datingHandlers = require('../websocket/datingHandlers');
+        datingHandlers.emitMatch(global.io, profile1Id, profile2Id, match);
+      }
+
+      return match;
+    } catch (error) {
+      logger.error('Error creating match', {
+        error: error.message,
+        profile1Id,
+        profile2Id
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Get matches for a dating profile
+   */
+  async getMatches(datingProfileId, pagination = {}) {
+    try {
+      const { page = 1, limit = 20 } = pagination;
+      const skip = (page - 1) * limit;
+
+      const matches = await Match.find({
+        datingProfiles: datingProfileId,
+        status: 'active'
+      })
+        .populate('datingProfiles', 'displayName age photos bio interests activities isVerified')
+        .sort({ matchedAt: -1 })
+        .skip(skip)
+        .limit(limit);
+
+      const total = await Match.countDocuments({
+        datingProfiles: datingProfileId,
+        status: 'active'
+      });
+
+      // Format matches to show the other profile
+      const formattedMatches = matches.map(match => {
+        const otherProfileId = match.getOtherProfile(datingProfileId);
+        const otherProfile = match.datingProfiles.find(p =>
+          p._id.equals(otherProfileId)
+        );
+
+        return {
+          matchId: match._id,
+          profile: otherProfile,
+          compatibilityScore: match.compatibilityScore,
+          matchedAt: match.matchedAt,
+          distanceAtMatch: match.distanceAtMatch,
+          sharedInterests: match.sharedInterests,
+          sharedActivities: match.sharedActivities,
+          firstMessageSent: match.firstMessageSent
+        };
+      });
+
+      logger.info('Matches retrieved', {
+        datingProfileId,
+        count: formattedMatches.length
+      });
+
+      return {
+        matches: formattedMatches,
+        pagination: {
+          page,
+          limit,
+          total,
+          pages: Math.ceil(total / limit)
+        }
+      };
+    } catch (error) {
+      logger.error('Error getting matches', {
+        error: error.message,
+        datingProfileId
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Unmatch two dating profiles
+   */
+  async unmatch(matchId, unmatchedByProfileId) {
+    try {
+      const match = await Match.findById(matchId);
+      if (!match) {
+        throw new NotFoundError('Match not found');
+      }
+
+      // Validate that unmatchedByProfileId is in the match
+      if (!match.hasProfile(unmatchedByProfileId)) {
+        throw new ValidationError('Profile is not part of this match');
+      }
+
+      // Update match status
+      match.status = 'unmatched';
+      match.unmatchedBy = unmatchedByProfileId;
+      match.unmatchedAt = new Date();
+      await match.save();
+
+      // Populate profiles for WebSocket event
+      await match.populate('datingProfiles', 'displayName age photos bio');
+
+      logger.info('Match unmatched', {
+        matchId,
+        unmatchedByProfileId
+      });
+
+      // Note: No WebSocket event for unmatch - users just stop seeing each other
+
+      return match;
+    } catch (error) {
+      logger.error('Error unmatching', {
+        error: error.message,
+        matchId,
+        unmatchedByProfileId
+      });
+      throw error;
+    }
+  }
+}
+
+module.exports = new MatchEngineService();

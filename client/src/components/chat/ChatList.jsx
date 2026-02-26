@@ -66,8 +66,13 @@ export default function ChatList() {
       // Fetch user's groups
       const response = await api.get('/groups')
       console.log('[ChatList] Groups response:', response);
-      if (response.success) {
-        setGroupChats(response.groups || response.data || [])
+      // Response is already unwrapped by interceptor: { success: true, data: { groups: [...] } }
+      if (response.data?.groups) {
+        setGroupChats(response.data.groups)
+      } else if (Array.isArray(response.data)) {
+        setGroupChats(response.data)
+      } else {
+        setGroupChats([])
       }
     } catch (error) {
       console.error('Failed to load group chats:', error)
@@ -289,7 +294,7 @@ export default function ChatList() {
               {groupChats.map(group => (
                 <div
                   key={group._id}
-                  onClick={() => navigate(`/group-chat/${group._id}`)}
+                  onClick={() => navigate(`/groups/${group._id}`)}
                   className="flex items-center gap-4 px-4 py-3 hover:bg-slate-100 dark:hover:bg-white/5 rounded-xl cursor-pointer transition-colors"
                 >
                   <div className="w-12 h-12 rounded-full bg-purple-500/20 flex items-center justify-center">
@@ -297,7 +302,7 @@ export default function ChatList() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <h3 className="font-semibold text-slate-900 dark:text-white truncate">{group.name}</h3>
-                    <p className="text-sm text-slate-600 dark:text-slate-400 truncate">{group.members?.length || 0} members</p>
+                    <p className="text-sm text-slate-600 dark:text-slate-400 truncate">{group.memberCount || 0} members</p>
                   </div>
                 </div>
               ))}

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Voice Channel Participants</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#3211d4",
+                        "background-light": "#f6f6f8",
+                        "background-dark": "#131022",
+                    },
+                    fontFamily: {
+                        "display": ["Spline Sans", "sans-serif"]
+                    },
+                    borderRadius: {"DEFAULT": "0.5rem", "lg": "1rem", "xl": "1.5rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<style>
+        .glass {
+            background: rgba(25, 20, 51, 0.6);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .glass-darker {
+            background: rgba(15, 12, 33, 0.75);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        body {
+            font-family: "Spline Sans", sans-serif;
+            background: radial-gradient(circle at top right, #3211d433, transparent), 
+                        radial-gradient(circle at bottom left, #3211d422, transparent),
+                        #131022;
+            min-height: 100vh;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background-dark text-white font-display overflow-x-hidden">
+<div class="relative flex min-h-screen w-full flex-col">
+<!-- Header -->
+<header class="sticky top-0 z-50 glass-darker px-4 pt-6 pb-4">
+<div class="flex items-center justify-between mb-4">
+<div class="flex items-center gap-3">
+<div class="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/20 text-primary">
+<span class="material-symbols-outlined">volume_up</span>
+</div>
+<div>
+<h2 class="text-lg font-bold leading-tight tracking-tight">General Voice</h2>
+<p class="text-primary/70 text-xs font-semibold uppercase tracking-wider">24 Participants</p>
+</div>
+</div>
+<button class="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg text-sm font-bold transition-all shadow-lg shadow-primary/20 flex items-center gap-2">
+<span class="material-symbols-outlined text-sm">person_add</span>
+                    Invite
+                </button>
+</div>
+<div class="relative">
+<label class="flex flex-col w-full">
+<div class="flex w-full items-stretch rounded-xl h-11 bg-white/5 border border-white/10 focus-within:border-primary/50 transition-all">
+<div class="text-white/40 flex items-center justify-center pl-4">
+<span class="material-symbols-outlined text-[20px]">search</span>
+</div>
+<input class="form-input flex w-full border-none bg-transparent focus:ring-0 text-white placeholder:text-white/30 px-3 text-sm font-normal" placeholder="Search participants..."/>
+</div>
+</label>
+</div>
+</header>
+<!-- Tabs -->
+<div class="px-4 mt-2">
+<div class="flex border-b border-white/5 gap-8">
+<a class="flex flex-col items-center justify-center border-b-2 border-primary text-white pb-3 pt-2" href="#">
+<p class="text-sm font-bold">Speaking</p>
+</a>
+<a class="flex flex-col items-center justify-center border-b-2 border-transparent text-white/40 pb-3 pt-2 hover:text-white/60 transition-colors" href="#">
+<p class="text-sm font-bold">Listeners</p>
+</a>
+</div>
+</div>
+<!-- Participant List -->
+<main class="flex-1 px-4 py-4 space-y-2">
+<!-- Speaking Group -->
+<div class="space-y-2">
+<!-- User Item: Speaking -->
+<div class="glass flex items-center gap-4 px-4 py-3 rounded-xl">
+<div class="relative">
+<div class="h-12 w-12 rounded-full border-2 border-primary p-0.5 shadow-lg shadow-primary/40">
+<img class="h-full w-full rounded-full object-cover" data-alt="Portrait of Alex Rivers speaking" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDCHNqhCm_jQagDfnjGQwNj_QSdI8tQ1ZY11UitOHwzc2fLP3inaENT3fkGEf6IyR1_kawM2QIkPcZV_TDQscX7OWg6xAgzfXRBQCOCfe_XaA5oTbgntz-xvAB41b_7RtTl11g9JnzuTvW8VvExr05tiRHxSsWGPzGdV6j2qgCZZTWQZA9q7YxS73Z7HNtRCBQdAeHUnV7eRCp-Oax9sOd4c-uW5-3qNf8UsYjgKzIakWaFQO5TMyUyzMdwfqdXKI6PRu7yigJmRSuy"/>
+</div>
+<div class="absolute -bottom-1 -right-1 h-5 w-5 bg-primary rounded-full flex items-center justify-center border-2 border-[#131022]">
+<span class="material-symbols-outlined text-[12px] text-white">graphic_eq</span>
+</div>
+</div>
+<div class="flex flex-col flex-1">
+<p class="text-white text-base font-semibold">Alex Rivers</p>
+<p class="text-primary text-xs font-medium">Speaking...</p>
+</div>
+<div class="text-primary">
+<span class="material-symbols-outlined">mic</span>
+</div>
+</div>
+<!-- User Item: Speaking -->
+<div class="glass flex items-center gap-4 px-4 py-3 rounded-xl">
+<div class="relative">
+<div class="h-12 w-12 rounded-full border-2 border-primary p-0.5">
+<img class="h-full w-full rounded-full object-cover" data-alt="Portrait of Sarah Jenkins speaking" src="https://lh3.googleusercontent.com/aida-public/AB6AXuA4dpg4HTMJHyf6ZAAMvogCOk49oEciku2nrhhjyycsRByblRLBTEADLsRUrvs3T6ngPd3tBBhURpyLoWwfEIk2JBVN8JmkL-f9M10AEuX4SroBP9ztUDl_Gbdqxh-_O1hM8Gp6Mn2rWUmXJ2Zlink833WfEdxyvhIVP3_irq2pCiJ0qeicmbnabX2wT2KueS7oKRRMymV4tOqkXkxV8DtHR7I2cGcyrvcoIrsL-m1S4xGhIFOLfwqIl4q8FFdH00CYHvSgwtU3vloe"/>
+</div>
+<div class="absolute -bottom-1 -right-1 h-5 w-5 bg-primary rounded-full flex items-center justify-center border-2 border-[#131022]">
+<span class="material-symbols-outlined text-[12px] text-white">graphic_eq</span>
+</div>
+</div>
+<div class="flex flex-col flex-1">
+<p class="text-white text-base font-semibold">Sarah Jenkins</p>
+<p class="text-primary text-xs font-medium">Speaking...</p>
+</div>
+<div class="text-primary">
+<span class="material-symbols-outlined">mic</span>
+</div>
+</div>
+</div>
+<!-- Muted / Listening Group -->
+<div class="pt-4 space-y-2">
+<p class="px-2 text-xs font-bold text-white/30 uppercase tracking-widest mb-2">Others in Channel</p>
+<!-- User Item: Muted -->
+<div class="bg-white/5 flex items-center gap-4 px-4 py-3 rounded-xl opacity-70 border border-transparent">
+<div class="relative">
+<img class="h-12 w-12 rounded-full object-cover grayscale-[0.5]" data-alt="Portrait of Michael Chen muted" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD4W-2PGUmwGGxeuryUPiWagSt4VR3h_jzsjlVHtmATi21N_a64L8H0KlO-BN2RsjcgzZY2uYDrzaQivjbBDwg--30D6pkYOuUcvkPb3wwuTCRL76oA_gt_VQtOkmW1Nm-aSIsfr0MDVA4-WxBZC2Qv0tHx3nWbFK5-IDPG46_-Dx7NNmM_sQTA5LSJLSEMV0uQMtszqwwXVxsphUKRJp0n1B3AQVy8bQeTkMR09wXi7vfYfWY5hG-ODAK45eWJ-FjEl9FHFcjInvwc"/>
+<div class="absolute -bottom-1 -right-1 h-5 w-5 bg-red-500 rounded-full flex items-center justify-center border-2 border-[#131022]">
+<span class="material-symbols-outlined text-[12px] text-white">mic_off</span>
+</div>
+</div>
+<div class="flex flex-col flex-1">
+<p class="text-white/80 text-base font-medium">Michael Chen</p>
+<p class="text-white/40 text-xs">Muted</p>
+</div>
+</div>
+<!-- User Item: Listening -->
+<div class="bg-white/5 flex items-center gap-4 px-4 py-3 rounded-xl opacity-70 border border-transparent">
+<div class="relative">
+<img class="h-12 w-12 rounded-full object-cover grayscale-[0.5]" data-alt="Portrait of Leah Thompson listening" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBEdY_UWC26j8cuwkZJyVbVlYZyR9BnqI650eCJRL7XcanJbvviEkkPJnRbfu9PpSSzugHOpG9nhpvTY5_AETeObMu4aE8YCbCVIRrJCcAloILcZKHbajvUADYwqCk4IaXSQ0CNkqpGtYe7GX4_GrhIkpL_mkxeZVIA982-8ta180huxoN-W703Rd6kjsJStoHQmTiI42rQFKsQsZcWqHo4V2MZaMLAs3oJT9K5wMSKp6m06sNtyzBG2wfx-1MsWCL0dp8Y94bwdi9a"/>
+</div>
+<div class="flex flex-col flex-1">
+<p class="text-white/80 text-base font-medium">Leah Thompson</p>
+<p class="text-white/40 text-xs">Listening</p>
+</div>
+</div>
+<!-- User Item: Muted -->
+<div class="bg-white/5 flex items-center gap-4 px-4 py-3 rounded-xl opacity-70 border border-transparent">
+<div class="relative">
+<img class="h-12 w-12 rounded-full object-cover grayscale-[0.5]" data-alt="Portrait of David Vance muted" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDrIWAoa7l8lc3uPGBWFakk7Lv20PJhdfv87KFRfltPcCYGIlNxXsB-I4dMixfZK4i9VoO1hbMfj7Jk9q7i79as1QKHj1TGLcY3rJKDnouO7WKz7DyTOoSCJK2EMarS4Us0KIsZ494GWMjAzAxwIZJ44lhBWhh7GQJ_kdZ_F5rEu2_k3_J3fYIL9VLUINgVafJKfIvWgyF9eLG5jNL5XrSHKBLNJZ7OyXVcoUFJCEWNsY2uDL6vJALvuoSZQC13WOCLB6ANCsHGiiAZ"/>
+<div class="absolute -bottom-1 -right-1 h-5 w-5 bg-red-500 rounded-full flex items-center justify-center border-2 border-[#131022]">
+<span class="material-symbols-outlined text-[12px] text-white">mic_off</span>
+</div>
+</div>
+<div class="flex flex-col flex-1">
+<p class="text-white/80 text-base font-medium">David Vance</p>
+<p class="text-white/40 text-xs">Muted</p>
+</div>
+</div>
+</div>
+</main>
+<!-- Bottom Navigation Bar -->
+<nav class="sticky bottom-0 z-50 glass-darker px-4 pb-6 pt-3">
+<div class="flex gap-2">
+<a class="flex flex-1 flex-col items-center justify-center gap-1 text-white" href="#">
+<div class="flex h-8 items-center justify-center">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1">speaker_group</span>
+</div>
+<p class="text-[10px] font-bold uppercase tracking-widest">Channel</p>
+</a>
+<a class="flex flex-1 flex-col items-center justify-center gap-1 text-white/40 hover:text-white/60 transition-colors" href="#">
+<div class="flex h-8 items-center justify-center">
+<span class="material-symbols-outlined">chat_bubble</span>
+</div>
+<p class="text-[10px] font-bold uppercase tracking-widest">Chat</p>
+</a>
+<a class="flex flex-1 flex-col items-center justify-center gap-1 text-white/40 hover:text-white/60 transition-colors" href="#">
+<div class="flex h-8 items-center justify-center">
+<span class="material-symbols-outlined">settings</span>
+</div>
+<p class="text-[10px] font-bold uppercase tracking-widest">Settings</p>
+</a>
+</div>
+</nav>
+<!-- Floating Action Mic Control (Mobile Overlay style) -->
+<div class="fixed bottom-24 right-6 z-50">
+<button class="size-14 rounded-full bg-primary flex items-center justify-center text-white shadow-xl shadow-primary/40 active:scale-95 transition-transform border-4 border-background-dark/80">
+<span class="material-symbols-outlined text-3xl">mic</span>
+</button>
+</div>
+</div>
+</body></html>

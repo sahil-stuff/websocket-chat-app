@@ -290,7 +290,9 @@ exports.updatePrivacySettings = async (req, res) => {
       visibility, 
       ghostMode, 
       showDistance, 
-      trackHistory 
+      trackHistory,
+      discoveryEnabled,
+      discoveryRadius
     } = req.body
 
     const updateData = {}
@@ -298,6 +300,11 @@ exports.updatePrivacySettings = async (req, res) => {
     if (typeof ghostMode === 'boolean') updateData.ghostMode = ghostMode
     if (typeof showDistance === 'boolean') updateData.showDistance = showDistance
     if (typeof trackHistory === 'boolean') updateData.trackHistory = trackHistory
+    if (typeof discoveryEnabled === 'boolean') {
+      updateData.discoveryEnabled = discoveryEnabled
+      updateData.lastSeenAt = new Date() // Update last seen when enabling discovery
+    }
+    if (discoveryRadius) updateData.discoveryRadius = discoveryRadius
 
     const location = await Location.findOneAndUpdate(
       { user: userId, type: 'static' },
@@ -312,7 +319,9 @@ exports.updatePrivacySettings = async (req, res) => {
         visibility: location.visibility,
         ghostMode: location.ghostMode,
         showDistance: location.showDistance,
-        trackHistory: location.trackHistory
+        trackHistory: location.trackHistory,
+        discoveryEnabled: location.discoveryEnabled,
+        discoveryRadius: location.discoveryRadius
       }
     })
   } catch (error) {
@@ -403,7 +412,9 @@ exports.getLocationSettings = async (req, res) => {
       visibility: location?.visibility || 'friends',
       ghostMode: location?.ghostMode || false,
       showDistance: location?.showDistance !== false,
-      trackHistory: location?.trackHistory !== false
+      trackHistory: location?.trackHistory !== false,
+      discoveryEnabled: location?.discoveryEnabled || false,
+      discoveryRadius: location?.discoveryRadius || 10000
     }
 
     res.json({

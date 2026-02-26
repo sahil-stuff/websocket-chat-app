@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Discover Voice Channels</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#4913ec",
+                        "background-light": "#f6f6f8",
+                        "background-dark": "#151022",
+                    },
+                    fontFamily: {
+                        "display": ["Space Grotesk"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.5rem",
+                        "lg": "1rem",
+                        "xl": "1.5rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+        .glass {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .glass-darker {
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-slate-100 min-h-screen pb-24">
+<!-- Top Sticky Header -->
+<header class="sticky top-0 z-50 px-4 pt-6 pb-4 glass-darker border-b border-primary/10">
+<div class="max-w-4xl mx-auto space-y-4">
+<div class="flex items-center justify-between">
+<h1 class="text-2xl font-bold tracking-tight">Discover</h1>
+<div class="flex space-x-3">
+<button class="w-10 h-10 rounded-full glass flex items-center justify-center hover:bg-primary/20 transition-colors">
+<span class="material-icons-round text-xl">notifications</span>
+</button>
+<div class="w-10 h-10 rounded-full border-2 border-primary overflow-hidden">
+<img alt="User profile" data-alt="Close up portrait of a smiling man" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCwEJh93cedbb2xbn4dQ9-Fozdv5HQao7yTJG5HqcOQ_uEJ3kkdWe6EFovLEnm0--Fkt-J1E8gpBH3xiYEIZ6gqouUMg9_xi0DA_g21oZbe71mk6EnUA6hUXYELLsSVdGmp97KdjGBtpZCmWJqiNEZ7Tca4pPE1GDIKris9rZx5hCVutAhZdj_YfPjvgOMs33wAxcyGc146Ew2n1o5XwvI4c0D_WayCqQni0Q-VxgfWSuV_CBHDbBREaXao5RI18l-I6HJfJ3jrovJk"/>
+</div>
+</div>
+</div>
+<!-- Search Bar -->
+<div class="relative group">
+<span class="material-icons-round absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors">search</span>
+<input class="w-full bg-slate-800/40 border-none rounded-xl py-3 pl-12 pr-4 focus:ring-2 focus:ring-primary/50 text-sm placeholder:text-slate-500" placeholder="Search rooms, people, or topics..." type="text"/>
+</div>
+<!-- Category Filters -->
+<div class="flex overflow-x-auto hide-scrollbar space-x-2 py-1">
+<button class="px-5 py-2 rounded-full bg-primary text-white text-xs font-medium whitespace-nowrap">All Topics</button>
+<button class="px-5 py-2 rounded-full glass text-slate-300 text-xs font-medium whitespace-nowrap hover:bg-primary/20">Technology</button>
+<button class="px-5 py-2 rounded-full glass text-slate-300 text-xs font-medium whitespace-nowrap hover:bg-primary/20">Crypto</button>
+<button class="px-5 py-2 rounded-full glass text-slate-300 text-xs font-medium whitespace-nowrap hover:bg-primary/20">Mental Health</button>
+<button class="px-5 py-2 rounded-full glass text-slate-300 text-xs font-medium whitespace-nowrap hover:bg-primary/20">Design</button>
+<button class="px-5 py-2 rounded-full glass text-slate-300 text-xs font-medium whitespace-nowrap hover:bg-primary/20">Business</button>
+<button class="px-5 py-2 rounded-full glass text-slate-300 text-xs font-medium whitespace-nowrap hover:bg-primary/20">Entertainment</button>
+</div>
+</div>
+</header>
+<main class="max-w-4xl mx-auto px-4 mt-6 space-y-10">
+<!-- Top Picks Carousel -->
+<section>
+<div class="flex items-center justify-between mb-4">
+<h2 class="text-xl font-bold">Top Picks</h2>
+<button class="text-primary text-xs font-semibold">View All</button>
+</div>
+<div class="flex overflow-x-auto hide-scrollbar space-x-4 -mx-4 px-4">
+<!-- Card 1 -->
+<div class="relative flex-none w-80 h-48 rounded-xl overflow-hidden group">
+<img alt="Abstract background" class="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" data-alt="Vibrant purple and blue abstract digital art" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDQoX04PF5J40qTJLgZy9yY3XmenVkfCUvF8zWLBh1sOVrpb3OREK79bmNKK8HOX1ubbyO81fSfjJPrdLy8KBcJ6xx6aBCoCPtr61U2PUryL0Cs_arR-5-TgjnxaTcs7cu3VfP4vfm33XKbhzfZuwGOuorYB-ARvudtaZHZq-Exh9MFnFCk8H71uBqVHH58YG25BfwvMMxkE52WojztyWzGObeJhSkG8JxCztw5ZA9B7t473NqDfEPTTVSvOIuB92rO1PhSzycFyJlq"/>
+<div class="absolute inset-0 bg-gradient-to-t from-background-dark via-background-dark/20 to-transparent"></div>
+<div class="absolute top-3 left-3 flex space-x-2">
+<span class="flex items-center space-x-1 px-2 py-1 rounded bg-primary text-[10px] font-bold uppercase tracking-wider">
+<span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
+<span>Live</span>
+</span>
+<span class="px-2 py-1 rounded glass text-[10px] font-bold uppercase tracking-wider">Curated</span>
+</div>
+<div class="absolute bottom-4 left-4 right-4">
+<h3 class="text-lg font-bold leading-tight mb-1">The Future of AI Design: Ethics &amp; UX</h3>
+<div class="flex items-center justify-between">
+<div class="flex -space-x-2">
+<img alt="Avatar" class="w-6 h-6 rounded-full border border-background-dark" data-alt="Portrait of a person with glasses" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCIrPHWqp3BjQfG1vjRGPLj44B8ztUn2LYqzxpQ7fnMHfldiLEqglpfqJEZ5tbSwRFkzX6h0OVGW5Au_PWJLdZCBuyptieln8Tqy3JB3_1G3jYZMEwgPeThy56ychbNCKBaa8ha9kZw9E6YYCnhBAJt7qKROdDucYJ9l1sYHH2vL-1dTFFi8-0Bnuh93UjzSCGA7cM6yhrwpQGf2-z53YnUaQURJDaZLmSxs99yLeK3QW9K-WV-3FvDGAvvGsYkt6_nPGGN7d7gnwP0"/>
+<img alt="Avatar" class="w-6 h-6 rounded-full border border-background-dark" data-alt="Portrait of a smiling woman" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD7S-nHAoIW_z1vCnQw-YPLFa9sltERF-DkHP0HOsiN_xZbUf4Yyb50RliJIQdZBQ4NieBMUTIFNOKDTz5nVQ-H3N6PT7CCUGO-tSseTrLLsGatf4Ny2uZyRdH4_eN5VBJPqKqTu7NN_V1qJfVaaRHxNBgUQteecoAawKa8cewCb6esOvkrAVQNgeMzaWzUFVXEt9yWhF1Swkzf1QDITU5NpIhxdSFLeiKY1wCtd3qxb5V88poyz6OEjHPXukPjEdCW6hxcSUtqbxOV"/>
+<div class="w-6 h-6 rounded-full border border-background-dark glass flex items-center justify-center text-[8px] font-bold">+12</div>
+</div>
+<span class="text-xs text-slate-300 font-medium flex items-center"><span class="material-icons-round text-sm mr-1">headset</span> 1.2k</span>
+</div>
+</div>
+</div>
+<!-- Card 2 -->
+<div class="relative flex-none w-80 h-48 rounded-xl overflow-hidden group">
+<img alt="DJ Table" class="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" data-alt="Close up of a DJ mixing console in a club" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAborC_wuujB_1oFdrtR923_SKb7x23Az7o7LOy4CixRINlWubd-uJQ732iAa7oZm4ND66OLhF21e2Fi2gNbsRG0hLXRIjQ7QehYbgf2qfK6WSF0BrKvqxV_wJ6nMm9jngYUs393XFiK-MKr3lsi8i9RSn46AJO4WZAnl2suEEaH9wAYl1f2XyXB7oP7PoRHdGYBQk9H9mHD2EinRuZXdSu5ILKOG4VwYxK6pjSXy758ofwTNwFfpSG_dw9WNI2bkSmGIcbSG3Trxs2"/>
+<div class="absolute inset-0 bg-gradient-to-t from-background-dark via-background-dark/20 to-transparent"></div>
+<div class="absolute top-3 left-3">
+<span class="flex items-center space-x-1 px-2 py-1 rounded bg-primary text-[10px] font-bold uppercase tracking-wider">
+<span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
+<span>Live</span>
+</span>
+</div>
+<div class="absolute bottom-4 left-4 right-4">
+<h3 class="text-lg font-bold leading-tight mb-1">Global Jazz Session: Late Night Vibes</h3>
+<div class="flex items-center justify-between">
+<div class="flex -space-x-2">
+<img alt="Avatar" class="w-6 h-6 rounded-full border border-background-dark" data-alt="Portrait of a man smiling" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBqBEn2A5_oXd5JmeNjRZeTrCF3S45XHfdsFJD45KADf3lYnChLzBdgZoicj_7QXhdZ-bbxFD1A-r7wjiu4wOMzfncKBivnrhjpcjSQVA6sJixeAHgWCF68P809Bsp53zUXNjFhkNtMz5xoOi1ld5budHp7zM89vScSOxHzpDJ8YVB1-Wpjk8VvmlPG97gxwIrtlDT4zesUrpQ8aVHZdiSF8Q8A8qZW5Wf91L4X9WXmghnTgP5wD3fUM7Dh9CxWM7b0s8i7EIKNfTT7"/>
+<img alt="Avatar" class="w-6 h-6 rounded-full border border-background-dark" data-alt="Portrait of a person wearing a scarf" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAzKhMOwcibFniqCc3pcIeREN_WGYcANYiQSnMEl_fIUIaPS-gmlIVaLimv9MofkaFgOgybNrF-3T5Ws90FBKVYhTQV31KAz46lG8Mu3-p2zZEGWCtdGDnMtR0Ka7la2KN_NUndfqIo2oxa9b7zgmtW8AUwdWRIIYAe7CWss-wtl3xDvoL1rucbnxb9zjJ08YYqQR-htgyVqRixHW3aFXY4qX1BxdLvBaGzGtJF22l8Ctk9iGiv6A9WPnSCvvbLYcf3dE732B72X0Os"/>
+<div class="w-6 h-6 rounded-full border border-background-dark glass flex items-center justify-center text-[8px] font-bold">+45</div>
+</div>
+<span class="text-xs text-slate-300 font-medium flex items-center"><span class="material-icons-round text-sm mr-1">headset</span> 2.4k</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Trending Now List -->
+<section>
+<div class="flex items-center justify-between mb-4">
+<h2 class="text-xl font-bold">Trending Now</h2>
+<div class="flex items-center space-x-1">
+<span class="w-2 h-2 rounded-full bg-red-500"></span>
+<span class="text-[10px] font-bold uppercase tracking-widest text-red-500">Active</span>
+</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<!-- Trending Card 1 -->
+<div class="glass p-4 rounded-xl flex items-start space-x-4 hover:bg-white/5 transition-colors cursor-pointer group">
+<div class="relative flex-none">
+<img alt="React logo" class="w-16 h-16 rounded-lg object-cover" data-alt="Close up of digital technology patterns" src="https://lh3.googleusercontent.com/aida-public/AB6AXuA6QyMFfKgFReoqu_1E9H_z-UlL-JVijsw_rXOJxh7gTdr6UZUAbpt-l9_K5NN19tHxdkLdJPP9N5Sc7Jz2bGndnDcoSbkC2w53d28ZzG2JHgknW4ZOSA55s32bXRFuooREWKT3lrJGeJtuDmqUrRDrrBBaEVxbwLAiia71iKXOfSsZlllw8mIDxoTU9t5QjiUoUymil8MtVjZIYh98yiUoKnnqVnx1snDIq45k76hHqIYTY3wgrzQ2PVt11cih2YtkD4ZFTtKUHVWW"/>
+<div class="absolute -bottom-1 -right-1 w-6 h-6 bg-primary rounded-full flex items-center justify-center border-2 border-background-dark">
+<span class="material-icons-round text-[12px]">mic</span>
+</div>
+</div>
+<div class="flex-1 min-w-0">
+<p class="text-[10px] font-bold text-primary uppercase mb-1 tracking-widest">Web Development</p>
+<h4 class="font-bold text-sm truncate mb-1">Is React Server Components the End?</h4>
+<div class="flex items-center text-xs text-slate-400 space-x-3">
+<span class="flex items-center"><span class="material-icons-round text-[14px] mr-1">group</span> 542</span>
+<span class="flex items-center"><span class="material-icons-round text-[14px] mr-1">record_voice_over</span> 12</span>
+</div>
+</div>
+<button class="flex-none self-center text-slate-500 group-hover:text-primary transition-colors">
+<span class="material-icons-round">chevron_right</span>
+</button>
+</div>
+<!-- Trending Card 2 -->
+<div class="glass p-4 rounded-xl flex items-start space-x-4 hover:bg-white/5 transition-colors cursor-pointer group">
+<div class="relative flex-none">
+<img alt="Yoga" class="w-16 h-16 rounded-lg object-cover" data-alt="Zen stones stacked by water" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDjLGhUhsl3Mq7bCCvqFwZYGZLCFcGhSPDkxA_60kqIjVcuOxjZSSwlju_G_144pgAPdPLXZY50fScKz0s_LfthijvFu1uavhWpYeQ1EYvB9Vbd23MzboHuEmWQrJ8W_0-ntrpqWztdWRAOS-b2WTwgNd9zG1v3qAGpNfyDVrub91kjteASbermWTnaVTyYjpzfLXBWEdHfZDHyisyPUDQSUcc8wnSWBzM7AxS0k2jP8dfc2ylwEjQ_U-P4Tw3he1YvJITE33b2Ryqz"/>
+<div class="absolute -bottom-1 -right-1 w-6 h-6 bg-primary rounded-full flex items-center justify-center border-2 border-background-dark">
+<span class="material-icons-round text-[12px]">mic</span>
+</div>
+</div>
+<div class="flex-1 min-w-0">
+<p class="text-[10px] font-bold text-primary uppercase mb-1 tracking-widest">Mindfulness</p>
+<h4 class="font-bold text-sm truncate mb-1">Morning Routine for Peak Performance</h4>
+<div class="flex items-center text-xs text-slate-400 space-x-3">
+<span class="flex items-center"><span class="material-icons-round text-[14px] mr-1">group</span> 1.1k</span>
+<span class="flex items-center"><span class="material-icons-round text-[14px] mr-1">record_voice_over</span> 4</span>
+</div>
+</div>
+<button class="flex-none self-center text-slate-500 group-hover:text-primary transition-colors">
+<span class="material-icons-round">chevron_right</span>
+</button>
+</div>
+<!-- Trending Card 3 -->
+<div class="glass p-4 rounded-xl flex items-start space-x-4 hover:bg-white/5 transition-colors cursor-pointer group">
+<div class="relative flex-none">
+<img alt="Microphone" class="w-16 h-16 rounded-lg object-cover" data-alt="Microphone in a radio studio" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCfgWIeaPIb4cKKzEeqOzJxqNOHVN5MFXU5mwS9BBCRKvPllm8-0Wiep3Gc4bYReVtUNOh2Eb0a7LCMsBX4Nm12TwaN3M9JVq8L_JRhMBHXqU7XhfnmjnCUXNLhGcIHRuvKvy2QbNBkBemEslZNeCbWNytop-aHqOcC_FlUIEN5KrxhTt29NcJHFDyXhVMRjQDODtfsjlwmBHjD9CLFHFIyE1Wtl2Wj8yst8UBFi5Id8wfUphjL7stz3j_WEI74qbEsZTsabUWotL3i"/>
+<div class="absolute -bottom-1 -right-1 w-6 h-6 bg-primary rounded-full flex items-center justify-center border-2 border-background-dark">
+<span class="material-icons-round text-[12px]">mic</span>
+</div>
+</div>
+<div class="flex-1 min-w-0">
+<p class="text-[10px] font-bold text-primary uppercase mb-1 tracking-widest">Podcast</p>
+<h4 class="font-bold text-sm truncate mb-1">True Crime: The Alpine Mystery</h4>
+<div class="flex items-center text-xs text-slate-400 space-x-3">
+<span class="flex items-center"><span class="material-icons-round text-[14px] mr-1">group</span> 8.2k</span>
+<span class="flex items-center"><span class="material-icons-round text-[14px] mr-1">record_voice_over</span> 2</span>
+</div>
+</div>
+<button class="flex-none self-center text-slate-500 group-hover:text-primary transition-colors">
+<span class="material-icons-round">chevron_right</span>
+</button>
+</div>
+<!-- Trending Card 4 -->
+<div class="glass p-4 rounded-xl flex items-start space-x-4 hover:bg-white/5 transition-colors cursor-pointer group">
+<div class="relative flex-none">
+<img alt="Crypto" class="w-16 h-16 rounded-lg object-cover" data-alt="Close up of golden crypto coins" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBjUT3lubTgfCu1njkvzBCqaj4esI_2giUQqfa-o7LrIrqkEugIGDZRLRsaOZi64PNJenFf_8pNATHbSLfrMkX3dakG31OvB0lOuejx-15PUSIuAnIQbMcXI-Uaacq4NMcckul-XFmXQgqFyWQa8lJk5hvQ-3gdWtm3SySmX9o0YpmF4ziq7eEqtSqeg4Dk7d2ehnoH9zkVVXHs_OvGCB9yUMP6OUqTG0gUkTaqL42nKFBfHgOKyOB-WTsTLcztuNp7i6MRn2yzFhuv"/>
+<div class="absolute -bottom-1 -right-1 w-6 h-6 bg-primary rounded-full flex items-center justify-center border-2 border-background-dark">
+<span class="material-icons-round text-[12px]">mic</span>
+</div>
+</div>
+<div class="flex-1 min-w-0">
+<p class="text-[10px] font-bold text-primary uppercase mb-1 tracking-widest">Finance</p>
+<h4 class="font-bold text-sm truncate mb-1">Solana Breakpoint Recap Day 2</h4>
+<div class="flex items-center text-xs text-slate-400 space-x-3">
+<span class="flex items-center"><span class="material-icons-round text-[14px] mr-1">group</span> 340</span>
+<span class="flex items-center"><span class="material-icons-round text-[14px] mr-1">record_voice_over</span> 8</span>
+</div>
+</div>
+<button class="flex-none self-center text-slate-500 group-hover:text-primary transition-colors">
+<span class="material-icons-round">chevron_right</span>
+</button>
+</div>
+</div>
+</section>
+<!-- Communities Horizontal Scroller -->
+<section>
+<div class="flex items-center justify-between mb-4">
+<h2 class="text-xl font-bold">Communities</h2>
+<button class="text-primary text-xs font-semibold">Explore All</button>
+</div>
+<div class="flex overflow-x-auto hide-scrollbar space-x-6 pb-2">
+<div class="flex-none flex flex-col items-center space-y-2">
+<div class="w-20 h-20 rounded-2xl glass p-1 border-2 border-primary">
+<img alt="Startup" class="w-full h-full rounded-[14px] object-cover" data-alt="People collaborating in a modern office" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAON9nwaRHzhV9rmvPKcyxgSKkQwPR_ha1_sWWUVbjZL457Pl8gSBgcUwm6zWEFXkF3ajY9HUT0OR6SEB8fueDRg98zYkl022vnVLdLey5ddHfoofXCa1Aqbq3njGlK9OPOP2Ow-xNFrEuvp-lP6L9aVlxLyVK4mNILDprJf1J6BjUZjKOlQIE9EmrXqosAkXTk7xy1Cd2KuvZSIX7a3BINykeGnk49zbKGEAo7YxU2BwdxhTt5IJVl86aohB95MsgFzm4sFJJUzvH4"/>
+</div>
+<span class="text-xs font-bold">Product Hub</span>
+</div>
+<div class="flex-none flex flex-col items-center space-y-2">
+<div class="w-20 h-20 rounded-2xl glass p-1">
+<img alt="Tech" class="w-full h-full rounded-[14px] object-cover" data-alt="Retro computer and modern hardware" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDOuHN2VDseaMcSbfYDRf33yOGsY-ptf4UQIy3nZUWtVz_sFHpvPHUHjD8K64u5gCiRCosrTgJrmgNUWE7QKEcGE5UooXZyFr6NkvEwVA57pETOdcMZPjQIkg152w0QqNoNPhd1yfse3M2_extdumtyHCC64FEU919vL8xwFSQxF6NHrQXONy-3kIAlDo3vmWBYLzWHz7WglrPBTR5uFQRNZDxGnJVrauFFKxO5x4DB3FiAdc2mjWhlNWHs08idSetCM6Xzf9nAozah"/>
+</div>
+<span class="text-xs font-bold">Retro Tech</span>
+</div>
+<div class="flex-none flex flex-col items-center space-y-2">
+<div class="w-20 h-20 rounded-2xl glass p-1">
+<img alt="Community" class="w-full h-full rounded-[14px] object-cover" data-alt="A group of diverse friends laughing" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAEeTx078uR8D1FCBGdCOdRTG7B5P34xsB3bl-G0IBeUram8QTW7OH691yxUFWQbChLzEfK06akmvq9Ps6t97e-K_Zglc_h-lZnhnjPjIXYqirdRGkcCQaXWFxc3zdWQaNmeY_oaDdYQDF2vbRmMVqAmKKhvphqgoogEvgchLsQehnnKtZnu_YGR-BvD-k8_GEQrukB1-eT-lW7KVu8zabDWMTQ30QzSHHb1w13Cpd9qriYBMxiAX7Lu7YgqcFKXn8AnuYYoaVjP2sc"/>
+</div>
+<span class="text-xs font-bold">Social Club</span>
+</div>
+<div class="flex-none flex flex-col items-center space-y-2">
+<div class="w-20 h-20 rounded-2xl glass p-1">
+<img alt="Concert" class="w-full h-full rounded-[14px] object-cover" data-alt="Bright stage lights at a concert" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDOlKRa-RFJeEtpUH4tJUzisTzTAEFbVcIk-EA868RycxKhtPEVt92PXcA-f7RIPbpF0dchhwTTr_7QmT4z3nxUBYVEc3YG9LpN8Hex2T1xMTXdzHs_85PpAHfVr5ifH8nVTRPEFfrTmKIRgyqNQFuLdvCPjdIoYYLdfiKo99QNAUyQXC9DpUPU05nFU3QKmfNd0z6y33xMr8cQQUAeajtRb__UbrqF0MW9ywTo6DiMr3H-21iUTtMjUY9mE24yVkB2RfQOGPEvb00R"/>
+</div>
+<span class="text-xs font-bold">Vibe Central</span>
+</div>
+<div class="flex-none flex flex-col items-center space-y-2">
+<div class="w-20 h-20 rounded-2xl glass p-1">
+<img alt="Business" class="w-full h-full rounded-[14px] object-cover" data-alt="Minimal office workspace overhead view" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBJqaZmLA5XJkWFt5DFTIGZR_r0e2anx-bmxSz4n78o-Xg8b-7HEUyhfNc_hptV7ooakh1-CA1bAtVyvqy6r40ls1gNs-YnvC6Vmk2sj1LSTvpst0FN2Ng9zo8LDR_pr-WCY3VN3kH1I-fBcS6dkAZIo9Smm3n6ivzzV-p7NnnH-n9yk_W0onTUjfd1sOLQ7z4LwOIl_Oow9phYBemv64LcR0SzJppGg8hQkamvV8dPpSKVW92YaxogKKvsxHNDqVooZH3U9PTpXpFU"/>
+</div>
+<span class="text-xs font-bold">Entrepreneurs</span>
+</div>
+</div>
+</section>
+<!-- Upcoming Events Timeline -->
+<section>
+<div class="flex items-center justify-between mb-4">
+<h2 class="text-xl font-bold">Upcoming Events</h2>
+<div class="flex space-x-2">
+<button class="p-1 glass rounded-md text-slate-400 hover:text-white transition-colors">
+<span class="material-icons-round text-lg">calendar_today</span>
+</button>
+</div>
+</div>
+<div class="space-y-4">
+<!-- Event 1 -->
+<div class="glass-darker p-5 rounded-xl flex items-center justify-between">
+<div class="flex items-center space-x-4">
+<div class="flex flex-col items-center justify-center bg-primary/20 rounded-lg p-2 min-w-[50px]">
+<span class="text-[10px] font-bold text-primary uppercase">OCT</span>
+<span class="text-lg font-bold">24</span>
+</div>
+<div class="min-w-0">
+<h4 class="font-bold text-sm leading-tight">Keynote: The Decentralized Web</h4>
+<div class="flex items-center text-xs text-slate-400 mt-1">
+<span class="material-icons-round text-sm mr-1">schedule</span>
+<span>6:00 PM • with <strong>Gavin Wood</strong></span>
+</div>
+</div>
+</div>
+<button class="bg-primary hover:bg-primary/80 transition-all px-4 py-2 rounded-lg text-xs font-bold flex items-center whitespace-nowrap">
+<span class="material-icons-round text-sm mr-1">add_alert</span>
+                        Remind Me
+                    </button>
+</div>
+<!-- Event 2 -->
+<div class="glass-darker p-5 rounded-xl flex items-center justify-between">
+<div class="flex items-center space-x-4">
+<div class="flex flex-col items-center justify-center bg-slate-800 rounded-lg p-2 min-w-[50px]">
+<span class="text-[10px] font-bold text-slate-400 uppercase">OCT</span>
+<span class="text-lg font-bold">25</span>
+</div>
+<div class="min-w-0">
+<h4 class="font-bold text-sm leading-tight">Startup Pitch Night: Q4 Edition</h4>
+<div class="flex items-center text-xs text-slate-400 mt-1">
+<span class="material-icons-round text-sm mr-1">schedule</span>
+<span>11:00 AM • hosted by <strong>Y-Combinator</strong></span>
+</div>
+</div>
+</div>
+<button class="glass border-primary/40 hover:bg-primary/20 transition-all px-4 py-2 rounded-lg text-xs font-bold flex items-center whitespace-nowrap">
+<span class="material-icons-round text-sm mr-1">check</span>
+                        Subscribed
+                    </button>
+</div>
+<!-- Event 3 -->
+<div class="glass-darker p-5 rounded-xl flex items-center justify-between opacity-70">
+<div class="flex items-center space-x-4">
+<div class="flex flex-col items-center justify-center bg-slate-800 rounded-lg p-2 min-w-[50px]">
+<span class="text-[10px] font-bold text-slate-400 uppercase">OCT</span>
+<span class="text-lg font-bold">28</span>
+</div>
+<div class="min-w-0">
+<h4 class="font-bold text-sm leading-tight">Weekly Wrap-up: Global Markets</h4>
+<div class="flex items-center text-xs text-slate-400 mt-1">
+<span class="material-icons-round text-sm mr-1">schedule</span>
+<span>4:00 PM • with <strong>The Financial Times</strong></span>
+</div>
+</div>
+</div>
+<button class="bg-primary hover:bg-primary/80 transition-all px-4 py-2 rounded-lg text-xs font-bold flex items-center whitespace-nowrap">
+<span class="material-icons-round text-sm mr-1">add_alert</span>
+                        Remind Me
+                    </button>
+</div>
+</div>
+</section>
+</main>
+<!-- Bottom Navigation -->
+<nav class="fixed bottom-0 left-0 right-0 glass-darker border-t border-primary/10 h-20 px-6 z-50">
+<div class="max-w-xl mx-auto h-full flex items-center justify-between">
+<button class="flex flex-col items-center space-y-1 text-slate-500 hover:text-primary transition-colors">
+<span class="material-icons-round">home</span>
+<span class="text-[10px] font-medium">Home</span>
+</button>
+<button class="flex flex-col items-center space-y-1 text-primary">
+<span class="material-icons-round">explore</span>
+<span class="text-[10px] font-medium">Discover</span>
+</button>
+<div class="-mt-12">
+<button class="w-14 h-14 bg-primary rounded-2xl shadow-lg shadow-primary/30 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform">
+<span class="material-icons-round text-white text-3xl">add</span>
+</button>
+</div>
+<button class="flex flex-col items-center space-y-1 text-slate-500 hover:text-primary transition-colors">
+<span class="material-icons-round">forum</span>
+<span class="text-[10px] font-medium">Messages</span>
+</button>
+<button class="flex flex-col items-center space-y-1 text-slate-500 hover:text-primary transition-colors">
+<span class="material-icons-round">person</span>
+<span class="text-[10px] font-medium">Profile</span>
+</button>
+</div>
+</nav>
+</body></html>

@@ -47,6 +47,7 @@ const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/websoc
 app.use(cors({
   origin: [
     "http://localhost:5173",
+    "http://localhost:5174",  // Vite dev server alternate port
     "http://localhost:3000",
     /^https:\/\/[a-z0-9-]+\.ngrok-free\.app$/,  // ngrok URLs
     /^https:\/\/[a-z0-9\-]+\.trycloudflare\.com$/,  // Cloudflare tunnels (escaped hyphen)

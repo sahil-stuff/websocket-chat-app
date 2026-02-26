@@ -9,26 +9,27 @@ export default {
     extend: {
       colors: {
         primary: {
-          DEFAULT: '#0d59f2',
+          DEFAULT: '#3576f8',
           50: '#eff6ff',
           100: '#dbeafe',
           200: '#bfdbfe',
           300: '#93c5fd',
           400: '#60a5fa',
-          500: '#3b82f6',
-          600: '#0d59f2',
+          500: '#3576f8',
+          600: '#3576f8',
           700: '#1d4ed8',
           800: '#1e40af',
           900: '#1e3a8a',
         },
+        'brand-purple': '#4913ec',
         background: {
-          light: '#f9fafb',
-          dark: '#101622',
+          light: '#f5f6f8',
+          dark: '#0f1623',
         },
       },
       fontFamily: {
-        display: ['Spline Sans', 'sans-serif'],
-        sans: ['Spline Sans', 'system-ui', 'sans-serif'],
+        display: ['Inter', 'sans-serif'],
+        sans: ['Inter', 'system-ui', 'sans-serif'],
       },
       borderRadius: {
         DEFAULT: '1rem',

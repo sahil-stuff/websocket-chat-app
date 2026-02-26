@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Voice Channel - Screen Sharing</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Spline+Sans:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#3211d4",
+                        "background-light": "#f6f6f8",
+                        "background-dark": "#0a0a0a",
+                    },
+                    fontFamily: {
+                        "display": ["Spline Sans", "sans-serif"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.5rem",
+                        "lg": "1rem",
+                        "xl": "1.5rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+        .glass {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .glass-dark {
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        body {
+            font-family: 'Spline Sans', sans-serif;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background-light dark:bg-background-dark text-white font-display overflow-hidden select-none">
+<!-- Mobile Screen Wrapper -->
+<div class="relative flex flex-col h-screen w-full max-w-md mx-auto overflow-hidden">
+<!-- Header -->
+<header class="z-20 flex items-center justify-between p-4 bg-gradient-to-b from-black/60 to-transparent">
+<div class="flex items-center gap-3">
+<button class="flex items-center justify-center size-10 rounded-full glass hover:bg-white/10 transition-colors">
+<span class="material-symbols-outlined text-white">expand_more</span>
+</button>
+<div>
+<h1 class="text-sm font-bold leading-tight tracking-tight">Design Sprint 2024</h1>
+<div class="flex items-center gap-2">
+<span class="flex size-2 rounded-full bg-red-500 animate-pulse"></span>
+<p class="text-[10px] font-medium uppercase tracking-wider text-white/70">Live • 04:21</p>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-2">
+<div class="flex items-center gap-1 px-3 py-1.5 rounded-full glass text-[12px] font-semibold">
+<span class="material-symbols-outlined text-[16px]">group</span>
+<span>14</span>
+</div>
+</div>
+</header>
+<!-- Main Stream Area (Screen Share) -->
+<main class="flex-1 relative flex items-center justify-center p-2">
+<div class="w-full aspect-[9/16] rounded-xl overflow-hidden shadow-2xl relative group bg-zinc-900 border border-white/10">
+<!-- Shared Desktop Screen Content -->
+<div class="absolute inset-0 bg-cover bg-center" data-alt="Desktop workspace with design tools and code editor" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuA0lwxAgX6UYlXutIOZjnagaGYY5Hnq18QPU6KmLIysBueC0MGrMIk1gcvz-6GUQYrk27QD1-DK1KCVXqKdO6M_KPEQMQQtN009ScjHZmJouN2qSiy9zmHo8byG9ibpWbzQVS9lJ9w-jy4OTSYYAF28yW50TJy56AWa7snCkRf39yjxDmuHHr1nza89PF7KuDBci4bYwYZ0LfMFJpNm6egpDcyhlIJ_bmJa-IYj2Ux_iZ3Pl2ajPtRu-kHgIjpPPMznpNSA66M8VmsN');">
+<!-- Overlay for darker look -->
+<div class="absolute inset-0 bg-black/10"></div>
+</div>
+<!-- Stream Overlay Info -->
+<div class="absolute top-4 left-4 glass px-3 py-1.5 rounded-lg flex items-center gap-2">
+<div class="size-6 rounded-full bg-primary flex items-center justify-center overflow-hidden">
+<div class="size-full bg-cover bg-center" data-alt="User avatar sharing screen" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuCQf_lIzDAT9H0RcK-4buhqQqTL1s9hfcvCbp9igN263IBv7CzWs3zhge2l2g7gGG64Euc_qx69gFbX7WPIDOtNm4UVWZGSuAv52tcSGhl6xkR1zN2L8NnvtG0iwzV01lSPEdhZkrRM3uipwCqLN_rKgU9PLDumV6dW75Bos4eGldKVv_0qiuFnM6nI-oOYnTxHe1iLZNlJ8d5VoMz_H9eQz_RgAg61FJ1NII3-z4RNiI2npdn5qLpdmVb9c6jAQwsa1h_yHe9KISun');"></div>
+</div>
+<span class="text-xs font-medium">Alex is sharing</span>
+</div>
+<!-- Resize/Full Screen Toggle -->
+<button class="absolute bottom-4 right-4 glass size-10 rounded-full flex items-center justify-center text-white/80">
+<span class="material-symbols-outlined">fullscreen</span>
+</button>
+</div>
+</main>
+<!-- Bottom UI Section -->
+<footer class="z-20 p-4 space-y-6 bg-gradient-to-t from-black/80 to-transparent">
+<!-- Participant Carousel -->
+<div class="relative">
+<div class="flex items-center gap-4 overflow-x-auto no-scrollbar py-2 px-1">
+<!-- Active Speaker -->
+<div class="flex flex-col items-center gap-2 shrink-0">
+<div class="relative">
+<div class="absolute -inset-1 rounded-full bg-primary animate-pulse opacity-50"></div>
+<div class="relative size-14 rounded-full border-2 border-primary overflow-hidden p-0.5">
+<div class="size-full rounded-full bg-cover bg-center bg-[#292348]" data-alt="Active participant avatar" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuBoisP8fhY0ylAzj0WKIsaM4CeYnqjl8IjhWnz2NnV7Dp8r3JWZbxePslOoObWS3PNXgh9H300GbF8P1X7fQYA5AOuG3TUo_d3tvzqKJ03-kxn1PtVTsgUBfSpk5Pgfnq3NmqldH6ttgiLVUSj88g16V6QPsdPQBk27KNCsswPl5_DAkoWAusrf5pl_e2Cy0UdSX3JHdTvE7VTibwMkL4EHrXyX9FOSmwdZiWfzqDhunZcQW-kfXGUNfaZULEs568XFq-1G72Leu8QU');"></div>
+</div>
+<div class="absolute bottom-0 right-0 size-5 bg-primary rounded-full border-2 border-[#141122] flex items-center justify-center">
+<span class="material-symbols-outlined text-[12px]">mic</span>
+</div>
+</div>
+<span class="text-[10px] font-medium text-white/90">Sarah</span>
+</div>
+<!-- Other Participants -->
+<div class="flex flex-col items-center gap-2 shrink-0">
+<div class="size-14 rounded-full border border-white/10 overflow-hidden bg-[#292348]">
+<div class="size-full bg-cover bg-center opacity-70" data-alt="Participant avatar 2" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuBGJDeO8ST4fdP4GKGPz4SHIONTahWQkycR6874qq--_WK6GIMlc-mtXEMpy3Er3nHl9DpqhYi6h1-KXE5eQU4nvZKzyjwaCZpeSSJOnz1JpYJ0BoKStLWM6MrFP7qZl8EUmB0mDFytCmnc6BQHv8EOjDeTmyN0Qod41V_XHDguclfBzGyozkycGDj9p2MWt7KK9kYDdqwVGCu9UAfO03poQkfkrz0VNoCG_BmzEjueEek2cxC07Uan3kZiOMXD-koIoRY5S5V0vI1b');"></div>
+</div>
+<span class="text-[10px] font-medium text-white/50">Jordan</span>
+</div>
+<div class="flex flex-col items-center gap-2 shrink-0">
+<div class="size-14 rounded-full border border-white/10 overflow-hidden bg-[#292348]">
+<div class="size-full bg-cover bg-center opacity-70" data-alt="Participant avatar 3" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuDWTvWR7wkF1nQCA11Bwuj8NkzqFIVFCiNB8Q5pU52Sl6SMvSy9rHkq6Z4oS_YD0UHFUAhhUzTnle7bOTncQnKEAZScZF8xkMIrCVoDKtBOlT2VxtE1GpozUGsMUu8solD_uUaos3UOdYHdZ7ThbYVd4yQMdgSEJVNlgrDxBQdaVFRy3RAt13lteHOQEwOSlblMiUowRDCbZ0gjrHs6EbS80_w-iQXtAyXn-4cuod4Q1jeWG7qUUwj9kfhx1ziHHfzAN77GWoqKTl2U');"></div>
+</div>
+<span class="text-[10px] font-medium text-white/50">Kemi</span>
+</div>
+<div class="flex flex-col items-center gap-2 shrink-0">
+<div class="size-14 rounded-full border border-white/10 overflow-hidden bg-[#292348]">
+<div class="size-full bg-cover bg-center opacity-70" data-alt="Participant avatar 4" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuBa8GQ3mwZWoZzrhlJBStCA0189qop-a643D4sHKvPaEep1CCz4cEkURp6iWnzkraM8MKNDTWvzCcyWvVHIcgA-f5NHI91olqMbKPmLOHeV3A87WFdnZ_RH-Y1VzM4Dl0KaZ8ke56kkm2Dtobl8PKKguPPR6e8DiOP9g1pvzgzU4RcqFEQQHifR7ElP1Zm0TzraO8xdOE6oT_ju-2Fh3mlgaWrovvyscwMmyxqo3fBoowaLQsPIVLytlJHzlruzBkXTUAAx2jfHhZsQ');"></div>
+</div>
+<span class="text-[10px] font-medium text-white/50">Liam</span>
+</div>
+<div class="flex flex-col items-center gap-2 shrink-0">
+<div class="size-14 rounded-full border border-white/10 overflow-hidden bg-[#292348]">
+<div class="size-full bg-cover bg-center opacity-70" data-alt="Participant avatar 5" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuCvOog1gidOzufnfEdiMpJjUNAUa8B_c-gEhNvhSMn_o_K4TolQfGJDKQ6ZewnVdLMl0b6UAMJ8tw_yvx9XSNm_11dr2PP0qScbLnVFD8AA84fyGy5EfhsTQs96Gv1ppYcg7AEAJK-ak3eG5ccveR0RAGFW4Cj3FJIHkuzLg-GdnOlAE4k7InQS_qXFJQUtQDZkt6zcvQHv6aLDuRW9SU79M2P4aBkHOjjZr8GYH37KI5S_4oJU-CW5_j7HH-Mm1nBG1hT0pTGQsE_o');"></div>
+</div>
+<span class="text-[10px] font-medium text-white/50">Emma</span>
+</div>
+<div class="flex flex-col items-center gap-2 shrink-0">
+<div class="size-14 rounded-full border border-white/10 overflow-hidden bg-[#292348]">
+<div class="size-full bg-cover bg-center opacity-70" data-alt="Participant avatar 6" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuA6NzQj-QQmvuFYvrnKbzRg0dnkbmG_qQ9_DJXtws4FpfD5jJlHoLbjzk_IwC085gzZkcIramPTvQSDcccxJ_wvm1cJ2rKifcFlVIZslkd0DeaoF8nmELukVitP7d04GND69ivpjhaVeWX1LrZQsUqSudlFaS-ENclCn6M5wdeojKou36LKgjjVFP4D3ZKkzwd-9JKxxR9qCXfZPWTKPZYulLXweGRK9G5FfHkpZy8_MnBzs_Kckh9RWwpLw88cbEetNNe3ZPCLwQcH');"></div>
+</div>
+<span class="text-[10px] font-medium text-white/50">Chen</span>
+</div>
+</div>
+</div>
+<!-- Main Control Bar -->
+<div class="flex items-center justify-between gap-2 px-2 pb-2">
+<div class="flex gap-3 glass-dark p-2 rounded-2xl flex-1 justify-around">
+<!-- Mute Toggle (Active) -->
+<button class="flex flex-col items-center gap-1 group">
+<div class="size-12 rounded-xl bg-white/10 flex items-center justify-center text-white transition-all active:scale-95">
+<span class="material-symbols-outlined">mic</span>
+</div>
+</button>
+<!-- Camera Toggle (Inactive) -->
+<button class="flex flex-col items-center gap-1 group">
+<div class="size-12 rounded-xl bg-white/5 flex items-center justify-center text-white/50 transition-all active:scale-95">
+<span class="material-symbols-outlined">videocam_off</span>
+</div>
+</button>
+<!-- Stop Sharing (Primary Action) -->
+<button class="flex flex-col items-center gap-1 group">
+<div class="size-12 rounded-xl bg-primary flex items-center justify-center text-white shadow-[0_0_20px_rgba(50,17,212,0.4)] transition-all active:scale-95">
+<span class="material-symbols-outlined">screen_share</span>
+</div>
+</button>
+<!-- Speaker Output -->
+<button class="flex flex-col items-center gap-1 group">
+<div class="size-12 rounded-xl bg-white/5 flex items-center justify-center text-white/90 transition-all active:scale-95">
+<span class="material-symbols-outlined">volume_up</span>
+</div>
+</button>
+</div>
+<!-- Disconnect Button -->
+<button class="size-14 rounded-2xl bg-red-500 flex items-center justify-center text-white shadow-[0_0_20px_rgba(239,68,68,0.3)] transition-all active:scale-95">
+<span class="material-symbols-outlined font-bold">call_end</span>
+</button>
+</div>
+</footer>
+<!-- Bottom Navigation Bar (App Level) -->
+<nav class="border-t border-white/5 bg-[#141122]/90 backdrop-blur-md px-6 py-3 flex justify-between items-center shrink-0">
+<a class="text-primary flex flex-col items-center gap-1" href="#">
+<span class="material-symbols-outlined text-2xl" style="font-variation-settings: 'FILL' 1;">forum</span>
+</a>
+<a class="text-white/40 flex flex-col items-center gap-1" href="#">
+<span class="material-symbols-outlined text-2xl">headphones</span>
+</a>
+<a class="text-white/40 flex flex-col items-center gap-1" href="#">
+<span class="material-symbols-outlined text-2xl">grid_view</span>
+</a>
+<a class="text-white/40 flex flex-col items-center gap-1" href="#">
+<span class="material-symbols-outlined text-2xl">person</span>
+</a>
+</nav>
+<!-- Safe Area Spacer -->
+<div class="h-6 bg-[#141122]"></div>
+</div>
+<style>
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</body></html>

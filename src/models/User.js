@@ -155,6 +155,18 @@ const userSchema = new mongoose.Schema({
         index: true
     },
     
+    // Subscription tier for premium features
+    subscriptionTier: {
+        type: String,
+        enum: ['free', 'premium', 'gold'],
+        default: 'free'
+    },
+    
+    subscriptionExpiresAt: {
+        type: Date,
+        default: null
+    },
+    
     privacySettings: {
         profileVisibility: {
             type: String,

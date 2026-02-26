@@ -11,10 +11,20 @@ import { useState, useEffect } from 'react';
 const ConnectionQualityIndicator = ({ 
   quality = 'good', // 'excellent', 'good', 'fair', 'poor'
   showLabel = false,
+  size = 'md', // 'sm', 'md', 'lg'
   className = ''
 }) => {
   const [bars, setBars] = useState(4);
   const [color, setColor] = useState('text-green-500');
+
+  // Size configurations
+  const sizeConfig = {
+    sm: { barWidth: 'w-0.5', spacing: 'space-x-0.5', heights: [2, 4, 6, 8] },
+    md: { barWidth: 'w-1', spacing: 'space-x-0.5', heights: [3, 6, 9, 12] },
+    lg: { barWidth: 'w-1.5', spacing: 'space-x-1', heights: [4, 8, 12, 16] }
+  };
+
+  const config = sizeConfig[size] || sizeConfig.md;
 
   useEffect(() => {
     switch (quality) {
@@ -43,15 +53,15 @@ const ConnectionQualityIndicator = ({
   return (
     <div className={`flex items-center space-x-1 ${className}`}>
       {/* Signal Bars */}
-      <div className="flex items-end space-x-0.5">
+      <div className={`flex items-end ${config.spacing}`}>
         {[1, 2, 3, 4].map((bar) => (
           <div
             key={bar}
-            className={`w-1 rounded-sm transition-all ${
+            className={`${config.barWidth} rounded-sm transition-all ${
               bar <= bars ? color : 'text-gray-600'
             }`}
             style={{
-              height: `${bar * 3}px`,
+              height: `${config.heights[bar - 1]}px`,
               backgroundColor: 'currentColor'
             }}
           />

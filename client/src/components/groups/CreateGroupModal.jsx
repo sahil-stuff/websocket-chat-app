@@ -14,6 +14,10 @@ export default function CreateGroupModal({ isOpen, onClose, onSubmit, isLoading 
     description: '',
     type: 'private',
     maxMembers: 500,
+    isDiscoverable: false,
+    joinMethod: 'approval',
+    category: 'general',
+    tags: []
   })
 
   const handleChange = (e) => {
@@ -51,6 +55,10 @@ export default function CreateGroupModal({ isOpen, onClose, onSubmit, isLoading 
         description: '',
         type: 'private',
         maxMembers: 500,
+        isDiscoverable: false,
+        joinMethod: 'approval',
+        category: 'general',
+        tags: []
       })
     } catch (error) {
       // Error handled by parent
@@ -64,6 +72,10 @@ export default function CreateGroupModal({ isOpen, onClose, onSubmit, isLoading 
         description: '',
         type: 'private',
         maxMembers: 500,
+        isDiscoverable: false,
+        joinMethod: 'approval',
+        category: 'general',
+        tags: []
       })
       onClose()
     }
@@ -205,6 +217,116 @@ export default function CreateGroupModal({ isOpen, onClose, onSubmit, isLoading 
           disabled={isLoading}
           prefixIcon={() => <span className="material-symbols-outlined text-xl">people</span>}
         />
+
+        {/* Public Group Settings */}
+        {formData.type === 'public' && (
+          <div className="space-y-4 p-4 bg-white/5 rounded-lg border border-white/10">
+            <h3 className="text-sm font-semibold text-white">Public Group Settings</h3>
+            
+            {/* Show in Discover */}
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={formData.isDiscoverable}
+                onChange={(e) => setFormData(prev => ({ ...prev, isDiscoverable: e.target.checked }))}
+                disabled={isLoading}
+                className="w-5 h-5 rounded border-white/20 bg-white/10 text-primary focus:ring-primary"
+              />
+              <div>
+                <div className="text-sm font-medium text-white">Show in Discover</div>
+                <div className="text-xs text-slate-400">Allow users to find this group in the Discover section</div>
+              </div>
+            </label>
+
+            {/* Join Method */}
+            <div>
+              <label className="block text-sm font-medium text-slate-300 mb-2">Join Method</label>
+              <div className="space-y-2">
+                <label className="flex items-start gap-3 p-3 rounded-lg border-2 cursor-pointer transition-all hover:bg-white/5"
+                  style={{ borderColor: formData.joinMethod === 'direct' ? '#0d59f2' : 'rgba(255,255,255,0.1)' }}>
+                  <input
+                    type="radio"
+                    name="joinMethod"
+                    value="direct"
+                    checked={formData.joinMethod === 'direct'}
+                    onChange={(e) => setFormData(prev => ({ ...prev, joinMethod: e.target.value }))}
+                    disabled={isLoading}
+                    className="mt-0.5"
+                  />
+                  <div>
+                    <div className="text-sm font-medium text-white">Direct Join</div>
+                    <div className="text-xs text-slate-400">Anyone can join immediately without approval</div>
+                  </div>
+                </label>
+                
+                <label className="flex items-start gap-3 p-3 rounded-lg border-2 cursor-pointer transition-all hover:bg-white/5"
+                  style={{ borderColor: formData.joinMethod === 'approval' ? '#0d59f2' : 'rgba(255,255,255,0.1)' }}>
+                  <input
+                    type="radio"
+                    name="joinMethod"
+                    value="approval"
+                    checked={formData.joinMethod === 'approval'}
+                    onChange={(e) => setFormData(prev => ({ ...prev, joinMethod: e.target.value }))}
+                    disabled={isLoading}
+                    className="mt-0.5"
+                  />
+                  <div>
+                    <div className="text-sm font-medium text-white">Request to Join</div>
+                    <div className="text-xs text-slate-400">Requires admin approval before joining</div>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            {/* Category */}
+            <div>
+              <label className="block text-sm font-medium text-slate-300 mb-2">Category</label>
+              <select
+                value={formData.category}
+                onChange={(e) => setFormData(prev => ({ ...prev, category: e.target.value }))}
+                disabled={isLoading}
+                className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-primary"
+              >
+                <option value="general">General</option>
+                <option value="work">Work</option>
+                <option value="education">Education</option>
+                <option value="hobbies">Hobbies</option>
+                <option value="gaming">Gaming</option>
+                <option value="technology">Technology</option>
+                <option value="health">Health</option>
+                <option value="entertainment">Entertainment</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+
+            {/* Tags */}
+            <div>
+              <label className="block text-sm font-medium text-slate-300 mb-2">Tags</label>
+              <input
+                type="text"
+                placeholder="Add tags separated by commas (e.g., gaming, study, work)"
+                value={formData.tags.join(', ')}
+                onChange={(e) => {
+                  const tags = e.target.value.split(',').map(tag => tag.trim()).filter(tag => tag.length > 0);
+                  setFormData(prev => ({ ...prev, tags }));
+                }}
+                disabled={isLoading}
+                className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+              <div className="text-xs text-slate-400 mt-1">
+                {formData.tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1 mt-2">
+                    {formData.tags.map((tag, index) => (
+                      <span key={index} className="px-2 py-1 bg-primary/20 text-primary text-xs rounded-full">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Submit Buttons */}
         <div className="flex gap-3 pt-4">

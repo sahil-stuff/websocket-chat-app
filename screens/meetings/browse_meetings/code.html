@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Discover Meetings - Stitch Meetings</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#3576f8",
+                        "background-light": "#f5f6f8",
+                        "background-dark": "#0f1623",
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "sans-serif"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.5rem",
+                        "lg": "1rem",
+                        "xl": "1.5rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+        .glass-card {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .bg-glow {
+            background: radial-gradient(circle at 50% 50%, rgba(53, 118, 248, 0.15) 0%, transparent 70%);
+        }
+        .gradient-btn {
+            background: linear-gradient(135deg, #3576f8 0%, #1d4ed8 100%);
+        }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-slate-100 min-h-screen relative overflow-x-hidden">
+<!-- Subtle Background Glows -->
+<div class="fixed top-[-10%] left-[-10%] w-[40%] h-[40%] bg-glow pointer-events-none"></div>
+<div class="fixed bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-glow pointer-events-none"></div>
+<div class="relative flex min-h-screen w-full flex-col">
+<!-- Top Navigation Bar -->
+<header class="sticky top-0 z-50 w-full border-b border-white/10 bg-background-dark/80 backdrop-blur-md px-6 lg:px-20 py-4">
+<div class="max-w-[1400px] mx-auto flex items-center justify-between gap-4">
+<div class="flex items-center gap-6">
+<button class="flex items-center justify-center size-10 rounded-full hover:bg-white/10 transition-colors text-slate-400 hover:text-white">
+<span class="material-symbols-outlined">arrow_back</span>
+</button>
+<div class="flex items-center gap-3">
+<div class="size-8 bg-primary rounded-lg flex items-center justify-center">
+<span class="material-symbols-outlined text-white text-xl">layers</span>
+</div>
+<h1 class="text-xl font-bold tracking-tight hidden sm:block">Discover Meetings</h1>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<nav class="hidden md:flex items-center gap-6 mr-4">
+<a class="text-sm font-medium text-slate-400 hover:text-white transition-colors" href="#">Recordings</a>
+<a class="text-sm font-medium text-slate-400 hover:text-white transition-colors" href="#">Schedule</a>
+</nav>
+<button class="gradient-btn flex items-center gap-2 px-5 py-2.5 rounded-lg text-white text-sm font-bold shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all">
+<span class="material-symbols-outlined text-[20px]">add</span>
+<span>Create Meeting</span>
+</button>
+<div class="size-10 rounded-full border-2 border-primary/30 p-0.5">
+<img alt="User profile" class="size-full rounded-full object-cover" data-alt="Professional headshot of a team member" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD2pFtHBhDq68r9qqiS_eHuDRckFi_0zoEWSjXRvdTlPM7Rv9tg8foIK6RaBmtyyoOBzpkyVw7c1lHKGa7_cORqYOI4_0FfejeIhLytz1HOSyUcwK0gT8vezaL49OPVzEl8uy1BhLvOSiaXc5V58a4175HMfDKzNYJxoMg1eEipkD0alHFOowh7u_LLKUHmaAymRquW814ZccrCCd24bSdZ2l0sh9MjTQus2fPr0fg1WyGOVVw0VLgyQYCalLM6Z9OQF-8Xzg3D5cey"/>
+</div>
+</div>
+</div>
+</header>
+<main class="flex-1 px-6 lg:px-20 py-8 max-w-[1400px] mx-auto w-full">
+<!-- Search & Controls Bar -->
+<section class="mb-10 flex flex-col md:flex-row gap-4">
+<div class="flex-1 relative">
+<div class="absolute inset-y-0 left-4 flex items-center pointer-events-none text-slate-400">
+<span class="material-symbols-outlined">search</span>
+</div>
+<input class="w-full h-14 pl-12 pr-4 glass-card rounded-xl text-white placeholder:text-slate-500 focus:ring-2 focus:ring-primary/50 focus:border-primary border-white/10 bg-white/5 transition-all outline-none" placeholder="Search by title, host, or keyword..." type="text"/>
+</div>
+<button class="flex items-center justify-center gap-2 px-6 h-14 glass-card rounded-xl hover:bg-white/10 transition-colors">
+<span class="material-symbols-outlined text-slate-400">tune</span>
+<span class="font-medium">Filters</span>
+<span class="bg-primary/20 text-primary text-xs px-2 py-0.5 rounded-full font-bold ml-1">3</span>
+</button>
+</section>
+<!-- Quick Category Tabs -->
+<div class="flex gap-3 mb-8 overflow-x-auto pb-2 no-scrollbar">
+<button class="whitespace-nowrap px-5 py-2 bg-primary text-white rounded-full text-sm font-medium">All Sessions</button>
+<button class="whitespace-nowrap px-5 py-2 bg-white/5 hover:bg-white/10 text-slate-300 rounded-full text-sm font-medium transition-colors">Design &amp; UX</button>
+<button class="whitespace-nowrap px-5 py-2 bg-white/5 hover:bg-white/10 text-slate-300 rounded-full text-sm font-medium transition-colors">Engineering</button>
+<button class="whitespace-nowrap px-5 py-2 bg-white/5 hover:bg-white/10 text-slate-300 rounded-full text-sm font-medium transition-colors">Marketing</button>
+<button class="whitespace-nowrap px-5 py-2 bg-white/5 hover:bg-white/10 text-slate-300 rounded-full text-sm font-medium transition-colors">Product Strategy</button>
+</div>
+<!-- Meetings Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+<!-- Meeting Card 1 - Live -->
+<div class="glass-card rounded-xl overflow-hidden flex flex-col hover:border-primary/50 transition-all group cursor-pointer">
+<div class="relative aspect-video">
+<img alt="Design systems meeting" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" data-alt="People collaborating on a design system project" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDkWgkm1XqcRaTYVPwUe3gI7i3U0HdJxGgMSHYVbi4Khf8hS3Grfxs2lJE-OgszgkUnkueYubqNSYoZpeMBsfShOkFkkORgvO_5Bd5ZjAqjt_jHk1-QbO7TXQX34TlGoSC8If2O7OlkbGMNEs54WQZz-s655ElK5SKW16IwEj7ap91jiZZx2Z1kngiBYL1FPg-utJlVApiMFLGlBT2XdtMdAuTXXhqOR7p9cbEIvnxDtQgq9Z142_8YlQBrilaZM_k6NzZZY4uKxCTM"/>
+<div class="absolute top-3 right-3 bg-red-500/90 text-white text-[10px] font-bold px-2 py-1 rounded-md flex items-center gap-1 uppercase tracking-wider backdrop-blur-sm">
+<span class="size-1.5 rounded-full bg-white animate-pulse"></span> Live Now
+                        </div>
+</div>
+<div class="p-5 flex-1 flex flex-col">
+<div class="flex items-center gap-2 mb-3">
+<img alt="Sarah W." class="size-6 rounded-full" data-alt="Avatar of Sarah W." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCSn6HWxcgnwwIgRnFCqclfr4DOoHQQ796sAcHtNQs306Nq9bizzY1ERO7YA5oL3Z81GG8lxqTwazFw5y70IGPZNqV8K9FgOvu4T4jjZ1dQrkU-AjGZRMgCBx3y-ovERkIXifn0LbPArWR2b-JDeZRonq9XjD4wNI1dB7XGbPTlPMydY4nqx8U7bgQ5Xoi8BBu6EKaBfe9ZaOZDLqLYdEYUMAZlAetnR5yb_z49KrQ2NsxcZukwmaZ_PLNWESeZNx6sRhCQ9TeQjgbW"/>
+<span class="text-xs text-slate-400">Hosted by Sarah W.</span>
+</div>
+<h3 class="text-lg font-bold mb-2 group-hover:text-primary transition-colors">Design Systems Sync</h3>
+<p class="text-sm text-slate-400 line-clamp-2 mb-4">Weekly deep-dive into our core UI components and documentation updates.</p>
+<div class="mt-auto pt-4 border-t border-white/5 flex items-center justify-between">
+<div class="flex items-center gap-1.5 text-slate-400">
+<span class="material-symbols-outlined text-sm">groups</span>
+<span class="text-xs font-medium">42 joined</span>
+</div>
+<button class="text-primary text-xs font-bold flex items-center gap-1">
+                                JOIN <span class="material-symbols-outlined text-sm">arrow_forward</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Meeting Card 2 - Upcoming -->
+<div class="glass-card rounded-xl overflow-hidden flex flex-col hover:border-primary/50 transition-all group cursor-pointer">
+<div class="relative aspect-video">
+<img alt="Strategy meeting" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" data-alt="Meeting room with data on screen" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCuG_QkP3ZHo2EetWDAfOJh3Bbb1mdYhYx5ZsCIUstupGDce9g5LM9d8oJn52C4LEzaAevcFoJsFfkscsrC0W4vJInQfCKxUxEnRmviFpnHCuKRSisKfqo_ABajFnBAg6u6b6xusBmKM7zuTzdh5gON2e8Ow1Bq4og91pvkeLRIZ0MDQ5hRIPhvtjfcMDXZN_DLDFjuHvwaWMm96RApu7kYU-3KmnKGJQpVwpNRt0hdtwqCdja4xje9iJpndJUbkW2z6oWtU2mN22FB"/>
+<div class="absolute top-3 right-3 bg-yellow-500/90 text-white text-[10px] font-bold px-2 py-1 rounded-md flex items-center gap-1 uppercase tracking-wider backdrop-blur-sm">
+                            Upcoming • 2:00 PM
+                        </div>
+</div>
+<div class="p-5 flex-1 flex flex-col">
+<div class="flex items-center gap-2 mb-3">
+<img alt="Marcus T." class="size-6 rounded-full" data-alt="Avatar of Marcus T." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDbRzqQ_wMXWe_f0rp8kUVA8WkrdXcbZ0roxwF40VQjCEd1cV52l-btPcIDJsBATw283_BiXCVxYDZ-zBiWPx96TOR_aSkVO1cYhPAujb4fF5y4YYW5OKl5K4kNpQ7Nn8QTsRvtJD_dPlqBBSK9dm-1GPdUYFmWvkevZiOgSceCWFFtUTrsM8SPQzpEceTGKxWLYxAqP8eHAjvpIU_-1K-HJRTaqxG2kw4G0ISiW-VlzGwXt2Af65TDyJ3m4JcpArw_oZPz7-ON-sYN"/>
+<span class="text-xs text-slate-400">Hosted by Marcus T.</span>
+</div>
+<h3 class="text-lg font-bold mb-2 group-hover:text-primary transition-colors">Product Strategy Q3</h3>
+<p class="text-sm text-slate-400 line-clamp-2 mb-4">Reviewing the roadmap for next quarter and aligning with key stakeholders.</p>
+<div class="mt-auto pt-4 border-t border-white/5 flex items-center justify-between">
+<div class="flex items-center gap-1.5 text-slate-400">
+<span class="material-symbols-outlined text-sm">groups</span>
+<span class="text-xs font-medium">12 interested</span>
+</div>
+<button class="text-slate-400 text-xs font-bold flex items-center gap-1">
+                                RSVP <span class="material-symbols-outlined text-sm">notifications</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Meeting Card 3 - Webinar -->
+<div class="glass-card rounded-xl overflow-hidden flex flex-col hover:border-primary/50 transition-all group cursor-pointer">
+<div class="relative aspect-video">
+<img alt="Web3 webinar" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" data-alt="Abstract 3D digital infrastructure network" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC0-woOIiq6Xmls2Aqxbuj0M68WkAA1WIvqtRQm0v2tklaEGRgraTqNwKn0GP03xxY42iKfgfaU_IIq3ee_cBTUeljxJiBHm7Z9dM23ZzMtwz--inMnanQQFqD9VXKsj4woBxqXewonGUN_hHH7CUkc9jxb98Y7_L2fQKIbd40ms0JHhkBk9NYoQw99n1N6poHm1NGZd-jNDhjUVqiW5C4Y8J4mMUbJjgZGFBJum42XahURlxGJx_TIxGVJoq4uDJPxRFb0VeIGBwqv"/>
+<div class="absolute top-3 right-3 bg-purple-500/90 text-white text-[10px] font-bold px-2 py-1 rounded-md flex items-center gap-1 uppercase tracking-wider backdrop-blur-sm">
+                            Webinar
+                        </div>
+</div>
+<div class="p-5 flex-1 flex flex-col">
+<div class="flex items-center gap-2 mb-3">
+<img alt="Elena R." class="size-6 rounded-full" data-alt="Avatar of Elena R." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAEoSf4Lh3iiowW6KHztVvMkliTNfuoXiY5Nvfxh8NlCk5TWI2lKQx4AgIT3ol1ZPV5OV4tzbTFFlpuVGdgjKIj50GX-AF_UzMcZS6ZEdrZQdSVzPFit_Apd8fy-TSV9WYCLIdHVtgF3U6CfM5UKOhjG5b5EsAgOIrilnKdVbDbr7AGeUunPiDenfPk8HnV26GwP_vX-hte5aEZ0c-jdw8vQrnAp8z1pEGw_rAq79r5DMb3aztJNZY7yVgquqKPpdmgw6vwAeqQy_H3"/>
+<span class="text-xs text-slate-400">Hosted by Elena R.</span>
+</div>
+<h3 class="text-lg font-bold mb-2 group-hover:text-primary transition-colors">Web3 Infrastructure</h3>
+<p class="text-sm text-slate-400 line-clamp-2 mb-4">Exploring the future of decentralized computing and node scaling.</p>
+<div class="mt-auto pt-4 border-t border-white/5 flex items-center justify-between">
+<div class="flex items-center gap-1.5 text-slate-400">
+<span class="material-symbols-outlined text-sm">groups</span>
+<span class="text-xs font-medium">85 joined</span>
+</div>
+<button class="text-primary text-xs font-bold flex items-center gap-1">
+                                VIEW <span class="material-symbols-outlined text-sm">visibility</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Meeting Card 4 - Live -->
+<div class="glass-card rounded-xl overflow-hidden flex flex-col hover:border-primary/50 transition-all group cursor-pointer">
+<div class="relative aspect-video">
+<img alt="Mobile workshop" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" data-alt="Close up of mobile phone design sketches" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCT9DTFL8mQlfpnUfeiOicpayS9onlIWCpUvDBNr2w02jjvfaD6j3R2avSLrfOJHQ1FAjlFlx2qZFzqxAiB7tSLuuiiUDPMcslgthU076IqoLKNpflsinhtEs-hnx2KH5en4F69xq_PixtRAkB_jgIJzVPiywtE-5PKIhwxRSQCtpewPDzyunqwdDA07ifNC9nlmSWUyO1bwqpAsTaOZ3kOh90zBVTrBQhQhf3RqFkVMpHxBWgRfp7HVeqV3UDE8ZUCJFyQGZ4Vg9AR"/>
+<div class="absolute top-3 right-3 bg-red-500/90 text-white text-[10px] font-bold px-2 py-1 rounded-md flex items-center gap-1 uppercase tracking-wider backdrop-blur-sm">
+<span class="size-1.5 rounded-full bg-white animate-pulse"></span> Live Now
+                        </div>
+</div>
+<div class="p-5 flex-1 flex flex-col">
+<div class="flex items-center gap-2 mb-3">
+<img alt="David L." class="size-6 rounded-full" data-alt="Avatar of David L." src="https://lh3.googleusercontent.com/aida-public/AB6AXuB9bX-gwlDEe1VGrXHhkZlaZ70Bn_U6Aa1uqHeDX1XyAIazNROaYAniZmq6WAvxM_Kc31XRg8nNmjh6z7_N4-ceiQvxyQHgYsJNi44iep83qyvymGJSlYPV3qw1Q3C65SSSol40YcW_KyYCr7s1waXEpVoj2VUkVEPJuMBeeh4YOFDR7xWwlZdoSypxl5PadUZbmIhnQo7j42MeBzBVh0OOAKaH9-g44Q3_fcfOAutsYT3Kow89kKRZkic3hi8wlRd8Oq5QJPkwjVgp"/>
+<span class="text-xs text-slate-400">Hosted by David L.</span>
+</div>
+<h3 class="text-lg font-bold mb-2 group-hover:text-primary transition-colors">Mobile UI Workshop</h3>
+<p class="text-sm text-slate-400 line-clamp-2 mb-4">Interactive session on prototyping gestures and haptic feedback.</p>
+<div class="mt-auto pt-4 border-t border-white/5 flex items-center justify-between">
+<div class="flex items-center gap-1.5 text-slate-400">
+<span class="material-symbols-outlined text-sm">groups</span>
+<span class="text-xs font-medium">24 joined</span>
+</div>
+<button class="text-primary text-xs font-bold flex items-center gap-1">
+                                JOIN <span class="material-symbols-outlined text-sm">arrow_forward</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Meeting Card 5 - Upcoming -->
+<div class="glass-card rounded-xl overflow-hidden flex flex-col hover:border-primary/50 transition-all group cursor-pointer">
+<div class="relative aspect-video">
+<img alt="Engineering all-hands" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" data-alt="Large team gathered for an all-hands meeting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD13xGWWwwjCR9FPQNarMxTCxUFo60y-cCp-k2pJC_3qlce8QOnZ3e9aT-UmIZlDX-SaUBys2euVAfEvU7IvRWbUzxQOhRc0hjLfu0lqYchHfZC6cVVkbGKSnxJVnKRy91YjVo0BJ2-uukiHWzc5QH5x3xLrWo2IouGiVDtr2zXjrzlxa4-1NpN_K73Bs9RzlTUcmR11TZLM0qmh03Er1k-swzK9_gaSQCYfTOn35v4f386h7KD3ffvvXokWf_qmM_1ZzH5iV3QfcAl"/>
+<div class="absolute top-3 right-3 bg-yellow-500/90 text-white text-[10px] font-bold px-2 py-1 rounded-md flex items-center gap-1 uppercase tracking-wider backdrop-blur-sm">
+                            Upcoming • Tomorrow
+                        </div>
+</div>
+<div class="p-5 flex-1 flex flex-col">
+<div class="flex items-center gap-2 mb-3">
+<img alt="Alex K." class="size-6 rounded-full" data-alt="Avatar of Alex K." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBRcozd9Bi6rZJlvlSb75B7GjhiKoAvnWSXg-B-zx0ord8Bg8lMFfLWzZZKISiKUXw5Qw0EaAA0MbOy1aBzPsDgzexjfO3fQHvSmYUrQ90fBgin4zsZsfCYPe0iC6SQ1dXPytlaU4k-YZ5JLpQxtVdhqoFJObJAVEjvUE8A1CGBEcg8vqWrON-_9OePmmO1Nh79e8d0ZmC-bN_pdnoN4FPSQRZUcCHOfOoBgWe9ucbEMWHFMG1gO992x7sPeOMGq8dTVpbu3QtWCzVt"/>
+<span class="text-xs text-slate-400">Hosted by Alex K.</span>
+</div>
+<h3 class="text-lg font-bold mb-2 group-hover:text-primary transition-colors">Engineering All-Hands</h3>
+<p class="text-sm text-slate-400 line-clamp-2 mb-4">Monthly update on architectural changes and new developer tools.</p>
+<div class="mt-auto pt-4 border-t border-white/5 flex items-center justify-between">
+<div class="flex items-center gap-1.5 text-slate-400">
+<span class="material-symbols-outlined text-sm">groups</span>
+<span class="text-xs font-medium">156 interested</span>
+</div>
+<button class="text-slate-400 text-xs font-bold flex items-center gap-1">
+                                RSVP <span class="material-symbols-outlined text-sm">notifications</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Meeting Card 6 - Live -->
+<div class="glass-card rounded-xl overflow-hidden flex flex-col hover:border-primary/50 transition-all group cursor-pointer">
+<div class="relative aspect-video">
+<img alt="Marketing brainstorm" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" data-alt="Brainstorming session with colorful sticky notes" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBr5RRTrUfQEbeDgAyRXsV19mtEoqNgm-7e1jCFjqdUTu2CWz516OTm_EF1WL9W1cLQUa8-jFcOs-KahKfAJy7IwxGSPiCg0jgPGc6jlQ80KQj4QFc-fCkqW3VnsGnb5TBMtsoCroFEbF4FIl6UHbFUS15OyT45VAyR30K-rwZpciWSSGpq93wU-IiG0TiDRP7BHRgLmIVaOfEHpyORzwrleSwke0HKL4xwqrh00WV0E1AJz8__UIFOc9Sktfpje4IlaEFHvS15pdzo"/>
+<div class="absolute top-3 right-3 bg-red-500/90 text-white text-[10px] font-bold px-2 py-1 rounded-md flex items-center gap-1 uppercase tracking-wider backdrop-blur-sm">
+<span class="size-1.5 rounded-full bg-white animate-pulse"></span> Live Now
+                        </div>
+</div>
+<div class="p-5 flex-1 flex flex-col">
+<div class="flex items-center gap-2 mb-3">
+<img alt="Sophie M." class="size-6 rounded-full" data-alt="Avatar of Sophie M." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBp9geberBsw_wcOJI6YF3WGmwq1G3mLjfY2uEmLChpwEjUtpAH5n4ZTgnfGuGlL0odwmykAiJ5xv8tdzGWpwZNVa79w5Bb3_iTiqRMEcokKtVoxKxyM6halRxJDC48BazdAw4UPDBVwthkO-sMIJP1pmOxwBzhQoUq0GEtmA-0v5xkiGH_JJWk7jpSfBS24VKSog43HFwF4WpULXjN68eCnYVsbJZmv9mY23uRW79kIYLUwTd3AWVARIdkNjQ-f5rx-K5W4aIfx2ha"/>
+<span class="text-xs text-slate-400">Hosted by Sophie M.</span>
+</div>
+<h3 class="text-lg font-bold mb-2 group-hover:text-primary transition-colors">Marketing Brainstorm</h3>
+<p class="text-sm text-slate-400 line-clamp-2 mb-4">Ideation for the upcoming brand campaign and social media push.</p>
+<div class="mt-auto pt-4 border-t border-white/5 flex items-center justify-between">
+<div class="flex items-center gap-1.5 text-slate-400">
+<span class="material-symbols-outlined text-sm">groups</span>
+<span class="text-xs font-medium">18 joined</span>
+</div>
+<button class="text-primary text-xs font-bold flex items-center gap-1">
+                                JOIN <span class="material-symbols-outlined text-sm">arrow_forward</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- Fixed Bottom Floating Navigation (Mobile Only) -->
+<div class="fixed bottom-6 left-1/2 -translate-x-1/2 md:hidden glass-card rounded-full px-6 py-3 flex gap-8 shadow-2xl z-50">
+<button class="text-primary"><span class="material-symbols-outlined">explore</span></button>
+<button class="text-slate-400"><span class="material-symbols-outlined">event</span></button>
+<button class="text-slate-400"><span class="material-symbols-outlined">videocam</span></button>
+<button class="text-slate-400"><span class="material-symbols-outlined">settings</span></button>
+</div>
+</div>
+</body></html>

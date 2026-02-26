@@ -18,6 +18,7 @@ const Groups = () => {
   const [loading, setLoading] = useState(false)
   const [groups, setGroups] = useState([])
   const [publicGroups, setPublicGroups] = useState([])
+  const [discoverLoading, setDiscoverLoading] = useState(false)
   
   // Fetch user's groups on mount
   useEffect(() => {
@@ -28,9 +29,17 @@ const Groups = () => {
   const fetchGroups = async () => {
     setLoading(true)
     try {
+      // Note: api.js has response interceptor that returns response.data
+      // So 'response' here is already the unwrapped data: { success: true, data: {...} }
       const response = await groupService.getUserGroups()
-      if (response.data?.success) {
-        setGroups(response.data.data.groups || [])
+      console.log('[fetchGroups] Response (already unwrapped by interceptor):', response)
+      
+      // Backend returns: { success: true, data: { groups: [...], pagination: {...} } }
+      // After interceptor: response = { success: true, data: { groups: [...], pagination: {...} } }
+      if (response.data?.groups) {
+        const groupsArray = response.data.groups
+        console.log('[fetchGroups] Setting groups:', groupsArray)
+        setGroups(groupsArray)
       }
     } catch (error) {
       console.error('Error fetching groups:', error)
@@ -58,15 +67,43 @@ const Groups = () => {
     }
   }
   
+  // Fetch discoverable public groups
+  const fetchDiscoverGroups = async () => {
+    setDiscoverLoading(true)
+    try {
+      const response = await groupService.discoverGroups({
+        search: searchQuery,
+        sortBy: 'activity'
+      })
+      console.log('[fetchDiscoverGroups] Response:', response)
+      
+      if (response.data?.groups) {
+        setPublicGroups(response.data.groups)
+      }
+    } catch (error) {
+      console.error('Error fetching discover groups:', error)
+      toast.error('Failed to load public groups')
+    } finally {
+      setDiscoverLoading(false)
+    }
+  }
+  
   // Handle search with debounce
   useEffect(() => {
     if (activeTab === 'discover') {
       const timer = setTimeout(() => {
-        searchPublicGroups(searchQuery)
+        fetchDiscoverGroups()
       }, 500)
       return () => clearTimeout(timer)
     }
   }, [searchQuery, activeTab])
+  
+  // Load discover groups when tab changes
+  useEffect(() => {
+    if (activeTab === 'discover' && publicGroups.length === 0) {
+      fetchDiscoverGroups()
+    }
+  }, [activeTab])
   
   // Filter groups based on search query
   const filteredGroups = groups.filter(group => 
@@ -79,21 +116,26 @@ const Groups = () => {
     setIsCreating(true)
     
     try {
+      // Note: api.js has response interceptor that returns response.data
+      // So 'response' here is already the unwrapped data: { success: true, data: {...} }
       const response = await groupService.createGroup(formData)
+      console.log('[Groups] Create response (already unwrapped by interceptor):', response)
       
-      if (response.data?.success) {
-        toast.success('Group created successfully!')
-        setIsCreateModalOpen(false)
-        
-        // Navigate to the new group
-        const newGroup = response.data.data
-        if (newGroup?._id) {
-          navigate(`/groups/${newGroup._id}`)
-        } else {
-          // Refresh groups list
-          fetchGroups()
-        }
-      }
+      // Backend returns: { success: true, data: <group_object> }
+      // After interceptor: response = { success: true, data: <group_object> }
+      // The actual group is in response.data
+      const newGroup = response.data
+      console.log('[Groups] Extracted group:', newGroup)
+      
+      // Close modal immediately
+      setIsCreateModalOpen(false)
+      toast.success('Group created successfully!')
+      
+      // Add to list immediately for instant feedback
+      setGroups(prev => [newGroup, ...prev])
+      
+      // Also refresh to ensure consistency
+      await fetchGroups()
     } catch (error) {
       console.error('Error creating group:', error)
       toast.error(error.response?.data?.error?.message || 'Failed to create group')
@@ -242,26 +284,28 @@ const Groups = () => {
             <>
               <div className="flex items-center gap-2 mb-4">
                 <span className="material-symbols-outlined text-primary">explore</span>
-                <h2 className="text-xl font-bold text-white">Discover Groups</h2>
+                <h2 className="text-xl font-bold text-white">Discover Public Groups</h2>
               </div>
               
-              {searchQuery ? (
-                publicGroups.length === 0 ? (
-                  renderEmptyState('No groups found matching your search', 'search_off')
+              {discoverLoading ? (
+                renderSkeleton()
+              ) : publicGroups.length === 0 ? (
+                searchQuery ? (
+                  renderEmptyState('No public groups found matching your search', 'search_off')
                 ) : (
-                  <div className="space-y-3">
-                    {publicGroups.map((group) => (
-                      <GroupCard 
-                        key={group._id} 
-                        group={group} 
-                        showJoinButton={true}
-                        onJoin={handleJoinGroup}
-                      />
-                    ))}
-                  </div>
+                  renderEmptyState('No public groups available to discover', 'explore')
                 )
               ) : (
-                renderEmptyState('Search for public groups to discover', 'explore')
+                <div className="space-y-3">
+                  {publicGroups.map((group) => (
+                    <GroupCard 
+                      key={group._id} 
+                      group={group} 
+                      showJoinButton={true}
+                      onJoin={handleJoinGroup}
+                    />
+                  ))}
+                </div>
               )}
             </>
           )}

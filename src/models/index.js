@@ -20,7 +20,8 @@ const GroupMember = require('./GroupMember');
 const GroupMessage = require('./GroupMessage');
 const GroupInvite = require('./GroupInvite');
 const GroupJoinRequest = require('./GroupJoinRequest');
-const VoiceChannel = require('./VoiceChannel');
+// Channel model (formerly VoiceChannel) - supports meetings, webinars, classes, events, voice rooms
+const Channel = require('./VoiceChannel'); // File still named VoiceChannel.js for now
 const VoiceChannelInvitation = require('./VoiceChannelInvitation');
 const VoiceChannelParticipant = require('./VoiceChannelParticipant');
 const VoiceChannelAuditLog = require('./VoiceChannelAuditLog');
@@ -34,6 +35,28 @@ const Comment = require('./Comment');
 const SocialProfile = require('./SocialProfile');
 const UserSettings = require('./UserSettings');
 const SecurityQuestion = require('./SecurityQuestion');
+const MeetingMessage = require('./MeetingMessage');
+const BreakoutRoom = require('./BreakoutRoom');
+const WhiteboardData = require('./WhiteboardData');
+const MeetingRecording = require('./MeetingRecording');
+
+// Maps & Location-Based Services Models
+const UserPreference = require('./UserPreference');
+const Match = require('./Match');
+const DiscoveryAction = require('./DiscoveryAction');
+const Business = require('./Business');
+const Promotion = require('./Promotion');
+const Event = require('./Event');
+const EventRSVP = require('./EventRSVP');
+const Review = require('./Review');
+const Geofence = require('./Geofence');
+const GeofenceEvent = require('./GeofenceEvent');
+const LocationBookmark = require('./LocationBookmark');
+const LocationAnalytics = require('./LocationAnalytics');
+
+// Dual-Profile Dating System Models
+const DatingProfile = require('./DatingProfile');
+const DatingLocation = require('./DatingLocation');
 
 module.exports = {
     User,
@@ -50,7 +73,8 @@ module.exports = {
     GroupMessage,
     GroupInvite,
     GroupJoinRequest,
-    VoiceChannel,
+    Channel, // Generic channel model (meetings, webinars, classes, events, voice rooms)
+    VoiceChannel: Channel, // Backward compatibility alias
     VoiceChannelInvitation,
     VoiceChannelParticipant,
     VoiceChannelAuditLog,
@@ -63,5 +87,25 @@ module.exports = {
     Comment,
     SocialProfile,
     UserSettings,
-    SecurityQuestion
+    SecurityQuestion,
+    MeetingMessage,
+    BreakoutRoom,
+    WhiteboardData,
+    MeetingRecording,
+    // Maps & Location-Based Services
+    UserPreference,
+    Match,
+    DiscoveryAction,
+    Business,
+    Promotion,
+    Event,
+    EventRSVP,
+    Review,
+    Geofence,
+    GeofenceEvent,
+    LocationBookmark,
+    LocationAnalytics,
+    // Dual-Profile Dating System
+    DatingProfile,
+    DatingLocation
 };

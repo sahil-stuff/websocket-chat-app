@@ -1,0 +1,188 @@
+const { Event, EventRSVP } = require('../models');
+const logger = require('../utils/logger');
+
+/**
+ * Event WebSocket Handlers
+ * Handles real-time event updates and notifications
+ */
+
+module.exports = (io, socket) => {
+    const userId = socket.userId;
+
+    /**
+     * Join event room (for updates)
+     */
+    socket.on('event:join', async (data) => {
+        try {
+            const { eventId } = data;
+
+            // Verify RSVP
+            const rsvp = await EventRSVP.findOne({
+                event: eventId,
+                user: userId
+            }).lean();
+
+            if (!rsvp) {
+                socket.emit('error', { message: 'You are not registered for this event' });
+                return;
+            }
+
+            // Join event room
+            socket.join(`event:${eventId}`);
+
+            logger.debug('User joined event room', { userId, eventId });
+
+            // Notify others
+            socket.to(`event:${eventId}`).emit('event:user_joined', {
+                eventId,
+                userId
+            });
+        } catch (error) {
+            logger.error('Error joining event room', { error: error.message, userId });
+        }
+    });
+
+    /**
+     * Leave event room
+     */
+    socket.on('event:leave', async (data) => {
+        try {
+            const { eventId } = data;
+
+            socket.leave(`event:${eventId}`);
+
+            logger.debug('User left event room', { userId, eventId });
+
+            // Notify others
+            socket.to(`event:${eventId}`).emit('event:user_left', {
+                eventId,
+                userId
+            });
+        } catch (error) {
+            logger.error('Error leaving event room', { error: error.message, userId });
+        }
+    });
+
+    /**
+     * Send event reminder
+     * Called by scheduled job before event starts
+     */
+    socket.on('event:send_reminder', async (data) => {
+        try {
+            const { eventId, startsIn } = data;
+
+            // Get event details
+            const event = await Event.findById(eventId)
+                .select('title startDate venue location')
+                .lean();
+
+            if (!event) return;
+
+            // Emit to user
+            io.to(`user:${userId}`).emit('event:reminder', {
+                eventId: event._id,
+                event: {
+                    title: event.title,
+                    startDate: event.startDate,
+                    venue: event.venue,
+                    location: event.location
+                },
+                startsIn
+            });
+
+            logger.info('Event reminder sent', { userId, eventId, startsIn });
+        } catch (error) {
+            logger.error('Error sending event reminder', { error: error.message, userId });
+        }
+    });
+
+    /**
+     * Notify attendees of event update
+     */
+    socket.on('event:notify_update', async (data) => {
+        try {
+            const { eventId, updates } = data;
+
+            // Broadcast to all event attendees
+            io.to(`event:${eventId}`).emit('event:updated', {
+                eventId,
+                updates,
+                timestamp: new Date()
+            });
+
+            logger.info('Event update notification sent', { eventId, updates });
+        } catch (error) {
+            logger.error('Error notifying event update', { error: error.message, userId });
+        }
+    });
+
+    /**
+     * Notify attendees of event cancellation
+     */
+    socket.on('event:notify_cancellation', async (data) => {
+        try {
+            const { eventId, reason } = data;
+
+            // Get event details
+            const event = await Event.findById(eventId)
+                .select('title startDate')
+                .lean();
+
+            if (!event) return;
+
+            // Broadcast to all event attendees
+            io.to(`event:${eventId}`).emit('event:cancelled', {
+                eventId,
+                event: {
+                    title: event.title,
+                    startDate: event.startDate
+                },
+                reason,
+                timestamp: new Date()
+            });
+
+            logger.info('Event cancellation notification sent', { eventId, reason });
+        } catch (error) {
+            logger.error('Error notifying event cancellation', { error: error.message, userId });
+        }
+    });
+
+    /**
+     * Notify organizer of new RSVP
+     */
+    socket.on('event:notify_rsvp', async (data) => {
+        try {
+            const { eventId, rsvpUserId, status } = data;
+
+            // Get event organizer
+            const event = await Event.findById(eventId).select('organizer').lean();
+            if (!event) return;
+
+            // Emit to organizer
+            io.to(`user:${event.organizer}`).emit('event:new_rsvp', {
+                eventId,
+                userId: rsvpUserId,
+                status,
+                timestamp: new Date()
+            });
+
+            // Also broadcast to event room
+            io.to(`event:${eventId}`).emit('event:rsvp_update', {
+                eventId,
+                userId: rsvpUserId,
+                status
+            });
+
+            logger.info('RSVP notification sent', { eventId, rsvpUserId, status });
+        } catch (error) {
+            logger.error('Error notifying RSVP', { error: error.message, userId });
+        }
+    });
+
+    /**
+     * Handle disconnect
+     */
+    socket.on('disconnect', () => {
+        logger.debug('User disconnected from events', { userId });
+    });
+};

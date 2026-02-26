@@ -8,6 +8,11 @@ const groupService = {
     return api.get('/groups', { params })
   },
 
+  // Alias for getUserGroups (for consistency)
+  listGroups: async (params = {}) => {
+    return api.get('/groups', { params })
+  },
+
   // Get group details by ID
   getGroupById: async (groupId) => {
     return api.get(`/groups/${groupId}`)
@@ -46,6 +51,11 @@ const groupService = {
   // Search groups
   searchGroups: async (query) => {
     return api.get('/groups/search', { params: { q: query } })
+  },
+
+  // Discover public groups
+  discoverGroups: async (params = {}) => {
+    return api.get('/groups/discover', { params })
   },
 
   // ==================== Group Settings ====================

@@ -12,6 +12,15 @@
 exports.errorHandler = (err, req, res, next) => {
     console.error('Error:', err);
     
+    // Custom DuplicateError
+    if (err.name === 'DuplicateError') {
+        return res.status(409).json({
+            success: false,
+            message: err.message || 'Resource already exists',
+            code: 'DUPLICATE_RESOURCE'
+        });
+    }
+    
     // Mongoose validation error
     if (err.name === 'ValidationError') {
         return res.status(400).json({
@@ -27,9 +36,10 @@ exports.errorHandler = (err, req, res, next) => {
     // Mongoose duplicate key error
     if (err.code === 11000) {
         const field = Object.keys(err.keyPattern)[0];
-        return res.status(400).json({
+        return res.status(409).json({
             success: false,
-            message: `${field} already exists`
+            message: `${field} already exists`,
+            code: 'DUPLICATE_KEY'
         });
     }
     

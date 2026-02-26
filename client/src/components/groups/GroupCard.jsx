@@ -83,11 +83,14 @@ export default function GroupCard({ group, showJoinButton = false, onJoin }) {
             <h3 className="text-white font-semibold text-lg truncate">
               {group.name}
             </h3>
-            {group.type === 'private' && (
-              <span className="material-symbols-outlined text-slate-400 text-sm">
-                lock
-              </span>
-            )}
+            {/* Type Badge */}
+            <span className={`px-2 py-0.5 rounded-full text-xs font-medium border ${
+              group.type === 'public' 
+                ? 'bg-green-500/20 text-green-400 border-green-500/30' 
+                : 'bg-orange-500/20 text-orange-400 border-orange-500/30'
+            }`}>
+              {group.type === 'public' ? 'Public' : 'Private'}
+            </span>
           </div>
 
           {group.description && (
@@ -97,6 +100,17 @@ export default function GroupCard({ group, showJoinButton = false, onJoin }) {
           )}
 
           <div className="flex items-center gap-3 text-slate-400 text-sm flex-wrap">
+            {/* Owner/Admin Info (for discovery) */}
+            {showJoinButton && group.owner && (
+              <>
+                <div className="flex items-center gap-1">
+                  <span className="material-symbols-outlined text-xs">admin_panel_settings</span>
+                  <span>Admin: {group.owner.name}</span>
+                </div>
+                <span>•</span>
+              </>
+            )}
+
             {/* Member Count */}
             <div className="flex items-center gap-1">
               <span className="material-symbols-outlined text-xs">group</span>
@@ -123,15 +137,34 @@ export default function GroupCard({ group, showJoinButton = false, onJoin }) {
               </>
             )}
           </div>
+
+          {/* Tags (for discovery) */}
+          {showJoinButton && group.tags && group.tags.length > 0 && (
+            <div className="flex flex-wrap gap-1 mt-2">
+              {group.tags.slice(0, 3).map((tag, index) => (
+                <span key={index} className="px-2 py-0.5 bg-primary/20 text-primary text-xs rounded-full">
+                  {tag}
+                </span>
+              ))}
+              {group.tags.length > 3 && (
+                <span className="px-2 py-0.5 bg-white/10 text-slate-400 text-xs rounded-full">
+                  +{group.tags.length - 3}
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Action Button */}
         {showJoinButton ? (
           <button
             onClick={handleJoinClick}
-            className="flex-shrink-0 px-4 py-2 bg-primary hover:bg-primary/80 text-white rounded-lg transition-colors font-medium"
+            className="flex-shrink-0 px-4 py-2 bg-primary hover:bg-primary/80 text-white rounded-lg transition-colors font-medium flex items-center gap-2"
           >
-            Join
+            <span className="material-symbols-outlined text-sm">
+              {group.joinMethod === 'direct' ? 'login' : 'how_to_reg'}
+            </span>
+            {group.joinMethod === 'direct' ? 'Join Now' : 'Request to Join'}
           </button>
         ) : (
           <button 

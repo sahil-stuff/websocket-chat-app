@@ -285,4 +285,146 @@ module.exports = (io, socket) => {
         // User will be marked offline by presence handlers
         logger.info('User disconnected from groups', { userId });
     });
+    // ==================== Group Call Events ====================
+    
+    // Join group call
+    socket.on('group:call:join', async (data) => {
+        try {
+            const { groupId, callType, userId, userName } = data;
+            
+            console.log(`[GroupHandlers] User ${userId} joining ${callType} call in group ${groupId}`);
+            
+            // Join the call room
+            socket.join(`group:${groupId}:call`);
+            
+            // Notify other participants
+            socket.to(`group:${groupId}:call`).emit('group:call:user-joined', {
+                groupId,
+                userId,
+                userName,
+                callType
+            });
+
+            socket.emit('group:call:joined', { groupId, callType });
+            
+        } catch (error) {
+            console.error('[GroupHandlers] Join group call error:', error);
+            socket.emit('error', { message: error.message });
+        }
+    });
+
+    // Leave group call
+    socket.on('group:call:leave', async (data) => {
+        try {
+            const { groupId, userId } = data;
+            
+            console.log(`[GroupHandlers] User ${userId} leaving call in group ${groupId}`);
+            
+            // Leave the call room
+            socket.leave(`group:${groupId}:call`);
+            
+            // Notify other participants
+            socket.to(`group:${groupId}:call`).emit('group:call:user-left', {
+                groupId,
+                userId,
+                userName: socket.user?.name || 'User'
+            });
+
+            socket.emit('group:call:left', { groupId });
+            
+        } catch (error) {
+            console.error('[GroupHandlers] Leave group call error:', error);
+            socket.emit('error', { message: error.message });
+        }
+    });
+
+    // Toggle audio in group call
+    socket.on('group:call:toggle-audio', (data) => {
+        const { groupId, enabled } = data;
+        
+        console.log(`[GroupHandlers] User ${userId} toggled audio to ${enabled} in group ${groupId}`);
+        
+        socket.to(`group:${groupId}:call`).emit('group:call:audio-toggled', {
+            groupId,
+            userId,
+            enabled
+        });
+    });
+
+    // Toggle video in group call
+    socket.on('group:call:toggle-video', (data) => {
+        const { groupId, enabled } = data;
+        
+        console.log(`[GroupHandlers] User ${userId} toggled video to ${enabled} in group ${groupId}`);
+        
+        socket.to(`group:${groupId}:call`).emit('group:call:video-toggled', {
+            groupId,
+            userId,
+            enabled
+        });
+    });
+
+    // End group call (admin only)
+    socket.on('group:call:end', async (data) => {
+        try {
+            const { groupId } = data;
+            
+            console.log(`[GroupHandlers] User ${userId} ending call in group ${groupId}`);
+            
+            // Notify all participants
+            io.to(`group:${groupId}:call`).emit('group:call:ended', {
+                groupId,
+                endedBy: userId
+            });
+            
+        } catch (error) {
+            console.error('[GroupHandlers] End group call error:', error);
+            socket.emit('error', { message: error.message });
+        }
+    });
+
+    // WebRTC signaling for group calls
+    socket.on('group:call:offer', (data) => {
+        const { groupId, offer, to } = data;
+        
+        console.log(`[GroupHandlers] Relaying offer from ${userId} to ${to} in group ${groupId}`);
+        
+        io.to(`user:${to}`).emit('group:call:offer', {
+            groupId,
+            offer,
+            from: userId
+        });
+    });
+
+    socket.on('group:call:answer', (data) => {
+        const { groupId, answer, to } = data;
+        
+        console.log(`[GroupHandlers] Relaying answer from ${userId} to ${to} in group ${groupId}`);
+        
+        io.to(`user:${to}`).emit('group:call:answer', {
+            groupId,
+            answer,
+            from: userId
+        });
+    });
+
+    socket.on('group:call:ice-candidate', (data) => {
+        const { groupId, candidate, to } = data;
+        
+        console.log(`[GroupHandlers] Relaying ICE candidate from ${userId} in group ${groupId}`);
+        
+        if (to) {
+            io.to(`user:${to}`).emit('group:call:ice-candidate', {
+                groupId,
+                candidate,
+                from: userId
+            });
+        } else {
+            socket.to(`group:${groupId}:call`).emit('group:call:ice-candidate', {
+                groupId,
+                candidate,
+                from: userId
+            });
+        }
+    });
 };

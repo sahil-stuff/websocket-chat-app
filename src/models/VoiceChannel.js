@@ -257,4 +257,5 @@ voiceChannelSchema.index({ category: 1, isPublic: 1 });
 voiceChannelSchema.index({ tags: 1 });
 voiceChannelSchema.index({ uniqueCode: 1 });
 
-module.exports = mongoose.model('VoiceChannel', voiceChannelSchema);
+// Export as 'Channel' for clarity - supports meetings, webinars, classes, events, and voice rooms
+module.exports = mongoose.model('Channel', voiceChannelSchema, 'voicechannels');

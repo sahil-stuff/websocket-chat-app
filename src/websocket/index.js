@@ -21,6 +21,16 @@ const voiceChannelHandlers = require('./voiceChannelHandlers');
 const groupHandlers = require('./groupHandlers');
 const { registerWebRTCHandlers } = require('./webRTCSignaling');
 
+// Maps & Location-Based Services handlers
+const locationHandlers = require('./locationHandlers');
+const discoveryHandlers = require('./discoveryHandlers');
+const businessHandlers = require('./businessHandlers');
+const eventHandlers = require('./eventHandlers');
+const geofenceHandlers = require('./geofenceHandlers');
+
+// Dating System handlers
+const datingHandlers = require('./datingHandlers');
+
 /**
  * Initialize WebSocket server
  */
@@ -125,6 +135,19 @@ function initializeWebSocket(server) {
         voiceChannelHandlers(io, socket);
         groupHandlers(io, socket);
         registerWebRTCHandlers(io, socket);
+        
+        // Maps & Location-Based Services handlers
+        locationHandlers(io, socket);
+        discoveryHandlers(io, socket);
+        businessHandlers(io, socket);
+        eventHandlers(io, socket);
+        geofenceHandlers(io, socket);
+        
+        // Dating System handlers - initialize once
+        if (!io.datingHandlersInitialized) {
+            datingHandlers.initializeDatingHandlers(io);
+            io.datingHandlersInitialized = true;
+        }
 
         // Disconnect handler
         socket.on('disconnect', (reason) => {

@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Breakout Rooms - Moderator View</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#3576f8",
+                        "background-light": "#f5f6f8",
+                        "background-dark": "#0f1623",
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "sans-serif"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.5rem",
+                        "lg": "1rem",
+                        "xl": "1.5rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+        .glass {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .glass-darker {
+            background: rgba(15, 22, 35, 0.7);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .glass-primary {
+            background: rgba(53, 118, 248, 0.1);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(53, 118, 248, 0.3);
+        }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-slate-100 min-h-screen selection:bg-primary/30">
+<!-- Modal Overlay (Creation State) - Set to hidden/flex as needed. Showing for demo. -->
+<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4 hidden">
+<div class="glass max-w-lg w-full rounded-xl p-8 shadow-2xl">
+<div class="flex justify-between items-start mb-6">
+<div>
+<h2 class="text-2xl font-bold tracking-tight">Create Breakout Rooms</h2>
+<p class="text-slate-400 text-sm mt-1">Configure how participants will be divided.</p>
+</div>
+<button class="text-slate-400 hover:text-white transition-colors">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+<div class="space-y-6">
+<!-- Room Count -->
+<div>
+<label class="block text-sm font-medium mb-3">Number of rooms (2-10)</label>
+<div class="flex items-center gap-4">
+<input class="flex-1 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-primary" max="10" min="2" type="range" value="4"/>
+<span class="text-xl font-bold bg-primary/20 text-primary px-3 py-1 rounded-lg border border-primary/30">4</span>
+</div>
+</div>
+<!-- Assignment Logic -->
+<div>
+<label class="block text-sm font-medium mb-3">Assignment Logic</label>
+<div class="grid grid-cols-1 gap-3">
+<button class="flex items-center gap-4 p-4 rounded-lg border border-primary bg-primary/10 text-left transition-all">
+<span class="material-symbols-outlined text-primary">auto_awesome</span>
+<div>
+<p class="font-semibold text-sm">Assign Automatically</p>
+<p class="text-xs text-slate-400">Evenly split 128 participants across 4 rooms (32 each)</p>
+</div>
+</button>
+<button class="flex items-center gap-4 p-4 rounded-lg border border-slate-700 bg-transparent hover:bg-white/5 text-left transition-all">
+<span class="material-symbols-outlined text-slate-400">person_add</span>
+<div>
+<p class="font-semibold text-sm">Assign Manually</p>
+<p class="text-xs text-slate-400">Choose which participants go into each room</p>
+</div>
+</button>
+<button class="flex items-center gap-4 p-4 rounded-lg border border-slate-700 bg-transparent hover:bg-white/5 text-left transition-all">
+<span class="material-symbols-outlined text-slate-400">touch_app</span>
+<div>
+<p class="font-semibold text-sm">Let Participants Choose</p>
+<p class="text-xs text-slate-400">Participants can join any room they prefer</p>
+</div>
+</button>
+</div>
+</div>
+<div class="flex gap-3 pt-4">
+<button class="flex-1 py-3 px-4 rounded-lg bg-primary text-white font-bold hover:bg-primary/90 transition-all shadow-lg shadow-primary/20">
+                        Create &amp; Open Rooms
+                    </button>
+<button class="px-6 py-3 rounded-lg border border-slate-700 font-medium hover:bg-white/5 transition-all">
+                        Cancel
+                    </button>
+</div>
+</div>
+</div>
+</div>
+<!-- Main Active View -->
+<div class="relative flex flex-col min-h-screen">
+<!-- Top Navigation Bar -->
+<header class="glass-darker sticky top-0 z-40 border-b border-white/5 px-6 py-4">
+<div class="max-w-7xl mx-auto flex items-center justify-between">
+<div class="flex items-center gap-4">
+<div class="bg-primary/20 p-2 rounded-lg">
+<span class="material-symbols-outlined text-primary leading-none">grid_view</span>
+</div>
+<div>
+<h1 class="text-lg font-bold tracking-tight">Breakout Sessions</h1>
+<div class="flex items-center gap-2">
+<span class="size-2 rounded-full bg-emerald-500 animate-pulse"></span>
+<p class="text-slate-400 text-xs font-medium">128 Participants • 8 Rooms Active</p>
+</div>
+</div>
+</div>
+<!-- Timer Section -->
+<div class="flex items-center gap-6">
+<div class="flex items-center gap-3 glass-primary px-4 py-2 rounded-xl">
+<span class="material-symbols-outlined text-primary text-sm">timer</span>
+<div class="flex gap-1 font-mono text-xl font-bold tracking-wider text-primary">
+<span>14</span>
+<span class="animate-pulse">:</span>
+<span>59</span>
+</div>
+</div>
+<div class="h-8 w-[1px] bg-slate-700"></div>
+<div class="flex items-center gap-3">
+<button class="flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 transition-all text-sm font-bold border border-slate-700">
+<span class="material-symbols-outlined text-sm">campaign</span>
+                            Broadcast
+                        </button>
+<button class="flex items-center gap-2 px-4 py-2 rounded-lg bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white transition-all text-sm font-bold border border-rose-500/20">
+<span class="material-symbols-outlined text-sm">cancel</span>
+                            Close All
+                        </button>
+</div>
+<div class="size-10 rounded-full bg-gradient-to-br from-primary to-purple-600 border-2 border-white/10 shadow-lg cursor-pointer" data-alt="User avatar with gradient pattern"></div>
+</div>
+</div>
+</header>
+<!-- Main Content Area -->
+<main class="flex-1 p-6 lg:p-10 max-w-7xl mx-auto w-full">
+<!-- Quick Actions & Stats -->
+<div class="flex flex-wrap items-center justify-between gap-4 mb-8">
+<div class="flex gap-2">
+<button class="px-4 py-2 rounded-lg bg-primary text-white text-sm font-bold shadow-lg shadow-primary/20">Overview</button>
+<button class="px-4 py-2 rounded-lg hover:bg-white/5 text-slate-400 text-sm font-medium transition-colors">Participants</button>
+<button class="px-4 py-2 rounded-lg hover:bg-white/5 text-slate-400 text-sm font-medium transition-colors">Settings</button>
+</div>
+<button class="flex items-center gap-2 px-4 py-2 rounded-lg border border-dashed border-slate-600 text-slate-400 hover:border-primary hover:text-primary transition-all text-sm font-medium">
+<span class="material-symbols-outlined text-sm">add</span>
+                    Add New Room
+                </button>
+</div>
+<!-- Room Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+<!-- Room Card 1 (Help Requested State) -->
+<div class="glass rounded-xl overflow-hidden group border-amber-500/50 shadow-lg shadow-amber-500/10">
+<div class="p-5 border-b border-white/5 bg-amber-500/5">
+<div class="flex justify-between items-start mb-2">
+<h3 class="font-bold text-lg group-hover:text-primary transition-colors">Room 1: Design Sync</h3>
+<span class="bg-amber-500 text-black text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-wider animate-pulse">Help Requested</span>
+</div>
+<div class="flex items-center gap-2 text-slate-400">
+<span class="material-symbols-outlined text-sm">groups</span>
+<span class="text-sm font-medium">16 Participants</span>
+</div>
+</div>
+<div class="p-5">
+<div class="flex -space-x-3 mb-6">
+<div class="size-8 rounded-full border-2 border-background-dark bg-slate-700" data-alt="Participant avatar 1"></div>
+<div class="size-8 rounded-full border-2 border-background-dark bg-slate-600" data-alt="Participant avatar 2"></div>
+<div class="size-8 rounded-full border-2 border-background-dark bg-slate-500" data-alt="Participant avatar 3"></div>
+<div class="size-8 rounded-full border-2 border-background-dark bg-slate-400" data-alt="Participant avatar 4"></div>
+<div class="size-8 rounded-full border-2 border-background-dark bg-primary flex items-center justify-center text-[10px] font-bold">+12</div>
+</div>
+<div class="flex gap-2">
+<button class="flex-1 py-2 rounded-lg bg-primary/20 text-primary border border-primary/30 text-sm font-bold hover:bg-primary hover:text-white transition-all">Join</button>
+<button class="p-2 rounded-lg bg-slate-800 border border-slate-700 hover:bg-slate-700 transition-all">
+<span class="material-symbols-outlined text-sm">more_horiz</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Room Card 2 -->
+<div class="glass rounded-xl overflow-hidden group border-white/10 hover:border-primary/50 transition-all">
+<div class="p-5 border-b border-white/5">
+<div class="flex justify-between items-start mb-2">
+<h3 class="font-bold text-lg group-hover:text-primary transition-colors">Room 2: Marketing</h3>
+<span class="text-slate-500 text-xs font-medium italic">Active</span>
+</div>
+<div class="flex items-center gap-2 text-slate-400">
+<span class="material-symbols-outlined text-sm">groups</span>
+<span class="text-sm font-medium">16 Participants</span>
+</div>
+</div>
+<div class="p-5">
+<div class="flex -space-x-3 mb-6">
+<div class="size-8 rounded-full border-2 border-background-dark bg-slate-700" data-alt="Participant avatar"></div>
+<div class="size-8 rounded-full border-2 border-background-dark bg-slate-600" data-alt="Participant avatar"></div>
+<div class="size-8 rounded-full border-2 border-background-dark bg-slate-500" data-alt="Participant avatar"></div>
+<div class="size-8 rounded-full border-2 border-background-dark bg-primary flex items-center justify-center text-[10px] font-bold">+13</div>
+</div>
+<div class="flex gap-2">
+<button class="flex-1 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white text-sm font-bold hover:bg-primary transition-all">Join Room</button>
+<button class="p-2 rounded-lg bg-slate-800 border border-slate-700 hover:bg-slate-700 transition-all text-slate-400">
+<span class="material-symbols-outlined text-sm">settings</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Room Card 3 -->
+<div class="glass rounded-xl overflow-hidden group border-white/10 hover:border-primary/50 transition-all">
+<div class="p-5 border-b border-white/5">
+<div class="flex justify-between items-start mb-2">
+<h3 class="font-bold text-lg group-hover:text-primary transition-colors">Room 3: Engineering</h3>
+<span class="text-slate-500 text-xs font-medium italic">Active</span>
+</div>
+<div class="flex items-center gap-2 text-slate-400">
+<span class="material-symbols-outlined text-sm">groups</span>
+<span class="text-sm font-medium">16 Participants</span>
+</div>
+</div>
+<div class="p-5">
+<div class="flex -space-x-3 mb-6">
+<div class="size-8 rounded-full border-2 border-background-dark bg-slate-700" data-alt="Participant avatar"></div>
+<div class="size-8 rounded-full border-2 border-background-dark bg-slate-600" data-alt="Participant avatar"></div>
+<div class="size-8 rounded-full border-2 border-background-dark bg-primary flex items-center justify-center text-[10px] font-bold">+14</div>
+</div>
+<div class="flex gap-2">
+<button class="flex-1 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white text-sm font-bold hover:bg-primary transition-all">Join Room</button>
+<button class="p-2 rounded-lg bg-slate-800 border border-slate-700 hover:bg-slate-700 transition-all text-slate-400">
+<span class="material-symbols-outlined text-sm">settings</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Room Card 4 -->
+<div class="glass rounded-xl overflow-hidden group border-white/10 hover:border-primary/50 transition-all">
+<div class="p-5 border-b border-white/5">
+<div class="flex justify-between items-start mb-2">
+<h3 class="font-bold text-lg group-hover:text-primary transition-colors">Room 4: Strategy</h3>
+<span class="text-slate-500 text-xs font-medium italic">Active</span>
+</div>
+<div class="flex items-center gap-2 text-slate-400">
+<span class="material-symbols-outlined text-sm">groups</span>
+<span class="text-sm font-medium">16 Participants</span>
+</div>
+</div>
+<div class="p-5">
+<div class="flex -space-x-3 mb-6">
+<div class="size-8 rounded-full border-2 border-background-dark bg-slate-700" data-alt="Participant avatar"></div>
+<div class="size-8 rounded-full border-2 border-background-dark bg-slate-600" data-alt="Participant avatar"></div>
+<div class="size-8 rounded-full border-2 border-background-dark bg-primary flex items-center justify-center text-[10px] font-bold">+14</div>
+</div>
+<div class="flex gap-2">
+<button class="flex-1 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white text-sm font-bold hover:bg-primary transition-all">Join Room</button>
+<button class="p-2 rounded-lg bg-slate-800 border border-slate-700 hover:bg-slate-700 transition-all text-slate-400">
+<span class="material-symbols-outlined text-sm">settings</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Additional Placeholder Rooms -->
+<div class="glass rounded-xl overflow-hidden group border-white/10 opacity-60 hover:opacity-100 transition-all">
+<div class="p-5 border-b border-white/5">
+<h3 class="font-bold text-lg">Room 5: Legal</h3>
+<p class="text-xs text-slate-400 mt-1">16 Participants</p>
+</div>
+<div class="p-5">
+<button class="w-full py-2 rounded-lg bg-slate-800/50 border border-slate-700 text-white text-sm font-bold hover:bg-primary transition-all">Join Room</button>
+</div>
+</div>
+<div class="glass rounded-xl overflow-hidden group border-white/10 opacity-60 hover:opacity-100 transition-all">
+<div class="p-5 border-b border-white/5">
+<h3 class="font-bold text-lg">Room 6: Sales</h3>
+<p class="text-xs text-slate-400 mt-1">16 Participants</p>
+</div>
+<div class="p-5">
+<button class="w-full py-2 rounded-lg bg-slate-800/50 border border-slate-700 text-white text-sm font-bold hover:bg-primary transition-all">Join Room</button>
+</div>
+</div>
+<div class="glass rounded-xl overflow-hidden group border-white/10 opacity-60 hover:opacity-100 transition-all">
+<div class="p-5 border-b border-white/5">
+<h3 class="font-bold text-lg">Room 7: HR</h3>
+<p class="text-xs text-slate-400 mt-1">16 Participants</p>
+</div>
+<div class="p-5">
+<button class="w-full py-2 rounded-lg bg-slate-800/50 border border-slate-700 text-white text-sm font-bold hover:bg-primary transition-all">Join Room</button>
+</div>
+</div>
+<div class="glass rounded-xl overflow-hidden group border-white/10 opacity-60 hover:opacity-100 transition-all">
+<div class="p-5 border-b border-white/5">
+<h3 class="font-bold text-lg">Room 8: Research</h3>
+<p class="text-xs text-slate-400 mt-1">16 Participants</p>
+</div>
+<div class="p-5">
+<button class="w-full py-2 rounded-lg bg-slate-800/50 border border-slate-700 text-white text-sm font-bold hover:bg-primary transition-all">Join Room</button>
+</div>
+</div>
+</div>
+</main>
+<!-- Broadcast Float Utility (Bottom Right) -->
+<div class="fixed bottom-8 right-8 z-50">
+<div class="glass rounded-xl p-4 w-80 shadow-2xl border-primary/20">
+<div class="flex items-center gap-2 mb-3">
+<span class="material-symbols-outlined text-primary">campaign</span>
+<span class="font-bold text-sm">Broadcast to All Rooms</span>
+</div>
+<textarea class="w-full bg-slate-900/50 border border-slate-700 rounded-lg p-3 text-sm focus:ring-primary focus:border-primary placeholder-slate-500 min-h-[100px]" placeholder="Type your message here..."></textarea>
+<div class="flex justify-end mt-3">
+<button class="bg-primary text-white text-xs font-bold px-4 py-2 rounded-lg hover:bg-primary/90 transition-all">
+                        Send Broadcast
+                    </button>
+</div>
+</div>
+</div>
+</div>
+</body></html>

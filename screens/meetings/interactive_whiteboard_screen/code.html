@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Collaborative Whiteboard | Design Studio</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#3576f8",
+                        "background-light": "#f5f6f8",
+                        "background-dark": "#0f1623",
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "sans-serif"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.5rem",
+                        "lg": "1rem",
+                        "xl": "1.5rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+        .whiteboard-grid {
+            background-image: radial-gradient(circle, #222f49 1px, transparent 1px);
+            background-size: 30px 30px;
+        }
+        .glass-panel {
+            background: rgba(16, 22, 35, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .active-tool {
+            background: #3576f8;
+            box-shadow: 0 0 15px rgba(53, 118, 248, 0.4);
+        }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-slate-100 overflow-hidden h-screen w-screen">
+<div class="relative h-full w-full flex flex-col">
+<!-- Main Drawing Canvas -->
+<div class="absolute inset-0 whiteboard-grid z-0">
+<!-- Simulated Sticky Notes and Shapes -->
+<div class="absolute top-1/3 left-1/4 w-48 h-48 bg-yellow-200/90 rounded-lg shadow-xl p-4 rotate-2 transform cursor-grab text-slate-800 font-medium">
+                Research user personas for the next sprint.
+            </div>
+<div class="absolute top-1/2 left-1/2 w-48 h-48 bg-primary/80 rounded-lg shadow-xl p-4 -rotate-3 transform cursor-grab text-white font-medium">
+                Update the design system components.
+            </div>
+<div class="absolute top-[40%] left-[60%] w-64 h-32 border-4 border-primary rounded-xl flex items-center justify-center opacity-60">
+<span class="text-primary font-bold">User Flow Section</span>
+</div>
+<!-- Simulated Collaborator Cursors -->
+<div class="absolute top-1/4 left-1/3 flex items-center gap-2 pointer-events-none">
+<span class="material-symbols-outlined text-rose-500 scale-125">near_me</span>
+<span class="bg-rose-500 text-white text-xs px-2 py-1 rounded-full shadow-lg">Sarah Chen</span>
+</div>
+<div class="absolute bottom-1/3 right-1/4 flex items-center gap-2 pointer-events-none">
+<span class="material-symbols-outlined text-emerald-500 scale-125">near_me</span>
+<span class="bg-emerald-500 text-white text-xs px-2 py-1 rounded-full shadow-lg">Marcus J.</span>
+</div>
+</div>
+<!-- Top Navigation Header -->
+<header class="z-50 px-6 py-4">
+<div class="glass-panel rounded-xl px-6 py-3 flex items-center justify-between shadow-2xl">
+<div class="flex items-center gap-4">
+<div class="bg-primary p-1.5 rounded-lg flex items-center justify-center">
+<span class="material-symbols-outlined text-white">grid_view</span>
+</div>
+<div>
+<h1 class="text-lg font-bold leading-tight">Project: Phoenix Design</h1>
+<p class="text-xs text-slate-400">Edited 2m ago by Sarah</p>
+</div>
+</div>
+<div class="flex items-center gap-6">
+<!-- Participant Avatars -->
+<div class="flex items-center">
+<div class="flex -space-x-3">
+<div class="size-10 rounded-full border-2 border-background-dark bg-cover bg-center ring-2 ring-emerald-500" data-alt="Female participant avatar portrait" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuB-of7bKY-c4BmNaIEfR083s_YJ23u8QE4TUBlZRxiIn0W7ZoJJMrJoMla9tlEwfz3mz42lHgrzTxEvVdRqsVyPG6hOGK3Kyr00di_-UXR_Ai60SlEOMvDmpzkz_NWGfy79OP_E0qaEbCXRn2qQzk1LfB9pOhrDb-d3ysHqAOM8heurcVmxAawswrHIgEh-yfirDuisrtEPmXyWdPK7yVBa1K8dsgIG9JAs04CySbuZMxWpSvMjxayzt-lOg0IKH4ZLB7sfZHGIQIj6')"></div>
+<div class="size-10 rounded-full border-2 border-background-dark bg-cover bg-center ring-2 ring-emerald-500" data-alt="Male participant avatar portrait" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuBXQZeXuBFVJJG_aMQwqh1mzp7LVIWYK67I-Gu1M0t9PF5B3r1TN9BV-GDNNRRszcgiByOTAfaixeL2NmMGhB-9ID44f_9gxmbOFf32zCyVCcrNL9SGyGaPb-EUtOwNKXo_VDVwvgEYPtTCLO984iPN3w_xMVJkZuO0eAHnQyhmLyK_p26jpyikamVz9CYCwZWOZg1h5HBiEfQU5QE683qqeI9ogHxIP07GqP_ym_WRvrV8v8HICv_fuNbn5iSlMSAHcwwHpYC3SC3F')"></div>
+<div class="size-10 rounded-full border-2 border-background-dark bg-cover bg-center ring-2 ring-emerald-500" data-alt="Active female user avatar" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuB26WkiYdujDXjO9Su3ieVA8FqwTNG9CyeTRurxqT_9_u2WwxqrMVpWaCq1jCxVOX8_VI0yRmuUL-1nExsUduo4pVicbmbRopHxgY-VzGU4hMSjUiQcg1ZswcadkkAYyC6jhRCaR12vLHHi2wMYRjMdqJ4ScFidaLf-gvM1hqqn8qSXjwx5XDfy5lVC3AsyBTLXIAKKARb4hNnprtiJgEWgrhefJldrCCqyUeMsj8TUxzqii1J-7rruXO0Cr4TjMKLnqesXSZG8e-5E')"></div>
+<div class="size-10 rounded-full border-2 border-background-dark bg-slate-700 flex items-center justify-center text-xs font-bold text-slate-300">+4</div>
+</div>
+</div>
+<div class="h-8 w-px bg-slate-700"></div>
+<div class="flex gap-3">
+<button class="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 transition rounded-lg text-sm font-semibold">
+<span class="material-symbols-outlined text-sm">delete</span>
+<span>Clear</span>
+</button>
+<button class="flex items-center gap-2 px-5 py-2 bg-primary hover:bg-blue-600 transition rounded-lg text-sm font-semibold text-white shadow-lg shadow-primary/20">
+<span class="material-symbols-outlined text-sm">cloud_upload</span>
+<span>Save Whiteboard</span>
+</button>
+</div>
+</div>
+</div>
+</header>
+<!-- Floating Vertical Toolbar -->
+<div class="absolute left-6 top-1/2 -translate-y-1/2 z-50 flex flex-col gap-4">
+<div class="glass-panel p-2 rounded-2xl flex flex-col gap-2 shadow-2xl">
+<button class="p-3 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-all flex items-center justify-center">
+<span class="material-symbols-outlined">pan_tool</span>
+</button>
+<button class="p-3 rounded-xl active-tool text-white transition-all flex items-center justify-center">
+<span class="material-symbols-outlined">edit</span>
+</button>
+<button class="p-3 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-all flex items-center justify-center">
+<span class="material-symbols-outlined">ink_eraser</span>
+</button>
+<div class="h-px w-8 bg-slate-700 mx-auto my-1"></div>
+<button class="p-3 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-all flex items-center justify-center">
+<span class="material-symbols-outlined">category</span>
+</button>
+<button class="p-3 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-all flex items-center justify-center">
+<span class="material-symbols-outlined">sticky_note_2</span>
+</button>
+<button class="p-3 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-all flex items-center justify-center">
+<span class="material-symbols-outlined">title</span>
+</button>
+<button class="p-3 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-all flex items-center justify-center">
+<span class="material-symbols-outlined">image</span>
+</button>
+</div>
+<!-- Secondary Tool Options (Color Picker) -->
+<div class="glass-panel p-3 rounded-2xl shadow-2xl flex flex-col gap-3">
+<div class="grid grid-cols-2 gap-2">
+<button class="size-6 rounded-full bg-primary border-2 border-white/50"></button>
+<button class="size-6 rounded-full bg-rose-500 hover:scale-110 transition"></button>
+<button class="size-6 rounded-full bg-emerald-500 hover:scale-110 transition"></button>
+<button class="size-6 rounded-full bg-amber-400 hover:scale-110 transition"></button>
+<button class="size-6 rounded-full bg-purple-500 hover:scale-110 transition"></button>
+<button class="size-6 rounded-full bg-white hover:scale-110 transition"></button>
+</div>
+<div class="h-px w-full bg-slate-700"></div>
+<div class="flex flex-col gap-2">
+<div class="h-1 w-full bg-primary rounded-full opacity-40 cursor-pointer"></div>
+<div class="h-1.5 w-full bg-primary rounded-full opacity-70 cursor-pointer"></div>
+<div class="h-2.5 w-full bg-primary rounded-full cursor-pointer"></div>
+</div>
+</div>
+</div>
+<!-- Right Side Utility Panels -->
+<div class="absolute right-6 top-1/2 -translate-y-1/2 z-50 flex flex-col gap-4">
+<button class="glass-panel size-12 flex items-center justify-center rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition shadow-lg">
+<span class="material-symbols-outlined">history</span>
+</button>
+<button class="glass-panel size-12 flex items-center justify-center rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition shadow-lg">
+<span class="material-symbols-outlined">settings</span>
+</button>
+<button class="glass-panel size-12 flex items-center justify-center rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition shadow-lg">
+<span class="material-symbols-outlined">chat_bubble</span>
+</button>
+</div>
+<!-- Zoom and Canvas Controls Footer -->
+<footer class="absolute bottom-6 left-1/2 -translate-x-1/2 z-50">
+<div class="glass-panel px-4 py-2 rounded-full flex items-center gap-4 shadow-2xl">
+<button class="p-1 rounded-lg hover:bg-slate-800 text-slate-400 transition">
+<span class="material-symbols-outlined">remove</span>
+</button>
+<span class="text-sm font-bold min-w-[3rem] text-center">85%</span>
+<button class="p-1 rounded-lg hover:bg-slate-800 text-slate-400 transition">
+<span class="material-symbols-outlined">add</span>
+</button>
+<div class="w-px h-6 bg-slate-700"></div>
+<button class="flex items-center gap-2 px-3 py-1 rounded-lg hover:bg-slate-800 text-slate-300 text-xs transition">
+<span class="material-symbols-outlined text-sm">fullscreen</span>
+<span>Focus Mode</span>
+</button>
+</div>
+</footer>
+<!-- Bottom Right Helper -->
+<div class="absolute bottom-6 right-6 z-50">
+<div class="glass-panel px-4 py-3 rounded-xl flex items-center gap-4 shadow-xl">
+<div class="flex flex-col">
+<span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Latency</span>
+<span class="text-xs font-mono text-emerald-400">12ms (Good)</span>
+</div>
+<div class="flex flex-col border-l border-slate-700 pl-4">
+<span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Collaborators</span>
+<span class="text-xs font-mono text-primary">7 Active</span>
+</div>
+</div>
+</div>
+</div>
+</body></html>

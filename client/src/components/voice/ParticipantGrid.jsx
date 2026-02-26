@@ -1,99 +1,139 @@
-/**
- * Participant Grid Component
- * 
- * Responsive grid layout for voice channel participants
- * Automatically adjusts based on participant count
- */
-
 import { useMemo } from 'react';
-import ParticipantTile from './ParticipantTile';
+import { getAvatarUrl } from '../../utils/avatarUtils';
+import ConnectionQualityIndicator from './ConnectionQualityIndicator';
 
-const ParticipantGrid = ({
-  participants = [],
-  currentUserId,
-  isAdmin = false,
-  onKick,
-  onMute,
-  onPromote,
-  onDemote,
-  layout = 'grid' // 'grid' or 'spotlight'
-}) => {
+const ParticipantGrid = ({ participants, currentUserId, raisedHands = new Set() }) => {
   // Calculate grid layout based on participant count
-  const gridClass = useMemo(() => {
+  const gridLayout = useMemo(() => {
     const count = participants.length;
-
-    if (count === 1) {
-      return 'grid-cols-1';
-    } else if (count === 2) {
-      return 'grid-cols-1 md:grid-cols-2';
-    } else if (count <= 4) {
-      return 'grid-cols-2';
-    } else if (count <= 6) {
-      return 'grid-cols-2 md:grid-cols-3';
-    } else if (count <= 9) {
-      return 'grid-cols-2 md:grid-cols-3';
-    } else if (count <= 16) {
-      return 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4';
-    } else {
-      return 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5';
-    }
+    
+    if (count === 1) return { cols: 1, rows: 1, class: 'grid-cols-1' };
+    if (count === 2) return { cols: 2, rows: 1, class: 'grid-cols-2' };
+    if (count <= 4) return { cols: 2, rows: 2, class: 'grid-cols-2' };
+    if (count <= 6) return { cols: 3, rows: 2, class: 'grid-cols-3' };
+    if (count <= 9) return { cols: 3, rows: 3, class: 'grid-cols-3' };
+    if (count <= 12) return { cols: 4, rows: 3, class: 'grid-cols-4' };
+    if (count <= 16) return { cols: 4, rows: 4, class: 'grid-cols-4' };
+    return { cols: 5, rows: 4, class: 'grid-cols-5' };
   }, [participants.length]);
 
-  // Sort participants: current user first, then by role, then by name
-  const sortedParticipants = useMemo(() => {
-    return [...participants].sort((a, b) => {
-      // Current user first
-      if (a.id === currentUserId) return -1;
-      if (b.id === currentUserId) return 1;
-
-      // Then by role
-      const roleOrder = { owner: 0, moderator: 1, participant: 2 };
-      const roleA = roleOrder[a.role] || 2;
-      const roleB = roleOrder[b.role] || 2;
-      if (roleA !== roleB) return roleA - roleB;
-
-      // Then by name
-      return (a.displayName || '').localeCompare(b.displayName || '');
-    });
-  }, [participants, currentUserId]);
-
-  if (participants.length === 0) {
-    return (
-      <div className="flex-1 flex items-center justify-center">
-        <div className="text-center text-white/60">
-          <div className="text-6xl mb-4">👥</div>
-          <p className="text-lg">No participants yet</p>
-          <p className="text-sm mt-2">Waiting for others to join...</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="flex-1 overflow-y-auto p-4 md:p-6">
-      <div className={`grid ${gridClass} gap-4 auto-rows-fr`}>
-        {sortedParticipants.map((participant) => (
-          <ParticipantTile
-            key={participant.id}
-            participant={participant}
-            isCurrentUser={participant.id === currentUserId}
-            isAdmin={isAdmin}
-            onKick={onKick}
-            onMute={onMute}
-            onPromote={onPromote}
-            onDemote={onDemote}
-            videoStream={participant.videoStream}
-            audioLevel={participant.audioLevel || 0}
-          />
-        ))}
-      </div>
+    <div className={`grid ${gridLayout.class} gap-3 w-full h-full p-4`}>
+      {participants.map((participant) => {
+        const isMe = participant.id === currentUserId;
+        const hasHandRaised = raisedHands.has(participant.id);
+        const isSpeaking = !participant.isMuted && participant.audioLevel > 0.1;
 
-      {/* Pagination hint for many participants */}
-      {participants.length > 25 && (
-        <div className="mt-4 text-center text-white/60 text-sm">
-          Showing {Math.min(25, participants.length)} of {participants.length} participants
-        </div>
-      )}
+        return (
+          <div
+            key={participant.id}
+            className={`
+              relative rounded-xl overflow-hidden bg-gradient-to-br from-gray-800 to-gray-900
+              border-4 transition-all duration-200
+              ${isSpeaking 
+                ? 'border-green-400 shadow-[0_0_30px_rgba(74,222,128,0.6)]' 
+                : isMe
+                ? 'border-[#0d59f2] shadow-[0_0_20px_rgba(13,89,242,0.4)]'
+                : 'border-white/10'
+              }
+              ${hasHandRaised ? 'ring-4 ring-yellow-400 ring-offset-2 ring-offset-gray-900' : ''}
+            `}
+          >
+            {/* Video or Avatar */}
+            <div className="w-full h-full flex items-center justify-center">
+              {participant.videoStream ? (
+                <video
+                  autoPlay
+                  playsInline
+                  muted={isMe}
+                  className="w-full h-full object-cover"
+                  ref={(video) => {
+                    if (video && participant.videoStream) {
+                      video.srcObject = participant.videoStream;
+                    }
+                  }}
+                />
+              ) : participant.avatar ? (
+                <img
+                  src={getAvatarUrl(participant.avatar)}
+                  alt={participant.name}
+                  className="w-1/2 h-1/2 rounded-full object-cover"
+                />
+              ) : (
+                <div className="w-1/2 h-1/2 rounded-full bg-gradient-to-br from-[#0d59f2] to-purple-600 flex items-center justify-center text-6xl font-bold text-white">
+                  {participant.name?.[0]?.toUpperCase() || 'U'}
+                </div>
+              )}
+            </div>
+
+            {/* Speaking Indicator - Animated Border */}
+            {isSpeaking && (
+              <>
+                <div className="absolute inset-0 border-4 border-green-400 rounded-xl animate-pulse pointer-events-none" />
+                <div className="absolute inset-0 border-4 border-green-400/50 rounded-xl animate-ping pointer-events-none" />
+              </>
+            )}
+
+            {/* Hand Raised Indicator */}
+            {hasHandRaised && (
+              <div className="absolute top-2 right-2 text-4xl animate-bounce z-10">
+                ✋
+              </div>
+            )}
+
+            {/* Name Overlay */}
+            <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 via-black/60 to-transparent p-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  {/* Microphone Status */}
+                  <div className={`flex-shrink-0 ${participant.isMuted ? 'text-red-400' : 'text-green-400'}`}>
+                    {participant.isMuted ? '🔇' : '🎤'}
+                  </div>
+
+                  {/* Name */}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-white font-semibold truncate text-sm">
+                      {isMe ? 'You' : participant.name}
+                      {participant.isOwner && (
+                        <span className="ml-2 px-1.5 py-0.5 bg-yellow-500 text-yellow-900 text-xs font-bold rounded">
+                          Owner
+                        </span>
+                      )}
+                    </p>
+                    {!isMe && participant.handle && (
+                      <p className="text-white/60 text-xs truncate">
+                        @{participant.handle}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Connection Quality */}
+                  <div className="flex-shrink-0">
+                    <ConnectionQualityIndicator quality="good" size="sm" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Audio Level Bar */}
+              {!participant.isMuted && (
+                <div className="mt-2 h-1.5 bg-white/20 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-green-400 to-green-500 transition-all duration-100"
+                    style={{ width: `${Math.min((participant.audioLevel || 0) * 100, 100)}%` }}
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Camera Off Indicator */}
+            {!participant.videoStream && (
+              <div className="absolute top-2 left-2 px-2 py-1 bg-black/60 rounded text-white/80 text-xs font-medium">
+                Camera Off
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 };

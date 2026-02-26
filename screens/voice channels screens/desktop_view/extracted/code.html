@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Voice Channel - Alpha-9</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#4913ec",
+                        "background-light": "#f6f6f8",
+                        "background-dark": "#0a0a0f",
+                    },
+                    fontFamily: {
+                        "display": ["Space Grotesk", "sans-serif"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.5rem",
+                        "lg": "1rem",
+                        "xl": "1.5rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+        .glass {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .glass-dark {
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .speaking-glow {
+            box-shadow: 0 0 15px rgba(73, 19, 236, 0.4);
+            border: 2px solid #4913ec;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-white selection:bg-primary/30 overflow-hidden">
+<!-- Main Container -->
+<div class="relative flex h-screen w-full flex-col bg-gradient-to-br from-background-dark via-[#110d21] to-background-dark">
+<!-- Top Navigation Bar -->
+<header class="flex items-center justify-between p-6 z-10">
+<button class="flex items-center justify-center size-10 rounded-full glass hover:bg-white/10 transition-colors">
+<span class="material-symbols-outlined text-white">chevron_left</span>
+</button>
+<div class="flex flex-col items-center">
+<div class="flex items-center gap-2">
+<span class="size-2 rounded-full bg-primary animate-pulse"></span>
+<h2 class="text-white text-lg font-bold tracking-tight uppercase">Channel: #ALPHA-9</h2>
+</div>
+<p class="text-white/40 text-xs font-medium tracking-widest uppercase mt-1">Encrypted Connection</p>
+</div>
+<div class="flex items-center gap-3">
+<button class="flex items-center justify-center size-10 rounded-full glass text-primary">
+<span class="material-symbols-outlined">signal_cellular_alt</span>
+</button>
+</div>
+</header>
+<!-- Participant Grid -->
+<main class="flex-1 overflow-y-auto px-6 pb-32">
+<div class="grid grid-cols-2 md:grid-cols-3 gap-4 h-full max-w-5xl mx-auto items-center">
+<!-- Participant 1 (Speaking) -->
+<div class="glass relative aspect-square rounded-xl flex flex-col items-center justify-center p-4 group">
+<div class="relative">
+<div class="size-24 md:size-32 rounded-full overflow-hidden speaking-glow bg-primary/20 p-1">
+<img class="w-full h-full object-cover rounded-full" data-alt="Close up portrait of a man smiling" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBdU3h2HMAy8btYGb2MSNfvzvLB5NT-cKP6vO1vdscU8GAO1W3dk4coMX81-NCH182tM4OVe1ViwlKjJbnFEFdFKLWK9Q221MrjrpzIcH11RG7PpRmScsC7oOWTwGsNpAOoMpeiw-I8yVy7_MuXKQSLSysMOxeVnNiWw0eRV-1jqdmJyLdJua5GRLVqzbZPTDT_5cpI-B3JDiaqVVQGHStRi3LqyXNMnch_4vzGXxq0lAy8jd9cpt3hokTKVT7MeZ3GQjHSVpEjMfQ4"/>
+</div>
+<div class="absolute bottom-1 right-1 size-8 bg-primary rounded-full border-2 border-[#110d21] flex items-center justify-center">
+<span class="material-symbols-outlined text-[16px]">mic</span>
+</div>
+</div>
+<div class="mt-4 glass-dark px-4 py-1.5 rounded-full border border-white/10">
+<p class="text-sm font-bold tracking-wide">Alex <span class="text-primary/70 text-[10px] ml-1 uppercase">Host</span></p>
+</div>
+</div>
+<!-- Participant 2 (Muted) -->
+<div class="glass relative aspect-square rounded-xl flex flex-col items-center justify-center p-4">
+<div class="relative">
+<div class="size-24 md:size-32 rounded-full overflow-hidden border-2 border-white/10 bg-white/5 p-1">
+<img class="w-full h-full object-cover rounded-full grayscale-[50%]" data-alt="Portrait of a woman with long hair" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDjIgnRm__mWwKCj_qrRssD0O2G1bMEEcL-0TLc831wLi5Hux-XR8QynqENgaXP21UKwjRqiMBKwKg86yEsklmts3dszpUKKIkmDtH3mzXuVVBhTNS7k-0MKSw8q6_MHa1uZRfBffqSHQ2uxEAOlQfwS01w2qPaqzfklSB-p1VRipqbUXH_hMe00HeW1Vf8O01yalHW-t6JPnoFm-tM7oryE23FWkDb2VTIsaH40hJNtf-NbTAHTDsRrTpHNwl8enhM08jxzXceUdKl"/>
+</div>
+<div class="absolute bottom-1 right-1 size-8 bg-red-500 rounded-full border-2 border-[#110d21] flex items-center justify-center">
+<span class="material-symbols-outlined text-[16px]">mic_off</span>
+</div>
+</div>
+<div class="mt-4 glass-dark px-4 py-1.5 rounded-full border border-white/10">
+<p class="text-sm font-bold tracking-wide">Sarah</p>
+</div>
+</div>
+<!-- Participant 3 -->
+<div class="glass relative aspect-square rounded-xl flex flex-col items-center justify-center p-4">
+<div class="relative">
+<div class="size-24 md:size-32 rounded-full overflow-hidden border-2 border-white/10 bg-white/5 p-1">
+<img class="w-full h-full object-cover rounded-full" data-alt="Headshot of a professional man" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAMku39UstLXNkU9MdFRWDOHptUpNcKNoSml5NhSvQ1pB9CMJ7pk9CO-Ctkl_1OdePvZQir-M7NHPC9q7hBKJcg5ouVbu8DXIlzL6lAtkgppSSEYmPaUHFrV8w8LaoHFfiJl854S-cRx76ESZi1AxG03oVKIvCIgOpWQfLRPqU8qXB5gtQn0SNv45eaQVvw7qNQfPaoLTmuJfI6hialHBm1TOsa1lWv1XVqC21KnQC-rrTxhl5Ipa3vWnQQXEJFBIN8g6h4EQUtN8Wh"/>
+</div>
+<div class="absolute bottom-1 right-1 size-8 bg-zinc-700 rounded-full border-2 border-[#110d21] flex items-center justify-center">
+<span class="material-symbols-outlined text-[16px]">mic</span>
+</div>
+</div>
+<div class="mt-4 glass-dark px-4 py-1.5 rounded-full border border-white/10">
+<p class="text-sm font-bold tracking-wide">Jordan</p>
+</div>
+</div>
+<!-- Participant 4 -->
+<div class="glass relative aspect-square rounded-xl flex flex-col items-center justify-center p-4">
+<div class="relative">
+<div class="size-24 md:size-32 rounded-full overflow-hidden border-2 border-white/10 bg-white/5 p-1">
+<img class="w-full h-full object-cover rounded-full" data-alt="Woman looking at camera with abstract lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC3ViwK8xrIJ80Cx-7iotw6WQ9yJXult8SudMrEE5CI3IVJ98x2effP58SbDmGFMNNDsZXCXAl2aSsXQIFEQoLBgfqmDpI9rFeC3NE5rKCTUWtswSc9y-sBsHF9LthSqzxdlzvthgPoVZcEv169a6ZjAP2gcJgoOJgtR0Lrzj7Cpqq52RpOWTbTQOicyClr5V81klwFV1ravJlWc8mmRA_Z6w7FIN4HLk1V-buELCPbsmTiY8JjP--KRu7Dop7C_0FKUF0q0RSTzHcD"/>
+</div>
+</div>
+<div class="mt-4 glass-dark px-4 py-1.5 rounded-full border border-white/10">
+<p class="text-sm font-bold tracking-wide">Casey</p>
+</div>
+</div>
+<!-- Add Person Button -->
+<button class="glass border-dashed border-2 border-white/20 relative aspect-square rounded-xl flex flex-col items-center justify-center p-4 group hover:border-primary/50 transition-all">
+<div class="size-16 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-primary/20 transition-all">
+<span class="material-symbols-outlined text-3xl text-white/40 group-hover:text-primary">person_add</span>
+</div>
+<p class="mt-4 text-xs font-bold uppercase tracking-widest text-white/40 group-hover:text-white">Invite</p>
+</button>
+</div>
+</main>
+<!-- Floating Control Bar -->
+<div class="fixed bottom-10 left-1/2 -translate-x-1/2 w-full max-w-lg px-6 z-20">
+<div class="glass rounded-full px-6 py-4 flex items-center justify-between shadow-2xl"><div class="flex items-center justify-between w-full">
+<div class="flex gap-2 md:gap-4 items-center">
+<button class="size-11 md:size-12 rounded-full flex items-center justify-center transition-all bg-white/10 hover:bg-white/20">
+<span class="material-symbols-outlined text-xl">mic</span>
+</button>
+<button class="size-11 md:size-12 rounded-full flex items-center justify-center transition-all bg-white/10 hover:bg-white/20">
+<span class="material-symbols-outlined text-xl">videocam</span>
+</button>
+<button class="size-11 md:size-12 rounded-full flex items-center justify-center transition-all bg-white/10 hover:bg-white/20" title="Whiteboard">
+<span class="material-symbols-outlined text-xl">edit</span>
+</button>
+<button class="size-11 md:size-12 rounded-full flex items-center justify-center transition-all bg-white/10 hover:bg-white/20" title="Raise Hand">
+<span class="material-symbols-outlined text-xl">back_hand</span>
+</button>
+<button class="size-11 md:size-12 rounded-full flex items-center justify-center transition-all bg-white/10 hover:bg-white/20" title="Reactions">
+<span class="material-symbols-outlined text-xl">add_reaction</span>
+</button>
+<button class="size-11 md:size-12 rounded-full flex items-center justify-center transition-all bg-white/10 hover:bg-white/20">
+<span class="material-symbols-outlined text-xl">group</span>
+</button>
+<button class="size-11 md:size-12 rounded-full flex items-center justify-center transition-all bg-white/10 hover:bg-white/20">
+<span class="material-symbols-outlined text-xl">more_vert</span>
+</button>
+</div>
+<div class="flex items-center ml-4">
+<div class="h-8 w-[1px] bg-white/10 mr-4"></div>
+<button class="size-11 md:size-12 rounded-full flex items-center justify-center transition-all bg-red-500 hover:bg-red-600 shadow-lg shadow-red-500/30">
+<span class="material-symbols-outlined text-xl">call_end</span>
+</button>
+</div>
+</div></div>
+</div>
+<!-- Participants List Drawer (Partial view) -->
+<div class="fixed bottom-0 left-0 w-full h-12 glass rounded-t-xl z-30 flex flex-col items-center group cursor-pointer hover:h-16 transition-all">
+<div class="w-12 h-1 bg-white/20 rounded-full mt-3 group-hover:bg-primary transition-colors"></div>
+<p class="text-[10px] font-bold uppercase tracking-[0.2em] mt-2 text-white/60">Participants (12)</p>
+</div>
+</div>
+<!-- Background Decorative Elements -->
+<div class="fixed top-[-10%] left-[-10%] size-[40%] bg-primary/20 rounded-full blur-[120px] pointer-events-none -z-10"></div>
+<div class="fixed bottom-[-10%] right-[-10%] size-[30%] bg-primary/10 rounded-full blur-[100px] pointer-events-none -z-10"></div>
+</body></html>

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Waiting Room - Voice Channel</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#4913ec",
+                        "background-light": "#f6f6f8",
+                        "background-dark": "#151022",
+                        "neon-green": "#39ff14",
+                    },
+                    fontFamily: {
+                        "display": ["Space Grotesk", "sans-serif"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.5rem",
+                        "lg": "1rem",
+                        "xl": "1.5rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .neon-glow-green {
+            box-shadow: 0 0 15px rgba(57, 255, 20, 0.4);
+        }
+        .neon-glow-primary {
+            box-shadow: 0 0 20px rgba(73, 19, 236, 0.3);
+        }
+        .bg-gradient-mesh {
+            background-color: #151022;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(73, 19, 236, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 0%, rgba(138, 43, 226, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(73, 19, 236, 0.1) 0px, transparent 50%),
+                radial-gradient(at 0% 100%, rgba(138, 43, 226, 0.1) 0px, transparent 50%);
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-white selection:bg-primary/30">
+<!-- Background Abstract Shapes -->
+<div class="fixed inset-0 z-0 overflow-hidden bg-gradient-mesh pointer-events-none">
+<div class="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-primary/20 rounded-full blur-[120px]"></div>
+<div class="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-purple-600/10 rounded-full blur-[120px]"></div>
+</div>
+<div class="relative z-10 flex flex-col min-h-screen">
+<!-- Top Navigation Bar (Modified from Component) -->
+<header class="flex items-center p-6 flex-col justify-center">
+<div class="flex items-center gap-4"><h2 class="text-white text-xl font-bold tracking-tight text-center">Waiting Room: General Voice</h2>
+<div class="flex items-center justify-center gap-2 mt-1">
+<div class="flex -space-x-2">
+<img alt="User 1" class="inline-block h-6 w-6 rounded-full ring-2 ring-background-dark" src="https://avatar.iran.liara.run/public/1"/>
+<img alt="User 2" class="inline-block h-6 w-6 rounded-full ring-2 ring-background-dark" src="https://avatar.iran.liara.run/public/2"/>
+<img alt="User 3" class="inline-block h-6 w-6 rounded-full ring-2 ring-background-dark" src="https://avatar.iran.liara.run/public/3"/>
+</div>
+<p class="text-white/40 text-xs font-medium">3 people in channel</p>
+</div></div>
+<button class="absolute right-6 top-6 flex size-10 items-center justify-center rounded-full hover:bg-white/10 transition-colors">
+<span class="material-symbols-outlined text-white">info</span>
+</button>
+</header>
+<main class="flex-1 flex items-center justify-center p-4">
+<!-- Central Glassmorphism Card -->
+<div class="w-full max-w-lg glass-panel rounded-2xl p-6 flex flex-col gap-6 shadow-2xl relative"><!-- Ready State Header -->
+<div class="flex flex-col items-center text-center gap-1 mb-2">
+<h1 class="text-2xl font-bold text-white tracking-tight">Ready to join?</h1>
+<p class="text-white/50 text-sm">Review your settings before entering.</p>
+</div>
+<!-- Media Preview Area -->
+<div class="relative group mx-auto w-full max-w-lg"><div class="w-full aspect-video rounded-xl overflow-hidden bg-black/40 border border-white/10 relative shadow-inner">
+<div class="absolute inset-0 bg-cover bg-center opacity-40" style="background-image: url('https://images.unsplash.com/photo-1587620962725-abab7fe55159?q=80&amp;w=1000&amp;auto=format&amp;fit=crop');"></div>
+</div></div>
+<!-- Compact Control Bar -->
+<div class="flex justify-center -mt-6 z-20"><div class="glass-panel rounded-full px-4 py-2 flex items-center gap-4 border border-white/10 shadow-lg">
+<button class="flex size-10 items-center justify-center rounded-full hover:bg-white/10 transition-colors text-neon-green">
+<span class="material-symbols-outlined text-2xl">mic</span>
+</button>
+<button class="flex size-10 items-center justify-center rounded-full hover:bg-white/10 transition-colors text-white/60">
+<span class="material-symbols-outlined text-2xl">videocam_off</span>
+</button>
+<div class="w-[1px] h-6 bg-white/10"></div>
+<button class="flex size-10 items-center justify-center rounded-full hover:bg-white/10 transition-colors text-white/60">
+<span class="material-symbols-outlined text-2xl">draw</span>
+</button>
+<button class="flex size-10 items-center justify-center rounded-full hover:bg-white/10 transition-colors text-white/60">
+<span class="material-symbols-outlined text-2xl">more_vert</span>
+</button>
+</div></div>
+<!-- Enhancements (Subtle) -->
+<div class="flex flex-col gap-2 items-center">
+<div class="flex h-9 bg-white/5 rounded-full p-1 border border-white/5">
+<label class="flex cursor-pointer items-center justify-center rounded-full px-4 has-[:checked]:bg-white/10 has-[:checked]:text-white text-white/40 text-xs font-medium transition-all">
+<span>Blur</span>
+<input class="hidden" name="enhancements" type="checkbox" value="blur"/>
+</label>
+<label class="flex cursor-pointer items-center justify-center rounded-full px-4 has-[:checked]:bg-white/10 has-[:checked]:text-white text-white/40 text-xs font-medium transition-all">
+<span>Noise Cancel</span>
+<input checked="" class="hidden" name="enhancements" type="checkbox" value="noise"/>
+</label>
+</div>
+</div>
+<!-- Refined Join Actions -->
+<div class="flex flex-col gap-3 mt-4">
+<button class="w-full bg-primary hover:bg-primary/90 text-white font-semibold py-3.5 rounded-xl text-base shadow-lg transition-all active:scale-[0.98] flex items-center justify-center gap-2">
+        Join Channel
+    </button>
+<button class="w-full text-white/40 hover:text-white/60 font-medium py-2 rounded-xl text-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2">
+<span class="material-symbols-outlined text-sm">videocam_off</span>
+        Enter without video
+    </button>
+</div></div>
+</main>
+<!-- Bottom Navigation (Component based) -->
+<footer class="mt-auto">
+<div class="flex gap-2 border-t border-white/5 bg-background-dark/80 backdrop-blur-md px-4 pb-6 pt-3">
+<a class="flex flex-1 flex-col items-center justify-center gap-1 text-white" href="#">
+<div class="text-primary flex h-8 items-center justify-center">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1">house</span>
+</div>
+<p class="text-xs font-medium">Home</p>
+</a>
+<a class="flex flex-1 flex-col items-center justify-center gap-1 text-white/40 hover:text-white transition-colors" href="#">
+<div class="flex h-8 items-center justify-center">
+<span class="material-symbols-outlined">explore</span>
+</div>
+<p class="text-xs font-medium">Discover</p>
+</a>
+<a class="flex flex-1 flex-col items-center justify-center gap-1 text-white/40 hover:text-white transition-colors" href="#">
+<div class="flex h-8 items-center justify-center relative">
+<span class="material-symbols-outlined">notifications</span>
+<div class="absolute top-1 right-1 size-2 bg-primary rounded-full border-2 border-background-dark"></div>
+</div>
+<p class="text-xs font-medium">Activity</p>
+</a>
+<a class="flex flex-1 flex-col items-center justify-center gap-1 text-white/40 hover:text-white transition-colors" href="#">
+<div class="flex h-8 items-center justify-center">
+<span class="material-symbols-outlined">account_circle</span>
+</div>
+<p class="text-xs font-medium">Profile</p>
+</a>
+</div>
+</footer>
+</div>
+</body></html>

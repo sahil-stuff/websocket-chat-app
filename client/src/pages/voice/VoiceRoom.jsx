@@ -831,14 +831,14 @@ const VoiceRoom = () => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#0d59f2]/20 via-purple-900/40 to-indigo-950/60 dark:from-violet-900 dark:via-purple-900 dark:to-indigo-950">
       {/* Header */}
-      <div className="bg-gradient-to-r from-[#0d59f2]/30 to-purple-900/30 backdrop-blur-sm border-b border-white/10">
+      <div className="backdrop-blur-xl bg-gradient-to-r from-[#0d59f2]/20 to-purple-900/20 border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
             <div className="flex-1">
               <div className="flex items-center space-x-3">
                 <button
                   onClick={() => setShowSidebar(!showSidebar)}
-                  className="lg:hidden p-2 text-white hover:bg-white/10 rounded-lg transition-colors"
+                  className="lg:hidden p-2 backdrop-blur-md bg-white/10 hover:bg-white/20 border border-white/20 text-white rounded-lg transition-all"
                 >
                   {showSidebar ? (
                     <XMarkIcon className="w-6 h-6" />
@@ -858,15 +858,17 @@ const VoiceRoom = () => {
               </div>
             </div>
             
-            <div className="flex items-center space-x-3">
-              <div className="hidden sm:block text-white/80 text-sm font-medium">
-                {formatDuration(sessionDuration)}
+            <div className="flex items-center space-x-2 sm:space-x-3">
+              <div className="hidden sm:flex items-center px-3 py-2 backdrop-blur-md bg-white/10 border border-white/20 rounded-lg">
+                <span className="text-white/80 text-sm font-medium">
+                  {formatDuration(sessionDuration)}
+                </span>
               </div>
               {isAdmin && (
                 <>
                   <button
                     onClick={handleMuteAll}
-                    className="hidden md:flex items-center space-x-2 px-3 py-2 bg-orange-500/80 hover:bg-orange-600 text-white rounded-lg transition-colors text-sm font-medium"
+                    className="hidden md:flex items-center space-x-2 px-3 py-2 backdrop-blur-md bg-orange-500/90 hover:bg-orange-600 border border-orange-400/50 text-white rounded-lg transition-all transform hover:scale-105 text-sm font-medium shadow-lg shadow-orange-500/30"
                     title="Mute All Participants"
                   >
                     <MuteIcon className="w-4 h-4" />
@@ -874,21 +876,21 @@ const VoiceRoom = () => {
                   </button>
                   <button
                     onClick={handleInviteMembers}
-                    className="p-2.5 bg-white/10 hover:bg-white/20 text-white rounded-lg transition-colors"
+                    className="p-2.5 backdrop-blur-md bg-white/10 hover:bg-white/20 border border-white/20 text-white rounded-lg transition-all transform hover:scale-105"
                     title="Invite Members"
                   >
                     <UserPlusIcon className="w-5 h-5" />
                   </button>
                   <button
                     onClick={handleChannelSettings}
-                    className="p-2.5 bg-white/10 hover:bg-white/20 text-white rounded-lg transition-colors"
+                    className="p-2.5 backdrop-blur-md bg-white/10 hover:bg-white/20 border border-white/20 text-white rounded-lg transition-all transform hover:scale-105"
                     title="Channel Settings"
                   >
                     <Cog6ToothIcon className="w-5 h-5" />
                   </button>
                   <button
                     onClick={handleEndChannel}
-                    className="hidden md:flex items-center space-x-2 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors text-sm font-medium shadow-lg"
+                    className="hidden md:flex items-center space-x-2 px-3 py-2 backdrop-blur-md bg-red-600/90 hover:bg-red-700 border border-red-500/50 text-white rounded-lg transition-all transform hover:scale-105 text-sm font-medium shadow-lg shadow-red-600/30"
                     title="End Channel for Everyone"
                   >
                     <NoSymbolIcon className="w-4 h-4" />
@@ -898,7 +900,7 @@ const VoiceRoom = () => {
               )}
               <button
                 onClick={handleLeaveRoom}
-                className="px-4 py-2.5 bg-red-500 hover:bg-red-600 text-white rounded-lg font-semibold transition-colors shadow-lg shadow-red-500/50"
+                className="px-4 py-2.5 backdrop-blur-md bg-red-500/90 hover:bg-red-600 border border-red-400/50 text-white rounded-lg font-semibold transition-all transform hover:scale-105 shadow-lg shadow-red-500/30"
               >
                 Leave Room
               </button>
@@ -912,7 +914,7 @@ const VoiceRoom = () => {
         <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12">
           {/* Connection Status */}
           {!isConnected && (
-            <div className="mb-8 px-6 py-3 bg-yellow-500/20 text-yellow-200 rounded-full font-medium">
+            <div className="mb-8 px-6 py-3 backdrop-blur-md bg-yellow-500/30 border border-yellow-400/50 text-yellow-200 rounded-full font-medium shadow-lg shadow-yellow-500/20">
               Connecting to voice room...
             </div>
           )}
@@ -950,7 +952,7 @@ const VoiceRoom = () => {
           {/* Screen Share Display */}
           {isScreenSharing && (
             <div className="w-full max-w-4xl mb-8">
-              <div className="bg-black/40 backdrop-blur-md rounded-xl p-4 border border-white/20">
+              <div className="backdrop-blur-xl bg-black/50 rounded-xl p-4 border border-white/20 shadow-2xl">
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-white font-semibold flex items-center space-x-2">
                     <ComputerDesktopIcon className="w-5 h-5" />
@@ -958,7 +960,7 @@ const VoiceRoom = () => {
                   </h3>
                   <button
                     onClick={handleStopScreenShare}
-                    className="px-3 py-1.5 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm font-medium transition-colors flex items-center space-x-1"
+                    className="px-3 py-1.5 backdrop-blur-md bg-red-500/90 hover:bg-red-600 border border-red-400/50 text-white rounded-lg text-sm font-medium transition-all transform hover:scale-105 flex items-center space-x-1 shadow-lg shadow-red-500/30"
                   >
                     <StopIcon className="w-4 h-4" />
                     <span>Stop Sharing</span>
@@ -1140,7 +1142,7 @@ const VoiceRoom = () => {
 
         {/* Participants Sidebar */}
         <div
-          className={`fixed lg:static inset-y-0 right-0 w-80 bg-black/30 dark:bg-black/50 backdrop-blur-md border-l border-white/10 overflow-y-auto transition-transform transform ${
+          className={`fixed lg:static inset-y-0 right-0 w-80 backdrop-blur-xl bg-black/40 dark:bg-black/60 border-l border-white/10 overflow-y-auto transition-transform transform ${
             showSidebar ? 'translate-x-0' : 'translate-x-full'
           } lg:translate-x-0 z-30`}
         >
@@ -1150,9 +1152,9 @@ const VoiceRoom = () => {
               <div className="flex items-center space-x-2">
                 <button
                   onClick={() => setShowActivityLog(false)}
-                  className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
+                  className={`px-4 py-2 rounded-lg font-semibold transition-all transform hover:scale-105 ${
                     !showActivityLog
-                      ? 'bg-white/20 text-white'
+                      ? 'backdrop-blur-md bg-white/20 border border-white/30 text-white shadow-lg'
                       : 'text-white/70 hover:text-white hover:bg-white/10'
                   }`}
                 >
@@ -1160,9 +1162,9 @@ const VoiceRoom = () => {
                 </button>
                 <button
                   onClick={() => setShowActivityLog(true)}
-                  className={`px-4 py-2 rounded-lg font-semibold transition-colors ${
+                  className={`px-4 py-2 rounded-lg font-semibold transition-all transform hover:scale-105 ${
                     showActivityLog
-                      ? 'bg-white/20 text-white'
+                      ? 'backdrop-blur-md bg-white/20 border border-white/30 text-white shadow-lg'
                       : 'text-white/70 hover:text-white hover:bg-white/10'
                   }`}
                 >
@@ -1171,7 +1173,7 @@ const VoiceRoom = () => {
               </div>
               <button
                 onClick={() => setShowSidebar(false)}
-                className="lg:hidden p-1.5 text-white/70 hover:text-white hover:bg-white/10 rounded-lg"
+                className="lg:hidden p-1.5 backdrop-blur-md bg-white/10 hover:bg-white/20 border border-white/20 text-white/70 hover:text-white rounded-lg transition-all"
               >
                 <XMarkIcon className="w-5 h-5" />
               </button>
@@ -1201,12 +1203,12 @@ const VoiceRoom = () => {
                 return (
                   <div
                     key={participant.id}
-                    className={`p-4 rounded-xl transition-all ${
+                    className={`p-4 rounded-xl backdrop-blur-md border transition-all transform hover:scale-[1.02] ${
                       participant.isMe
-                        ? 'bg-gradient-to-br from-green-500/30 to-green-600/30 border-2 border-green-400/50'
+                        ? 'bg-gradient-to-br from-green-500/30 to-green-600/30 border-green-400/50 shadow-lg shadow-green-500/20'
                         : hasHandRaised
-                        ? 'bg-gradient-to-br from-yellow-500/30 to-yellow-600/30 border-2 border-yellow-400/50'
-                        : 'bg-white/10 hover:bg-white/20'
+                        ? 'bg-gradient-to-br from-yellow-500/30 to-yellow-600/30 border-yellow-400/50 shadow-lg shadow-yellow-500/20'
+                        : 'bg-white/10 hover:bg-white/15 border-white/20'
                     }`}
                   >
                     <div className="flex items-center space-x-3">
@@ -1284,7 +1286,7 @@ const VoiceRoom = () => {
                         <div className="relative mod-menu-container">
                           <button
                             onClick={() => setShowModMenu(showModMenu === participant.id ? null : participant.id)}
-                            className="p-2 hover:bg-white/10 rounded-lg transition-colors"
+                            className="p-2 backdrop-blur-md bg-white/10 hover:bg-white/20 border border-white/20 rounded-lg transition-all transform hover:scale-105"
                             title="Moderation Options"
                           >
                             <EllipsisVerticalIcon className="w-5 h-5 text-white" />
@@ -1292,24 +1294,24 @@ const VoiceRoom = () => {
                           
                           {/* Moderation Dropdown */}
                           {showModMenu === participant.id && (
-                            <div className="absolute right-0 top-full mt-1 w-48 bg-gray-900 rounded-lg shadow-xl border border-white/10 z-50 overflow-hidden">
+                            <div className="absolute right-0 top-full mt-1 w-48 backdrop-blur-xl bg-gray-900/95 rounded-lg shadow-2xl border border-white/20 z-50 overflow-hidden">
                               <button
                                 onClick={() => handleMuteUser(participant.id, participant.name)}
-                                className="w-full px-4 py-2.5 text-left text-sm text-white hover:bg-orange-500/20 flex items-center space-x-2 transition-colors"
+                                className="w-full px-4 py-2.5 text-left text-sm text-white hover:bg-orange-500/30 flex items-center space-x-2 transition-all"
                               >
                                 <MuteIcon className="w-4 h-4" />
                                 <span>Mute User</span>
                               </button>
                               <button
                                 onClick={() => handleKickUser(participant.id, participant.name)}
-                                className="w-full px-4 py-2.5 text-left text-sm text-white hover:bg-red-500/20 flex items-center space-x-2 transition-colors"
+                                className="w-full px-4 py-2.5 text-left text-sm text-white hover:bg-red-500/30 flex items-center space-x-2 transition-all"
                               >
                                 <UserMinusIcon className="w-4 h-4" />
                                 <span>Kick User</span>
                               </button>
                               <button
                                 onClick={() => handleBanUser(participant.id, participant.name)}
-                                className="w-full px-4 py-2.5 text-left text-sm text-white hover:bg-red-600/20 flex items-center space-x-2 transition-colors border-t border-white/10"
+                                className="w-full px-4 py-2.5 text-left text-sm text-white hover:bg-red-600/30 flex items-center space-x-2 transition-all border-t border-white/10"
                               >
                                 <NoSymbolIcon className="w-4 h-4" />
                                 <span>Ban User</span>

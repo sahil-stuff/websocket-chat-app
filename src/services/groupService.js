@@ -359,6 +359,73 @@ class GroupService {
 
         return groups;
     }
+
+    /**
+     * Discover public groups
+     */
+    async discoverGroups(filters = {}, pagination = {}) {
+        const { page = 1, limit = 20 } = pagination;
+        const skip = (page - 1) * limit;
+
+        // Build query for public, discoverable groups
+        const query = {
+            type: 'public',
+            isDiscoverable: true,
+            isActive: true,
+            isArchived: false
+        };
+
+        // Apply filters
+        if (filters.category) {
+            query.category = filters.category;
+        }
+
+        if (filters.tags && filters.tags.length > 0) {
+            query.tags = { $in: filters.tags };
+        }
+
+        if (filters.search) {
+            query.$text = { $search: filters.search };
+        }
+
+        // Build sort
+        let sort = {};
+        switch (filters.sortBy) {
+            case 'members':
+                sort = { memberCount: -1 };
+                break;
+            case 'activity':
+                sort = { lastActivity: -1 };
+                break;
+            case 'created':
+                sort = { createdAt: -1 };
+                break;
+            default:
+                sort = { lastActivity: -1 };
+        }
+
+        // Execute query
+        const [groups, total] = await Promise.all([
+            Group.find(query)
+                .populate('owner', 'name avatar')
+                .select('name description avatar type memberCount owner tags category joinMethod lastActivity')
+                .sort(sort)
+                .skip(skip)
+                .limit(limit)
+                .lean(),
+            Group.countDocuments(query)
+        ]);
+
+        return {
+            groups,
+            pagination: {
+                page,
+                limit,
+                total,
+                pages: Math.ceil(total / limit)
+            }
+        };
+    }
 }
 
 module.exports = new GroupService();

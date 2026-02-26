@@ -42,7 +42,11 @@ export default defineConfig(({ mode }) => {
       proxy: useProxy ? {
         '/api': {
           target: 'http://localhost:4000',
-          changeOrigin: true
+          changeOrigin: true,
+          rewrite: (path) => {
+            console.log('[Vite Proxy] Forwarding:', path);
+            return path;
+          }
         },
         '/socket.io': {
           target: 'http://localhost:4000',

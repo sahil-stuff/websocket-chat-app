@@ -135,43 +135,108 @@ const avatarUrl = getAvatarUrl(user.avatar);
 
 ## Notification Standards
 
-### Use Toast Notifications for:
-- Success messages
-- Error messages
-- Info messages
-- Warnings
-- Progress updates
+### Use ConfirmModal for:
+- Success messages that need acknowledgment
+- Error messages that need user attention
+- Confirmation dialogs
+- Important alerts
+- Warnings that require action
 
-### Toast Types:
+### Use GlassModal for:
+- Forms requiring input
+- Complex interactions
+- Multi-step processes
+- Content display
+
+### Use Toast Notifications ONLY for:
+- Non-critical background updates
+- Progress indicators
+- Temporary status messages that don't require acknowledgment
+
+### ❌ NEVER Use:
+- `alert()` - Browser alerts
+- `confirm()` - Browser confirms
+- `prompt()` - Browser prompts
+
+### Modal Types:
+
+#### ConfirmModal (For Alerts & Confirmations)
+```javascript
+import ConfirmModal from '../common/ConfirmModal';
+
+const [alertModal, setAlertModal] = useState({
+  isOpen: false,
+  title: '',
+  message: '',
+  onConfirm: () => {}
+});
+
+// Success Alert
+setAlertModal({
+  isOpen: true,
+  title: 'Success',
+  message: 'Profile created successfully!',
+  confirmText: 'OK',
+  confirmButtonClass: 'bg-green-500 hover:bg-green-600',
+  onConfirm: () => navigate('/dating/discover')
+});
+
+// Error Alert
+setAlertModal({
+  isOpen: true,
+  title: 'Error',
+  message: 'Age must be between 18 and 99',
+  confirmText: 'OK',
+  confirmButtonClass: 'bg-red-500 hover:bg-red-600',
+  onConfirm: () => {}
+});
+
+// Confirmation Dialog
+setAlertModal({
+  isOpen: true,
+  title: 'Delete Profile',
+  message: 'Are you sure you want to delete your dating profile?',
+  confirmText: 'Delete',
+  cancelText: 'Cancel',
+  confirmButtonClass: 'bg-red-500 hover:bg-red-600',
+  onConfirm: () => handleDelete()
+});
+
+// Render
+<ConfirmModal
+  isOpen={alertModal.isOpen}
+  onClose={() => setAlertModal({ ...alertModal, isOpen: false })}
+  onConfirm={alertModal.onConfirm}
+  title={alertModal.title}
+  message={alertModal.message}
+  confirmText={alertModal.confirmText}
+  cancelText={alertModal.cancelText}
+  confirmButtonClass={alertModal.confirmButtonClass}
+/>
+```
+
+#### GlassModal (For Forms & Content)
+```javascript
+import GlassModal from '../ui/GlassModal';
+
+<GlassModal
+  isOpen={isOpen}
+  onClose={onClose}
+  title="Edit Profile"
+  size="lg"
+>
+  {/* Form content */}
+</GlassModal>
+```
+
+#### Toast (Only for Non-Critical Updates)
 ```javascript
 import toast from 'react-hot-toast';
 
-// Success
-toast.success('Operation completed');
-
-// Error
-toast.error('Something went wrong');
-
-// Info
-toast('Information message');
-
-// Custom icon
-toast('Custom message', { icon: '🎉' });
-
-// Loading
-const toastId = toast.loading('Processing...');
-// Later:
-toast.success('Done!', { id: toastId });
-
-// Duration
-toast('Quick message', { duration: 2000 });
+// ONLY use for background updates
+toast.loading('Uploading...');
+toast.success('Upload complete', { duration: 2000 });
 ```
-
-### Use Modals for:
-- Forms requiring input
-- Confirmation dialogs
-- Complex interactions
-- Multi-step processes
 
 ## Before Creating New Code
 

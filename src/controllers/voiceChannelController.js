@@ -8,6 +8,7 @@
  */
 
 const voiceChannelService = require('../services/voiceChannelService');
+const meetingService = require('../services/meetingService');
 
 /**
  * Get all active voice channels
@@ -274,6 +275,275 @@ exports.getChannelActivity = async (req, res, next) => {
     };
     const result = await channelActivityService.getChannelActivity(req.params.id, options);
     res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * ========================================
+ * MEETING-SPECIFIC ENDPOINTS
+ * ========================================
+ */
+
+/**
+ * Send message in meeting chat
+ * POST /api/meetings/:id/messages
+ */
+exports.sendMeetingMessage = async (req, res, next) => {
+  try {
+    const { content, type, fileUrl, fileName, fileSize } = req.body;
+    const message = await meetingService.sendMeetingMessage(
+      req.params.id,
+      req.user.id,
+      { content, type, fileUrl, fileName, fileSize }
+    );
+    res.status(201).json({ success: true, data: { message } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Get meeting chat messages
+ * GET /api/meetings/:id/messages
+ */
+exports.getMeetingMessages = async (req, res, next) => {
+  try {
+    const options = {
+      limit: parseInt(req.query.limit) || 50,
+      before: req.query.before
+    };
+    const messages = await meetingService.getMeetingMessages(req.params.id, options);
+    res.json({ success: true, data: { messages } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Delete meeting message
+ * DELETE /api/meetings/:id/messages/:messageId
+ */
+exports.deleteMeetingMessage = async (req, res, next) => {
+  try {
+    await meetingService.deleteMeetingMessage(
+      req.params.id,
+      req.params.messageId,
+      req.user.id
+    );
+    res.json({ success: true, message: 'Message deleted' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Clear all meeting chat messages (host only)
+ * DELETE /api/meetings/:id/messages/clear
+ */
+exports.clearMeetingChat = async (req, res, next) => {
+  try {
+    const count = await meetingService.clearMeetingChat(req.params.id, req.user.id);
+    res.json({ success: true, message: 'Chat cleared', data: { count } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Create breakout rooms
+ * POST /api/meetings/:id/breakout-rooms
+ */
+exports.createBreakoutRooms = async (req, res, next) => {
+  try {
+    const { numberOfRooms, duration, assignmentType, participants } = req.body;
+    const rooms = await meetingService.createBreakoutRooms(
+      req.params.id,
+      req.user.id,
+      { numberOfRooms, duration, assignmentType, participants }
+    );
+    res.status(201).json({ success: true, data: { rooms } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Get breakout rooms
+ * GET /api/meetings/:id/breakout-rooms
+ */
+exports.getBreakoutRooms = async (req, res, next) => {
+  try {
+    const rooms = await meetingService.getBreakoutRooms(req.params.id);
+    res.json({ success: true, data: { rooms } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Join breakout room
+ * POST /api/meetings/:id/breakout-rooms/:roomId/join
+ */
+exports.joinBreakoutRoom = async (req, res, next) => {
+  try {
+    const room = await meetingService.joinBreakoutRoom(
+      req.params.id,
+      req.params.roomId,
+      req.user.id
+    );
+    res.json({ success: true, data: { room } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Leave breakout room
+ * POST /api/meetings/:id/breakout-rooms/:roomId/leave
+ */
+exports.leaveBreakoutRoom = async (req, res, next) => {
+  try {
+    const room = await meetingService.leaveBreakoutRoom(
+      req.params.id,
+      req.params.roomId,
+      req.user.id
+    );
+    res.json({ success: true, message: 'Left breakout room', data: { room } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Close breakout room (host only)
+ * DELETE /api/meetings/:id/breakout-rooms/:roomId
+ */
+exports.closeBreakoutRoom = async (req, res, next) => {
+  try {
+    const room = await meetingService.closeBreakoutRoom(
+      req.params.id,
+      req.params.roomId,
+      req.user.id
+    );
+    res.json({ success: true, message: 'Breakout room closed', data: { room } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Broadcast message to all breakout rooms
+ * POST /api/meetings/:id/breakout-rooms/broadcast
+ */
+exports.broadcastToBreakoutRooms = async (req, res, next) => {
+  try {
+    const { message } = req.body;
+    const count = await meetingService.broadcastToBreakoutRooms(
+      req.params.id,
+      req.user.id,
+      message
+    );
+    res.json({ success: true, message: 'Message broadcasted', data: { roomCount: count } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Save whiteboard stroke
+ * POST /api/meetings/:id/whiteboard/strokes
+ */
+exports.saveWhiteboardStroke = async (req, res, next) => {
+  try {
+    const { strokes } = req.body;
+    const whiteboard = await meetingService.saveWhiteboardStrokes(
+      req.params.id,
+      req.user.id,
+      strokes
+    );
+    res.json({ success: true, message: 'Strokes saved', data: { whiteboard } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Get whiteboard data
+ * GET /api/meetings/:id/whiteboard
+ */
+exports.getWhiteboardData = async (req, res, next) => {
+  try {
+    const data = await meetingService.getWhiteboardData(req.params.id);
+    res.json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Clear whiteboard
+ * DELETE /api/meetings/:id/whiteboard
+ */
+exports.clearWhiteboard = async (req, res, next) => {
+  try {
+    const whiteboard = await meetingService.clearWhiteboard(req.params.id, req.user.id);
+    res.json({ success: true, message: 'Whiteboard cleared', data: { whiteboard } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Start recording
+ * POST /api/meetings/:id/recording/start
+ */
+exports.startRecording = async (req, res, next) => {
+  try {
+    const recording = await meetingService.startRecording(req.params.id, req.user.id);
+    res.json({ success: true, data: { recording } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Stop recording
+ * POST /api/meetings/:id/recording/stop
+ */
+exports.stopRecording = async (req, res, next) => {
+  try {
+    const recording = await meetingService.stopRecording(req.params.id, req.user.id);
+    res.json({ success: true, data: { recording } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Kick participant (host only)
+ * POST /api/meetings/:id/admin/kick
+ */
+exports.kickParticipant = async (req, res, next) => {
+  try {
+    const { userId } = req.body;
+    const meeting = await meetingService.kickParticipant(req.params.id, req.user.id, userId);
+    res.json({ success: true, message: 'Participant kicked', data: { meeting } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Mute participant (host only)
+ * POST /api/meetings/:id/admin/mute
+ */
+exports.muteParticipant = async (req, res, next) => {
+  try {
+    const { userId } = req.body;
+    const meeting = await meetingService.muteParticipant(req.params.id, req.user.id, userId);
+    res.json({ success: true, message: 'Participant muted', data: { meeting } });
   } catch (error) {
     next(error);
   }

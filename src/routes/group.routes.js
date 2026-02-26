@@ -14,6 +14,7 @@ router.post('/',
 );
 
 router.get('/', groupController.listGroups);
+router.get('/discover', groupController.discoverGroups); // Discover public groups
 router.get('/search', groupController.searchGroups);
 router.get('/:groupId', groupController.getGroup);
 

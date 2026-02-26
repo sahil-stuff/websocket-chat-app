@@ -49,6 +49,28 @@ const groupSchema = new mongoose.Schema({
         index: true
     },
     
+    // ===== PUBLIC GROUP SETTINGS =====
+    isDiscoverable: {
+        type: Boolean,
+        default: false,
+        description: 'Whether group appears in Discover section (public groups only)'
+    },
+    
+    joinMethod: {
+        type: String,
+        enum: ['direct', 'approval'],
+        default: 'approval',
+        description: 'How users can join public groups: direct (no approval) or approval (admin must approve)'
+    },
+    
+    // ===== CATEGORIZATION =====
+    category: {
+        type: String,
+        enum: ['general', 'work', 'education', 'hobbies', 'gaming', 'technology', 'health', 'entertainment', 'other'],
+        default: 'general',
+        index: true
+    },
+    
     // ===== MEMBER STATISTICS =====
     memberCount: {
         type: Number,
@@ -173,6 +195,9 @@ groupSchema.index({ tenant: 1, isArchived: 1 });
 groupSchema.index({ owner: 1 });
 groupSchema.index({ name: 'text', description: 'text', tags: 'text' });
 groupSchema.index({ lastActivity: -1 });
+groupSchema.index({ type: 1, isDiscoverable: 1, isActive: 1 }); // For public group discovery
+groupSchema.index({ category: 1, type: 1 }); // For category filtering
+groupSchema.index({ tags: 1 }); // For tag filtering
 
 // ===== VIRTUALS =====
 groupSchema.virtual('isPrivate').get(function() {

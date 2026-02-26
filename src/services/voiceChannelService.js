@@ -565,43 +565,82 @@ async function inviteUser(channelId, inviterId, inviteeId) {
  * @returns {Promise<Array>} List of friends with their channels
  */
 async function getOnlineFriendsInChannels(userId) {
-  // Get user's friends
-  const user = await User.findById(userId).select('friends').lean();
+  // Get user's friends with their online status
+  const user = await User.findById(userId)
+    .select('friends')
+    .populate({
+      path: 'friends',
+      select: '_id handle name avatar isOnline lastSeen'
+    })
+    .lean();
   
   if (!user || !user.friends || user.friends.length === 0) {
+    return [];
+  }
+
+  // Filter only online friends
+  const onlineFriends = user.friends.filter(friend => friend.isOnline);
+
+  if (onlineFriends.length === 0) {
     return [];
   }
 
   // Find active channels with friends as participants
   const channels = await VoiceChannel.find({
     active: true,
-    participants: { $in: user.friends }
+    participants: { $in: onlineFriends.map(f => f._id) }
   })
-    .populate('participants', '_id handle name avatar')
+    .select('_id name uniqueCode participants')
     .lean();
 
-  // Build result with friend and their channel
+  // Build result with friend and their channel (if any)
   const friendsInChannels = [];
-  const processedFriends = new Set();
+  const friendsInChannelIds = new Set();
 
+  // First, add friends who are in channels
   channels.forEach(channel => {
-    channel.participants.forEach(participant => {
-      const friendId = participant._id.toString();
-      if (user.friends.some(f => f.toString() === friendId) && !processedFriends.has(friendId)) {
+    channel.participants.forEach(participantId => {
+      const friendId = participantId.toString();
+      const friend = onlineFriends.find(f => f._id.toString() === friendId);
+      
+      if (friend && !friendsInChannelIds.has(friendId)) {
         friendsInChannels.push({
-          friend: participant,
+          friend: {
+            _id: friend._id,
+            handle: friend.handle,
+            name: friend.name,
+            avatar: friend.avatar,
+            isOnline: friend.isOnline
+          },
           channel: {
             _id: channel._id,
             name: channel.name,
             uniqueCode: channel.uniqueCode
           }
         });
-        processedFriends.add(friendId);
+        friendsInChannelIds.add(friendId);
       }
     });
   });
 
-  logger.info('Fetched online friends in channels', { userId, count: friendsInChannels.length });
+  // Then, add online friends who are NOT in channels
+  onlineFriends.forEach(friend => {
+    const friendId = friend._id.toString();
+    if (!friendsInChannelIds.has(friendId)) {
+      friendsInChannels.push({
+        friend: {
+          _id: friend._id,
+          handle: friend.handle,
+          name: friend.name,
+          avatar: friend.avatar,
+          isOnline: friend.isOnline
+        },
+        channel: null // Not in any channel
+      });
+    }
+  });
+
+  logger.info('Fetched online friends', { userId, total: friendsInChannels.length, inChannels: friendsInChannelIds.size });
   return friendsInChannels;
 }
 

@@ -31,9 +31,32 @@ import Friends from './pages/Friends'
 import Location from './pages/Location'
 import Groups from './pages/groups/Groups'
 import GroupChat from './pages/groups/GroupChat'
-import VoiceRoom from './pages/voice/VoiceRoom'
-import PreJoin from './pages/voice/PreJoin'
+import JoinGroup from './pages/groups/JoinGroup'
 import Channels from './pages/Channels'
+import Meeting from './pages/meetings/Meeting'
+import MeetingsLanding from './pages/meetings/MeetingsLanding'
+import MeetingsDiscovery from './pages/meetings/MeetingsDiscovery'
+import MeetingJoin from './pages/meetings/MeetingJoin'
+import DiscoveryFeed from './pages/discovery/DiscoveryFeed'
+import Matches from './pages/discovery/Matches'
+import DatingLanding from './pages/dating/DatingLanding'
+import DatingProfileCreation from './pages/dating/DatingProfileCreation'
+import DatingProfileSettings from './pages/dating/DatingProfileSettings'
+import DatingProfile from './pages/dating/DatingProfile'
+import DatingLikes from './pages/dating/DatingLikes'
+import DatingProfileView from './pages/dating/DatingProfileView'
+import BusinessDiscover from './pages/business/BusinessDiscover'
+import BusinessDetail from './pages/business/BusinessDetail'
+import BusinessDashboard from './pages/business/BusinessDashboard'
+import EventsDiscover from './pages/events/EventsDiscover'
+import EventDetail from './pages/events/EventDetail'
+import CreateEvent from './pages/events/CreateEvent'
+import RoutePlanner from './pages/maps/RoutePlanner'
+import LocationBookmarks from './pages/maps/LocationBookmarks'
+import GeofenceManager from './pages/maps/GeofenceManager'
+import PrivacySettings from './pages/privacy/PrivacySettings'
+import LocationHistory from './pages/privacy/LocationHistory'
+import LocationAnalytics from './pages/analytics/LocationAnalytics'
 import NotFound from './pages/NotFound'
 
 // Protected Route Component
@@ -224,6 +247,12 @@ function App() {
         </ProtectedRoute>
       } />
       
+      <Route path="/invite/:code" element={
+        <ProtectedRoute>
+          <JoinGroup />
+        </ProtectedRoute>
+      } />
+      
       <Route path="/location" element={
         <ProtectedRoute>
           <MainLayout>
@@ -244,15 +273,167 @@ function App() {
         </ProtectedRoute>
       } />
       
-      <Route path="/voice/:channelId/join" element={
+      {/* Meetings Routes (Professional Meetings & Webinars) */}
+      <Route path="/meetings" element={
         <ProtectedRoute>
-          <PreJoin />
+          <MeetingsLanding />
         </ProtectedRoute>
       } />
       
-      <Route path="/voice/:channelId" element={
+      <Route path="/meetings/discover" element={
         <ProtectedRoute>
-          <VoiceRoom />
+          <MeetingsDiscovery />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/meetings/:channelId/join" element={
+        <ProtectedRoute>
+          <MeetingJoin />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/meetings/:channelId" element={
+        <ProtectedRoute>
+          <Meeting />
+        </ProtectedRoute>
+      } />
+
+      {/* Dating Routes (Dating Profile & Discovery) */}
+      <Route path="/dating" element={
+        <ProtectedRoute>
+          <DatingLanding />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/dating/discover" element={
+        <ProtectedRoute>
+          <DiscoveryFeed />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/dating/create" element={
+        <ProtectedRoute>
+          <DatingProfileCreation />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/dating/settings" element={
+        <ProtectedRoute>
+          <DatingProfileSettings />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/dating/profile" element={
+        <ProtectedRoute>
+          <DatingProfile />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/dating/profile/:profileId" element={
+        <ProtectedRoute>
+          <DatingProfileView />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/dating/likes" element={
+        <ProtectedRoute>
+          <DatingLikes />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/dating/matches" element={
+        <ProtectedRoute>
+          <Matches />
+        </ProtectedRoute>
+      } />
+
+      {/* Discovery Routes (Social Discovery & Matching) - Legacy */}
+      <Route path="/discovery" element={
+        <ProtectedRoute>
+          <DiscoveryFeed />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/discovery/matches" element={
+        <ProtectedRoute>
+          <Matches />
+        </ProtectedRoute>
+      } />
+
+      {/* Business Routes (Business Listings & Services) */}
+      <Route path="/business" element={
+        <ProtectedRoute>
+          <BusinessDiscover />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/business/:businessId" element={
+        <ProtectedRoute>
+          <BusinessDetail />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/business/dashboard" element={
+        <ProtectedRoute>
+          <BusinessDashboard />
+        </ProtectedRoute>
+      } />
+
+      {/* Events Routes (Local Events & Activities) */}
+      <Route path="/events" element={
+        <ProtectedRoute>
+          <EventsDiscover />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/events/:eventId" element={
+        <ProtectedRoute>
+          <EventDetail />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/events/create" element={
+        <ProtectedRoute>
+          <CreateEvent />
+        </ProtectedRoute>
+      } />
+
+      {/* Maps Routes (Location Services) */}
+      <Route path="/maps/route-planner" element={
+        <ProtectedRoute>
+          <RoutePlanner />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/maps/bookmarks" element={
+        <ProtectedRoute>
+          <LocationBookmarks />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/maps/geofences" element={
+        <ProtectedRoute>
+          <GeofenceManager />
+        </ProtectedRoute>
+      } />
+
+      {/* Privacy Routes (Location Privacy) */}
+      <Route path="/privacy/settings" element={
+        <ProtectedRoute>
+          <PrivacySettings />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/privacy/history" element={
+        <ProtectedRoute>
+          <LocationHistory />
+        </ProtectedRoute>
+      } />
+
+      {/* Analytics Routes (Location Analytics) */}
+      <Route path="/analytics/location" element={
+        <ProtectedRoute>
+          <LocationAnalytics />
         </ProtectedRoute>
       } />
 

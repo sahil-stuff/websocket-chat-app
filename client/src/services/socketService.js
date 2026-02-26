@@ -434,6 +434,27 @@ class SocketService {
       window.dispatchEvent(new CustomEvent('call:ice-candidate', { detail: data }))
     })
 
+    // Dating events - REAL-TIME DATING NOTIFICATIONS
+    this.socket.on('dating:like_received', (data) => {
+      console.log('[SocketService] Like received:', data)
+      window.dispatchEvent(new CustomEvent('dating:like_received', { detail: data }))
+    })
+
+    this.socket.on('dating:super_like_received', (data) => {
+      console.log('[SocketService] Super like received:', data)
+      window.dispatchEvent(new CustomEvent('dating:super_like_received', { detail: data }))
+    })
+
+    this.socket.on('dating:match', (data) => {
+      console.log('[SocketService] New match:', data)
+      window.dispatchEvent(new CustomEvent('dating:match', { detail: data }))
+    })
+
+    this.socket.on('dating:profile_view', (data) => {
+      console.log('[SocketService] Profile viewed:', data)
+      window.dispatchEvent(new CustomEvent('dating:profile_view', { detail: data }))
+    })
+
     // Notification events - ONLY ONE LISTENER for notification:new
     this.socket.on('notification:new', (notification) => {
       store.dispatch(addNotification(notification))
