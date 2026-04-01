@@ -55,6 +55,12 @@ const breakoutRoomSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
     required: true
+  },
+  settings: {
+    allowParticipantsToReturn: {
+      type: Boolean,
+      default: true
+    }
   }
 }, {
   timestamps: true

@@ -20,9 +20,15 @@ const voiceChannelSchema = new mongoose.Schema({
     ref: 'User',
     required: true
   },
+  // Room Type - determines the primary use case
+  roomType: {
+    type: String,
+    enum: ['meeting', 'webinar', 'social', 'study', 'gaming', 'music', 'podcast', 'workshop'],
+    default: 'social'
+  },
   category: {
     type: String,
-    enum: ['Gaming', 'Study', 'Music', 'Social', 'Work', 'Other'],
+    enum: ['Gaming', 'Study', 'Music', 'Social', 'Work', 'Entertainment', 'Education', 'Other'],
     default: 'Other'
   },
   tags: [{
@@ -30,6 +36,15 @@ const voiceChannelSchema = new mongoose.Schema({
     trim: true,
     lowercase: true
   }],
+  // Room visibility and discovery
+  featured: {
+    type: Boolean,
+    default: false
+  },
+  trending: {
+    type: Boolean,
+    default: false
+  },
   uniqueCode: {
     type: String,
     unique: true,
@@ -254,8 +269,10 @@ voiceChannelSchema.pre('save', function(next) {
 voiceChannelSchema.index({ active: 1, memberCount: -1 });
 voiceChannelSchema.index({ creator: 1 });
 voiceChannelSchema.index({ category: 1, isPublic: 1 });
+voiceChannelSchema.index({ roomType: 1, isPublic: 1 });
 voiceChannelSchema.index({ tags: 1 });
 voiceChannelSchema.index({ uniqueCode: 1 });
+voiceChannelSchema.index({ featured: 1, trending: 1 });
 
 // Export as 'Channel' for clarity - supports meetings, webinars, classes, events, and voice rooms
 module.exports = mongoose.model('Channel', voiceChannelSchema, 'voicechannels');

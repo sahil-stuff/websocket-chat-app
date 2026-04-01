@@ -6,24 +6,46 @@
  */
 
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import PropTypes from 'prop-types';
 import GlassModal from '../ui/GlassModal';
+import ConfirmModal from '../common/ConfirmModal';
 import toast from 'react-hot-toast';
 import meetingsAPI from '../../services/meetingsAPI';
 import socketService from '../../services/socketService';
 import { getAvatarUrl } from '../../utils/avatarUtils';
 
 const BreakoutRoomsView = ({ meetingId, participants, onClose }) => {
+  const navigate = useNavigate();
   const [rooms, setRooms] = useState([]);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [roomCount, setRoomCount] = useState(4);
   const [assignmentType, setAssignmentType] = useState('auto');
+  const [roomNames, setRoomNames] = useState(['Room 1', 'Room 2', 'Room 3', 'Room 4']);
+  const [allowParticipantsToReturn, setAllowParticipantsToReturn] = useState(true);
   const [timer, setTimer] = useState({ minutes: 14, seconds: 59 });
   const [activeTab, setActiveTab] = useState('overview');
   const [loading, setLoading] = useState(false);
+  const [confirmModal, setConfirmModal] = useState({
+    isOpen: false,
+    title: '',
+    message: '',
+    onConfirm: () => {}
+  });
+  const [broadcastMessage, setBroadcastMessage] = useState('');
+  const [showBroadcastModal, setShowBroadcastModal] = useState(false);
+  const [currentUserRoomId, setCurrentUserRoomId] = useState(null);
+  const [currentUser, setCurrentUser] = useState(null);
+
+  // Get current user info
+  useEffect(() => {
+    const user = participants.find(p => p.id === socketService.getSocket()?.userId);
+    setCurrentUser(user);
+  }, [participants]);
 
   // Fetch existing breakout rooms on mount
   useEffect(() => {
+    console.log('[BreakoutRooms] Component mounted, fetching rooms...');
     fetchBreakoutRooms();
   }, [meetingId]);
 
@@ -45,6 +67,19 @@ const BreakoutRoomsView = ({ meetingId, participants, onClose }) => {
       }
     };
 
+    const handleRoomLeft = (data) => {
+      if (data.meetingId === meetingId) {
+        fetchBreakoutRooms();
+        toast(`${data.userName} left the breakout room`, { icon: '👋' });
+      }
+    };
+
+    const handleParticipantReturned = (data) => {
+      if (data.meetingId === meetingId) {
+        toast(`${data.userName} returned to main session`, { icon: '🔙' });
+      }
+    };
+
     const handleRoomClosed = (data) => {
       if (data.meetingId === meetingId) {
         fetchBreakoutRooms();
@@ -54,23 +89,62 @@ const BreakoutRoomsView = ({ meetingId, participants, onClose }) => {
 
     socket.on('breakout:rooms-created', handleRoomCreated);
     socket.on('breakout:participant-joined', handleRoomJoined);
+    socket.on('breakout:participant-left', handleRoomLeft);
+    socket.on('breakout:participant-returned', handleParticipantReturned);
     socket.on('breakout:room-closed', handleRoomClosed);
 
     return () => {
       socket.off('breakout:rooms-created', handleRoomCreated);
       socket.off('breakout:participant-joined', handleRoomJoined);
+      socket.off('breakout:participant-left', handleRoomLeft);
+      socket.off('breakout:participant-returned', handleParticipantReturned);
       socket.off('breakout:room-closed', handleRoomClosed);
     };
   }, [meetingId]);
 
   const fetchBreakoutRooms = async () => {
     try {
+      console.log('[BreakoutRooms] Fetching rooms for meeting:', meetingId);
       const response = await meetingsAPI.getBreakoutRooms(meetingId);
-      if (response.data?.success && response.data?.data?.rooms) {
-        setRooms(response.data.data.rooms);
+      console.log('[BreakoutRooms] Full response object:', response);
+      console.log('[BreakoutRooms] Response type:', typeof response);
+      console.log('[BreakoutRooms] Response keys:', Object.keys(response || {}));
+      
+      // The axios interceptor in api.js returns response.data
+      // So if backend returns {success: true, data: {rooms: [...]}},
+      // we receive {success: true, data: {rooms: [...]}} directly (not wrapped in response.data)
+      
+      let fetchedRooms = [];
+      
+      if (response?.success && response?.data?.rooms) {
+        // Structure: {success: true, data: {rooms: [...]}}
+        fetchedRooms = response.data.rooms;
+      } else if (response?.rooms) {
+        // Structure: {rooms: [...]} (already unwrapped)
+        fetchedRooms = response.rooms;
+      } else if (Array.isArray(response)) {
+        // Structure: [...] (just the array)
+        fetchedRooms = response;
+      }
+      
+      console.log('[BreakoutRooms] Setting rooms:', fetchedRooms);
+      console.log('[BreakoutRooms] Number of rooms:', fetchedRooms.length);
+      setRooms(fetchedRooms);
+      
+      // Check if current user is in any room
+      const userId = socketService.getSocket()?.userId;
+      if (userId) {
+        const userRoom = fetchedRooms.find(room => 
+          room.participants?.some(p => {
+            const participantId = p.user?._id || p.user || p._id || p;
+            return participantId.toString() === userId.toString();
+          })
+        );
+        setCurrentUserRoomId(userRoom?._id || null);
       }
     } catch (error) {
-      console.error('Error fetching breakout rooms:', error);
+      console.error('[BreakoutRooms] Error fetching breakout rooms:', error);
+      setRooms([]);
     }
   };
 
@@ -98,20 +172,34 @@ const BreakoutRoomsView = ({ meetingId, participants, onClose }) => {
     
     setLoading(true);
     try {
+      console.log('[BreakoutRooms] Creating rooms with config:', {
+        numberOfRooms: roomCount,
+        duration: 15,
+        assignmentType: assignmentType === 'auto' ? 'automatic' : 'manual',
+        participantCount: assignmentType === 'auto' ? participants.length : 0,
+        roomNames: roomNames.slice(0, roomCount)
+      });
+      
       const response = await meetingsAPI.createBreakoutRooms(meetingId, {
         numberOfRooms: roomCount,
         duration: 15,
-        assignmentType: assignmentType === 'auto' ? 'automatic' : assignmentType,
-        participants: assignmentType === 'auto' ? participants.map(p => p.id) : []
+        assignmentType: assignmentType === 'auto' ? 'automatic' : 'manual',
+        participants: assignmentType === 'auto' ? participants.map(p => p.id) : [],
+        roomNames: roomNames.slice(0, roomCount),
+        allowParticipantsToReturn
       });
 
-      if (response.data?.success) {
+      console.log('[BreakoutRooms] Create response:', response);
+
+      // Check for success - response is already unwrapped by axios interceptor
+      if (response?.success || response?.rooms) {
         setShowCreateModal(false);
-        fetchBreakoutRooms();
         toast.success(`${roomCount} breakout rooms created!`);
+        console.log('[BreakoutRooms] Fetching rooms after creation...');
+        await fetchBreakoutRooms();
       }
     } catch (error) {
-      console.error('Error creating breakout rooms:', error);
+      console.error('[BreakoutRooms] Error creating breakout rooms:', error);
       toast.error(error.response?.data?.message || 'Failed to create breakout rooms');
     } finally {
       setLoading(false);
@@ -121,9 +209,25 @@ const BreakoutRoomsView = ({ meetingId, participants, onClose }) => {
   const handleJoinRoom = async (roomId) => {
     try {
       const response = await meetingsAPI.joinBreakoutRoom(meetingId, roomId);
-      if (response.data?.success) {
-        toast.success('Joined breakout room');
-        fetchBreakoutRooms();
+      console.log('[BreakoutRooms] Join room response:', response);
+      
+      // Response is already unwrapped by axios interceptor
+      if (response?.success || response?.data) {
+        toast.success('Joining breakout room...');
+        
+        // Emit WebSocket event
+        const socket = socketService.getSocket();
+        if (socket && currentUser) {
+          socket.emit('breakout:join-room', {
+            meetingId,
+            roomId,
+            userId: currentUser.id,
+            userName: currentUser.name || currentUser.handle
+          });
+        }
+        
+        // Navigate to dedicated breakout room interface
+        navigate(`/meetings/${meetingId}/breakout/${roomId}`);
       }
     } catch (error) {
       console.error('Error joining room:', error);
@@ -131,50 +235,103 @@ const BreakoutRoomsView = ({ meetingId, participants, onClose }) => {
     }
   };
 
-  const handleCloseRoom = async (roomId) => {
-    if (!window.confirm('Are you sure you want to close this breakout room?')) return;
-    
+  const handleLeaveRoom = async (roomId) => {
     try {
-      const response = await meetingsAPI.closeBreakoutRoom(meetingId, roomId);
-      if (response.data?.success) {
-        toast.success('Breakout room closed');
+      const response = await meetingsAPI.leaveBreakoutRoom(meetingId, roomId);
+      if (response?.success || response?.message) {
+        toast.success('Left breakout room');
+        
+        // Emit WebSocket event
+        const socket = socketService.getSocket();
+        if (socket && currentUser) {
+          socket.emit('breakout:leave-room', {
+            meetingId,
+            roomId,
+            userId: currentUser.id,
+            userName: currentUser.name || currentUser.handle
+          });
+        }
+        
+        setCurrentUserRoomId(null);
         fetchBreakoutRooms();
       }
     } catch (error) {
-      console.error('Error closing room:', error);
-      toast.error(error.response?.data?.message || 'Failed to close room');
+      console.error('Error leaving room:', error);
+      toast.error(error.response?.data?.message || 'Failed to leave room');
     }
+  };
+
+  const handleCloseRoom = async (roomId) => {
+    setConfirmModal({
+      isOpen: true,
+      title: 'Close Breakout Room',
+      message: 'Are you sure you want to close this breakout room? Participants will be returned to the main meeting.',
+      confirmText: 'Close Room',
+      cancelText: 'Cancel',
+      confirmButtonClass: 'bg-red-500 hover:bg-red-600',
+      onConfirm: async () => {
+        try {
+          const response = await meetingsAPI.closeBreakoutRoom(meetingId, roomId);
+          if (response.data?.success) {
+            toast.success('Breakout room closed');
+            fetchBreakoutRooms();
+          }
+        } catch (error) {
+          console.error('Error closing room:', error);
+          toast.error(error.response?.data?.message || 'Failed to close room');
+        }
+        setConfirmModal({ ...confirmModal, isOpen: false });
+      }
+    });
   };
 
   const handleCloseAllRooms = async () => {
-    if (!window.confirm('Are you sure you want to close all breakout rooms?')) return;
-    
-    try {
-      const closePromises = rooms.map(room => 
-        meetingsAPI.closeBreakoutRoom(meetingId, room._id)
-      );
-      await Promise.all(closePromises);
-      setRooms([]);
-      toast.success('All breakout rooms closed');
-    } catch (error) {
-      console.error('Error closing rooms:', error);
-      toast.error('Failed to close all rooms');
-    }
+    setConfirmModal({
+      isOpen: true,
+      title: 'Close All Breakout Rooms',
+      message: 'Are you sure you want to close all breakout rooms? All participants will be returned to the main meeting.',
+      confirmText: 'Close All',
+      cancelText: 'Cancel',
+      confirmButtonClass: 'bg-red-500 hover:bg-red-600',
+      onConfirm: async () => {
+        try {
+          const closePromises = rooms.map(room => 
+            meetingsAPI.closeBreakoutRoom(meetingId, room._id)
+          );
+          await Promise.all(closePromises);
+          setRooms([]);
+          toast.success('All breakout rooms closed');
+        } catch (error) {
+          console.error('Error closing rooms:', error);
+          toast.error('Failed to close all rooms');
+        }
+        setConfirmModal({ ...confirmModal, isOpen: false });
+      }
+    });
   };
 
-  const handleBroadcast = async (message) => {
-    if (!message.trim()) return;
+  const handleBroadcast = async () => {
+    if (!broadcastMessage.trim()) {
+      toast.error('Please enter a message to broadcast');
+      return;
+    }
     
     try {
-      const response = await meetingsAPI.broadcastToBreakoutRooms(meetingId, message);
+      const response = await meetingsAPI.broadcastToBreakoutRooms(meetingId, broadcastMessage);
       if (response.data?.success) {
         toast.success('Message broadcasted to all rooms');
+        setBroadcastMessage('');
+        setShowBroadcastModal(false);
       }
     } catch (error) {
       console.error('Error broadcasting:', error);
       toast.error('Failed to broadcast message');
     }
   };
+
+  // Debug logging
+  console.log('[BreakoutRooms] Component render - rooms.length:', rooms.length);
+  console.log('[BreakoutRooms] Rooms data:', rooms);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#0d59f2]/20 via-purple-900/40 to-indigo-950/60">
@@ -195,12 +352,42 @@ const BreakoutRoomsView = ({ meetingId, participants, onClose }) => {
                 min="2"
                 max="10"
                 value={roomCount}
-                onChange={(e) => setRoomCount(parseInt(e.target.value))}
+                onChange={(e) => {
+                  const newCount = parseInt(e.target.value);
+                  setRoomCount(newCount);
+                  // Update room names array to match new count
+                  const newNames = [];
+                  for (let i = 0; i < newCount; i++) {
+                    newNames.push(roomNames[i] || `Room ${i + 1}`);
+                  }
+                  setRoomNames(newNames);
+                }}
                 className="flex-1 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-primary"
               />
               <span className="text-xl font-bold bg-primary/20 text-primary px-3 py-1 rounded-lg border border-primary/30">
                 {roomCount}
               </span>
+            </div>
+          </div>
+
+          {/* Room Names */}
+          <div>
+            <label className="block text-sm font-medium mb-3 text-white">Room Names (Optional)</label>
+            <div className="grid grid-cols-2 gap-3 max-h-48 overflow-y-auto pr-2">
+              {Array.from({ length: roomCount }).map((_, index) => (
+                <input
+                  key={index}
+                  type="text"
+                  value={roomNames[index] || `Room ${index + 1}`}
+                  onChange={(e) => {
+                    const newNames = [...roomNames];
+                    newNames[index] = e.target.value;
+                    setRoomNames(newNames);
+                  }}
+                  placeholder={`Room ${index + 1}`}
+                  className="px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-primary text-sm"
+                />
+              ))}
             </div>
           </div>
 
@@ -254,6 +441,28 @@ const BreakoutRoomsView = ({ meetingId, participants, onClose }) => {
                   <p className="text-xs text-slate-400">Participants can join any room they prefer</p>
                 </div>
               </button>
+            </div>
+          </div>
+
+          {/* Settings */}
+          <div>
+            <label className="block text-sm font-medium mb-3 text-white">Room Settings</label>
+            <div className="space-y-3">
+              <label className="flex items-center justify-between p-4 rounded-lg border border-slate-700 bg-transparent hover:bg-white/5 cursor-pointer transition-all">
+                <div className="flex items-center gap-3">
+                  <span className="material-symbols-outlined text-primary">exit_to_app</span>
+                  <div>
+                    <p className="font-semibold text-sm text-white">Allow participants to return to main session</p>
+                    <p className="text-xs text-slate-400">Participants can leave breakout rooms anytime</p>
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={allowParticipantsToReturn}
+                  onChange={(e) => setAllowParticipantsToReturn(e.target.checked)}
+                  className="w-5 h-5 rounded border-slate-600 text-primary focus:ring-primary focus:ring-offset-0 cursor-pointer"
+                />
+              </label>
             </div>
           </div>
         </div>
@@ -312,10 +521,7 @@ const BreakoutRoomsView = ({ meetingId, participants, onClose }) => {
 
               <div className="flex items-center gap-3">
                 <button
-                  onClick={() => {
-                    const message = prompt('Enter broadcast message:');
-                    if (message) handleBroadcast(message);
-                  }}
+                  onClick={() => setShowBroadcastModal(true)}
                   className="flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 transition-all text-sm font-bold border border-slate-700 text-white"
                 >
                   <span className="material-symbols-outlined text-sm">campaign</span>
@@ -447,12 +653,24 @@ const BreakoutRoomsView = ({ meetingId, participants, onClose }) => {
 
                     {/* Actions */}
                     <div className="flex gap-2">
-                      <button
-                        onClick={() => handleJoinRoom(room._id)}
-                        className="flex-1 py-2 rounded-lg bg-primary/20 text-primary border border-primary/30 text-sm font-bold hover:bg-primary hover:text-white transition-all"
-                      >
-                        Join
-                      </button>
+                      {currentUserRoomId === room._id ? (
+                        // User is in this room - show Leave button
+                        <button
+                          onClick={() => handleLeaveRoom(room._id)}
+                          className="flex-1 py-2 rounded-lg bg-amber-500/20 text-amber-500 border border-amber-500/30 text-sm font-bold hover:bg-amber-500 hover:text-white transition-all flex items-center justify-center gap-2"
+                        >
+                          <span className="material-symbols-outlined text-sm">logout</span>
+                          Leave Room
+                        </button>
+                      ) : (
+                        // User is not in this room - show Join button
+                        <button
+                          onClick={() => handleJoinRoom(room._id)}
+                          className="flex-1 py-2 rounded-lg bg-primary/20 text-primary border border-primary/30 text-sm font-bold hover:bg-primary hover:text-white transition-all"
+                        >
+                          Join
+                        </button>
+                      )}
                       <button 
                         onClick={() => handleCloseRoom(room._id)}
                         className="p-2 rounded-lg bg-slate-800 border border-slate-700 hover:bg-red-500/20 hover:border-red-500/30 hover:text-red-500 transition-all"
@@ -482,6 +700,61 @@ const BreakoutRoomsView = ({ meetingId, participants, onClose }) => {
           )}
         </main>
       </div>
+
+      {/* Confirm Modal */}
+      <ConfirmModal
+        isOpen={confirmModal.isOpen}
+        onClose={() => setConfirmModal({ ...confirmModal, isOpen: false })}
+        onConfirm={confirmModal.onConfirm}
+        title={confirmModal.title}
+        message={confirmModal.message}
+        confirmText={confirmModal.confirmText}
+        cancelText={confirmModal.cancelText}
+        confirmButtonClass={confirmModal.confirmButtonClass}
+      />
+
+      {/* Broadcast Message Modal */}
+      <GlassModal
+        isOpen={showBroadcastModal}
+        onClose={() => {
+          setShowBroadcastModal(false);
+          setBroadcastMessage('');
+        }}
+        title="Broadcast to All Rooms"
+        size="md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-400">
+            Send a message to all participants in breakout rooms. This message will appear as a notification.
+          </p>
+          <textarea
+            value={broadcastMessage}
+            onChange={(e) => setBroadcastMessage(e.target.value)}
+            placeholder="Enter your message..."
+            className="w-full px-4 py-3 rounded-lg bg-slate-800 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-primary resize-none"
+            rows={4}
+            autoFocus
+          />
+          <div className="flex gap-3 pt-4">
+            <button
+              onClick={handleBroadcast}
+              disabled={!broadcastMessage.trim()}
+              className="flex-1 py-3 px-4 rounded-lg bg-primary text-white font-bold hover:bg-primary/90 transition-all shadow-lg shadow-primary/20 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Send Broadcast
+            </button>
+            <button
+              onClick={() => {
+                setShowBroadcastModal(false);
+                setBroadcastMessage('');
+              }}
+              className="px-6 py-3 rounded-lg border border-slate-700 font-medium hover:bg-white/5 transition-all text-white"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      </GlassModal>
     </div>
   );
 };

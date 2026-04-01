@@ -1,10 +1,17 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { useEffect } from 'react'
+import { Toaster } from 'react-hot-toast'
 import { LayoutProvider } from './contexts/LayoutContext'
 import { CallProvider } from './contexts/CallContext'
 import { ToastProvider } from './contexts/ToastContext'
 import socketService from './services/socketService'
+
+// Leaflet CSS
+import 'leaflet/dist/leaflet.css'
+import 'leaflet.markercluster/dist/MarkerCluster.css'
+import 'leaflet.markercluster/dist/MarkerCluster.Default.css'
+import './styles/map.css'
 
 // Layouts
 import MainLayout from './components/layouts/MainLayout'
@@ -37,6 +44,7 @@ import Meeting from './pages/meetings/Meeting'
 import MeetingsLanding from './pages/meetings/MeetingsLanding'
 import MeetingsDiscovery from './pages/meetings/MeetingsDiscovery'
 import MeetingJoin from './pages/meetings/MeetingJoin'
+import BreakoutRoomSession from './pages/meetings/BreakoutRoomSession'
 import DiscoveryFeed from './pages/discovery/DiscoveryFeed'
 import Matches from './pages/discovery/Matches'
 import DatingLanding from './pages/dating/DatingLanding'
@@ -57,6 +65,7 @@ import GeofenceManager from './pages/maps/GeofenceManager'
 import PrivacySettings from './pages/privacy/PrivacySettings'
 import LocationHistory from './pages/privacy/LocationHistory'
 import LocationAnalytics from './pages/analytics/LocationAnalytics'
+import Map from './pages/Map'
 import NotFound from './pages/NotFound'
 
 // Protected Route Component
@@ -106,6 +115,31 @@ function App() {
 
   return (
     <ToastProvider>
+      <Toaster 
+        position="top-right"
+        toastOptions={{
+          duration: 4000,
+          style: {
+            background: '#1e293b',
+            color: '#fff',
+            border: '1px solid rgba(255, 255, 255, 0.1)',
+            borderRadius: '12px',
+            backdropFilter: 'blur(10px)',
+          },
+          success: {
+            iconTheme: {
+              primary: '#10b981',
+              secondary: '#fff',
+            },
+          },
+          error: {
+            iconTheme: {
+              primary: '#ef4444',
+              secondary: '#fff',
+            },
+          },
+        }}
+      />
       <LayoutProvider>
         <CallProvider>
           <Routes>
@@ -292,6 +326,12 @@ function App() {
         </ProtectedRoute>
       } />
       
+      <Route path="/meetings/:meetingId/breakout/:roomId" element={
+        <ProtectedRoute>
+          <BreakoutRoomSession />
+        </ProtectedRoute>
+      } />
+      
       <Route path="/meetings/:channelId" element={
         <ProtectedRoute>
           <Meeting />
@@ -399,6 +439,12 @@ function App() {
       } />
 
       {/* Maps Routes (Location Services) */}
+      <Route path="/map" element={
+        <ProtectedRoute>
+          <Map />
+        </ProtectedRoute>
+      } />
+      
       <Route path="/maps/route-planner" element={
         <ProtectedRoute>
           <RoutePlanner />

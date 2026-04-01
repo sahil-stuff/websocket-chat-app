@@ -548,3 +548,43 @@ exports.muteParticipant = async (req, res, next) => {
     next(error);
   }
 };
+
+/**
+ * Get rooms by type
+ * GET /api/rooms/type/:roomType
+ */
+exports.getRoomsByType = async (req, res, next) => {
+  try {
+    const { roomType } = req.params;
+    const rooms = await voiceChannelService.getRoomsByType(roomType, req.query);
+    res.json({ success: true, data: { rooms } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Get featured and trending rooms
+ * GET /api/rooms/featured
+ */
+exports.getFeaturedRooms = async (req, res, next) => {
+  try {
+    const rooms = await voiceChannelService.getFeaturedRooms();
+    res.json({ success: true, data: rooms });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Discover rooms with filters
+ * GET /api/rooms/discover
+ */
+exports.discoverRooms = async (req, res, next) => {
+  try {
+    const rooms = await voiceChannelService.discoverRooms(req.query);
+    res.json({ success: true, data: { rooms } });
+  } catch (error) {
+    next(error);
+  }
+};

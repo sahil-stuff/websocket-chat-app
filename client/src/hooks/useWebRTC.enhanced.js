@@ -533,18 +533,87 @@ const useWebRTCEnhanced = (callId, options = {}) => {
   };
 
   // Handle media errors
-  const handleMediaError = (error) => {
+  const handleMediaError = async (error) => {
+    console.error('[WebRTC] Media error details:', {
+      name: error.name,
+      message: error.message,
+      constraint: error.constraint
+    });
+
     let message = 'Failed to access camera/microphone.';
+    let canFallbackToAudio = false;
     
     if (error.name === 'NotAllowedError') {
-      message = 'Permission denied. Please allow camera/microphone access.';
+      message = 'Permission denied. Please allow camera/microphone access in your browser settings.';
     } else if (error.name === 'NotFoundError') {
-      message = 'No camera/microphone found.';
-    } else if (error.name === 'NotReadableError') {
-      message = 'Camera/microphone is already in use.';
+      message = 'No camera/microphone found. Please connect a device.';
+    } else if (error.name === 'NotReadableError' || error.name === 'AbortError') {
+      message = 'Camera/microphone is already in use by another application. Please close other apps using your camera.';
+      canFallbackToAudio = !audioOnly; // Only offer fallback if we were trying video
+    } else if (error.message && error.message.includes('videoinput')) {
+      message = 'Camera access failed. The camera may be in use by another application.';
+      canFallbackToAudio = !audioOnly;
     }
     
-    alert(message);
+    // Try to fallback to audio-only if camera fails
+    if (canFallbackToAudio) {
+      console.log('[WebRTC] Attempting audio-only fallback...');
+      
+      // Import toast dynamically to avoid circular dependencies
+      const toast = (await import('react-hot-toast')).default;
+      toast.loading('Camera unavailable. Switching to audio-only mode...', { duration: 2000 });
+      
+      try {
+        const audioConstraints = {
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true
+          },
+          video: false
+        };
+        
+        const stream = await navigator.mediaDevices.getUserMedia(audioConstraints);
+        setLocalStream(stream);
+        
+        // Initialize audio processing
+        if (stream.getAudioTracks().length > 0) {
+          initializeAudioProcessing(stream);
+        }
+        
+        // Initialize peer connection
+        await initializePeerConnection(stream);
+        
+        // Setup socket listeners
+        setupSocketListeners();
+        
+        // Join call room
+        if (socketService.socket) {
+          socketService.socket.emit('call:join', { callId, userId: user._id });
+        }
+        
+        // Start connection quality monitoring
+        startStatsMonitoring();
+        
+        setCallStatus('ready');
+        
+        // Notify user about audio-only mode
+        toast.success('Connected in audio-only mode', { duration: 3000 });
+        
+        return; // Successfully fell back to audio
+      } catch (audioError) {
+        console.error('[WebRTC] Audio-only fallback also failed:', audioError);
+        message = 'Failed to access both camera and microphone. Please check your device permissions.';
+        
+        const toast = (await import('react-hot-toast')).default;
+        toast.error(message, { duration: 5000 });
+      }
+    } else {
+      // Show error to user using toast
+      const toast = (await import('react-hot-toast')).default;
+      toast.error(message, { duration: 5000 });
+    }
+    
     setCallStatus('failed');
   };
 

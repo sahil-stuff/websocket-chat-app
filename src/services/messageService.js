@@ -42,7 +42,7 @@ exports.getChatMessages = async (chatId, userId, limit = 50, before = null) => {
  * @returns {Promise<Object>} Created message
  */
 exports.sendMessage = async (chatId, userId, messageData) => {
-    const { content, type = 'text', mediaUrl, attachments, replyTo } = messageData;
+    const { content, type, mediaUrl, attachments, replyTo } = messageData;
     
     if (!chatId) {
         throw new Error('Chat ID is required');
@@ -58,12 +58,27 @@ exports.sendMessage = async (chatId, userId, messageData) => {
         throw new Error('You do not have permission to send messages in this chat');
     }
     
+    // Auto-detect message type if not provided or if attachments exist
+    let messageType = type || 'text';
+    if (attachments && attachments.length > 0) {
+        const firstAttachment = attachments[0];
+        if (firstAttachment.type?.startsWith('image/')) {
+            messageType = 'image';
+        } else if (firstAttachment.type?.startsWith('video/')) {
+            messageType = 'video';
+        } else if (firstAttachment.type?.startsWith('audio/')) {
+            messageType = 'audio';
+        } else {
+            messageType = 'file';
+        }
+    }
+    
     // Create message
     const message = await Message.create({
         chat: chatId,
         sender: userId,
         content,
-        type,
+        type: messageType,
         mediaUrl,
         attachments,
         replyTo,

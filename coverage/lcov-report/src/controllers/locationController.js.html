@@ -25,14 +25,14 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/127</span>
+                <span class='fraction'>0/132</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>0/47</span>
+                <span class='fraction'>0/55</span>
             </div>
         
             
@@ -46,7 +46,7 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/121</span>
+                <span class='fraction'>0/125</span>
             </div>
         
             
@@ -603,7 +603,18 @@
 <a name='L538'></a><a href='#L538'>538</a>
 <a name='L539'></a><a href='#L539'>539</a>
 <a name='L540'></a><a href='#L540'>540</a>
-<a name='L541'></a><a href='#L541'>541</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L541'></a><a href='#L541'>541</a>
+<a name='L542'></a><a href='#L542'>542</a>
+<a name='L543'></a><a href='#L543'>543</a>
+<a name='L544'></a><a href='#L544'>544</a>
+<a name='L545'></a><a href='#L545'>545</a>
+<a name='L546'></a><a href='#L546'>546</a>
+<a name='L547'></a><a href='#L547'>547</a>
+<a name='L548'></a><a href='#L548'>548</a>
+<a name='L549'></a><a href='#L549'>549</a>
+<a name='L550'></a><a href='#L550'>550</a>
+<a name='L551'></a><a href='#L551'>551</a>
+<a name='L552'></a><a href='#L552'>552</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -896,8 +907,13 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -906,11 +922,14 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -921,6 +940,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1004,6 +1024,8 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1435,7 +1457,9 @@ const Community = <span class="cstat-no" title="statement not covered" >require(
       visibility, 
       ghostMode, 
       showDistance, 
-      trackHistory 
+      trackHistory,
+      discoveryEnabled,
+      discoveryRadius
     } = <span class="cstat-no" title="statement not covered" >req.body</span>
 &nbsp;
     const updateData = <span class="cstat-no" title="statement not covered" >{}</span>
@@ -1443,6 +1467,11 @@ const Community = <span class="cstat-no" title="statement not covered" >require(
 <span class="cstat-no" title="statement not covered" >    if (typeof ghostMode === 'boolean') <span class="cstat-no" title="statement not covered" >updateData.ghostMode = ghostMode</span></span>
 <span class="cstat-no" title="statement not covered" >    if (typeof showDistance === 'boolean') <span class="cstat-no" title="statement not covered" >updateData.showDistance = showDistance</span></span>
 <span class="cstat-no" title="statement not covered" >    if (typeof trackHistory === 'boolean') <span class="cstat-no" title="statement not covered" >updateData.trackHistory = trackHistory</span></span>
+<span class="cstat-no" title="statement not covered" >    if (typeof discoveryEnabled === 'boolean') {</span>
+<span class="cstat-no" title="statement not covered" >      updateData.discoveryEnabled = discoveryEnabled</span>
+<span class="cstat-no" title="statement not covered" >      updateData.lastSeenAt = new Date() </span>// Update last seen when enabling discovery
+    }
+<span class="cstat-no" title="statement not covered" >    if (discoveryRadius) <span class="cstat-no" title="statement not covered" >updateData.discoveryRadius = discoveryRadius</span></span>
 &nbsp;
     const location = <span class="cstat-no" title="statement not covered" >await Location.findOneAndUpdate(</span>
       { user: userId, type: 'static' },
@@ -1457,7 +1486,9 @@ const Community = <span class="cstat-no" title="statement not covered" >require(
         visibility: location.visibility,
         ghostMode: location.ghostMode,
         showDistance: location.showDistance,
-        trackHistory: location.trackHistory
+        trackHistory: location.trackHistory,
+        discoveryEnabled: location.discoveryEnabled,
+        discoveryRadius: location.discoveryRadius
       }
     })
   } catch (error) {
@@ -1548,7 +1579,9 @@ const Community = <span class="cstat-no" title="statement not covered" >require(
       visibility: location?.visibility || 'friends',
       ghostMode: location?.ghostMode || false,
       showDistance: location?.showDistance !== false,
-      trackHistory: location?.trackHistory !== false
+      trackHistory: location?.trackHistory !== false,
+      discoveryEnabled: location?.discoveryEnabled || false,
+      discoveryRadius: location?.discoveryRadius || 10000
     }
 &nbsp;
 <span class="cstat-no" title="statement not covered" >    res.json({</span>
@@ -1690,7 +1723,7 @@ const Community = <span class="cstat-no" title="statement not covered" >require(
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-02-06T07:35:45.525Z
+                at 2026-03-25T19:06:44.747Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

@@ -54,7 +54,7 @@ const MeetingsDiscovery = () => {
   const handleMeetingCreated = async (meetingData) => {
     try {
       const response = await meetingsAPI.createMeeting(meetingData);
-      const newMeeting = response.channel;
+      const newMeeting = response.data?.channel;
       
       if (!newMeeting || !newMeeting._id) {
         toast.error('Meeting created but data is invalid');

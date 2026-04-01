@@ -1,0 +1,23 @@
+{
+  "name": "interactive-map-snapchat-style",
+  "displayName": "Interactive 2D Map (Snapchat Style)",
+  "description": "Flat 2D interactive map displaying dating profiles, stories, events, and businesses with profile pictures as markers - similar to Snapchat's Snap Map",
+  "version": "1.0.0",
+  "created": "2026-03-11",
+  "status": "in-progress",
+  "priority": "high",
+  "tags": ["maps", "2d", "location-services", "dating", "snapchat", "leaflet"],
+  "dependencies": [
+    "leaflet",
+    "react-leaflet"
+  ],
+  "relatedSpecs": [
+    "maps-location-services",
+    "dual-profile-dating-system"
+  ],
+  "architecture": [
+    "architecture/12-maps-location-services/README.md",
+    "architecture/12-maps-location-services/architecture.md",
+    "architecture/12-maps-location-services/data-models.md"
+  ]
+}

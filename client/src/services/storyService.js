@@ -6,9 +6,9 @@ const storyService = {
     return api.get('/stories')
   },
 
-  // Create story - backend uses /api/stories/create
+  // Create story - backend uses /api/stories (POST)
   createStory: async (storyFormData) => {
-    return api.post('/stories/create', storyFormData, {
+    return api.post('/stories', storyFormData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     })
   },

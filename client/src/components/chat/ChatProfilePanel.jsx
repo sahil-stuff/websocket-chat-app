@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { XMarkIcon, PhoneIcon, VideoCameraIcon, BellIcon, BellSlashIcon, StarIcon, TrashIcon, NoSymbolIcon } from '@heroicons/react/24/outline';
 import { getAvatarUrl, getFallbackAvatarUrl } from '../../utils/avatarUtils';
 import { removeChat } from '../../store/slices/chatSlice';
+import ConfirmModal from '../common/ConfirmModal';
 import api from '../../services/api';
 import socketService from '../../services/socketService';
 import toast from 'react-hot-toast';
@@ -12,7 +13,7 @@ import toast from 'react-hot-toast';
  * ChatProfilePanel - WhatsApp/Instagram style in-chat profile view
  * Shows user details, media, links, and chat options
  */
-export default function ChatProfilePanel({ chat, otherUser, onClose, onCallInitiate }) {
+export default function ChatProfilePanel({ chat, otherUser, onClose, onCallInitiate, onJumpToMessage }) {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { user: currentUser } = useSelector((state) => state.auth);
@@ -21,6 +22,13 @@ export default function ChatProfilePanel({ chat, otherUser, onClose, onCallIniti
   const [isMuted, setIsMuted] = useState(false);
   const [isBlocked, setIsBlocked] = useState(false);
   const [loading, setLoading] = useState(false);
+  
+  // Media viewer states
+  const [selectedMedia, setSelectedMedia] = useState(null);
+  const [showMediaOptions, setShowMediaOptions] = useState(false);
+  const [showMediaViewer, setShowMediaViewer] = useState(false);
+  
+  // Delete dialog states
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [deleteMediaToo, setDeleteMediaToo] = useState(false);
 
@@ -34,26 +42,28 @@ export default function ChatProfilePanel({ chat, otherUser, onClose, onCallIniti
   const loadChatMedia = async () => {
     try {
       setLoading(true);
+      console.log('[ChatProfilePanel] Loading media for chat:', chat._id);
       const response = await api.get(`/messages/${chat._id}/media`);
+      console.log('[ChatProfilePanel] Media response:', response);
       if (response.success) {
-        setChatMedia(response.data?.messages || []);
+        // Backend returns data as array directly, not data.messages
+        const messages = response.data || [];
+        console.log('[ChatProfilePanel] Media messages count:', messages.length);
+        console.log('[ChatProfilePanel] Media messages:', messages);
+        setChatMedia(messages);
       }
     } catch (error) {
-      console.error('Error loading chat media:', error);
+      console.error('[ChatProfilePanel] Error loading chat media:', error);
+      console.error('[ChatProfilePanel] Error details:', error.response?.data || error.message);
     } finally {
       setLoading(false);
     }
   };
 
   const checkIfBlocked = async () => {
-    try {
-      const response = await api.get(`/users/${otherUser._id}/blocked-status`);
-      if (response.success) {
-        setIsBlocked(response.data?.isBlocked || false);
-      }
-    } catch (error) {
-      console.error('Error checking block status:', error);
-    }
+    // TODO: Implement blocked status check when backend endpoint is ready
+    // For now, assume not blocked
+    setIsBlocked(false);
   };
 
   const handleVoiceCall = () => {
@@ -170,11 +180,45 @@ export default function ChatProfilePanel({ chat, otherUser, onClose, onCallIniti
     toast('Starred messages feature coming soon');
   };
 
+  const handleMediaClick = (message) => {
+    setSelectedMedia(message);
+    setShowMediaOptions(true);
+  };
+
+  const handleJumpToMessageClick = () => {
+    console.log('[ChatProfilePanel] Jump to message clicked');
+    console.log('[ChatProfilePanel] selectedMedia:', selectedMedia);
+    console.log('[ChatProfilePanel] onJumpToMessage exists:', !!onJumpToMessage);
+    
+    if (selectedMedia && onJumpToMessage) {
+      console.log('[ChatProfilePanel] Jumping to message ID:', selectedMedia._id);
+      setShowMediaOptions(false);
+      onClose(); // Close the profile panel
+      // Small delay to ensure panel closes before scrolling
+      setTimeout(() => {
+        console.log('[ChatProfilePanel] Calling onJumpToMessage with ID:', selectedMedia._id);
+        onJumpToMessage(selectedMedia._id);
+      }, 100);
+    } else {
+      console.error('[ChatProfilePanel] Cannot jump to message:', {
+        hasSelectedMedia: !!selectedMedia,
+        hasOnJumpToMessage: !!onJumpToMessage
+      });
+    }
+  };
+
+  const handleOpenMedia = () => {
+    setShowMediaOptions(false);
+    setShowMediaViewer(true);
+  };
+
   const renderMediaGrid = () => {
+    console.log('[ChatProfilePanel] renderMediaGrid - chatMedia:', chatMedia);
     const mediaMessages = chatMedia.filter(m => 
       m.type === 'image' || m.type === 'video' || 
       (m.attachments && m.attachments.some(a => a.type?.startsWith('image/') || a.type?.startsWith('video/')))
     );
+    console.log('[ChatProfilePanel] renderMediaGrid - filtered mediaMessages:', mediaMessages);
 
     if (mediaMessages.length === 0) {
       return (
@@ -193,7 +237,11 @@ export default function ChatProfilePanel({ chat, otherUser, onClose, onCallIniti
           const fullUrl = mediaUrl?.startsWith('http') ? mediaUrl : `${import.meta.env.VITE_API_URL?.replace('/api', '')}/${mediaUrl}`;
           
           return (
-            <div key={index} className="aspect-square bg-gray-200 dark:bg-gray-700 rounded overflow-hidden cursor-pointer hover:opacity-80">
+            <div 
+              key={index} 
+              onClick={() => handleMediaClick(msg)}
+              className="aspect-square bg-gray-200 dark:bg-gray-700 rounded overflow-hidden cursor-pointer hover:opacity-80 transition-opacity"
+            >
               {(msg.type === 'image' || attachment?.type?.startsWith('image/')) ? (
                 <img src={fullUrl} alt="" className="w-full h-full object-cover" />
               ) : (
@@ -473,6 +521,94 @@ export default function ChatProfilePanel({ chat, otherUser, onClose, onCallIniti
                 Delete
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Media Options Modal */}
+      {showMediaOptions && selectedMedia && (
+        <div className="fixed inset-0 bg-black/70 z-[60] flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-gray-800 rounded-lg w-full max-w-sm overflow-hidden">
+            <div className="p-4 border-b border-gray-200 dark:border-gray-700">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                Media Options
+              </h3>
+            </div>
+            
+            <div className="p-2">
+              <button
+                onClick={handleJumpToMessageClick}
+                className="w-full flex items-center gap-3 p-4 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg text-left"
+              >
+                <span className="material-symbols-outlined text-blue-600">arrow_forward</span>
+                <div>
+                  <p className="text-gray-900 dark:text-white font-medium">Jump to message</p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">View this message in chat</p>
+                </div>
+              </button>
+              
+              <button
+                onClick={handleOpenMedia}
+                className="w-full flex items-center gap-3 p-4 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg text-left"
+              >
+                <span className="material-symbols-outlined text-green-600">open_in_full</span>
+                <div>
+                  <p className="text-gray-900 dark:text-white font-medium">Open</p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">View in full screen</p>
+                </div>
+              </button>
+            </div>
+
+            <div className="p-4 border-t border-gray-200 dark:border-gray-700">
+              <button
+                onClick={() => {
+                  setShowMediaOptions(false);
+                  setSelectedMedia(null);
+                }}
+                className="w-full px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-white rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Full Screen Media Viewer */}
+      {showMediaViewer && selectedMedia && (
+        <div className="fixed inset-0 bg-black z-[70] flex items-center justify-center">
+          <button
+            onClick={() => {
+              setShowMediaViewer(false);
+              setSelectedMedia(null);
+            }}
+            className="absolute top-4 right-4 p-2 bg-white/10 hover:bg-white/20 rounded-full text-white z-10"
+          >
+            <XMarkIcon className="w-6 h-6" />
+          </button>
+
+          <div className="w-full h-full flex items-center justify-center p-4">
+            {(() => {
+              const attachment = selectedMedia.attachments?.[0];
+              const mediaUrl = attachment?.path || selectedMedia.mediaUrl;
+              const fullUrl = mediaUrl?.startsWith('http') ? mediaUrl : `${import.meta.env.VITE_API_URL?.replace('/api', '')}/${mediaUrl}`;
+              const isVideo = selectedMedia.type === 'video' || attachment?.type?.startsWith('video/');
+
+              return isVideo ? (
+                <video
+                  src={fullUrl}
+                  controls
+                  autoPlay
+                  className="max-w-full max-h-full"
+                />
+              ) : (
+                <img
+                  src={fullUrl}
+                  alt=""
+                  className="max-w-full max-h-full object-contain"
+                />
+              );
+            })()}
           </div>
         </div>
       )}

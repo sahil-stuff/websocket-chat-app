@@ -13,6 +13,7 @@ const messageRoutes = require('./message.routes');
 const storyRoutes = require('./story.routes');
 const communityRoutes = require('./community.routes');
 const locationRoutes = require('./location');
+const location3DRoutes = require('./location3DRoutes');
 const postRoutes = require('./post.routes');
 const friendRoutes = require('./friend.routes');
 const groupRoutes = require('./group.routes');
@@ -35,6 +36,10 @@ const mapRoutes = require('./map.routes');
 // Dating System routes (Dual-Profile Architecture)
 const datingRoutes = require('./dating.routes');
 
+// Meetings Engagement routes
+const pollRoutes = require('./poll.routes');
+const questionRoutes = require('./question.routes');
+
 /**
  * Register all routes with Express app
  */
@@ -55,6 +60,7 @@ function registerRoutes(app) {
     app.use('/api/stories', storyRoutes);
     app.use('/api/communities', communityRoutes);
     app.use('/api/location', locationRoutes);
+    app.use('/api/location3d', location3DRoutes);
     app.use('/api/posts', postRoutes);
     app.use('/api/groups', groupRoutes);
     app.use('/api/vlogs', vlogRoutes);
@@ -80,6 +86,10 @@ function registerRoutes(app) {
     
     // Dating System routes (Dual-Profile Architecture)
     app.use('/api/dating', datingRoutes);
+    
+    // Meetings Engagement routes (Polls & Q&A)
+    app.use('/api', pollRoutes);
+    app.use('/api', questionRoutes);
     
     // Dashboard routes - for home page stats
     app.use('/api', dashboardRoutes);

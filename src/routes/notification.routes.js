@@ -10,12 +10,22 @@ const express = require('express');
 const router = express.Router();
 const notificationController = require('../controllers/notificationController');
 const { authenticate } = require('../middleware/auth');
-const { param, query } = require('express-validator');
+const { param, query, body } = require('express-validator');
 const { validate } = require('../middleware/validate');
 
 // ============================================
 // VALIDATION RULES
 // ============================================
+
+const validateCreateNotification = [
+    body('type')
+        .notEmpty()
+        .withMessage('Notification type is required'),
+    body('recipientId')
+        .isMongoId()
+        .withMessage('Valid recipient ID required'),
+    validate
+];
 
 const validateNotificationId = [
     param('id')
@@ -43,6 +53,21 @@ const validatePagination = [
 // ============================================
 // ROUTES
 // ============================================
+
+/**
+ * @route   POST /api/notifications
+ * @desc    Create a notification
+ * @access  Private
+ * @body    {string} type - Notification type
+ * @body    {string} recipientId - Recipient user ID
+ * @body    {Object} data - Notification data
+ */
+router.post(
+    '/',
+    authenticate,
+    validateCreateNotification,
+    notificationController.createNotification
+);
 
 /**
  * @route   GET /api/notifications

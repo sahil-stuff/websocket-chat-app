@@ -19,6 +19,8 @@ const callHandlers = require('./callHandlers');
 const notificationHandlers = require('./notificationHandlers');
 const voiceChannelHandlers = require('./voiceChannelHandlers');
 const groupHandlers = require('./groupHandlers');
+const breakoutRoomHandlers = require('./breakoutRoomHandlers');
+const whiteboardHandlers = require('./whiteboardHandlers');
 const { registerWebRTCHandlers } = require('./webRTCSignaling');
 
 // Maps & Location-Based Services handlers
@@ -134,6 +136,8 @@ function initializeWebSocket(server) {
         notificationHandlers(io, socket);
         voiceChannelHandlers(io, socket);
         groupHandlers(io, socket);
+        breakoutRoomHandlers(io, socket);
+        whiteboardHandlers(io, socket);
         registerWebRTCHandlers(io, socket);
         
         // Maps & Location-Based Services handlers

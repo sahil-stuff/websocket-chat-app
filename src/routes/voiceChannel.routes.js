@@ -137,28 +137,33 @@ router.get('/:id/admin/audit-logs', checkIsModerator(), voiceChannelAdminControl
 // ============================================
 
 // Meeting chat endpoints
-router.post('/meetings/:id/messages', voiceChannelController.sendMeetingMessage);
-router.get('/meetings/:id/messages', voiceChannelController.getMeetingMessages);
-router.delete('/meetings/:id/messages/:messageId', voiceChannelController.deleteMeetingMessage);
-router.delete('/meetings/:id/messages/clear', checkIsModerator(), voiceChannelController.clearMeetingChat);
+router.post('/:id/messages', voiceChannelController.sendMeetingMessage);
+router.get('/:id/messages', voiceChannelController.getMeetingMessages);
+router.delete('/:id/messages/:messageId', voiceChannelController.deleteMeetingMessage);
+router.delete('/:id/messages/clear', checkIsModerator(), voiceChannelController.clearMeetingChat);
 
 // Breakout rooms endpoints
-router.post('/meetings/:id/breakout-rooms', checkIsModerator(), voiceChannelController.createBreakoutRooms);
-router.get('/meetings/:id/breakout-rooms', voiceChannelController.getBreakoutRooms);
-router.post('/meetings/:id/breakout-rooms/:roomId/join', voiceChannelController.joinBreakoutRoom);
-router.post('/meetings/:id/breakout-rooms/:roomId/leave', voiceChannelController.leaveBreakoutRoom);
-router.delete('/meetings/:id/breakout-rooms/:roomId', checkIsModerator(), voiceChannelController.closeBreakoutRoom);
-router.post('/meetings/:id/breakout-rooms/broadcast', checkIsModerator(), voiceChannelController.broadcastToBreakoutRooms);
+router.post('/:id/breakout-rooms', checkIsModerator(), voiceChannelController.createBreakoutRooms);
+router.get('/:id/breakout-rooms', voiceChannelController.getBreakoutRooms);
+router.post('/:id/breakout-rooms/:roomId/join', voiceChannelController.joinBreakoutRoom);
+router.post('/:id/breakout-rooms/:roomId/leave', voiceChannelController.leaveBreakoutRoom);
+router.delete('/:id/breakout-rooms/:roomId', checkIsModerator(), voiceChannelController.closeBreakoutRoom);
+router.post('/:id/breakout-rooms/broadcast', checkIsModerator(), voiceChannelController.broadcastToBreakoutRooms);
 
 // Whiteboard endpoints
-router.post('/meetings/:id/whiteboard/strokes', voiceChannelController.saveWhiteboardStroke);
-router.get('/meetings/:id/whiteboard', voiceChannelController.getWhiteboardData);
-router.delete('/meetings/:id/whiteboard', checkIsModerator(), voiceChannelController.clearWhiteboard);
+router.post('/:id/whiteboard/strokes', voiceChannelController.saveWhiteboardStroke);
+router.get('/:id/whiteboard', voiceChannelController.getWhiteboardData);
+router.delete('/:id/whiteboard', checkIsModerator(), voiceChannelController.clearWhiteboard);
 
 // Recording endpoints (host only)
-router.post('/meetings/:id/recording/start', checkIsModerator(), voiceChannelController.startRecording);
-router.post('/meetings/:id/recording/stop', checkIsModerator(), voiceChannelController.stopRecording);
+router.post('/:id/recording/start', checkIsModerator(), voiceChannelController.startRecording);
+router.post('/:id/recording/stop', checkIsModerator(), voiceChannelController.stopRecording);
 
 // Admin control endpoints (host only)
-router.post('/meetings/:id/admin/kick', checkIsModerator(), voiceChannelController.kickParticipant);
-router.post('/meetings/:id/admin/mute', checkIsModerator(), voiceChannelController.muteParticipant);
+router.post('/:id/admin/kick', checkIsModerator(), voiceChannelController.kickParticipant);
+router.post('/:id/admin/mute', checkIsModerator(), voiceChannelController.muteParticipant);
+
+// Room discovery endpoints
+router.get('/rooms/type/:roomType', voiceChannelController.getRoomsByType);
+router.get('/rooms/featured', voiceChannelController.getFeaturedRooms);
+router.get('/rooms/discover', voiceChannelController.discoverRooms);

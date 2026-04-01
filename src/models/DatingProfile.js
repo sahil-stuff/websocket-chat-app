@@ -73,6 +73,31 @@ const datingProfileSchema = new mongoose.Schema({
     }
   },
   
+  // ===== LOCATION (For Map & Discovery) =====
+  location: {
+    type: {
+      type: String,
+      enum: ['Point'],
+      default: 'Point'
+    },
+    coordinates: {
+      type: [Number], // [longitude, latitude]
+      default: [0, 0]
+    },
+    address: {
+      type: String,
+      default: ''
+    },
+    city: {
+      type: String,
+      default: ''
+    },
+    country: {
+      type: String,
+      default: ''
+    }
+  },
+  
   // ===== INTERESTS & ACTIVITIES =====
   interests: [{
     type: String,
@@ -252,6 +277,7 @@ const datingProfileSchema = new mongoose.Schema({
 datingProfileSchema.index({ mainProfile: 1 });
 datingProfileSchema.index({ isActive: 1, lastActiveAt: -1 });
 datingProfileSchema.index({ 'preferences.searchRadius': 1 });
+datingProfileSchema.index({ 'location.coordinates': '2dsphere' }); // Geospatial index for map queries
 
 // ===== VIRTUALS =====
 

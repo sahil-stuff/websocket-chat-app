@@ -6,7 +6,7 @@
 import { useState, useRef, useEffect } from 'react';
 import PropTypes from 'prop-types';
 
-const MoreOptionsMenu = ({ isOpen, onClose, onOpenSettings, isHost, meetingId }) => {
+const MoreOptionsMenu = ({ isOpen, onClose, onOpenSettings, onOpenInvite, isHost, meetingId }) => {
   const menuRef = useRef(null);
 
   // Close on click outside
@@ -53,12 +53,7 @@ const MoreOptionsMenu = ({ isOpen, onClose, onOpenSettings, isHost, meetingId })
       icon: 'person_add',
       label: 'Invite Others',
       onClick: () => {
-        // Copy meeting link to clipboard
-        const meetingLink = `${window.location.origin}/meetings/${meetingId}`;
-        navigator.clipboard.writeText(meetingLink);
-        import('react-hot-toast').then(({ default: toast }) => {
-          toast.success('Meeting link copied to clipboard!');
-        });
+        onOpenInvite();
         onClose();
       },
       show: true
@@ -136,6 +131,7 @@ MoreOptionsMenu.propTypes = {
   isOpen: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
   onOpenSettings: PropTypes.func.isRequired,
+  onOpenInvite: PropTypes.func.isRequired,
   isHost: PropTypes.bool.isRequired,
   meetingId: PropTypes.string.isRequired
 };

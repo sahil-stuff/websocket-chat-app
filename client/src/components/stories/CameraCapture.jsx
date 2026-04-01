@@ -1,5 +1,8 @@
 import { useState, useRef, useEffect } from 'react'
+import toast from 'react-hot-toast'
 import FilterSelector from './filters/FilterSelector'
+import arFilterManager from '../../utils/ARFilterManager'
+import useARFilters from '../../hooks/useARFilters'
 
 export default function CameraCapture({ onCapture, onClose }) {
   const [stream, setStream] = useState(null)
@@ -8,9 +11,31 @@ export default function CameraCapture({ onCapture, onClose }) {
   const [isCapturing, setIsCapturing] = useState(false)
   const [selectedFilter, setSelectedFilter] = useState('none')
   const [cameraReady, setCameraReady] = useState(false)
+  const [showARFilters, setShowARFilters] = useState(false)
+  const [isBackgroundBlurActive, setIsBackgroundBlurActive] = useState(false)
+  const [blurIntensity, setBlurIntensity] = useState(10)
+  const [show3DFilters, setShow3DFilters] = useState(false)
   const videoRef = useRef(null)
   const canvasRef = useRef(null)
+  const arContainerRef = useRef(null)
   const animationFrameRef = useRef(null)
+  const processedStreamRef = useRef(null)
+
+  // Initialize AR filters hook
+  const {
+    isInitialized: arInitialized,
+    isRunning: arRunning,
+    activeFilter: active3DFilter,
+    availableFilters: available3DFilters,
+    faceDetected,
+    error: arError,
+    initialize: initializeAR,
+    start: startAR,
+    stop: stopAR,
+    selectFilter: select3DFilter,
+    getCanvas: getARCanvas,
+    captureSnapshot: captureARSnapshot
+  } = useARFilters(videoRef)
 
   useEffect(() => {
     startCamera()
@@ -18,6 +43,14 @@ export default function CameraCapture({ onCapture, onClose }) {
       stopCamera()
       if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current)
+      }
+      // Cleanup AR Filter Manager
+      if (arFilterManager.isReady()) {
+        arFilterManager.destroy()
+      }
+      // Cleanup 3D AR filters
+      if (arRunning) {
+        stopAR()
       }
     }
   }, [facingMode])
@@ -34,6 +67,53 @@ export default function CameraCapture({ onCapture, onClose }) {
       }
     }
   }, [selectedFilter, cameraReady])
+
+  // Initialize 3D AR when camera is ready
+  useEffect(() => {
+    if (cameraReady && videoRef.current && !arInitialized) {
+      console.log('[CameraCapture] Initializing AR filters...');
+      initializeAR();
+    }
+  }, [cameraReady, arInitialized, initializeAR]);
+
+  // Start AR when initialized
+  useEffect(() => {
+    if (arInitialized && !arRunning) {
+      console.log('[CameraCapture] Starting AR engine...');
+      startAR();
+    }
+  }, [arInitialized, arRunning, startAR]);
+
+  // Append AR canvas when initialized
+  useEffect(() => {
+    if (arInitialized && arContainerRef.current) {
+      const arCanvas = getARCanvas()
+      console.log('[CameraCapture] AR Canvas:', arCanvas)
+      console.log('[CameraCapture] AR Container:', arContainerRef.current)
+      
+      if (arCanvas && !arContainerRef.current.contains(arCanvas)) {
+        console.log('[CameraCapture] Appending AR canvas to container')
+        // CRITICAL: Hide canvas by default until filter is selected
+        arCanvas.style.display = 'none'
+        arContainerRef.current.appendChild(arCanvas)
+        console.log('[CameraCapture] AR canvas appended successfully (hidden by default)')
+      } else if (arCanvas) {
+        console.log('[CameraCapture] AR canvas already in container')
+      } else {
+        console.error('[CameraCapture] AR canvas is null!')
+      }
+    }
+  }, [arInitialized, getARCanvas])
+
+  // Hide/show AR canvas based on active filter
+  useEffect(() => {
+    const arCanvas = getARCanvas()
+    if (arCanvas) {
+      // Hide canvas when no filter is active
+      arCanvas.style.display = active3DFilter ? 'block' : 'none'
+      console.log('[CameraCapture] AR canvas visibility:', active3DFilter ? 'visible' : 'hidden')
+    }
+  }, [active3DFilter, getARCanvas])
 
   const startCamera = async () => {
     try {
@@ -97,8 +177,16 @@ export default function CameraCapture({ onCapture, onClose }) {
       stream.getTracks().forEach(track => track.stop())
       setStream(null)
     }
+    if (processedStreamRef.current) {
+      processedStreamRef.current.getTracks().forEach(track => track.stop())
+      processedStreamRef.current = null
+    }
     if (animationFrameRef.current) {
       cancelAnimationFrame(animationFrameRef.current)
+    }
+    // Cleanup AR Filter Manager
+    if (arFilterManager.isReady()) {
+      arFilterManager.destroy()
     }
   }
 
@@ -275,26 +363,98 @@ export default function CameraCapture({ onCapture, onClose }) {
     ctx.restore()
   }
 
-  const capturePhoto = () => {
+  const toggleBackgroundBlur = async () => {
+    try {
+      if (isBackgroundBlurActive) {
+        // Disable blur
+        arFilterManager.disableBackgroundBlur()
+        setIsBackgroundBlurActive(false)
+        
+        // Switch back to original stream
+        if (videoRef.current && stream) {
+          videoRef.current.srcObject = stream
+        }
+        
+        toast.success('Background blur disabled')
+      } else {
+        // Initialize ARFilterManager if needed
+        if (!arFilterManager.isReady() && stream) {
+          console.log('[CameraCapture] Initializing ARFilterManager for blur...')
+          const processedStream = await arFilterManager.initialize(stream)
+          processedStreamRef.current = processedStream
+          
+          // Switch video to processed stream
+          if (videoRef.current) {
+            videoRef.current.srcObject = processedStream
+          }
+        }
+        
+        // Enable blur
+        await arFilterManager.enableBackgroundBlur(blurIntensity)
+        setIsBackgroundBlurActive(true)
+        
+        // Check if using fallback mode
+        const blurFilter = arFilterManager.activeFilters?.get('background-blur')
+        if (blurFilter?.useFallback) {
+          toast('Background blur enabled (simple mode)', {
+            icon: 'ℹ️',
+            duration: 3000
+          })
+        } else {
+          toast.success('Background blur enabled')
+        }
+      }
+    } catch (error) {
+      console.error('Error toggling blur:', error)
+      toast.error(`Failed to toggle background blur: ${error.message}`)
+      setIsBackgroundBlurActive(false)
+    }
+  }
+
+  const handleBlurIntensityChange = (value) => {
+    setBlurIntensity(value)
+    if (isBackgroundBlurActive) {
+      arFilterManager.setBlurIntensity(value)
+    }
+  }
+
+  const capturePhoto = async () => {
     if (!videoRef.current) return
 
     setIsCapturing(true)
 
-    const captureCanvas = document.createElement('canvas')
-    const video = videoRef.current
-    
-    captureCanvas.width = video.videoWidth
-    captureCanvas.height = video.videoHeight
+    try {
+      let blob
 
-    const ctx = captureCanvas.getContext('2d')
-    
-    if (selectedFilter !== 'none' && canvasRef.current) {
-      ctx.drawImage(canvasRef.current, 0, 0, captureCanvas.width, captureCanvas.height)
-    } else {
-      ctx.drawImage(video, 0, 0, captureCanvas.width, captureCanvas.height)
-    }
+      // Priority 1: Capture from 3D AR filters if active
+      if (active3DFilter && arInitialized) {
+        blob = await captureARSnapshot()
+      }
+      // Priority 2: Capture from background blur if active
+      else if (isBackgroundBlurActive && arFilterManager.isReady()) {
+        blob = await arFilterManager.captureSnapshot()
+      }
+      // Priority 3: Capture from 2D canvas filters
+      else {
+        const captureCanvas = document.createElement('canvas')
+        const video = videoRef.current
+        
+        captureCanvas.width = video.videoWidth
+        captureCanvas.height = video.videoHeight
 
-    captureCanvas.toBlob((blob) => {
+        const ctx = captureCanvas.getContext('2d')
+        
+        if (selectedFilter !== 'none' && canvasRef.current) {
+          ctx.drawImage(canvasRef.current, 0, 0, captureCanvas.width, captureCanvas.height)
+        } else {
+          ctx.drawImage(video, 0, 0, captureCanvas.width, captureCanvas.height)
+        }
+
+        blob = await new Promise(resolve => {
+          captureCanvas.toBlob(resolve, 'image/jpeg', 0.95)
+        })
+      }
+
       if (blob) {
         const file = new File([blob], 'camera-capture.jpg', { type: 'image/jpeg' })
         const url = URL.createObjectURL(blob)
@@ -307,8 +467,12 @@ export default function CameraCapture({ onCapture, onClose }) {
         
         stopCamera()
       }
+    } catch (error) {
+      console.error('Error capturing photo:', error)
+      toast.error('Failed to capture photo')
+    } finally {
       setIsCapturing(false)
-    }, 'image/jpeg', 0.95)
+    }
   }
 
   const handleRetry = () => {
@@ -343,18 +507,33 @@ export default function CameraCapture({ onCapture, onClose }) {
           </div>
         ) : (
           <>
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              muted
-              className={selectedFilter === 'none' ? 'w-full h-full object-cover' : 'hidden'}
-            />
-            
-            <canvas
-              ref={canvasRef}
-              className={selectedFilter !== 'none' ? 'w-full h-full object-cover' : 'hidden'}
-            />
+            {/* Video with AR overlay container */}
+            <div ref={arContainerRef} className="relative w-full h-full">
+              {/* Video element - ALWAYS VISIBLE */}
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                className="w-full h-full object-cover"
+              />
+              
+              {/* 2D canvas filters */}
+              <canvas
+                ref={canvasRef}
+                className={selectedFilter !== 'none' && !active3DFilter ? 'absolute inset-0 w-full h-full object-cover' : 'hidden'}
+              />
+              {/* AR canvas will overlay here */}
+              
+              {/* Debug info */}
+              {arInitialized && (
+                <div className="absolute bottom-4 left-4 bg-black/70 backdrop-blur-sm rounded-lg px-3 py-2 text-xs text-white font-mono z-20">
+                  <div>AR: {arRunning ? '✅ Running' : '❌ Stopped'}</div>
+                  <div>Face: {faceDetected ? '✅ Detected' : '❌ Not detected'}</div>
+                  <div>Filter: {active3DFilter || 'None'}</div>
+                </div>
+              )}
+            </div>
 
             <div className="absolute inset-0 pointer-events-none opacity-30">
               <div className="w-full h-full grid grid-cols-3 grid-rows-3">
@@ -365,12 +544,208 @@ export default function CameraCapture({ onCapture, onClose }) {
             </div>
 
             {cameraReady && (
-              <div className="absolute bottom-24 left-0 right-0 px-4">
-                <FilterSelector
-                  selectedFilter={selectedFilter}
-                  onFilterChange={setSelectedFilter}
-                />
-              </div>
+              <>
+                <div className="absolute bottom-24 left-0 right-0 px-4">
+                  <FilterSelector
+                    selectedFilter={selectedFilter}
+                    onFilterChange={setSelectedFilter}
+                  />
+                </div>
+
+                {/* AR Filters Button - HIGH CONTRAST */}
+                <div className="absolute top-20 right-4 z-50">
+                  <button
+                    onClick={() => {
+                      console.log('[CameraCapture] Blur button clicked');
+                      setShowARFilters(!showARFilters);
+                    }}
+                    className={`w-14 h-14 rounded-full flex items-center justify-center transition-all shadow-2xl border-2 ${
+                      isBackgroundBlurActive
+                        ? 'bg-primary text-white border-white ring-4 ring-white/30'
+                        : 'bg-gray-900/95 backdrop-blur-md text-white border-white/40 hover:bg-gray-800 hover:border-white/60 hover:scale-105'
+                    }`}
+                    title="AR Filters"
+                  >
+                    <span className="material-symbols-outlined text-2xl">auto_fix_high</span>
+                  </button>
+                </div>
+
+                {/* AR Filters Panel */}
+                {showARFilters && (
+                  <div className="absolute top-20 right-20 bg-black/80 backdrop-blur-md rounded-2xl p-4 w-64 border border-white/10 z-[100] pointer-events-auto">
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-white font-semibold">AR Effects</h3>
+                        <button
+                          onClick={() => setShowARFilters(false)}
+                          className="text-white/60 hover:text-white"
+                        >
+                          <span className="material-symbols-outlined text-sm">close</span>
+                        </button>
+                      </div>
+
+                      {/* Background Blur */}
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <span className="material-symbols-outlined text-white text-sm">blur_on</span>
+                            <span className="text-white text-sm">Background Blur</span>
+                          </div>
+                          <button
+                            onClick={toggleBackgroundBlur}
+                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                              isBackgroundBlurActive ? 'bg-primary' : 'bg-white/20'
+                            }`}
+                          >
+                            <span
+                              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                                isBackgroundBlurActive ? 'translate-x-6' : 'translate-x-1'
+                              }`}
+                            />
+                          </button>
+                        </div>
+
+                        {/* Blur Intensity Slider */}
+                        {isBackgroundBlurActive && (
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="text-white/60">Intensity</span>
+                              <span className="text-white">{blurIntensity}</span>
+                            </div>
+                            <input
+                              type="range"
+                              min="5"
+                              max="20"
+                              value={blurIntensity}
+                              onChange={(e) => handleBlurIntensityChange(parseInt(e.target.value))}
+                              className="w-full h-2 bg-white/20 rounded-lg appearance-none cursor-pointer accent-primary"
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Coming Soon */}
+                      <div className="pt-2 border-t border-white/10">
+                        <p className="text-white/40 text-xs text-center">
+                          More AR filters coming soon!
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 3D AR Filters Button - Glassmorphism Design */}
+                {arInitialized && (
+                  <div className="absolute top-[120px] right-4 z-[100] pointer-events-auto">
+                    <button
+                      onClick={() => {
+                        console.log('[CameraCapture] 3D AR button clicked, current state:', show3DFilters);
+                        setShow3DFilters(!show3DFilters);
+                      }}
+                      className={`w-14 h-14 rounded-full flex items-center justify-center transition-all duration-300 shadow-lg border ${
+                        active3DFilter
+                          ? 'bg-gradient-to-br from-purple-600 to-blue-600 text-white ring-2 ring-white/50 shadow-purple-600/50 border-white/30 scale-110'
+                          : 'bg-white/20 backdrop-blur-md text-white border-white/20 hover:bg-white/30 hover:border-white/40 hover:scale-105'
+                      }`}
+                      title="3D AR Filters"
+                    >
+                      <span className="text-3xl">✨</span>
+                    </button>
+                  </div>
+                )}
+
+                {/* AR Error Display */}
+                {arError && (
+                  <div className="absolute top-4 left-4 right-4 bg-red-500/90 backdrop-blur-sm rounded-lg px-4 py-3 flex items-start gap-3">
+                    <span className="material-symbols-outlined text-white">error</span>
+                    <div className="flex-1">
+                      <p className="text-white font-semibold text-sm">AR Filter Error</p>
+                      <p className="text-white/90 text-xs mt-1">{arError}</p>
+                    </div>
+                    <button
+                      onClick={() => window.location.reload()}
+                      className="text-white/80 hover:text-white text-xs underline"
+                    >
+                      Reload
+                    </button>
+                  </div>
+                )}
+
+                {/* 3D AR Filters Panel */}
+                {show3DFilters && arInitialized && (
+                  <div className="absolute top-[120px] right-20 bg-black/80 backdrop-blur-md rounded-2xl p-4 w-72 border border-white/10 z-[100] pointer-events-auto">
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-white font-semibold">3D AR Filters</h3>
+                        <button
+                          onClick={() => setShow3DFilters(false)}
+                          className="text-white/60 hover:text-white"
+                        >
+                          <span className="material-symbols-outlined text-sm">close</span>
+                        </button>
+                      </div>
+
+                      {/* Face detection status */}
+                      <div className="flex items-center gap-2 bg-white/5 rounded-lg px-3 py-2">
+                        <div className={`w-2 h-2 rounded-full ${faceDetected ? 'bg-green-500' : 'bg-red-500'}`} />
+                        <span className="text-white text-xs">
+                          {faceDetected ? 'Face detected' : 'Looking for face...'}
+                        </span>
+                      </div>
+
+                      {/* Filter grid */}
+                      <div className="grid grid-cols-3 gap-2">
+                        {/* None option */}
+                        <button
+                          onClick={() => select3DFilter(null)}
+                          className={`aspect-square rounded-xl flex flex-col items-center justify-center transition-all ${
+                            !active3DFilter
+                              ? 'bg-primary text-white ring-2 ring-white'
+                              : 'bg-white/10 text-white hover:bg-white/20'
+                          }`}
+                          title="No filter"
+                        >
+                          <span className="text-2xl">🚫</span>
+                          <span className="text-xs mt-1">None</span>
+                        </button>
+
+                        {/* 3D filter options */}
+                        {available3DFilters.map((filter) => (
+                          <button
+                            key={filter.id}
+                            onClick={() => select3DFilter(filter.id)}
+                            className={`aspect-square rounded-xl flex flex-col items-center justify-center transition-all ${
+                              active3DFilter === filter.id
+                                ? 'bg-primary text-white ring-2 ring-white'
+                                : 'bg-white/10 text-white hover:bg-white/20'
+                            }`}
+                            title={filter.description}
+                          >
+                            <span className="text-2xl">{filter.icon}</span>
+                            <span className="text-xs mt-1 text-center px-1 truncate max-w-full">
+                              {filter.name}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* AR error display */}
+                      {arError && (
+                        <div className="bg-red-500/20 border border-red-500/50 rounded-lg px-3 py-2">
+                          <p className="text-red-200 text-xs">{arError}</p>
+                        </div>
+                      )}
+
+                      {/* Info */}
+                      <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg px-3 py-2">
+                        <p className="text-blue-200 text-xs">
+                          💡 Position your face in frame for best results
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
 
             {!cameraReady && !error && (
@@ -418,7 +793,11 @@ export default function CameraCapture({ onCapture, onClose }) {
       {!error && cameraReady && (
         <div className="absolute top-6 left-0 right-0 text-center">
           <p className="text-white text-sm bg-black/50 backdrop-blur-sm px-4 py-2 rounded-full inline-block">
-            {selectedFilter !== 'none' ? 'Filter applied! Tap to capture' : 'Tap the white button to capture'}
+            {active3DFilter 
+              ? '3D filter active! Tap to capture'
+              : selectedFilter !== 'none' 
+                ? 'Filter applied! Tap to capture' 
+                : 'Tap the white button to capture'}
           </p>
         </div>
       )}

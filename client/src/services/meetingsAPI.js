@@ -81,20 +81,34 @@ const meetingsAPI = {
   getRecordings: (meetingId) => api.get(`/meetings/${meetingId}/recordings`),
 
   // Q&A
-  submitQuestion: (meetingId, question) => api.post(`/meetings/${meetingId}/qa`, { question }),
-  answerQuestion: (meetingId, questionId, answer) => 
-    api.post(`/meetings/${meetingId}/qa/${questionId}/answer`, { answer }),
-  upvoteQuestion: (meetingId, questionId) => 
-    api.post(`/meetings/${meetingId}/qa/${questionId}/upvote`),
-  getQuestions: (meetingId) => api.get(`/meetings/${meetingId}/qa`),
+  submitQuestion: (meetingId, question) => 
+    api.post(`/meetings/${meetingId}/questions`, { question }),
+  getQuestions: (meetingId, filter) => 
+    api.get(`/meetings/${meetingId}/questions`, { params: { filter } }),
+  upvoteQuestion: (questionId) => 
+    api.post(`/questions/${questionId}/upvote`),
+  downvoteQuestion: (questionId) => 
+    api.post(`/questions/${questionId}/downvote`),
+  answerQuestion: (questionId, answer) => 
+    api.post(`/questions/${questionId}/answer`, { answer }),
+  pinQuestion: (questionId) => 
+    api.post(`/questions/${questionId}/pin`),
+  deleteQuestion: (questionId) => 
+    api.delete(`/questions/${questionId}`),
 
   // Polls
-  createPoll: (meetingId, poll) => api.post(`/meetings/${meetingId}/polls`, poll),
-  votePoll: (meetingId, pollId, optionId) => 
-    api.post(`/meetings/${meetingId}/polls/${pollId}/vote`, { optionId }),
-  closePoll: (meetingId, pollId) => api.post(`/meetings/${meetingId}/polls/${pollId}/close`),
-  getPolls: (meetingId) => api.get(`/meetings/${meetingId}/polls`),
-  getPollResults: (meetingId, pollId) => api.get(`/meetings/${meetingId}/polls/${pollId}/results`),
+  createPoll: (meetingId, pollData) => 
+    api.post(`/meetings/${meetingId}/polls`, pollData),
+  getPolls: (meetingId, includeInactive) => 
+    api.get(`/meetings/${meetingId}/polls`, { params: { includeInactive } }),
+  votePoll: (pollId, optionIndex) => 
+    api.post(`/polls/${pollId}/vote`, { optionIndex }),
+  endPoll: (pollId) => 
+    api.post(`/polls/${pollId}/end`),
+  getPollResults: (pollId) => 
+    api.get(`/polls/${pollId}/results`),
+  deletePoll: (pollId) => 
+    api.delete(`/polls/${pollId}`),
 
   // Chat
   sendMessage: (meetingId, content, type = 'text') => 

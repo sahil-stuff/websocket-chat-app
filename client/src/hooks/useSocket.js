@@ -10,23 +10,38 @@ import socketService from '../services/socketService'
  */
 export function useSocketEvent(event, handler, deps = []) {
   const handlerRef = useRef(handler)
+  const wrappedHandlerRef = useRef(null)
 
+  // Update handler ref when handler changes
   useEffect(() => {
     handlerRef.current = handler
   }, [handler])
 
   useEffect(() => {
+    console.log(`[useSocketEvent] Setting up listener for event: ${event}`)
+    console.log(`[useSocketEvent] Socket exists:`, !!socketService.socket)
+    console.log(`[useSocketEvent] Socket connected:`, socketService.socket?.connected)
+    
+    // Create wrapped handler once and store in ref
     const wrappedHandler = (...args) => {
+      console.log(`[useSocketEvent] Event received: ${event}`, args)
       handlerRef.current(...args)
     }
+    
+    // Store in ref so cleanup can access the same function reference
+    wrappedHandlerRef.current = wrappedHandler
 
     if (socketService.socket) {
+      console.log(`[useSocketEvent] ✅ Registering listener for: ${event}`)
       socketService.socket.on(event, wrappedHandler)
+    } else {
+      console.warn(`[useSocketEvent] ⚠️ Socket not available for event: ${event}`)
     }
 
     return () => {
-      if (socketService.socket) {
-        socketService.socket.off(event, wrappedHandler)
+      console.log(`[useSocketEvent] Cleaning up listener for: ${event}`)
+      if (socketService.socket && wrappedHandlerRef.current) {
+        socketService.socket.off(event, wrappedHandlerRef.current)
       }
     }
   }, [event, ...deps])
@@ -76,10 +91,11 @@ export function useOnlinePresence() {
   const { user } = useSelector((state) => state.auth)
 
   useEffect(() => {
-    // Send heartbeat every 30 seconds
+    // Send heartbeat every 15 seconds (reduced from 30s to prevent false offline status)
+    // Backend grace period is 30s, so 15s gives 2x buffer for network latency
     const heartbeatInterval = setInterval(() => {
       socketService.sendHeartbeat()
-    }, 30000)
+    }, 15000)
 
     // Update presence on visibility change
     const handleVisibilityChange = () => {

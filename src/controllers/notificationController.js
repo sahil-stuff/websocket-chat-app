@@ -11,6 +11,52 @@ const notificationService = require('../services/notificationService');
 const logger = require('../utils/logger');
 
 /**
+ * Create a notification
+ * POST /api/notifications
+ */
+exports.createNotification = async (req, res, next) => {
+    try {
+        const senderId = req.user.id;
+        const { type, recipientId, data } = req.body;
+
+        // Build notification data based on type
+        let notificationData = {
+            recipient: recipientId,
+            sender: senderId,
+            type,
+            priority: 'normal'
+        };
+
+        // Handle whiteboard_invite type
+        if (type === 'whiteboard_invite') {
+            const { meetingId, message } = data;
+            notificationData.title = 'Whiteboard Invitation';
+            notificationData.message = message || 'invited you to the whiteboard';
+            notificationData.actionUrl = `/meetings/${meetingId}`;
+            notificationData.actionType = 'navigate';
+            notificationData.actionData = { meetingId, openWhiteboard: true };
+            notificationData.icon = 'grid_view';
+            notificationData.color = '#10b981';
+        } else {
+            // Generic notification
+            notificationData.title = data.title || 'Notification';
+            notificationData.message = data.message || '';
+            notificationData.actionUrl = data.actionUrl || null;
+            notificationData.actionType = data.actionType || 'view';
+        }
+
+        const notification = await notificationService.createNotification(notificationData);
+
+        res.json({
+            success: true,
+            notification
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
  * Get user notifications
  * GET /api/notifications
  */

@@ -20,6 +20,7 @@ const VoiceChannels = () => {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterCategory, setFilterCategory] = useState('all');
+  const [filterRoomType, setFilterRoomType] = useState('all');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [creating, setCreating] = useState(false);
 
@@ -55,17 +56,41 @@ const VoiceChannels = () => {
     { id: 'other', label: 'Other', icon: 'more_horiz' },
   ];
 
+  // Room types for filtering
+  const roomTypes = [
+    { id: 'all', label: 'All Rooms', icon: 'apps' },
+    { id: 'meeting', label: 'Meetings', icon: 'videocam' },
+    { id: 'webinar', label: 'Webinars', icon: 'cast' },
+    { id: 'social', label: 'Social', icon: 'groups' },
+    { id: 'study', label: 'Study', icon: 'school' },
+    { id: 'gaming', label: 'Gaming', icon: 'sports_esports' },
+    { id: 'music', label: 'Music', icon: 'music_note' },
+    { id: 'podcast', label: 'Podcasts', icon: 'mic' },
+    { id: 'workshop', label: 'Workshops', icon: 'work' },
+  ];
+
   /**
    * Load all voice channels from API
    */
   const loadChannels = useCallback(async () => {
     try {
       setLoading(true);
-      const response = await api.get('/voice-channels');
+      
+      // Use new room discovery endpoint with filters
+      const params = new URLSearchParams();
+      if (filterRoomType !== 'all') params.append('roomType', filterRoomType);
+      if (filterCategory !== 'all') params.append('category', filterCategory);
+      if (searchQuery) params.append('search', searchQuery);
+      
+      const endpoint = filterRoomType !== 'all' || filterCategory !== 'all' || searchQuery
+        ? `/rooms/discover?${params.toString()}`
+        : '/voice-channels';
+      
+      const response = await api.get(endpoint);
       
       if (response.success) {
         // Handle both response formats
-        const channelsList = response.channels || response.data?.channels || [];
+        const channelsList = response.rooms || response.channels || response.data?.channels || response.data?.rooms || [];
         setChannels(channelsList);
       } else {
         toast.error(response.message || 'Failed to load channels');
@@ -76,7 +101,7 @@ const VoiceChannels = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [filterRoomType, filterCategory, searchQuery]);
 
   /**
    * Join a voice channel
@@ -278,10 +303,10 @@ const VoiceChannels = () => {
             </button>
             <div>
               <h1 className="text-4xl font-bold text-white flex items-center gap-3">
-                <span className="material-symbols-outlined text-5xl">mic</span>
-                Voice Channels
+                <span className="material-symbols-outlined text-5xl">meeting_room</span>
+                Rooms
               </h1>
-              <p className="text-white/80 mt-1">Connect with others in real-time voice conversations</p>
+              <p className="text-white/80 mt-1">Discover and join rooms for meetings, social hangouts, study sessions & more</p>
             </div>
           </div>
           <Button
@@ -326,7 +351,7 @@ const VoiceChannels = () => {
             </div>
 
             {/* Category Filter */}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 mb-3">
               {categories.map((cat) => (
                 <button
                   key={cat.id}
@@ -343,6 +368,28 @@ const VoiceChannels = () => {
                 >
                   <span className="material-symbols-outlined text-sm">{cat.icon}</span>
                   <span className="text-sm">{cat.label}</span>
+                </button>
+              ))}
+            </div>
+
+            {/* Room Type Filter */}
+            <div className="flex flex-wrap gap-2">
+              {roomTypes.map((type) => (
+                <button
+                  key={type.id}
+                  onClick={() => setFilterRoomType(type.id)}
+                  className={`
+                    flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all
+                    ${filterRoomType === type.id
+                      ? 'bg-blue-600 text-white shadow-lg'
+                      : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+                    }
+                  `}
+                  aria-label={`Filter by ${type.label} room type`}
+                  role="button"
+                >
+                  <span className="material-symbols-outlined text-sm">{type.icon}</span>
+                  <span className="text-sm">{type.label}</span>
                 </button>
               ))}
             </div>

@@ -1,46 +1,75 @@
-const { mapService, privacyService } = require('../services');
-
 /**
  * Map Controller
- * Handles HTTP requests for map operations
+ * Handles universal map data requests
  */
 
-exports.clusterMarkers = async (req, res, next) => {
-    try {
-        const { markers, zoom } = req.body;
-        const clusters = mapService.clusterMarkers(markers, zoom);
-        res.json({ success: true, data: clusters });
-    } catch (error) {
-        next(error);
-    }
-};
+const mapDataService = require('../services/mapDataService');
+const logger = require('../utils/logger');
 
-exports.generateHeatMap = async (req, res, next) => {
-    try {
-        const { points, options } = req.body;
-        const heatMap = mapService.generateHeatMap(points, options);
-        res.json({ success: true, data: heatMap });
-    } catch (error) {
-        next(error);
-    }
-};
+/**
+ * Get map data for all requested layers
+ * @route GET /api/map/data
+ * @access Private
+ */
+exports.getMapData = async (req, res, next) => {
+  try {
+    const {
+      lat,
+      lng,
+      radius = 10,
+      layers = '',
+      minCompatibility,
+      minAge,
+      maxAge,
+      businessCategories,
+      minRating,
+      eventCategories,
+      onlineOnly,
+      friendsOnly
+    } = req.query;
 
-exports.updatePrivacySettings = async (req, res, next) => {
-    try {
-        const location = await privacyService.updatePrivacySettings(req.user.id, req.body);
-        res.json({ success: true, data: location });
-    } catch (error) {
-        next(error);
+    // Validate required params
+    if (!lat || !lng) {
+      return res.status(400).json({
+        success: false,
+        message: 'Latitude and longitude are required'
+      });
     }
-};
 
-exports.getVisibleLocation = async (req, res, next) => {
-    try {
-        const location = await privacyService.getVisibleLocation(req.user.id, req.params.userId);
-        res.json({ success: true, data: location });
-    } catch (error) {
-        next(error);
-    }
-};
+    const location = {
+      latitude: parseFloat(lat),
+      longitude: parseFloat(lng)
+    };
 
-module.exports = exports;
+    const requestedLayers = layers ? layers.split(',') : [];
+    const searchRadius = parseFloat(radius);
+
+    // Build filters object
+    const filters = {
+      minCompatibility: minCompatibility ? parseInt(minCompatibility) : undefined,
+      minAge: minAge ? parseInt(minAge) : undefined,
+      maxAge: maxAge ? parseInt(maxAge) : undefined,
+      businessCategories: businessCategories ? businessCategories.split(',') : undefined,
+      minRating: minRating ? parseFloat(minRating) : undefined,
+      eventCategories: eventCategories ? eventCategories.split(',') : undefined,
+      onlineOnly: onlineOnly === 'true',
+      friendsOnly: friendsOnly === 'true'
+    };
+
+    const mapData = await mapDataService.getMapData(
+      req.user.id,
+      location,
+      searchRadius,
+      requestedLayers,
+      filters
+    );
+
+    res.json({
+      success: true,
+      data: mapData
+    });
+  } catch (error) {
+    logger.error('Error in getMapData:', error);
+    next(error);
+  }
+};

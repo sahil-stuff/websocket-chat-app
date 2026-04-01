@@ -7,6 +7,7 @@ import DiscoveryCard from '../../components/discovery/DiscoveryCard';
 import MatchModal from '../../components/discovery/MatchModal';
 import PreferenceFilter from '../../components/discovery/PreferenceFilter';
 import ConfirmModal from '../../components/common/ConfirmModal';
+import LeafletMapModal from '../../components/map/LeafletMapModal'; // 2D Leaflet map (Snapchat-style)
 import api from '../../services/api';
 import toast from 'react-hot-toast';
 
@@ -24,6 +25,7 @@ export default function DiscoveryFeed() {
   const [needsSetup, setNeedsSetup] = useState(false);
   const [needsLocation, setNeedsLocation] = useState(false);
   const [enablingLocation, setEnablingLocation] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   
   // Upgrade modal state
   const [upgradeModal, setUpgradeModal] = useState({
@@ -457,6 +459,16 @@ export default function DiscoveryFeed() {
                 </p>
               </div>
               
+              {/* Map View Button */}
+              <button
+                onClick={() => setMapOpen(true)}
+                className="px-4 py-2 bg-purple-500 hover:bg-purple-600 text-white rounded-xl font-semibold transition-colors flex items-center gap-2"
+                title="View on 3D Map"
+              >
+                <span className="material-symbols-outlined">map</span>
+                Map
+              </button>
+              
               {/* Filter Button */}
               <button
                 onClick={() => setFilterOpen(true)}
@@ -643,6 +655,19 @@ export default function DiscoveryFeed() {
           confirmText={upgradeModal.confirmText}
           cancelText={upgradeModal.cancelText}
           confirmButtonClass={upgradeModal.confirmButtonClass}
+        />
+
+        {/* 2D Leaflet Map Modal (Snapchat-style flat map) */}
+        <LeafletMapModal
+          isOpen={mapOpen}
+          onClose={() => setMapOpen(false)}
+          context="dating"
+          initialLayers={['dating']}
+          initialFilters={{
+            minCompatibility: preferences?.minCompatibility || 0,
+            minAge: preferences?.ageRange?.min || 18,
+            maxAge: preferences?.ageRange?.max || 99
+          }}
         />
       </div>
       

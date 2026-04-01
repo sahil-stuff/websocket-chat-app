@@ -2,12 +2,12 @@
  * useOnlineStatus Hook
  * 
  * Listens for real-time online/offline status updates via WebSocket
- * and provides a way to track user online status
+ * and provides a way to track user online status (IMMEDIATE updates, no debouncing)
  * 
  * @module hooks/useOnlineStatus
  */
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import socketService from '../services/socketService'
 
 /**
@@ -22,28 +22,29 @@ export function useUserOnlineStatus(userId, initialStatus = false) {
   useEffect(() => {
     if (!userId) return
 
-    // Listen for user coming online
+    // Listen for user coming online - IMMEDIATE update
     const handleUserOnline = (event) => {
       if (event.detail.userId === userId) {
         console.log(`[useOnlineStatus] User ${userId} is now online`)
-        setIsOnline(true)
+        setIsOnline(true) // ✅ IMMEDIATE
       }
     }
 
-    // Listen for user going offline
+    // Listen for user going offline - IMMEDIATE update
     const handleUserOffline = (event) => {
       if (event.detail.userId === userId) {
         console.log(`[useOnlineStatus] User ${userId} is now offline`)
-        setIsOnline(false)
+        setIsOnline(false) // ✅ IMMEDIATE
       }
     }
 
-    // Listen for status updates
+    // Listen for status updates - IMMEDIATE update
     const handleUserStatus = (event) => {
       if (event.detail.userId === userId) {
         const status = event.detail.status
         console.log(`[useOnlineStatus] User ${userId} status: ${status}`)
-        setIsOnline(status === 'online' || status === 'away' || status === 'busy')
+        const isOnlineStatus = status === 'online' || status === 'away' || status === 'busy'
+        setIsOnline(isOnlineStatus) // ✅ IMMEDIATE
       }
     }
 
@@ -62,7 +63,7 @@ export function useUserOnlineStatus(userId, initialStatus = false) {
 }
 
 /**
- * Track online status for multiple users
+ * Track online status for multiple users (IMMEDIATE updates, no debouncing)
  * @param {Array<{_id: string, isOnline: boolean}>} users - Array of users
  * @returns {Map<string, boolean>} Map of userId to online status
  */
@@ -93,35 +94,36 @@ export function useMultipleUsersOnlineStatus(users = []) {
   }, [users.length, users.map(u => u._id).join(',')]) // Only update when user IDs change
 
   useEffect(() => {
-    // Listen for user coming online
+    // Listen for user coming online - IMMEDIATE update
     const handleUserOnline = (event) => {
       const userId = event.detail.userId
       console.log(`[useOnlineStatus] User ${userId} came online`)
       setOnlineStatusMap(prev => {
         const newMap = new Map(prev)
-        newMap.set(userId, true)
+        newMap.set(userId, true) // ✅ IMMEDIATE
         return newMap
       })
     }
 
-    // Listen for user going offline
+    // Listen for user going offline - IMMEDIATE update
     const handleUserOffline = (event) => {
       const userId = event.detail.userId
       console.log(`[useOnlineStatus] User ${userId} went offline`)
       setOnlineStatusMap(prev => {
         const newMap = new Map(prev)
-        newMap.set(userId, false)
+        newMap.set(userId, false) // ✅ IMMEDIATE
         return newMap
       })
     }
 
-    // Listen for status updates
+    // Listen for status updates - IMMEDIATE update
     const handleUserStatus = (event) => {
       const { userId, status } = event.detail
       console.log(`[useOnlineStatus] User ${userId} status: ${status}`)
+      const isOnline = status === 'online' || status === 'away' || status === 'busy'
       setOnlineStatusMap(prev => {
         const newMap = new Map(prev)
-        newMap.set(userId, status === 'online' || status === 'away' || status === 'busy')
+        newMap.set(userId, isOnline) // ✅ IMMEDIATE
         return newMap
       })
     }

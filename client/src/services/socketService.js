@@ -52,6 +52,8 @@ class SocketService {
     this.connected = false
     this.wasDisconnected = false
     this.socketUrlInitialized = false
+    this.lastPresenceBroadcast = 0
+    this.PRESENCE_DEBOUNCE = 5000 // 5 seconds debounce for presence updates
   }
 
   async connect(token) {
@@ -110,8 +112,9 @@ class SocketService {
 
     this.socket.on('connect', () => {
       this.connected = true
-      console.log('[SocketService] Socket connected successfully')
+      console.log('[SocketService] ✅ Socket connected successfully')
       console.log('[SocketService] Socket ID:', this.socket.id)
+      console.log('[SocketService] Connected flag set to:', this.connected)
       
       // Emit custom event for reconnection handling
       if (this.wasDisconnected) {
@@ -497,10 +500,24 @@ class SocketService {
     }
   }
 
-  sendTyping(chatId, isTyping) {
+  sendTyping(chatId, isTyping, typingType = 'text') {
+    console.log('[SocketService] ===== sendTyping CALLED =====')
+    console.log('[SocketService] chatId:', chatId)
+    console.log('[SocketService] isTyping:', isTyping)
+    console.log('[SocketService] typingType:', typingType)
+    console.log('[SocketService] this.socket exists:', !!this.socket)
+    console.log('[SocketService] this.connected:', this.connected)
+    console.log('[SocketService] this.socket.connected:', this.socket?.connected)
+    
     if (this.socket && this.connected) {
-      console.log(`[SocketService] Sending typing indicator: ${chatId}, isTyping: ${isTyping}`)
-      this.socket.emit('chat:typing', { chatId, isTyping })
+      console.log('[SocketService] ✅ EMITTING chat:typing event')
+      this.socket.emit('chat:typing', { chatId, isTyping, typingType })
+      console.log('[SocketService] ✅ EVENT EMITTED TO BACKEND')
+    } else {
+      console.error('[SocketService] ❌ CANNOT SEND - Socket not connected!')
+      console.error('[SocketService] Socket exists:', !!this.socket)
+      console.error('[SocketService] Connected flag:', this.connected)
+      console.error('[SocketService] Actual socket.connected:', this.socket?.connected)
     }
   }
 
@@ -595,6 +612,13 @@ class SocketService {
   // Presence methods
   updatePresence(status, customMessage) {
     if (this.socket) {
+      // Debounce presence updates to prevent flooding
+      const now = Date.now()
+      if (now - this.lastPresenceBroadcast < this.PRESENCE_DEBOUNCE) {
+        console.log('[SocketService] Presence update debounced (too frequent)')
+        return
+      }
+      this.lastPresenceBroadcast = now
       this.socket.emit('presence:update', { status, customMessage })
     }
   }

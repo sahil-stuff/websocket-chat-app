@@ -54,7 +54,7 @@ const messageService = {
   uploadAudio: async (audioFile) => {
     const formData = new FormData()
     formData.append('audio', audioFile)
-    return api.post('/upload-audio', formData, {
+    return api.post('/upload/upload-audio', formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     })
   },
@@ -63,7 +63,7 @@ const messageService = {
   uploadChatFiles: async (files) => {
     const formData = new FormData()
     files.forEach(file => formData.append('files', file))
-    return api.post('/upload-chat-files', formData, {
+    return api.post('/upload/upload-chat-files', formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     })
   },
@@ -72,7 +72,7 @@ const messageService = {
   uploadGroupFiles: async (files) => {
     const formData = new FormData()
     files.forEach(file => formData.append('files', file))
-    return api.post('/upload-group-files', formData, {
+    return api.post('/upload/upload-group-files', formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     })
   },

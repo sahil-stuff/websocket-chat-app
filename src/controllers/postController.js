@@ -109,11 +109,12 @@ exports.createPost = async (req, res) => {
         };
         
         if (req.file) {
-            postData.media = {
+            // Model expects media as array with 'url' field, not 'path'
+            postData.media = [{
                 type: req.file.mimetype.startsWith('image/') ? 'image' : 'video',
-                path: 'uploads/' + req.file.filename,
+                url: 'uploads/' + req.file.filename,
                 originalName: req.file.originalname
-            };
+            }];
         }
         
         const post = new Post(postData);

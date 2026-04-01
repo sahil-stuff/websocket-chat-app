@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { useSelector } from 'react-redux'
+import toast from 'react-hot-toast'
 import { storyService } from '../../services'
 import { useLayout } from '../../contexts/LayoutContext'
 import CameraCapture from './CameraCapture'
@@ -20,7 +21,9 @@ export default function StoryCreator({ onClose, onCreate }) {
   const [textElements, setTextElements] = useState([]) // Array of text elements
   const [editingIndex, setEditingIndex] = useState(null) // Which text is being edited
   const [draggingIndex, setDraggingIndex] = useState(null) // Which text is being dragged
-  const [showDragHandle, setShowDragHandle] = useState(null) // Which text shows drag handle
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 }) // Offset from element center
+  const [draggingSticker, setDraggingSticker] = useState(null) // Which sticker is being dragged
+  const [draggingGif, setDraggingGif] = useState(null) // Which GIF is being dragged
   const [backgroundColor, setBackgroundColor] = useState('linear-gradient(135deg, #667eea 0%, #764ba2 100%)')
   const [isTextMode, setIsTextMode] = useState(true) // Start with text mode
   const [privacy, setPrivacy] = useState('public')
@@ -46,8 +49,9 @@ export default function StoryCreator({ onClose, onCreate }) {
   const fileInputRef = useRef(null)
   const cameraInputRef = useRef(null)
   const canvasRef = useRef(null)
-  const longPressTimer = useRef(null)
-  const dragStart = useRef({ x: 0, y: 0 })
+  const dragStartPos = useRef({ x: 0, y: 0 })
+  const isDraggingRef = useRef(false)
+  const lastTapRef = useRef({ time: 0, index: null, type: null })
 
   // Z-Index hierarchy - Set very high to ensure Story Creator is always on top
   const Z_INDEX = {
@@ -102,56 +106,224 @@ export default function StoryCreator({ onClose, onCreate }) {
     setEditingIndex(textElements.length)
   }
 
-  // Handle text element click for editing
-  const handleTextClick = (index, e) => {
-    e.stopPropagation()
-    clearTimeout(longPressTimer.current)
-    setEditingIndex(index)
-    setCurrentTextColor(textElements[index].color)
-    setCurrentTextSize(textElements[index].size)
-  }
-
-  // Handle long press to show drag handle
+  // Handle text element interaction - IMPROVED: Direct drag + double-tap to delete
   const handleTextMouseDown = (index, e) => {
     e.stopPropagation()
-    longPressTimer.current = setTimeout(() => {
-      setShowDragHandle(index)
-    }, 500)
-  }
-
-  const handleTextMouseUp = () => {
-    clearTimeout(longPressTimer.current)
-  }
-
-  // Handle drag start
-  const handleDragStart = (index, e) => {
-    e.stopPropagation()
-    setDraggingIndex(index)
-    dragStart.current = { x: e.clientX, y: e.clientY }
     
-    const handleMouseMove = (moveEvent) => {
-      if (draggingIndex === null && index !== null) {
+    // If already editing, don't start drag
+    if (editingIndex === index) return
+    
+    // Check for double-tap to delete
+    const now = Date.now()
+    if (
+      lastTapRef.current.type === 'text' &&
+      lastTapRef.current.index === index &&
+      now - lastTapRef.current.time < 300
+    ) {
+      // Double-tap detected - delete element
+      setTextElements(prev => prev.filter((_, i) => i !== index))
+      lastTapRef.current = { time: 0, index: null, type: null }
+      return
+    }
+    lastTapRef.current = { time: now, index, type: 'text' }
+    
+    const rect = canvasRef.current.getBoundingClientRect()
+    const element = textElements[index]
+    
+    // Calculate offset from element center
+    const clientX = e.clientX || e.touches?.[0]?.clientX
+    const clientY = e.clientY || e.touches?.[0]?.clientY
+    
+    const elementCenterX = (element.x / 100) * rect.width + rect.left
+    const elementCenterY = (element.y / 100) * rect.height + rect.top
+    
+    setDragOffset({
+      x: clientX - elementCenterX,
+      y: clientY - elementCenterY
+    })
+    
+    dragStartPos.current = { x: clientX, y: clientY }
+    isDraggingRef.current = false
+    
+    const handleMove = (moveEvent) => {
+      const moveX = moveEvent.clientX || moveEvent.touches?.[0]?.clientX
+      const moveY = moveEvent.clientY || moveEvent.touches?.[0]?.clientY
+      
+      // Check if moved more than 5px to distinguish drag from click
+      const deltaX = Math.abs(moveX - dragStartPos.current.x)
+      const deltaY = Math.abs(moveY - dragStartPos.current.y)
+      
+      if (deltaX > 5 || deltaY > 5) {
+        isDraggingRef.current = true
+        setDraggingIndex(index)
+      }
+      
+      if (isDraggingRef.current) {
         const rect = canvasRef.current.getBoundingClientRect()
-        const deltaX = ((moveEvent.clientX - dragStart.current.x) / rect.width) * 100
-        const deltaY = ((moveEvent.clientY - dragStart.current.y) / rect.height) * 100
-
+        
+        // Calculate new position with offset
+        let newX = ((moveX - rect.left - dragOffset.x) / rect.width) * 100
+        let newY = ((moveY - rect.top - dragOffset.y) / rect.height) * 100
+        
+        // Apply boundaries (5% margin)
+        newX = Math.max(5, Math.min(95, newX))
+        newY = Math.max(5, Math.min(95, newY))
+        
         setTextElements(prev => prev.map((el, i) => 
-          i === index ? { ...el, x: el.x + deltaX, y: el.y + deltaY } : el
+          i === index ? { ...el, x: newX, y: newY } : el
         ))
-
-        dragStart.current = { x: moveEvent.clientX, y: moveEvent.clientY }
       }
     }
-
-    const handleMouseUp = () => {
+    
+    const handleEnd = () => {
+      // If didn't drag (just clicked), enter edit mode
+      if (!isDraggingRef.current) {
+        setEditingIndex(index)
+        setCurrentTextColor(textElements[index].color)
+        setCurrentTextSize(textElements[index].size)
+      }
+      
       setDraggingIndex(null)
-      setShowDragHandle(null)
-      document.removeEventListener('mousemove', handleMouseMove)
-      document.removeEventListener('mouseup', handleMouseUp)
+      isDraggingRef.current = false
+      
+      document.removeEventListener('mousemove', handleMove)
+      document.removeEventListener('mouseup', handleEnd)
+      document.removeEventListener('touchmove', handleMove)
+      document.removeEventListener('touchend', handleEnd)
     }
+    
+    document.addEventListener('mousemove', handleMove)
+    document.addEventListener('mouseup', handleEnd)
+    document.addEventListener('touchmove', handleMove, { passive: false })
+    document.addEventListener('touchend', handleEnd)
+  }
 
-    document.addEventListener('mousemove', handleMouseMove)
-    document.addEventListener('mouseup', handleMouseUp)
+  // Handle sticker drag + double-tap to delete
+  const handleStickerMouseDown = (index, e) => {
+    e.stopPropagation()
+    
+    // Check for double-tap to delete
+    const now = Date.now()
+    if (
+      lastTapRef.current.type === 'sticker' &&
+      lastTapRef.current.index === index &&
+      now - lastTapRef.current.time < 300
+    ) {
+      setStickers(prev => prev.filter((_, i) => i !== index))
+      lastTapRef.current = { time: 0, index: null, type: null }
+      return
+    }
+    lastTapRef.current = { time: now, index, type: 'sticker' }
+    
+    const rect = canvasRef.current.getBoundingClientRect()
+    const sticker = stickers[index]
+    
+    const clientX = e.clientX || e.touches?.[0]?.clientX
+    const clientY = e.clientY || e.touches?.[0]?.clientY
+    
+    const elementCenterX = (sticker.x / 100) * rect.width + rect.left
+    const elementCenterY = (sticker.y / 100) * rect.height + rect.top
+    
+    const offset = {
+      x: clientX - elementCenterX,
+      y: clientY - elementCenterY
+    }
+    
+    setDraggingSticker(index)
+    
+    const handleMove = (moveEvent) => {
+      const moveX = moveEvent.clientX || moveEvent.touches?.[0]?.clientX
+      const moveY = moveEvent.clientY || moveEvent.touches?.[0]?.clientY
+      
+      const rect = canvasRef.current.getBoundingClientRect()
+      
+      let newX = ((moveX - rect.left - offset.x) / rect.width) * 100
+      let newY = ((moveY - rect.top - offset.y) / rect.height) * 100
+      
+      newX = Math.max(5, Math.min(95, newX))
+      newY = Math.max(5, Math.min(95, newY))
+      
+      setStickers(prev => prev.map((s, i) => 
+        i === index ? { ...s, x: newX, y: newY } : s
+      ))
+    }
+    
+    const handleEnd = () => {
+      setDraggingSticker(null)
+      document.removeEventListener('mousemove', handleMove)
+      document.removeEventListener('mouseup', handleEnd)
+      document.removeEventListener('touchmove', handleMove)
+      document.removeEventListener('touchend', handleEnd)
+    }
+    
+    document.addEventListener('mousemove', handleMove)
+    document.addEventListener('mouseup', handleEnd)
+    document.addEventListener('touchmove', handleMove, { passive: false })
+    document.addEventListener('touchend', handleEnd)
+  }
+
+  // Handle GIF drag + double-tap to delete
+  const handleGifMouseDown = (index, e) => {
+    e.stopPropagation()
+    
+    // Check for double-tap to delete
+    const now = Date.now()
+    if (
+      lastTapRef.current.type === 'gif' &&
+      lastTapRef.current.index === index &&
+      now - lastTapRef.current.time < 300
+    ) {
+      setGifs(prev => prev.filter((_, i) => i !== index))
+      lastTapRef.current = { time: 0, index: null, type: null }
+      return
+    }
+    lastTapRef.current = { time: now, index, type: 'gif' }
+    
+    const rect = canvasRef.current.getBoundingClientRect()
+    const gif = gifs[index]
+    
+    const clientX = e.clientX || e.touches?.[0]?.clientX
+    const clientY = e.clientY || e.touches?.[0]?.clientY
+    
+    const elementCenterX = (gif.x / 100) * rect.width + rect.left
+    const elementCenterY = (gif.y / 100) * rect.height + rect.top
+    
+    const offset = {
+      x: clientX - elementCenterX,
+      y: clientY - elementCenterY
+    }
+    
+    setDraggingGif(index)
+    
+    const handleMove = (moveEvent) => {
+      const moveX = moveEvent.clientX || moveEvent.touches?.[0]?.clientX
+      const moveY = moveEvent.clientY || moveEvent.touches?.[0]?.clientY
+      
+      const rect = canvasRef.current.getBoundingClientRect()
+      
+      let newX = ((moveX - rect.left - offset.x) / rect.width) * 100
+      let newY = ((moveY - rect.top - offset.y) / rect.height) * 100
+      
+      newX = Math.max(5, Math.min(95, newX))
+      newY = Math.max(5, Math.min(95, newY))
+      
+      setGifs(prev => prev.map((g, i) => 
+        i === index ? { ...g, x: newX, y: newY } : g
+      ))
+    }
+    
+    const handleEnd = () => {
+      setDraggingGif(null)
+      document.removeEventListener('mousemove', handleMove)
+      document.removeEventListener('mouseup', handleEnd)
+      document.removeEventListener('touchmove', handleMove)
+      document.removeEventListener('touchend', handleEnd)
+    }
+    
+    document.addEventListener('mousemove', handleMove)
+    document.addEventListener('mouseup', handleEnd)
+    document.addEventListener('touchmove', handleMove, { passive: false })
+    document.addEventListener('touchend', handleEnd)
   }
 
   // Update text content
@@ -184,6 +356,7 @@ export default function StoryCreator({ onClose, onCreate }) {
       } else if (file.type.startsWith('video/')) {
         setMediaType('video')
       }
+      setIsTextMode(false) // Switch to media mode to show the uploaded image
     }
 
     reader.readAsDataURL(file)
@@ -261,7 +434,7 @@ export default function StoryCreator({ onClose, onCreate }) {
       
       // Validation: Must have either media or text
       if (!mediaFile && textElements.length === 0) {
-        alert('Please add some text or media to your story')
+        toast.error('Please add some text or media to your story')
         setIsCreating(false)
         return
       }
@@ -350,7 +523,7 @@ export default function StoryCreator({ onClose, onCreate }) {
     } catch (error) {
       console.error('Failed to create story:', error)
       console.error('Error details:', error.response?.data)
-      alert(error.response?.data?.message || error.message || 'Failed to create story')
+      toast.error(error.response?.data?.message || error.message || 'Failed to create story')
     } finally {
       setIsCreating(false)
     }
@@ -381,7 +554,6 @@ export default function StoryCreator({ onClose, onCreate }) {
   return (
     <>
       <div className="fixed inset-0 bg-black flex flex-col" style={{ zIndex: Z_INDEX.BACKGROUND }}>
-      {console.log('Story Creator State:', { showCamera, showMusicSelector, showLocationPicker })}
       {/* Header */}
       <div className="flex items-center justify-between p-3 sm:p-4 text-white" style={{ zIndex: Z_INDEX.TOOL_BUTTONS }}>
         <button
@@ -426,27 +598,35 @@ export default function StoryCreator({ onClose, onCreate }) {
         className="flex-1 relative overflow-hidden cursor-crosshair"
         style={{ 
           zIndex: Z_INDEX.CANVAS,
-          background: mediaPreview && !isTextMode ? '#000' : undefined,
-          backgroundImage: mediaPreview && !isTextMode ? `url(${mediaPreview})` : (isTextMode ? backgroundColor : 'none'),
-          backgroundSize: 'cover',
-          backgroundPosition: 'center'
+          ...(mediaPreview && !isTextMode ? {
+            backgroundColor: '#000',
+            backgroundImage: `url(${mediaPreview})`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center'
+          } : isTextMode ? {
+            backgroundImage: backgroundColor
+          } : {
+            backgroundColor: 'transparent'
+          })
         }}
       >
-        {/* Text Elements */}
+        {/* Text Elements - IMPROVED: Direct drag without long-press or drag handle */}
         {textElements.map((element, index) => (
           <div
             key={element.id}
-            className="text-element absolute"
+            className="text-element absolute select-none"
             style={{
               left: `${element.x}%`,
               top: `${element.y}%`,
               transform: `translate(-50%, -50%) ${draggingIndex === index ? 'scale(1.1)' : 'scale(1)'}`,
-              transition: draggingIndex === index ? 'none' : 'transform 0.2s',
+              transition: draggingIndex === index ? 'none' : 'transform 0.15s ease-out',
+              filter: draggingIndex === index ? 'drop-shadow(0 8px 16px rgba(0,0,0,0.6))' : 'drop-shadow(0 2px 4px rgba(0,0,0,0.3))',
+              cursor: editingIndex === index ? 'text' : (draggingIndex === index ? 'grabbing' : 'grab'),
+              zIndex: draggingIndex === index ? Z_INDEX.TEXT_ELEMENTS + 100 : Z_INDEX.TEXT_ELEMENTS,
+              touchAction: 'none',
             }}
             onMouseDown={(e) => handleTextMouseDown(index, e)}
-            onMouseUp={handleTextMouseUp}
             onTouchStart={(e) => handleTextMouseDown(index, e)}
-            onTouchEnd={handleTextMouseUp}
           >
             {editingIndex === index ? (
               /* Inline Editable Input - Only cursor visible */
@@ -476,32 +656,22 @@ export default function StoryCreator({ onClose, onCreate }) {
                 maxLength={280}
               />
             ) : (
-              /* Display Text */
+              /* Display Text - Click to edit, drag to move */
               <p
-                onClick={(e) => handleTextClick(index, e)}
-                className={`font-bold text-center whitespace-nowrap cursor-pointer ${
+                className={`font-bold text-center whitespace-nowrap ${
                   element.size === 'small' ? 'text-lg' :
                   element.size === 'medium' ? 'text-2xl' :
                   'text-4xl'
                 }`}
                 style={{
                   color: element.color,
-                  textShadow: '0 2px 8px rgba(0,0,0,0.8), 0 0 20px rgba(0,0,0,0.5)'
+                  textShadow: '0 2px 8px rgba(0,0,0,0.8), 0 0 20px rgba(0,0,0,0.5)',
+                  userSelect: 'none',
+                  WebkitUserSelect: 'none',
                 }}
               >
                 {element.content}
               </p>
-            )}
-            
-            {/* Drag Handle */}
-            {showDragHandle === index && !editingIndex && (
-              <div
-                className="absolute -right-8 top-1/2 -translate-y-1/2 bg-white/20 backdrop-blur-sm rounded-full p-2 cursor-move"
-                onMouseDown={(e) => handleDragStart(index, e)}
-                onClick={(e) => e.stopPropagation()}
-              >
-                <span className="text-white text-xl">⋮⋮</span>
-              </div>
             )}
           </div>
         ))}
@@ -513,34 +683,46 @@ export default function StoryCreator({ onClose, onCreate }) {
           </div>
         )}
 
-        {/* Stickers */}
-        {stickers.map((sticker) => (
+        {/* Stickers - Now draggable */}
+        {stickers.map((sticker, index) => (
           <div
             key={sticker.id}
-            className="absolute pointer-events-none"
+            className="absolute select-none"
             style={{
               left: `${sticker.x}%`,
               top: `${sticker.y}%`,
-              transform: 'translate(-50%, -50%)',
+              transform: `translate(-50%, -50%) ${draggingSticker === index ? 'scale(1.1)' : 'scale(1)'}`,
+              transition: draggingSticker === index ? 'none' : 'transform 0.15s ease-out',
               fontSize: `${sticker.size}px`,
-              zIndex: Z_INDEX.TEXT_ELEMENTS
+              filter: draggingSticker === index ? 'drop-shadow(0 8px 16px rgba(0,0,0,0.6))' : 'drop-shadow(0 2px 4px rgba(0,0,0,0.3))',
+              cursor: draggingSticker === index ? 'grabbing' : 'grab',
+              zIndex: draggingSticker === index ? Z_INDEX.TEXT_ELEMENTS + 100 : Z_INDEX.TEXT_ELEMENTS,
+              touchAction: 'none',
             }}
+            onMouseDown={(e) => handleStickerMouseDown(index, e)}
+            onTouchStart={(e) => handleStickerMouseDown(index, e)}
           >
             {sticker.content}
           </div>
         ))}
 
-        {/* GIFs */}
-        {gifs.map((gif) => (
+        {/* GIFs - Now draggable */}
+        {gifs.map((gif, index) => (
           <div
             key={gif.id}
-            className="absolute pointer-events-none"
+            className="absolute select-none"
             style={{
               left: `${gif.x}%`,
               top: `${gif.y}%`,
-              transform: 'translate(-50%, -50%)',
-              zIndex: Z_INDEX.TEXT_ELEMENTS
+              transform: `translate(-50%, -50%) ${draggingGif === index ? 'scale(1.1)' : 'scale(1)'}`,
+              transition: draggingGif === index ? 'none' : 'transform 0.15s ease-out',
+              filter: draggingGif === index ? 'drop-shadow(0 8px 16px rgba(0,0,0,0.6))' : 'drop-shadow(0 2px 4px rgba(0,0,0,0.3))',
+              cursor: draggingGif === index ? 'grabbing' : 'grab',
+              zIndex: draggingGif === index ? Z_INDEX.TEXT_ELEMENTS + 100 : Z_INDEX.TEXT_ELEMENTS,
+              touchAction: 'none',
             }}
+            onMouseDown={(e) => handleGifMouseDown(index, e)}
+            onTouchStart={(e) => handleGifMouseDown(index, e)}
           >
             <img
               src={gif.url}
@@ -548,7 +730,8 @@ export default function StoryCreator({ onClose, onCreate }) {
               style={{
                 width: `${gif.width}px`,
                 height: `${gif.height}px`,
-                borderRadius: '8px'
+                borderRadius: '8px',
+                pointerEvents: 'none',
               }}
             />
           </div>

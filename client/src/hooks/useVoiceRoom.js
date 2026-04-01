@@ -11,6 +11,22 @@ const ICE_SERVERS = {
   ]
 };
 
+// WebRTC configuration with bandwidth and quality constraints
+const RTC_CONFIGURATION = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' }
+  ],
+  // Enable unified plan for better codec control
+  sdpSemantics: 'unified-plan',
+  // Bundle policy for better performance
+  bundlePolicy: 'max-bundle',
+  // RTC policy for better connectivity
+  rtcpMuxPolicy: 'require',
+  // ICE candidate pool size for faster connection
+  iceCandidatePoolSize: 10
+};
+
 const SPEAKING_THRESHOLD = 0.02; // Volume threshold for detecting speech
 const SPEAKING_INTERVAL = 100; // Check speaking status every 100ms
 
@@ -42,6 +58,7 @@ const useVoiceRoom = (channelId) => {
   const audioContext = useRef(null);
   const analyserNode = useRef(null);
   const speakingCheckInterval = useRef(null);
+  const localAudioStreamRef = useRef(null); // Ref to avoid state timing issues
 
   // Cleanup on unmount or channelId change
   useEffect(() => {
@@ -98,7 +115,11 @@ const useVoiceRoom = (channelId) => {
    * Join the voice room
    */
   const joinRoom = useCallback(async (options = {}) => {
+    console.log('[useVoiceRoom] 🚀 joinRoom called with options:', options);
+    console.log('[useVoiceRoom] 🚀 channelId:', channelId, 'user:', user?._id);
+    
     if (!channelId || !user) {
+      console.error('[useVoiceRoom] ❌ Missing required params:', { channelId, user: user?._id });
       setError('Missing channel ID or user information');
       return;
     }
@@ -107,6 +128,8 @@ const useVoiceRoom = (channelId) => {
     setError(null);
 
     try {
+      console.log('[useVoiceRoom] 📞 Requesting microphone access...');
+      
       // Get microphone and camera access
       const constraints = {
         audio: {
@@ -118,7 +141,7 @@ const useVoiceRoom = (channelId) => {
         video: options.enableVideo ? {
           width: { ideal: 1280 },
           height: { ideal: 720 },
-          frameRate: { ideal: 30 }
+          frameRate: { ideal: 30, max: 30 }
         } : false
       };
 
@@ -130,9 +153,31 @@ const useVoiceRoom = (channelId) => {
         constraints.video.deviceId = { exact: selectedVideoInput };
       }
 
+      console.log('[useVoiceRoom] 📞 getUserMedia constraints:', constraints);
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      console.log('[useVoiceRoom] 📞 getUserMedia returned stream:', stream?.id);
+      
+      console.log('[useVoiceRoom] 🎤 Audio stream captured:', {
+        streamId: stream.id,
+        audioTracks: stream.getAudioTracks().map(t => ({
+          id: t.id,
+          label: t.label,
+          enabled: t.enabled,
+          muted: t.muted,
+          readyState: t.readyState
+        })),
+        videoTracks: stream.getVideoTracks().length
+      });
 
+      // Store in ref immediately for synchronous access
+      localAudioStreamRef.current = stream;
       setLocalAudioStream(stream);
+      
+      console.log('[useVoiceRoom] ✅ Audio stream stored in ref and state:', {
+        streamId: stream.id,
+        refSet: !!localAudioStreamRef.current,
+        audioTracks: stream.getAudioTracks().length
+      });
       
       // Set video stream if enabled
       if (options.enableVideo) {
@@ -143,7 +188,7 @@ const useVoiceRoom = (channelId) => {
       // Setup audio analysis
       setupAudioAnalysis(stream);
 
-      // Setup socket listeners
+      // Setup socket listeners BEFORE joining
       setupSocketListeners();
 
       // Join the voice channel room for real-time events
@@ -184,6 +229,7 @@ const useVoiceRoom = (channelId) => {
     if (localAudioStream) {
       localAudioStream.getTracks().forEach(track => track.stop());
       setLocalAudioStream(null);
+      localAudioStreamRef.current = null; // Clear ref too
     }
     
     if (localVideoStream) {
@@ -299,7 +345,7 @@ const useVoiceRoom = (channelId) => {
             deviceId: selectedVideoInput ? { exact: selectedVideoInput } : undefined,
             width: { ideal: 1280 },
             height: { ideal: 720 },
-            frameRate: { ideal: 30 }
+            frameRate: { ideal: 30, max: 30 }
           }
         };
 
@@ -307,12 +353,36 @@ const useVoiceRoom = (channelId) => {
         setLocalVideoStream(stream);
         setIsVideoEnabled(true);
 
-        // Add video track to all peer connections
+        // Add video track to all peer connections and renegotiate
         const videoTrack = stream.getVideoTracks()[0];
         if (videoTrack) {
-          peerConnections.current.forEach((pc) => {
-            pc.addTrack(videoTrack, stream);
-          });
+          for (const [userId, pc] of peerConnections.current.entries()) {
+            try {
+              // Add the video track
+              pc.addTrack(videoTrack, stream);
+              
+              // Create new offer to renegotiate
+              const offer = await pc.createOffer();
+              const modifiedOffer = {
+                ...offer,
+                sdp: modifySDP(offer.sdp, true)
+              };
+              await pc.setLocalDescription(modifiedOffer);
+              
+              // Send the new offer
+              if (socketService.socket) {
+                socketService.socket.emit('voice:offer', {
+                  channelId,
+                  offer: modifiedOffer,
+                  targetUserId: userId
+                });
+              }
+              
+              console.log('[useVoiceRoom] 📹 Video track added and renegotiation started for:', userId);
+            } catch (err) {
+              console.error('[useVoiceRoom] Error adding video track to peer:', userId, err);
+            }
+          }
         }
 
         // Notify other participants
@@ -436,6 +506,54 @@ const useVoiceRoom = (channelId) => {
   };
 
   /**
+   * Modify SDP to set bandwidth constraints and codec preferences for stable video
+   */
+  const modifySDP = (sdp, isVideo = true) => {
+    if (!isVideo) return sdp;
+
+    let modifiedSDP = sdp;
+
+    // Set bandwidth constraints for video (in kbps)
+    // This prevents aggressive bitrate changes that cause flickering
+    const videoBandwidth = 2500; // 2.5 Mbps max for stable HD video
+    const minVideoBandwidth = 500; // 500 kbps minimum
+
+    // Add bandwidth constraints to video media section
+    modifiedSDP = modifiedSDP.replace(
+      /(m=video.*\r\n)/g,
+      `$1b=AS:${videoBandwidth}\r\nb=TIAS:${videoBandwidth * 1000}\r\n`
+    );
+
+    // Prefer VP9 codec for better quality and stability
+    // VP9 has better compression and handles bandwidth changes more gracefully
+    const vp9Payload = modifiedSDP.match(/a=rtpmap:(\d+) VP9/);
+    if (vp9Payload) {
+      const vp9PayloadType = vp9Payload[1];
+      modifiedSDP = modifiedSDP.replace(
+        /(m=video \d+ [^\r\n]+)/,
+        (match) => {
+          const parts = match.split(' ');
+          const payloads = parts.slice(3);
+          // Move VP9 to front
+          const reordered = [vp9PayloadType, ...payloads.filter(p => p !== vp9PayloadType)];
+          return `${parts.slice(0, 3).join(' ')} ${reordered.join(' ')}`;
+        }
+      );
+    }
+
+    // Add video quality parameters to reduce flickering
+    // These parameters help maintain consistent quality
+    if (modifiedSDP.includes('VP9')) {
+      modifiedSDP = modifiedSDP.replace(
+        /(a=rtpmap:\d+ VP9.*\r\n)/,
+        `$1a=fmtp:${vp9Payload ? vp9Payload[1] : '96'} x-google-min-bitrate=${minVideoBandwidth};x-google-max-bitrate=${videoBandwidth};x-google-start-bitrate=1000\r\n`
+      );
+    }
+
+    return modifiedSDP;
+  };
+
+  /**
    * Start detecting when user is speaking
    */
   const startSpeakingDetection = () => {
@@ -522,37 +640,222 @@ const useVoiceRoom = (channelId) => {
   /**
    * Handle new user joining the room
    */
-  const handleUserJoined = async ({ userId, userName, participants: allParticipants }) => {
+  const handleUserJoined = async ({ userId, userName, avatar, participants: allParticipants }) => {
     if (userId === user._id) return; // Skip self
 
-    console.log('[useVoiceRoom] User joined:', { userId, userName });
+    console.log('[useVoiceRoom] User joined:', { userId, userName, avatar });
 
     try {
+      // CRITICAL FIX: Always add participant to the list first
+      setParticipants(prev => {
+        const exists = prev.find(p => p.userId === userId);
+        if (exists) {
+          console.log('[useVoiceRoom] Participant already exists:', userId);
+          return prev;
+        }
+        console.log('[useVoiceRoom] Adding new participant to list:', userId);
+        return [...prev, {
+          userId,
+          userName,
+          avatar,
+          stream: null,
+          isMuted: false,
+          isSpeaking: false,
+          hasVideo: false
+        }];
+      });
+
       // Check if peer connection already exists
       if (peerConnections.current.has(userId)) {
-        console.log('[useVoiceRoom] Peer connection already exists for user:', userId);
+        const existingPc = peerConnections.current.get(userId);
+        const state = existingPc.connectionState;
+        
+        console.log('[useVoiceRoom] Peer connection already exists for:', userId, 'state:', state);
+        
+        // Only recreate if connection is failed or closed
+        if (state === 'failed' || state === 'closed') {
+          console.log('[useVoiceRoom] Closing failed/closed peer connection:', state);
+          existingPc.close();
+          peerConnections.current.delete(userId);
+          // Continue to create new connection below
+        } else {
+          // Connection exists and is good, skip
+          console.log('[useVoiceRoom] Peer connection already exists in good state:', state);
+          return;
+        }
+      }
+
+      // Use polite/impolite pattern to avoid offer collision
+      // Lower userId is "polite" and waits, higher userId is "impolite" and creates offer
+      const isPolite = user._id < userId;
+      
+      if (isPolite) {
+        console.log('[useVoiceRoom] Polite peer, creating peer connection but waiting for offer from:', userId);
+        
+        // Check for audio stream - use ref for immediate access
+        const audioStream = localAudioStreamRef.current || localAudioStream;
+        
+        if (!audioStream) {
+          console.error('[useVoiceRoom] ❌ No audio stream available for polite peer, skipping:', userId);
+          return;
+        }
+
+        // Create peer connection for polite peer (will wait for offer)
+        const peerConnection = new RTCPeerConnection(RTC_CONFIGURATION);
+        peerConnections.current.set(userId, peerConnection);
+
+        // Add local audio track
+        const audioTracks = audioStream.getAudioTracks();
+        console.log('[useVoiceRoom] 🎤 [Polite] Adding local audio tracks to peer connection:', {
+          userId,
+          trackCount: audioTracks.length,
+          tracks: audioTracks.map(t => ({
+            id: t.id,
+            label: t.label,
+            enabled: t.enabled,
+            muted: t.muted,
+            readyState: t.readyState
+          }))
+        });
+        audioTracks.forEach(track => {
+          const sender = peerConnection.addTrack(track, audioStream);
+          console.log('[useVoiceRoom] 🎤 [Polite] Added audio track, sender:', {
+            trackId: sender.track?.id,
+            trackKind: sender.track?.kind
+          });
+        });
+        
+        // Add local video track if enabled
+        if (isVideoEnabled && localVideoStream) {
+          localVideoStream.getVideoTracks().forEach(track => {
+            peerConnection.addTrack(track, localVideoStream);
+          });
+        }
+
+        // Handle remote stream
+        peerConnection.ontrack = (event) => {
+          const stream = event.streams[0];
+          const track = event.track;
+          
+          console.log('[useVoiceRoom] [Polite] Received remote track:', {
+            kind: track.kind,
+            from: userId,
+            trackId: track.id,
+            enabled: track.enabled,
+            muted: track.muted,
+            readyState: track.readyState,
+            streamId: stream.id,
+            streamAudioTracks: stream.getAudioTracks().length,
+            streamVideoTracks: stream.getVideoTracks().length
+          });
+          
+          if (track.kind === 'audio') {
+            console.log('[useVoiceRoom] 🔊 [Polite] Playing audio stream for:', userId);
+            audioManager.playStream(userId, stream);
+          } else if (track.kind === 'video') {
+            console.log('[useVoiceRoom] 📹 [Polite] Storing video stream for:', userId);
+            
+            // Monitor track state
+            track.onended = () => {
+              console.log('[useVoiceRoom] ⚠️ Video track ended for:', userId);
+            };
+            
+            track.onmute = () => {
+              console.log('[useVoiceRoom] ⚠️ Video track muted for:', userId);
+            };
+            
+            track.onunmute = () => {
+              console.log('[useVoiceRoom] ✅ Video track unmuted for:', userId);
+            };
+            
+            // Check if this user is screen sharing
+            // Use a ref or check participants to see if they're sharing
+            setRemoteVideoStreams(prev => {
+              const newMap = new Map(prev);
+              // Store at both keys - regular and screen share
+              // The UI will decide which one to use based on screenShareUserId
+              newMap.set(userId, stream);
+              newMap.set(`${userId}-screen`, stream);
+              console.log('[useVoiceRoom] 📹 Video stream stored at both keys, Map size:', newMap.size);
+              return newMap;
+            });
+          }
+          
+          setParticipants(prev => 
+            prev.map(p => 
+              p.userId === userId 
+                ? { ...p, stream, hasVideo: track.kind === 'video' || p.hasVideo, avatar: avatar || p.avatar }
+                : p
+            )
+          );
+        };
+
+        // Handle ICE candidates
+        peerConnection.onicecandidate = (event) => {
+          if (event.candidate && socketService.socket) {
+            socketService.socket.emit('voice:ice-candidate', {
+              channelId,
+              candidate: event.candidate,
+              targetUserId: userId
+            });
+          }
+        };
+
+        // Handle connection state changes
+        peerConnection.onconnectionstatechange = () => {
+          console.log('[useVoiceRoom] [Polite] Connection state changed:', {
+            userId,
+            connectionState: peerConnection.connectionState
+          });
+          
+          if (peerConnection.connectionState === 'connected') {
+            console.log('[useVoiceRoom] ✅ [Polite] Peer connection established with:', userId);
+          } else if (peerConnection.connectionState === 'failed') {
+            console.error('[useVoiceRoom] ❌ [Polite] Connection failed with:', userId);
+            setError(`Connection failed with ${userName}`);
+          }
+        };
+
+        // Polite peer waits for offer, doesn't create one
+        console.log('[useVoiceRoom] [Polite] Peer connection created, waiting for offer from:', userId);
+        return;
+      }
+
+      // Impolite peer: create offer and send it
+      console.log('[useVoiceRoom] Impolite peer, creating offer for:', userId);
+
+      // Check for audio stream - use ref for immediate access
+      const audioStream = localAudioStreamRef.current || localAudioStream;
+      
+      if (!audioStream) {
+        console.error('[useVoiceRoom] ❌ No audio stream available for impolite peer, skipping:', userId);
         return;
       }
 
       // Create peer connection for this user
-      const peerConnection = new RTCPeerConnection(ICE_SERVERS);
+      const peerConnection = new RTCPeerConnection(RTC_CONFIGURATION);
       peerConnections.current.set(userId, peerConnection);
 
       // Add local audio track to connection
-      if (localAudioStream) {
-        const audioTracks = localAudioStream.getAudioTracks();
-        console.log('[useVoiceRoom] 🎤 Adding local audio tracks to peer connection:', {
-          userId,
-          trackCount: audioTracks.length,
-          tracks: audioTracks.map(t => ({ id: t.id, enabled: t.enabled, muted: t.muted, readyState: t.readyState }))
+      const audioTracks = audioStream.getAudioTracks();
+      console.log('[useVoiceRoom] 🎤 [Impolite] Adding local audio tracks to peer connection:', {
+        userId,
+        trackCount: audioTracks.length,
+        tracks: audioTracks.map(t => ({
+          id: t.id,
+          label: t.label,
+          enabled: t.enabled,
+          muted: t.muted,
+          readyState: t.readyState
+        }))
+      });
+      audioTracks.forEach(track => {
+        const sender = peerConnection.addTrack(track, audioStream);
+        console.log('[useVoiceRoom] 🎤 [Impolite] Added audio track, sender:', {
+          trackId: sender.track?.id,
+          trackKind: sender.track?.kind
         });
-        audioTracks.forEach(track => {
-          const sender = peerConnection.addTrack(track, localAudioStream);
-          console.log('[useVoiceRoom] Audio track added, sender:', sender);
-        });
-      } else {
-        console.warn('[useVoiceRoom] ⚠️ No local audio stream available when creating peer connection for:', userId);
-      }
+      });
       
       // Add local video track if enabled
       if (isVideoEnabled && localVideoStream) {
@@ -566,56 +869,55 @@ const useVoiceRoom = (channelId) => {
         const stream = event.streams[0];
         const track = event.track;
         
-        console.log('[useVoiceRoom] ✅ Received remote track:', {
+        console.log('[useVoiceRoom] [Impolite] Received remote track:', {
           kind: track.kind,
           from: userId,
-          streamId: stream.id,
           trackId: track.id,
           enabled: track.enabled,
           muted: track.muted,
-          readyState: track.readyState
+          readyState: track.readyState,
+          streamId: stream.id,
+          streamAudioTracks: stream.getAudioTracks().length,
+          streamVideoTracks: stream.getVideoTracks().length
         });
         
         if (track.kind === 'audio') {
-          console.log('[useVoiceRoom] 🔊 Playing audio stream for user:', userId);
-          // Play the audio stream
-          const audioElement = audioManager.playStream(userId, stream);
-          console.log('[useVoiceRoom] Audio element created:', {
-            userId,
-            srcObject: audioElement.srcObject !== null,
-            autoplay: audioElement.autoplay,
-            volume: audioElement.volume,
-            muted: audioElement.muted,
-            paused: audioElement.paused
-          });
+          console.log('[useVoiceRoom] 🔊 [Impolite] Playing audio stream for:', userId);
+          audioManager.playStream(userId, stream);
         } else if (track.kind === 'video') {
-          console.log('[useVoiceRoom] 📹 Storing video stream for user:', userId);
-          // Store video stream
+          console.log('[useVoiceRoom] 📹 [Impolite] Storing video stream for:', userId);
+          
+          // Monitor track state
+          track.onended = () => {
+            console.log('[useVoiceRoom] ⚠️ Video track ended for:', userId);
+          };
+          
+          track.onmute = () => {
+            console.log('[useVoiceRoom] ⚠️ Video track muted for:', userId);
+          };
+          
+          track.onunmute = () => {
+            console.log('[useVoiceRoom] ✅ Video track unmuted for:', userId);
+          };
+          
+          // Store at both keys - regular and screen share
+          // The UI will decide which one to use based on screenShareUserId
           setRemoteVideoStreams(prev => {
             const newMap = new Map(prev);
             newMap.set(userId, stream);
+            newMap.set(`${userId}-screen`, stream);
+            console.log('[useVoiceRoom] 📹 Video stream stored at both keys, Map size:', newMap.size);
             return newMap;
           });
         }
         
-        setParticipants(prev => {
-          const exists = prev.find(p => p.userId === userId);
-          if (exists) {
-            return prev.map(p => 
-              p.userId === userId 
-                ? { ...p, stream, hasVideo: track.kind === 'video' || p.hasVideo }
-                : p
-            );
-          }
-          return [...prev, {
-            userId,
-            userName,
-            stream,
-            isMuted: false,
-            isSpeaking: false,
-            hasVideo: track.kind === 'video'
-          }];
-        });
+        setParticipants(prev => 
+          prev.map(p => 
+            p.userId === userId 
+              ? { ...p, stream, hasVideo: track.kind === 'video' || p.hasVideo, avatar: avatar || p.avatar }
+              : p
+          )
+        );
       };
 
       // Handle ICE candidates
@@ -631,57 +933,39 @@ const useVoiceRoom = (channelId) => {
 
       // Handle connection state changes
       peerConnection.onconnectionstatechange = () => {
-        console.log('[useVoiceRoom] 🔗 Connection state changed:', {
+        console.log('[useVoiceRoom] [Impolite] Connection state changed:', {
           userId,
-          connectionState: peerConnection.connectionState,
-          iceConnectionState: peerConnection.iceConnectionState,
-          iceGatheringState: peerConnection.iceGatheringState,
-          signalingState: peerConnection.signalingState
+          connectionState: peerConnection.connectionState
         });
         
         if (peerConnection.connectionState === 'connected') {
-          console.log('[useVoiceRoom] ✅ Peer connection established with:', userId);
-          // Log all tracks
-          const receivers = peerConnection.getReceivers();
-          console.log('[useVoiceRoom] Remote tracks received:', receivers.map(r => ({
-            kind: r.track?.kind,
-            id: r.track?.id,
-            enabled: r.track?.enabled,
-            muted: r.track?.muted,
-            readyState: r.track?.readyState
-          })));
+          console.log('[useVoiceRoom] ✅ [Impolite] Peer connection established with:', userId);
         } else if (peerConnection.connectionState === 'failed') {
-          console.error('[useVoiceRoom] ❌ Connection failed with:', userId);
+          console.error('[useVoiceRoom] ❌ [Impolite] Connection failed with:', userId);
           setError(`Connection failed with ${userName}`);
         }
       };
 
       // Create and send offer
       const offer = await peerConnection.createOffer();
-      await peerConnection.setLocalDescription(offer);
+      
+      // Modify SDP to add bandwidth constraints and codec preferences
+      const modifiedOffer = {
+        ...offer,
+        sdp: modifySDP(offer.sdp, isVideoEnabled)
+      };
+      
+      await peerConnection.setLocalDescription(modifiedOffer);
 
       if (socketService.socket) {
         socketService.socket.emit('voice:offer', {
           channelId,
-          offer,
+          offer: modifiedOffer,
           targetUserId: userId
         });
       }
 
-      // Add to participants list immediately (optimistic update)
-      setParticipants(prev => {
-        const exists = prev.find(p => p.userId === userId);
-        if (!exists) {
-          return [...prev, {
-            userId,
-            userName,
-            stream: null,
-            isMuted: false,
-            isSpeaking: false
-          }];
-        }
-        return prev;
-      });
+      console.log('[useVoiceRoom] [Impolite] Offer sent to:', userId);
 
     } catch (err) {
       console.error('Error handling user joined:', err);
@@ -710,7 +994,7 @@ const useVoiceRoom = (channelId) => {
   /**
    * Handle incoming WebRTC offer
    */
-  const handleOffer = async ({ offer, fromUserId, fromUserName, isScreenShare }) => {
+  const handleOffer = async ({ offer, fromUserId, fromUserName, fromUserAvatar, isScreenShare }) => {
     console.log('[useVoiceRoom] Received offer from:', fromUserId, 'isScreenShare:', isScreenShare);
     
     try {
@@ -724,7 +1008,7 @@ const useVoiceRoom = (channelId) => {
       // Create peer connection if it doesn't exist
       if (!peerConnection) {
         console.log('[useVoiceRoom] Creating new peer connection for:', fromUserId);
-        peerConnection = new RTCPeerConnection(ICE_SERVERS);
+        peerConnection = new RTCPeerConnection(RTC_CONFIGURATION);
         peerConnections.current.set(fromUserId, peerConnection);
 
         // Add local audio track
@@ -750,12 +1034,15 @@ const useVoiceRoom = (channelId) => {
           
           if (track.kind === 'audio') {
             // Play the audio stream
+            console.log('[useVoiceRoom] 🔊 Playing audio stream for:', fromUserId);
             audioManager.playStream(fromUserId, stream);
           } else if (track.kind === 'video') {
-            // Store video stream
+            // Store video stream at both keys
+            console.log('[useVoiceRoom] 📹 Storing video stream for:', fromUserId);
             setRemoteVideoStreams(prev => {
               const newMap = new Map(prev);
               newMap.set(fromUserId, stream);
+              newMap.set(`${fromUserId}-screen`, stream);
               return newMap;
             });
           }
@@ -765,13 +1052,15 @@ const useVoiceRoom = (channelId) => {
             if (exists) {
               return prev.map(p => 
                 p.userId === fromUserId 
-                  ? { ...p, stream, hasVideo: track.kind === 'video' || p.hasVideo }
+                  ? { ...p, stream, hasVideo: track.kind === 'video' || p.hasVideo, avatar: fromUserAvatar || p.avatar }
                   : p
               );
             }
+            // Add participant with avatar if they don't exist yet
             return [...prev, {
               userId: fromUserId,
               userName: fromUserName,
+              avatar: fromUserAvatar,
               stream,
               isMuted: false,
               isSpeaking: false,
@@ -798,14 +1087,62 @@ const useVoiceRoom = (channelId) => {
       }
 
       // Check current signaling state
-      console.log('[useVoiceRoom] Current signaling state:', peerConnection.signalingState);
+      const currentState = peerConnection.signalingState;
+      console.log('[useVoiceRoom] Current signaling state:', currentState);
       
-      // Only set remote description if we're in the right state
-      if (peerConnection.signalingState === 'stable' || peerConnection.signalingState === 'have-local-offer') {
-        // Set remote description and create answer
+      // Handle offer collision using perfect negotiation pattern
+      // If we're in have-local-offer state, we have a collision
+      if (currentState === 'have-local-offer') {
+        console.log('[useVoiceRoom] ⚠️ Offer collision detected! Implementing polite peer behavior...');
+        
+        // Determine who is "polite" based on user ID comparison
+        // The peer with the smaller ID is polite and rolls back their offer
+        const isPolite = user._id < fromUserId;
+        
+        if (isPolite) {
+          console.log('[useVoiceRoom] 🤝 We are polite peer, rolling back our offer...');
+          
+          // Rollback by setting remote description with type 'rollback' first
+          try {
+            await peerConnection.setLocalDescription({ type: 'rollback' });
+            console.log('[useVoiceRoom] ✅ Rolled back local offer, state now:', peerConnection.signalingState);
+          } catch (rollbackErr) {
+            console.warn('[useVoiceRoom] Rollback failed (might already be stable):', rollbackErr.message);
+          }
+          
+          // Now set remote offer and create answer
+          await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+          console.log('[useVoiceRoom] ✅ Set remote description, state now:', peerConnection.signalingState);
+          
+          const answer = await peerConnection.createAnswer();
+          await peerConnection.setLocalDescription(answer);
+          console.log('[useVoiceRoom] ✅ Set local answer, state now:', peerConnection.signalingState);
+
+          // Send answer
+          if (socketService.socket) {
+            socketService.socket.emit('voice:answer', {
+              channelId,
+              answer,
+              targetUserId: fromUserId
+            });
+          }
+          
+          console.log('[useVoiceRoom] ✅ Sent answer to:', fromUserId, '(after rollback)');
+        } else {
+          console.log('[useVoiceRoom] 💪 We are impolite peer, ignoring incoming offer');
+          // Impolite peer ignores the incoming offer and waits for answer to their offer
+          return;
+        }
+      } else if (currentState === 'stable') {
+        // Normal case: we're in stable state, can accept offer
+        console.log('[useVoiceRoom] ✅ In stable state, accepting offer');
+        
         await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+        console.log('[useVoiceRoom] ✅ Set remote description, state now:', peerConnection.signalingState);
+        
         const answer = await peerConnection.createAnswer();
         await peerConnection.setLocalDescription(answer);
+        console.log('[useVoiceRoom] ✅ Set local answer, state now:', peerConnection.signalingState);
 
         // Send answer
         if (socketService.socket) {
@@ -816,21 +1153,81 @@ const useVoiceRoom = (channelId) => {
           });
         }
         
-        console.log('[useVoiceRoom] Sent answer to:', fromUserId);
+        console.log('[useVoiceRoom] ✅ Sent answer to:', fromUserId);
+      } else if (currentState === 'have-remote-offer') {
+        // Already have a remote offer, this might be a duplicate
+        console.log('[useVoiceRoom] ⚠️ Already have remote offer, creating answer anyway');
+        
+        const answer = await peerConnection.createAnswer();
+        await peerConnection.setLocalDescription(answer);
+        console.log('[useVoiceRoom] ✅ Set local answer, state now:', peerConnection.signalingState);
+
+        // Send answer
+        if (socketService.socket) {
+          socketService.socket.emit('voice:answer', {
+            channelId,
+            answer,
+            targetUserId: fromUserId
+          });
+        }
+        
+        console.log('[useVoiceRoom] ✅ Sent answer to:', fromUserId);
       } else {
-        console.warn('[useVoiceRoom] Cannot handle offer in state:', peerConnection.signalingState);
+        console.warn('[useVoiceRoom] ⚠️ Cannot handle offer in state:', currentState);
+        // If in wrong state, close and recreate connection
+        console.log('[useVoiceRoom] 🔄 Closing and recreating peer connection...');
+        peerConnection.close();
+        peerConnections.current.delete(fromUserId);
+        
+        // Recreate and try again
+        const newPc = new RTCPeerConnection(RTC_CONFIGURATION);
+        peerConnections.current.set(fromUserId, newPc);
+        
+        // Add tracks
+        if (localAudioStream) {
+          localAudioStream.getAudioTracks().forEach(track => {
+            newPc.addTrack(track, localAudioStream);
+          });
+        }
+        if (isVideoEnabled && localVideoStream) {
+          localVideoStream.getVideoTracks().forEach(track => {
+            newPc.addTrack(track, localVideoStream);
+          });
+        }
+        
+        // Setup handlers (reuse same logic)
+        newPc.ontrack = peerConnection.ontrack;
+        newPc.onicecandidate = peerConnection.onicecandidate;
+        newPc.onconnectionstatechange = peerConnection.onconnectionstatechange;
+        
+        // Now handle the offer
+        await newPc.setRemoteDescription(new RTCSessionDescription(offer));
+        const answer = await newPc.createAnswer();
+        await newPc.setLocalDescription(answer);
+
+        if (socketService.socket) {
+          socketService.socket.emit('voice:answer', {
+            channelId,
+            answer,
+            targetUserId: fromUserId
+          });
+        }
+        
+        console.log('[useVoiceRoom] ✅ Sent answer to:', fromUserId, '(after recreation)');
       }
 
-      // Add to participants list if not already there
+      // Add to participants list if not already there (with avatar)
       setParticipants(prev => {
         const exists = prev.find(p => p.userId === fromUserId);
         if (!exists) {
           return [...prev, {
             userId: fromUserId,
             userName: fromUserName,
+            avatar: fromUserAvatar,
             stream: null,
             isMuted: false,
-            isSpeaking: false
+            isSpeaking: false,
+            hasVideo: false
           }];
         }
         return prev;
@@ -853,7 +1250,7 @@ const useVoiceRoom = (channelId) => {
 
       // Create peer connection if it doesn't exist
       if (!peerConnection) {
-        peerConnection = new RTCPeerConnection(ICE_SERVERS);
+        peerConnection = new RTCPeerConnection(RTC_CONFIGURATION);
         screenSharePeerConnections.current.set(fromUserId, peerConnection);
 
         // Handle remote screen share stream
@@ -916,13 +1313,31 @@ const useVoiceRoom = (channelId) => {
         ? screenSharePeerConnections.current.get(fromUserId)
         : peerConnections.current.get(fromUserId);
         
-      if (peerConnection) {
+      if (!peerConnection) {
+        console.warn('[useVoiceRoom] No peer connection found for answer from:', fromUserId);
+        return;
+      }
+
+      const state = peerConnection.signalingState;
+      console.log('[useVoiceRoom] Peer connection state before setting answer:', state);
+
+      // Only set remote description if we're in the correct state
+      if (state === 'have-local-offer') {
         await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
-        console.log('[useVoiceRoom] Set remote description from answer:', fromUserId, 'isScreenShare:', isScreenShare);
+        console.log('[useVoiceRoom] Set remote description from answer:', fromUserId);
+      } else if (state === 'stable') {
+        // Ignore answer if we're already stable (renegotiation completed or collision resolved)
+        console.log('[useVoiceRoom] Ignoring answer in stable state (already completed):', fromUserId);
+      } else {
+        console.warn('[useVoiceRoom] Cannot set answer in state:', state, 'from:', fromUserId);
       }
     } catch (err) {
-      console.error('Error handling answer:', err);
-      setError('Failed to process connection answer: ' + err.message);
+      // Silently ignore InvalidStateError - connection likely already completed
+      if (err.name === 'InvalidStateError') {
+        console.log('[useVoiceRoom] Answer arrived after connection already stable, ignoring:', fromUserId);
+      } else {
+        console.error('[useVoiceRoom] Error handling answer:', err);
+      }
     }
   };
 
@@ -986,25 +1401,42 @@ const useVoiceRoom = (channelId) => {
    * Handle screen share started by another user
    */
   const handleScreenShareStarted = ({ userId }) => {
-    console.log('[useVoiceRoom] Screen share started by:', userId);
+    console.log('[useVoiceRoom] 🖥️ Screen share started by:', userId);
     setScreenShareUserId(userId);
-    toast.info(`${participants.find(p => p.userId === userId)?.userName || 'Someone'} started sharing screen`);
+    
+    // The screen share track will arrive via ontrack event
+    // We'll handle it there by checking if screenShareUserId is set
+    
+    const participant = participants.find(p => p.userId === userId);
+    const userName = participant?.userName || 'Someone';
+    toast(`${userName} started sharing screen`, { icon: '🖥️', duration: 3000 });
   };
 
   /**
    * Handle screen share stopped by another user
    */
   const handleScreenShareStopped = ({ userId }) => {
-    console.log('[useVoiceRoom] Screen share stopped by:', userId);
+    console.log('[useVoiceRoom] 🖥️ Screen share stopped by:', userId);
     if (screenShareUserId === userId) {
       setScreenShareUserId(null);
-      // Clear the remote screen share stream
+      
+      // Remove the screen share stream from remoteVideoStreams
       setRemoteVideoStreams(prev => {
         const newMap = new Map(prev);
         newMap.delete(`${userId}-screen`);
+        console.log('[useVoiceRoom] 🖥️ Removed screen share stream for user:', userId);
         return newMap;
       });
-      toast.info('Screen sharing stopped');
+      
+      // Close the screen share peer connection
+      const screenSharePc = screenSharePeerConnections.current.get(userId);
+      if (screenSharePc) {
+        screenSharePc.close();
+        screenSharePeerConnections.current.delete(userId);
+        console.log('[useVoiceRoom] 🖥️ Closed screen share peer connection for user:', userId);
+      }
+      
+      toast('Screen sharing stopped', { icon: '🖥️' });
     }
   };
 
@@ -1025,13 +1457,34 @@ const useVoiceRoom = (channelId) => {
         return;
       }
 
-      // Get screen share stream
+      console.log('[useVoiceRoom] 🖥️ Starting screen share...');
+
+      // Show warning about not sharing the meeting tab
+      toast('⚠️ Don\'t share this tab/window to avoid feedback loop!', {
+        duration: 5000,
+        icon: '⚠️',
+        style: {
+          background: '#f59e0b',
+          color: '#fff'
+        }
+      });
+
+      // Get screen share stream with constraints to prefer other windows/screens
       const stream = await navigator.mediaDevices.getDisplayMedia({
         video: {
           cursor: 'always',
-          displaySurface: 'monitor'
+          displaySurface: 'monitor', // Prefer monitor over window/browser
+          logicalSurface: true
         },
-        audio: false
+        audio: false,
+        preferCurrentTab: false // Hint to avoid current tab
+      });
+
+      const screenTrack = stream.getVideoTracks()[0];
+      console.log('[useVoiceRoom] 🖥️ Screen share track obtained:', {
+        id: screenTrack.id,
+        label: screenTrack.label,
+        enabled: screenTrack.enabled
       });
 
       setScreenShareStream(stream);
@@ -1039,25 +1492,76 @@ const useVoiceRoom = (channelId) => {
       setScreenShareUserId(user._id);
 
       // Handle when user stops sharing via browser UI
-      stream.getVideoTracks()[0].onended = () => {
+      screenTrack.onended = () => {
+        console.log('[useVoiceRoom] 🖥️ Screen share track ended (user clicked stop)');
         stopScreenShare();
       };
+
+      // Replace video track with screen share track in all existing peer connections
+      console.log('[useVoiceRoom] 🖥️ Replacing video tracks in peer connections...');
+      let replacedCount = 0;
+      
+      for (const [peerId, peerConnection] of peerConnections.current.entries()) {
+        if (peerConnection && peerConnection.connectionState !== 'closed') {
+          try {
+            const senders = peerConnection.getSenders();
+            const videoSender = senders.find(sender => sender.track?.kind === 'video');
+            
+            if (videoSender) {
+              await videoSender.replaceTrack(screenTrack);
+              console.log('[useVoiceRoom] ✅ Replaced video track with screen share for peer:', peerId);
+              replacedCount++;
+              
+              // CRITICAL: Trigger renegotiation after replacing track
+              const offer = await peerConnection.createOffer();
+              await peerConnection.setLocalDescription(offer);
+              
+              if (socketService.socket) {
+                socketService.socket.emit('voice:offer', {
+                  channelId,
+                  offer,
+                  targetUserId: peerId
+                });
+              }
+              console.log('[useVoiceRoom] 🖥️ Sent renegotiation offer for screen share to:', peerId);
+            } else {
+              // No video sender exists, add screen share track
+              peerConnection.addTrack(screenTrack, stream);
+              console.log('[useVoiceRoom] ✅ Added screen share track to peer:', peerId);
+              replacedCount++;
+              
+              // Trigger renegotiation
+              const offer = await peerConnection.createOffer();
+              await peerConnection.setLocalDescription(offer);
+              
+              if (socketService.socket) {
+                socketService.socket.emit('voice:offer', {
+                  channelId,
+                  offer,
+                  targetUserId: peerId
+                });
+              }
+              console.log('[useVoiceRoom] 🖥️ Sent offer with screen share track to:', peerId);
+            }
+          } catch (error) {
+            console.error('[useVoiceRoom] ❌ Failed to replace track for peer:', peerId, error);
+          }
+        }
+      }
+
+      console.log('[useVoiceRoom] 🖥️ Screen share tracks replaced in', replacedCount, 'peer connections');
 
       // Notify other participants
       if (socketService.socket && channelId) {
         socketService.socket.emit('webrtc:screen-share-start', {
           channelId
         });
+        console.log('[useVoiceRoom] 🖥️ Notified other participants about screen share');
       }
-
-      // Create peer connections for screen share with existing participants
-      participants.forEach(async (participant) => {
-        await createScreenSharePeerConnection(participant.userId, stream);
-      });
 
       toast.success('Screen sharing started');
     } catch (err) {
-      console.error('Error starting screen share:', err);
+      console.error('[useVoiceRoom] ❌ Error starting screen share:', err);
       
       if (err.name === 'NotAllowedError') {
         toast.error('Screen sharing permission denied');
@@ -1073,7 +1577,7 @@ const useVoiceRoom = (channelId) => {
       setIsScreenSharing(false);
       setScreenShareStream(null);
     }
-  }, [isScreenSharing, channelId, user, participants]);
+  }, [isScreenSharing, channelId, user]);
 
   /**
    * Stop screen sharing
@@ -1081,36 +1585,83 @@ const useVoiceRoom = (channelId) => {
   const stopScreenShare = useCallback(() => {
     if (!isScreenSharing) return;
 
+    console.log('[useVoiceRoom] 🖥️ Stopping screen share...');
+
     // Stop screen share stream
     if (screenShareStream) {
-      screenShareStream.getTracks().forEach(track => track.stop());
+      screenShareStream.getTracks().forEach(track => {
+        track.stop();
+        console.log('[useVoiceRoom] 🖥️ Stopped screen share track:', track.id);
+      });
       setScreenShareStream(null);
     }
 
-    // Close all screen share peer connections
-    screenSharePeerConnections.current.forEach((pc) => {
-      pc.close();
-    });
-    screenSharePeerConnections.current.clear();
+    // Restore camera video track in all peer connections
+    const restoreCameraTracks = async () => {
+      if (isVideoEnabled && localVideoStream) {
+        console.log('[useVoiceRoom] 📹 Restoring camera video tracks...');
+        const videoTrack = localVideoStream.getVideoTracks()[0];
+        
+        if (videoTrack) {
+          let restoredCount = 0;
+          
+          for (const [peerId, peerConnection] of peerConnections.current.entries()) {
+            if (peerConnection && peerConnection.connectionState !== 'closed') {
+              try {
+                const senders = peerConnection.getSenders();
+                const videoSender = senders.find(sender => sender.track?.kind === 'video');
+                
+                if (videoSender) {
+                  await videoSender.replaceTrack(videoTrack);
+                  console.log('[useVoiceRoom] ✅ Restored camera track for peer:', peerId);
+                  restoredCount++;
+                  
+                  // Trigger renegotiation
+                  const offer = await peerConnection.createOffer();
+                  await peerConnection.setLocalDescription(offer);
+                  
+                  if (socketService.socket) {
+                    socketService.socket.emit('voice:offer', {
+                      channelId,
+                      offer,
+                      targetUserId: peerId
+                    });
+                  }
+                  console.log('[useVoiceRoom] 📹 Sent renegotiation offer to restore camera for:', peerId);
+                }
+              } catch (error) {
+                console.error('[useVoiceRoom] ❌ Failed to restore camera track for peer:', peerId, error);
+              }
+            }
+          }
+          console.log('[useVoiceRoom] 📹 Camera tracks restored in', restoredCount, 'peer connections');
+        }
+      } else {
+        console.log('[useVoiceRoom] 📹 No camera to restore (video disabled or no stream)');
+      }
+    };
+    
+    restoreCameraTracks();
 
     // Notify other participants
     if (socketService.socket && channelId) {
       socketService.socket.emit('webrtc:screen-share-stop', {
         channelId
       });
+      console.log('[useVoiceRoom] 🖥️ Notified other participants that screen share stopped');
     }
 
     setIsScreenSharing(false);
     setScreenShareUserId(null);
-    toast.success('Screen sharing stopped');
-  }, [isScreenSharing, screenShareStream, channelId]);
+    toast('Screen sharing stopped', { icon: '🖥️' });
+  }, [isScreenSharing, screenShareStream, channelId, isVideoEnabled, localVideoStream]);
 
   /**
    * Create peer connection for screen sharing
    */
   const createScreenSharePeerConnection = async (targetUserId, stream) => {
     try {
-      const peerConnection = new RTCPeerConnection(ICE_SERVERS);
+      const peerConnection = new RTCPeerConnection(RTC_CONFIGURATION);
       screenSharePeerConnections.current.set(targetUserId, peerConnection);
 
       // Add screen share track to connection

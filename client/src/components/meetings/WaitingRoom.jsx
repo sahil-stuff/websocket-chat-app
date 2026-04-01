@@ -68,8 +68,8 @@ const WaitingRoom = ({ roomInfo, onJoin, onCancel }) => {
     const setupStream = async () => {
       try {
         const constraints = {
-          audio: isMicEnabled ? { deviceId: selectedDevices.audio } : false,
-          video: isVideoEnabled ? { deviceId: selectedDevices.video } : false
+          audio: isMicEnabled ? (selectedDevices.audio ? { deviceId: selectedDevices.audio } : true) : false,
+          video: isVideoEnabled ? (selectedDevices.video ? { deviceId: selectedDevices.video } : true) : false
         };
 
         const stream = await navigator.mediaDevices.getUserMedia(constraints);

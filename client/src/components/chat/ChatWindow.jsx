@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useMemo } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useSelector, useDispatch } from 'react-redux'
 import { fetchMessages, deleteMessage, updateMessage } from '../../store/slices/messageSlice'
@@ -29,65 +29,104 @@ export default function ChatWindow() {
   const { messages, isLoading: messagesLoading } = useSelector((state) => state.message)
 
   const chatMessages = messages[chatId] || []
-  const isTyping = typingUsers.some(tu => tu.chatId === chatId)
-
-  console.log('[ChatWindow] Render - chatId:', chatId)
-  console.log('[ChatWindow] Render - chatMessages count:', chatMessages.length)
-  console.log('[ChatWindow] Render - chatMessages:', chatMessages)
-  console.log('[ChatWindow] Render - messagesLoading:', messagesLoading)
-  console.log('[ChatWindow] Render - activeChat:', activeChat ? 'loaded' : 'not loaded')
-  if (activeChat) {
-    console.log('[ChatWindow] Render - activeChat details:', {
-      type: activeChat.type,
-      isGroup: activeChat.isGroup,
-      name: activeChat.name,
-      participants: activeChat.participants
-    })
-  }
-  console.log('[ChatWindow] Render - typingUsers:', typingUsers)
-  console.log('[ChatWindow] Render - isTyping:', isTyping)
+  
+  // Use useMemo to compute typing text - ensures component re-renders when typingUsers changes
+  const typingText = useMemo(() => {
+    const typingInThisChat = typingUsers.filter(tu => tu.chatId === chatId)
+    if (typingInThisChat.length === 0) return null
+    
+    // Check for voice recording
+    const voiceRecording = typingInThisChat.find(tu => tu.typingType === 'voice')
+    if (voiceRecording) {
+      return `🎤 ${voiceRecording.userName} is recording a voice message...`
+    }
+    
+    // Text typing
+    if (typingInThisChat.length === 1) {
+      return `${typingInThisChat[0].userName} is typing...`
+    }
+    if (typingInThisChat.length === 2) {
+      return `${typingInThisChat[0].userName} and ${typingInThisChat[1].userName} are typing...`
+    }
+    return `${typingInThisChat.length} people are typing...`
+  }, [typingUsers, chatId])
 
   // Socket hooks - must be called before any early returns
   useChatRoom(chatId)
   const sendTyping = useTypingIndicator(chatId)
   useReadReceipts(chatId, chatMessages)
 
-  // Listen for typing events
-  useSocketEvent('chat:typing', (data) => {
-    console.log('[ChatWindow] ===== TYPING EVENT RECEIVED =====')
-    console.log('[ChatWindow] Typing event data:', JSON.stringify(data, null, 2))
-    console.log('[ChatWindow] Current chatId:', chatId)
-    console.log('[ChatWindow] Current user._id:', user?._id)
-    console.log('[ChatWindow] data.chatId:', data.chatId)
-    console.log('[ChatWindow] data.userId:', data.userId)
-    console.log('[ChatWindow] data.userName:', data.userName)
-    console.log('[ChatWindow] data.isTyping:', data.isTyping)
-    console.log('[ChatWindow] Is from other user?', data.userId !== user?._id)
-    console.log('[ChatWindow] Is same chat?', data.chatId === chatId)
+  // DIRECT socket listener for typing events (bypassing useSocketEvent hook)
+  useEffect(() => {
+    console.log('[ChatWindow] ===== SETTING UP DIRECT TYPING LISTENER =====')
+    console.log('[ChatWindow] chatId:', chatId)
+    console.log('[ChatWindow] user._id:', user?._id)
+    console.log('[ChatWindow] socketService.socket exists:', !!socketService.socket)
+    console.log('[ChatWindow] socketService.connected:', socketService.connected)
     
-    if (data.chatId === chatId && data.userId !== user?._id) {
-      console.log('[ChatWindow] ✅ Processing typing event')
-      if (data.isTyping) {
-        console.log('[ChatWindow] Adding typing user:', data.userName)
-        setTypingUsers(prev => {
-          const updated = [...prev.filter(u => u.userId !== data.userId), data]
-          console.log('[ChatWindow] Updated typingUsers:', updated)
-          return updated
-        })
-      } else {
-        console.log('[ChatWindow] Removing typing user:', data.userName)
-        setTypingUsers(prev => {
-          const updated = prev.filter(u => u.userId !== data.userId)
-          console.log('[ChatWindow] Updated typingUsers:', updated)
-          return updated
-        })
+    // Wait for socket to be ready
+    const setupListener = () => {
+      if (!socketService.socket || !chatId) {
+        console.warn('[ChatWindow] Cannot set up typing listener - socket or chatId missing')
+        return false
       }
-    } else {
-      console.log('[ChatWindow] ❌ Ignoring typing event')
-      console.log('[ChatWindow] Reason:', {
-        wrongChat: data.chatId !== chatId,
-        ownUser: data.userId === user?._id
-      })
+
+      const handleTypingEvent = (data) => {
+        console.log('[ChatWindow] ===== TYPING EVENT RECEIVED (DIRECT) =====')
+        console.log('[ChatWindow] Full event data:', JSON.stringify(data, null, 2))
+        console.log('[ChatWindow] data.chatId:', data.chatId, 'current chatId:', chatId)
+        console.log('[ChatWindow] data.userId:', data.userId, 'current user._id:', user?._id)
+        console.log('[ChatWindow] Match?', data.chatId === chatId && data.userId !== user?._id)
+        
+        if (data.chatId === chatId && data.userId !== user?._id) {
+          console.log('[ChatWindow] ✅ Processing typing event for user:', data.userName)
+          if (data.isTyping) {
+            setTypingUsers(prev => {
+              // Remove existing entry for this user and add new one
+              const updated = [...prev.filter(u => u.userId !== data.userId), data]
+              console.log('[ChatWindow] Updated typingUsers:', updated)
+              return updated
+            })
+          } else {
+            setTypingUsers(prev => {
+              const updated = prev.filter(u => u.userId !== data.userId)
+              console.log('[ChatWindow] Removed typing user, remaining:', updated)
+              return updated
+            })
+          }
+        } else {
+          console.log('[ChatWindow] ❌ Ignoring typing event - wrong chat or own user')
+        }
+      }
+
+      console.log('[ChatWindow] ✅ Registering DIRECT listener for chat:typing')
+      socketService.socket.on('chat:typing', handleTypingEvent)
+      
+      return handleTypingEvent
+    }
+
+    // Try to set up immediately
+    let handler = setupListener()
+    
+    // If socket not ready, retry when it connects
+    let retryInterval
+    if (!handler) {
+      console.log('[ChatWindow] Socket not ready, will retry...')
+      retryInterval = setInterval(() => {
+        handler = setupListener()
+        if (handler) {
+          console.log('[ChatWindow] ✅ Listener registered after retry')
+          clearInterval(retryInterval)
+        }
+      }, 500)
+    }
+
+    return () => {
+      console.log('[ChatWindow] Cleaning up DIRECT typing listener')
+      if (retryInterval) clearInterval(retryInterval)
+      if (socketService.socket && handler) {
+        socketService.socket.off('chat:typing', handler)
+      }
     }
   }, [chatId, user?._id])
 
@@ -134,15 +173,46 @@ export default function ChatWindow() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }
 
-  const handleJumpToMessage = (messageId) => {
-    const messageElement = document.getElementById(`message-${messageId}`);
+  const handleJumpToMessage = async (messageId) => {
+    console.log('[ChatWindow] handleJumpToMessage called with ID:', messageId);
+    let messageElement = document.getElementById(`message-${messageId}`);
+    console.log('[ChatWindow] Found message element:', messageElement);
+    
     if (messageElement) {
+      console.log('[ChatWindow] Scrolling to message');
       messageElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
       // Highlight the message briefly
       messageElement.classList.add('ring-2', 'ring-primary-500', 'rounded-lg');
       setTimeout(() => {
         messageElement.classList.remove('ring-2', 'ring-primary-500', 'rounded-lg');
       }, 2000);
+    } else {
+      console.log('[ChatWindow] Message not in current view, attempting to load...');
+      
+      // Message not loaded yet - try reloading and waiting longer
+      try {
+        // Reload messages
+        await dispatch(fetchMessages(chatId));
+        
+        // Wait longer for messages to render (increased from 500ms to 1500ms)
+        setTimeout(() => {
+          messageElement = document.getElementById(`message-${messageId}`);
+          if (messageElement) {
+            console.log('[ChatWindow] Message found after loading, scrolling...');
+            messageElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            messageElement.classList.add('ring-2', 'ring-primary-500', 'rounded-lg');
+            setTimeout(() => {
+              messageElement.classList.remove('ring-2', 'ring-primary-500', 'rounded-lg');
+            }, 2000);
+          } else {
+            console.error('[ChatWindow] Message still not found. This message may be too old (beyond 50 message limit)');
+            toast.error('This message is too old to jump to. Please scroll up to find it.');
+          }
+        }, 1500);
+      } catch (error) {
+        console.error('[ChatWindow] Error loading messages:', error);
+        toast.error('Failed to load message');
+      }
     }
   };
 
@@ -317,7 +387,7 @@ export default function ChatWindow() {
           <div className="flex flex-col">
             <h2 className="text-white text-base font-semibold">{getChatName()}</h2>
             <p className="text-slate-400 text-sm">
-              {isTyping ? 'typing...' : getStatus() || 'Click to view info'}
+              {typingText || getStatus() || 'Click to view info'}
             </p>
           </div>
         </div>
@@ -414,6 +484,7 @@ export default function ChatWindow() {
           otherUser={activeChat.participants?.find(p => p._id !== user._id)}
           onClose={() => setShowProfilePanel(false)}
           onCallInitiate={initiateCall}
+          onJumpToMessage={handleJumpToMessage}
         />
       )}
     </div>

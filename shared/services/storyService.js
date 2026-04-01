@@ -6,9 +6,9 @@ const storyService = {
     return api.get('/stories')
   },
 
-  // Create story - backend uses /api/stories/create
+  // Create story - backend uses /api/stories (POST)
   createStory: async (storyFormData) => {
-    return api.post('/stories/create', storyFormData, {
+    return api.post('/stories', storyFormData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     })
   },
@@ -33,9 +33,9 @@ const storyService = {
     return api.post(`/stories/${storyId}/reply`, { message })
   },
 
-  // Delete story - backend uses /api/stories/delete
+  // Delete story - backend uses DELETE /api/stories/:storyId
   deleteStory: async (storyId) => {
-    return api.post('/stories/delete', { storyId })
+    return api.delete(`/stories/${storyId}`)
   },
 
   // Get stories map

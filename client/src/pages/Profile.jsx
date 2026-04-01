@@ -883,11 +883,11 @@ export default function Profile() {
                         className="aspect-square rounded-2xl bg-white/70 dark:bg-white/5 backdrop-blur-lg border border-white/10 p-4 hover:border-[#0d59f2]/50 transition-colors cursor-pointer"
                         onClick={() => setViewMode('list')}
                       >
-                        {post.media?.path && (
+                        {post.media && post.media.length > 0 && post.media[0].url && (
                           <div
                             className="w-full h-32 mb-3 rounded-lg bg-cover bg-center"
                             style={{
-                              backgroundImage: `url(${API_URL}/${post.media.path})`
+                              backgroundImage: `url(${API_URL}/${post.media[0].url})`
                             }}
                           />
                         )}

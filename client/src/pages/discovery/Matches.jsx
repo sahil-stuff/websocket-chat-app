@@ -36,15 +36,30 @@ export default function Matches() {
       setLoading(true);
       const response = await api.get('/dating/matches');
       
-      if (response.success) {
-        setMatches(response.data.matches || []);
+      console.log('[Matches] Full API response:', response);
+      console.log('[Matches] Response structure:', {
+        success: response.success,
+        hasData: !!response.data,
+        hasMatches: !!response.data?.matches,
+        matchesLength: response.data?.matches?.length
+      });
+      
+      if (response.success && response.data) {
+        const matchesData = response.data.matches || [];
+        console.log('[Matches] Matches array:', matchesData);
+        console.log('[Matches] First match:', matchesData[0]);
+        setMatches(matchesData);
+      } else {
+        console.warn('[Matches] Unexpected response structure:', response);
+        setMatches([]);
       }
     } catch (error) {
-      console.error('Failed to load matches:', error);
+      console.error('[Matches] Failed to load matches:', error);
+      console.error('[Matches] Error response:', error.response);
       
       // Handle no dating profile (404) - show empty state instead of redirecting
       if (error.response?.status === 404) {
-        console.log('No dating profile found');
+        console.log('[Matches] No dating profile found');
         setMatches([]);
         return;
       }
@@ -143,10 +158,20 @@ export default function Matches() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {matches.map((match) => {
-                // Dating profile data from the match
-                const otherProfile = match.otherProfile || match.user;
-                const displayName = otherProfile.displayName || otherProfile.name;
+              {matches.filter(match => {
+                // Filter out matches with missing profile data
+                const otherProfile = match.otherProfile || match.user || match.profile;
+                if (!otherProfile) {
+                  console.warn('[Matches] Match missing profile data:', match);
+                  console.warn('[Matches] Match keys:', Object.keys(match));
+                  return false;
+                }
+                return true;
+              }).map((match) => {
+                // Dating profile data from the match - with null checks
+                const otherProfile = match.otherProfile || match.user || match.profile;
+                console.log('[Matches] Rendering match:', { matchId: match._id, otherProfile });
+                const displayName = otherProfile.displayName || otherProfile.name || 'Anonymous';
                 const photos = otherProfile.photos || [];
                 const primaryPhoto = photos.find(p => p.isPrimary) || photos[0];
                 const avatarUrl = primaryPhoto?.url || getAvatarUrl(otherProfile) || getFallbackAvatarUrl(otherProfile);

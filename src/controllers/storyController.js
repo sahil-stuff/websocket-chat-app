@@ -16,12 +16,52 @@ const storyService = require('../services/storyService');
 exports.createStory = async (req, res, next) => {
     try {
         const userId = req.user.id;
-        const { type, mediaUrl, caption, content, backgroundColor, textColor, visibility, privacy, allowedViewers } = req.body;
+        let { type, caption, content, backgroundColor, textColor, visibility, privacy, allowedViewers } = req.body;
+        
+        // Validate caption/content length
+        const storyContent = caption || content;
+        if (storyContent && storyContent.length > 500) {
+            return res.status(400).json({
+                success: false,
+                message: 'Validation failed',
+                errors: [{ message: 'Caption/content must not exceed 500 characters' }]
+            });
+        }
+        
+        // Handle uploaded file
+        let mediaUrl = null;
+        if (req.file) {
+            // Build full URL for the uploaded file
+            const protocol = req.protocol;
+            const host = req.get('host');
+            mediaUrl = `${protocol}://${host}/uploads/${req.file.filename}`;
+            
+            // Infer type from file if not provided
+            if (!type) {
+                if (req.file.mimetype.startsWith('image/')) {
+                    type = 'image';
+                } else if (req.file.mimetype.startsWith('video/')) {
+                    type = 'video';
+                }
+            }
+        } else {
+            // No file uploaded, must be text story
+            type = type || 'text';
+        }
+        
+        // Validate type
+        if (!['image', 'video', 'text'].includes(type)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Validation failed',
+                errors: [{ message: 'Invalid story type. Must be image, video, or text' }]
+            });
+        }
         
         const storyData = {
             type,
             mediaUrl,
-            caption: caption || content,
+            caption: storyContent,
             backgroundColor,
             textColor,
             visibility: visibility || privacy || 'friends',

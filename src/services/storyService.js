@@ -16,19 +16,25 @@ const User = require('../models/User');
  * @returns {Promise<Object>} Created story
  */
 exports.createStory = async (userId, storyData) => {
-    const { mediaUrl, type, caption, privacy, allowedUsers, duration } = storyData;
+    const { mediaUrl, type, caption, privacy, visibility, allowedUsers, allowedViewers, duration, backgroundColor, textColor } = storyData;
     
-    if (!mediaUrl) {
-        throw new Error('Media URL is required');
+    // For text stories, mediaUrl is not required
+    if (type !== 'text' && !mediaUrl) {
+        throw new Error('Media URL is required for image/video stories');
     }
+    
+    // Use visibility or privacy (both are accepted)
+    const storyVisibility = visibility || privacy || 'friends';
     
     const story = await Story.create({
         user: userId,
-        mediaUrl,
-        type: type || 'image',
+        mediaUrl: mediaUrl || undefined,
+        type: type || 'text',
         caption,
-        privacy: privacy || 'public',
-        allowedUsers: privacy === 'custom' ? allowedUsers : [],
+        backgroundColor: backgroundColor || '#667eea',
+        textColor: textColor || '#FFFFFF',
+        visibility: storyVisibility,
+        allowedViewers: storyVisibility === 'custom' ? (allowedViewers || allowedUsers || []) : [],
         duration: duration || 24,
         expiresAt: new Date(Date.now() + (duration || 24) * 60 * 60 * 1000)
     });
@@ -178,7 +184,8 @@ exports.deleteStory = async (storyId, userId) => {
         throw new Error('You can only delete your own stories');
     }
     
-    await story.deleteOne();
+    // Use the model's delete method for soft delete
+    await story.delete();
 };
 
 /**

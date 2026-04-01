@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux'
 import Avatar from '../common/Avatar'
 import UserProfile from '../common/UserProfile'
 import GlassCard from '../ui/GlassCard'
+import GlassModal from '../ui/GlassModal'
 import { storyService } from '../../services'
 
 const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
@@ -17,7 +18,9 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
   const [comments, setComments] = useState([])
   const [newComment, setNewComment] = useState('')
   const [isSubmittingComment, setIsSubmittingComment] = useState(false)
+  const [isLoadingComments, setIsLoadingComments] = useState(false)
   const [showMenu, setShowMenu] = useState(false)
+  const [showMediaModal, setShowMediaModal] = useState(false)
   
   const isOwner = user?._id === post.author?._id
   
@@ -78,6 +81,34 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
     }
   }
   
+  // Load comments when section is opened
+  useEffect(() => {
+    const loadComments = async () => {
+      if (showComments) {
+        setIsLoadingComments(true)
+        try {
+          const response = await storyService.getComments(post._id)
+          console.log('Comments API response:', response)
+          // API interceptor returns response.data directly, so response is already the data object
+          if (response && response.success) {
+            const fetchedComments = response.data.comments || []
+            console.log('Fetched comments:', fetchedComments)
+            setComments(fetchedComments)
+          }
+        } catch (error) {
+          console.error('Failed to load comments:', error)
+        } finally {
+          setIsLoadingComments(false)
+        }
+      } else {
+        // Reset comments when closing
+        setComments([])
+      }
+    }
+    
+    loadComments()
+  }, [showComments, post._id])
+  
   // Handle comment submission
   const handleCommentSubmit = async () => {
     if (!newComment.trim()) return
@@ -86,8 +117,9 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
     try {
       const response = await storyService.addComment(post._id, newComment)
       
-      if (response.data && response.data.success) {
-        const comment = response.data.data.comment
+      // API interceptor returns response.data directly
+      if (response && response.success) {
+        const comment = response.data.comment
         setComments(prev => [comment, ...prev])
         setCommentCount(prev => prev + 1)
         setNewComment('')
@@ -152,6 +184,7 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
   }
   
   return (
+    <>
     <GlassCard className="overflow-hidden mb-4 relative group" hover={false}>
       {/* Gradient Overlay for Modern Look */}
       <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 via-transparent to-purple-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none rounded-[20px]" />
@@ -254,21 +287,20 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
         <div className="px-4 pb-3 relative z-10">
           {post.media[0].type === 'image' ? (
             <img
-              src={post.media[0].path}
+              src={`http://localhost:4000/${post.media[0].url}`}
               alt="Post media"
-              className="w-full rounded-xl object-cover max-h-96"
+              className="w-full rounded-xl object-cover max-h-96 cursor-pointer hover:opacity-95 transition-opacity"
+              onClick={() => setShowMediaModal(true)}
             />
           ) : (
             <video
               ref={videoRef}
-              src={post.media[0].path}
+              src={`http://localhost:4000/${post.media[0].url}`}
               loop
               muted
               playsInline
-              className="w-full rounded-xl object-cover max-h-96 cursor-pointer"
-              onClick={(e) => {
-                e.currentTarget.muted = !e.currentTarget.muted
-              }}
+              className="w-full rounded-xl object-cover max-h-96 cursor-pointer hover:opacity-95 transition-opacity"
+              onClick={() => setShowMediaModal(true)}
             />
           )}
         </div>
@@ -343,13 +375,28 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
             </div>
           </div>
           
+          {/* Loading Comments */}
+          {isLoadingComments && (
+            <div className="flex items-center justify-center py-4">
+              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-500"></div>
+              <span className="ml-2 text-slate-500 dark:text-slate-400">Loading comments...</span>
+            </div>
+          )}
+          
+          {/* No Comments Message */}
+          {!isLoadingComments && comments.length === 0 && (
+            <div className="text-center py-4 text-slate-500 dark:text-slate-400">
+              No comments yet. Be the first to comment!
+            </div>
+          )}
+          
           {/* Comments List */}
-          {comments.length > 0 && (
+          {!isLoadingComments && comments.length > 0 && (
             <div className="space-y-3">
               {comments.map((comment) => (
-                <div key={comment.id} className="flex items-start gap-3">
+                <div key={comment._id} className="flex items-start gap-3">
                   <UserProfile
-                    user={comment.author}
+                    user={comment.user}
                     size="sm"
                     showName={false}
                     showAvatar={true}
@@ -358,12 +405,12 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
                   <div className="flex-1">
                     <div className="bg-slate-50 dark:bg-slate-700 rounded-lg p-3">
                       <UserProfile
-                        user={comment.author}
+                        user={comment.user}
                         size="sm"
                         showName={true}
                         showAvatar={false}
                         clickable={true}
-                        nameClassName="text-slate-900 dark:text-white"
+                        nameClassName="text-slate-900 dark:text-white font-semibold"
                       />
                       <p className="text-slate-700 dark:text-slate-300 text-sm mt-1">
                         {comment.content}
@@ -382,6 +429,35 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
         </div>
       )}
     </GlassCard>
+    
+    {/* Media Viewer Modal */}
+    {showMediaModal && post.media && post.media.length > 0 && (
+      <GlassModal
+        isOpen={showMediaModal}
+        onClose={() => setShowMediaModal(false)}
+        title="View Media"
+        size="full"
+      >
+        <div className="flex items-center justify-center bg-black/80 rounded-xl p-2 min-h-[80vh]">
+          {post.media[0].type === 'image' ? (
+            <img
+              src={`http://localhost:4000/${post.media[0].url}`}
+              alt="Post media fullscreen"
+              className="max-w-full max-h-[85vh] object-contain rounded-lg"
+            />
+          ) : (
+            <video
+              src={`http://localhost:4000/${post.media[0].url}`}
+              controls
+              autoPlay
+              loop
+              className="max-w-full max-h-[85vh] object-contain rounded-lg"
+            />
+          )}
+        </div>
+      </GlassModal>
+    )}
+  </>
   )
 }
 

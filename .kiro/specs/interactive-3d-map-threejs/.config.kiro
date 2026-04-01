@@ -1,0 +1,25 @@
+{
+  "name": "interactive-3d-map-threejs",
+  "displayName": "Interactive 3D Map with Three.js",
+  "description": "Implement an interactive 3D map visualization using Three.js that displays dating profiles, stories, events, distance information, and all location-based services - similar to Snapchat's Snap Map",
+  "version": "1.0.0",
+  "created": "2026-03-11",
+  "status": "in-progress",
+  "priority": "high",
+  "tags": ["maps", "threejs", "3d", "location-services", "dating", "visualization"],
+  "dependencies": [
+    "three",
+    "@react-three/fiber",
+    "@react-three/drei",
+    "gsap"
+  ],
+  "relatedSpecs": [
+    "maps-location-services",
+    "dual-profile-dating-system"
+  ],
+  "architecture": [
+    "architecture/12-maps-location-services/README.md",
+    "architecture/12-maps-location-services/architecture.md",
+    "architecture/12-maps-location-services/data-models.md"
+  ]
+}

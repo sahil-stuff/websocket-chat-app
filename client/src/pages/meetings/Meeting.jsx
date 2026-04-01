@@ -9,6 +9,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import useVoiceRoom from '../../hooks/useVoiceRoom';
+import useVideoEffects from '../../hooks/useVideoEffects';
 import meetingsAPI from '../../services/meetingsAPI';
 import socketService from '../../services/socketService';
 import { getAvatarUrl } from '../../utils/avatarUtils';
@@ -16,6 +17,13 @@ import AudioLevelIndicator from '../../components/meetings/AudioLevelIndicator';
 import GlassModal from '../../components/ui/GlassModal';
 import MoreOptionsMenu from '../../components/meetings/MoreOptionsMenu';
 import SettingsModal from '../../components/meetings/SettingsModal';
+import BreakoutRoomsView from '../../components/meetings/BreakoutRoomsView';
+import InviteModal from '../../components/meetings/InviteModal';
+import PollsPanel from '../../components/meetings/PollsPanel';
+import QAPanel from '../../components/meetings/QAPanel';
+import WhiteboardCanvas from '../../whiteboard/components/WhiteboardCanvas';
+import ChatSidebar from '../../components/meetings/ChatSidebar';
+import VideoEffectsPanel from '../../components/meetings/VideoEffectsPanel';
 import toast from 'react-hot-toast';
 
 const Meeting = () => {
@@ -53,18 +61,77 @@ const Meeting = () => {
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [showParticipants, setShowParticipants] = useState(false);
   const [showBreakoutRooms, setShowBreakoutRooms] = useState(false);
+  const [showInviteModal, setShowInviteModal] = useState(false);
   const [showWhiteboard, setShowWhiteboard] = useState(false);
+  const [showPolls, setShowPolls] = useState(false);
+  const [showQA, setShowQA] = useState(false);
   const [loadingMeeting, setLoadingMeeting] = useState(true);
   const [actionLoading, setActionLoading] = useState(null); // 'recording', 'leaving', etc.
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [usersInBreakoutRooms, setUsersInBreakoutRooms] = useState(new Set()); // Track users in breakout rooms
+  const [showVideoEffects, setShowVideoEffects] = useState(false);
+  const [socketReady, setSocketReady] = useState(false);
+
+  // Check socket readiness
+  useEffect(() => {
+    const checkSocket = () => {
+      const socket = socketService.getSocket();
+      const isReady = socket && socket.connected;
+      console.log('[Meeting] Socket readiness check:', {
+        socketExists: !!socket,
+        socketConnected: socket?.connected,
+        isReady
+      });
+      setSocketReady(isReady);
+    };
+
+    // Check immediately
+    checkSocket();
+
+    // Check periodically until ready
+    const interval = setInterval(() => {
+      if (!socketReady) {
+        checkSocket();
+      }
+    }, 500);
+
+    // Listen for socket reconnection
+    const handleReconnect = () => {
+      console.log('[Meeting] Socket reconnected, updating readiness');
+      checkSocket();
+    };
+    window.addEventListener('socket:reconnected', handleReconnect);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('socket:reconnected', handleReconnect);
+    };
+  }, [socketReady]);
+
+  // Video effects processing
+  const {
+    outputStream: processedVideoStream,
+    enableBackgroundBlur,
+    disableBackgroundBlur,
+    setBlurIntensity,
+    isEffectActive
+  } = useVideoEffects(localVideoStream);
+
+  // Use processed stream when effects are active, otherwise use raw stream
+  const videoStreamToUse = isEffectActive('background-blur') 
+    ? processedVideoStream 
+    : localVideoStream;
 
   // Fetch meeting info and messages on mount
   useEffect(() => {
+    console.log('[Meeting] 🎯 useEffect triggered - calling joinRoom()');
+    console.log('[Meeting] 🎯 meetingId:', meetingId);
     joinRoom();
     fetchMeetingInfo();
     fetchMessages();
-  }, [joinRoom, meetingId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [meetingId]); // Only depend on meetingId, not joinRoom
 
   // Session duration timer
   useEffect(() => {
@@ -77,7 +144,17 @@ const Meeting = () => {
   // WebSocket listeners for real-time updates
   useEffect(() => {
     const socket = socketService.getSocket();
-    if (!socket) return;
+    if (!socket) {
+      console.log('[Meeting] ⚠️ Socket not available yet, will retry when ready');
+      return;
+    }
+    
+    if (!socket.connected) {
+      console.log('[Meeting] ⚠️ Socket exists but not connected yet, will retry when connected');
+      return;
+    }
+    
+    console.log('[Meeting] ✅ Socket is ready, registering listeners');
 
     // Chat message received
     const handleNewMessage = (data) => {
@@ -134,6 +211,78 @@ const Meeting = () => {
       }
     };
 
+    // Participant returned from breakout room
+    const handleParticipantReturned = (data) => {
+      if (data.meetingId === meetingId) {
+        toast(`${data.userName} returned to main session`, { icon: '🔙' });
+        // Remove from breakout room tracking
+        setUsersInBreakoutRooms(prev => {
+          const newSet = new Set(prev);
+          newSet.delete(data.userId);
+          return newSet;
+        });
+        // Refresh meeting info to update participant list
+        fetchMeetingInfo();
+      }
+    };
+
+    // Participant joined breakout room
+    const handleParticipantJoinedBreakout = (data) => {
+      if (data.meetingId === meetingId) {
+        // Add to breakout room tracking
+        setUsersInBreakoutRooms(prev => {
+          const newSet = new Set(prev);
+          newSet.add(data.userId);
+          return newSet;
+        });
+      }
+    };
+
+    // Whiteboard invitation received
+    const handleWhiteboardInvite = (data) => {
+      console.log('[Meeting] ✅ Received whiteboard:invited event:', data);
+      console.log('[Meeting] Event data structure:', JSON.stringify(data, null, 2));
+      
+      const invitedBy = data.invitedBy || data;
+      
+      toast((t) => (
+        <div className="flex flex-col gap-3">
+          <p className="font-medium text-white">
+            {invitedBy.name} invited you to the whiteboard
+          </p>
+          <div className="flex gap-2">
+            <button
+              onClick={() => {
+                toast.dismiss(t.id);
+                setShowWhiteboard(true);
+                toast.success('Joined whiteboard', { duration: 2000 });
+              }}
+              className="flex-1 px-4 py-2 bg-green-500 hover:bg-green-600 rounded-lg text-white text-sm font-medium transition-colors"
+            >
+              Accept
+            </button>
+            <button
+              onClick={() => {
+                toast.dismiss(t.id);
+                toast('Invitation declined', { icon: '❌', duration: 2000 });
+              }}
+              className="flex-1 px-4 py-2 bg-red-500 hover:bg-red-600 rounded-lg text-white text-sm font-medium transition-colors"
+            >
+              Decline
+            </button>
+          </div>
+        </div>
+      ), { 
+        duration: 30000, // 30 seconds to respond
+        icon: '🎨'
+      });
+    };
+
+    console.log('[Meeting] 🎯 Registering whiteboard:invited listener');
+    console.log('[Meeting] Socket exists:', !!socket);
+    console.log('[Meeting] Socket connected:', socket?.connected);
+    console.log('[Meeting] User ID:', user._id);
+
     // Register listeners
     socket.on('meeting:message', handleNewMessage);
     socket.on('meeting:message-deleted', handleMessageDeleted);
@@ -142,9 +291,29 @@ const Meeting = () => {
     socket.on('meeting:recording-stopped', handleRecordingStopped);
     socket.on('meeting:kicked', handleKicked);
     socket.on('meeting:force-muted', handleForceMuted);
+    socket.on('breakout:participant-returned', handleParticipantReturned);
+    socket.on('breakout:participant-joined', handleParticipantJoinedBreakout);
+    socket.on('whiteboard:invited', handleWhiteboardInvite);
+
+    console.log('[Meeting] All listeners registered, including whiteboard:invited');
+
+    // Test: Manually trigger a test event after 2 seconds to verify listener works
+    const testTimeout = setTimeout(() => {
+      console.log('[Meeting] 🧪 Testing whiteboard:invited listener with fake event...');
+      handleWhiteboardInvite({
+        meetingId: meetingId,
+        invitedBy: {
+          id: 'test-id',
+          name: 'Test User',
+          handle: 'test_user',
+          avatar: null
+        }
+      });
+    }, 2000);
 
     // Cleanup
     return () => {
+      clearTimeout(testTimeout);
       socket.off('meeting:message', handleNewMessage);
       socket.off('meeting:message-deleted', handleMessageDeleted);
       socket.off('meeting:chat-cleared', handleChatCleared);
@@ -152,18 +321,45 @@ const Meeting = () => {
       socket.off('meeting:recording-stopped', handleRecordingStopped);
       socket.off('meeting:kicked', handleKicked);
       socket.off('meeting:force-muted', handleForceMuted);
+      socket.off('breakout:participant-returned', handleParticipantReturned);
+      socket.off('breakout:participant-joined', handleParticipantJoinedBreakout);
+      socket.off('whiteboard:invited', handleWhiteboardInvite);
     };
-  }, [meetingId, user._id, navigate]);
+  }, [meetingId, user._id, navigate, socketReady]); // Added socketReady dependency
 
   const fetchMeetingInfo = async () => {
     try {
       setLoadingMeeting(true);
+      console.log('[Meeting] Fetching meeting info for ID:', meetingId);
       const response = await meetingsAPI.getMeeting(meetingId);
-      if (response.data?.success && response.data?.data?.channel) {
-        setMeetingInfo(response.data.data.channel);
+      console.log('[Meeting] API Response:', response);
+      
+      // IMPORTANT: api.js response interceptor returns response.data
+      // Backend sends: { success: true, data: { channel: {...} } }
+      // Axios gets: response.data = { success: true, data: { channel: {...} } }
+      // Interceptor returns: response.data (the object above)
+      // So we receive: { success: true, data: { channel: {...} } }
+      
+      // Check both possible structures for compatibility
+      const channel = response.channel || response.data?.channel;
+      
+      if (channel) {
+        console.log('[Meeting] Setting meeting info:', {
+          id: channel._id,
+          name: channel.name,
+          creator: channel.creator,
+          participants: channel.participants?.length || 0
+        });
+        setMeetingInfo(channel);
+      } else {
+        console.error('[Meeting] No channel in response');
+        console.error('[Meeting] Full response:', JSON.stringify(response, null, 2));
+        toast.error('Failed to load meeting information');
       }
     } catch (error) {
-      console.error('Error fetching meeting info:', error);
+      console.error('[Meeting] Error fetching meeting info:', error);
+      console.error('[Meeting] Error response:', error.response?.data);
+      console.error('[Meeting] Error status:', error.response?.status);
       toast.error('Failed to load meeting information');
     } finally {
       setLoadingMeeting(false);
@@ -316,30 +512,33 @@ const Meeting = () => {
   const allParticipants = useMemo(() => {
     const participantsList = [];
     
-    // Add current user
-    const currentUserVoice = voiceParticipants.find(p => p.userId === user._id);
-    participantsList.push({
-      id: user._id,
-      name: user.name || user.handle || 'You',
-      avatar: user.avatar,
-      isMuted: isMuted,
-      audioLevel: 0,
-      isMe: true,
-      isSpeaking: currentUserVoice?.isSpeaking || false,
-      hasVideo: hookVideoEnabled,
-      videoStream: localVideoStream
-    });
+    // Add current user (only if not in breakout room)
+    if (!usersInBreakoutRooms.has(user._id)) {
+      const currentUserVoice = voiceParticipants.find(p => p.userId === user._id);
+      participantsList.push({
+        id: user._id,
+        name: user.name || user.handle || 'You',
+        avatar: user.avatar,
+        isMuted: isMuted,
+        audioLevel: 0,
+        isMe: true,
+        isSpeaking: currentUserVoice?.isSpeaking || false,
+        hasVideo: hookVideoEnabled,
+        videoStream: localVideoStream
+      });
+    }
     
-    // Add voice participants (users actually in the voice room)
+    // Add voice participants (users actually in the voice room, excluding those in breakout rooms)
     voiceParticipants.forEach((vp) => {
       if (vp.userId === user._id) return; // Skip self
+      if (usersInBreakoutRooms.has(vp.userId)) return; // Skip users in breakout rooms
       
       const videoStream = remoteVideoStreams.get(vp.userId);
       
       participantsList.push({
         id: vp.userId,
         name: vp.userName || 'Unknown User',
-        avatar: null, // Will be populated from meeting info if available
+        avatar: vp.avatar || null, // Use avatar from voice participant
         isMuted: vp.isMuted || false,
         audioLevel: 0,
         isMe: false,
@@ -365,40 +564,66 @@ const Meeting = () => {
     }
     
     return participantsList;
-  }, [meetingInfo, user, isMuted, voiceParticipants, hookVideoEnabled, localVideoStream, remoteVideoStreams]);
+  }, [meetingInfo, user, isMuted, voiceParticipants, hookVideoEnabled, localVideoStream, remoteVideoStreams, usersInBreakoutRooms]);
 
   const creatorId = meetingInfo?.creator?._id || meetingInfo?.creator;
-  const isHost = creatorId === user._id;
+  // Convert both to strings for comparison (handles ObjectId vs string)
+  const isHost = String(creatorId) === String(user._id);
 
-  // Import components dynamically
-  const BreakoutRoomsView = showBreakoutRooms 
-    ? require('../../components/meetings/BreakoutRoomsView').default 
-    : null;
-  const InteractiveWhiteboard = showWhiteboard 
-    ? require('../../components/meetings/InteractiveWhiteboard').default 
-    : null;
+  // Debug logging for breakout rooms visibility
+  useEffect(() => {
+    console.log('[Meeting] Host Calculation Debug:', {
+      meetingInfo: meetingInfo,
+      meetingInfoExists: !!meetingInfo,
+      creatorId: creatorId,
+      creatorIdString: String(creatorId),
+      userId: user._id,
+      userIdString: String(user._id),
+      isHost: isHost,
+      creatorObject: meetingInfo?.creator,
+      creatorType: typeof creatorId,
+      userType: typeof user._id,
+      comparison: `"${String(creatorId)}" === "${String(user._id)}"`,
+      result: String(creatorId) === String(user._id)
+    });
+    
+    if (meetingInfo) {
+      console.log('[Meeting] Full Meeting Info:', JSON.stringify(meetingInfo, null, 2));
+    } else {
+      console.log('[Meeting] ⚠️ Meeting Info is NULL - breakout rooms will not show');
+    }
+  }, [meetingInfo, creatorId, user._id, isHost]);
+
+  // No dynamic imports needed - components are imported at top
 
   return (
     <div className="bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-slate-100 h-screen overflow-hidden flex flex-col">
-      {/* Breakout Rooms View - Coming soon
-      {showBreakoutRooms && BreakoutRoomsView && (
+      {/* Breakout Rooms View */}
+      {showBreakoutRooms && (
         <BreakoutRoomsView
           meetingId={meetingId}
           participants={allParticipants}
           onClose={() => setShowBreakoutRooms(false)}
         />
       )}
-      */}
 
-      {/* Whiteboard View - Coming soon
-      {showWhiteboard && InteractiveWhiteboard && (
-        <InteractiveWhiteboard
+      {/* Polls Panel */}
+      {showPolls && (
+        <PollsPanel
           meetingId={meetingId}
-          participants={allParticipants}
-          onClose={() => setShowWhiteboard(false)}
+          isHost={isHost}
+          onClose={() => setShowPolls(false)}
         />
       )}
-      */}
+
+      {/* Q&A Panel */}
+      {showQA && (
+        <QAPanel
+          meetingId={meetingId}
+          isHost={isHost}
+          onClose={() => setShowQA(false)}
+        />
+      )}
 
       {/* Participants Panel */}
       <GlassModal
@@ -618,10 +843,23 @@ const Meeting = () => {
                         muted={participant.isMe}
                         ref={(video) => {
                           if (video && participant.videoStream) {
-                            video.srcObject = participant.videoStream;
+                            if (video.srcObject !== participant.videoStream) {
+                              console.log('[Meeting] [Filmstrip] Setting video srcObject for:', participant.name);
+                              video.srcObject = participant.videoStream;
+                              
+                              // Ensure video plays
+                              video.play().catch(err => {
+                                console.error('[Meeting] [Filmstrip] Error playing video:', err);
+                              });
+                              
+                              video.onloadedmetadata = () => {
+                                video.play().catch(err => console.error('[Meeting] [Filmstrip] Play after metadata failed:', err));
+                              };
+                            }
                           }
                         }}
                         className="w-full h-full object-cover"
+                        style={{ transform: 'translateZ(0)' }}
                       />
                     ) : participant.avatar ? (
                       <img
@@ -676,10 +914,41 @@ const Meeting = () => {
                   muted={participant.isMe}
                   ref={(video) => {
                     if (video && participant.videoStream) {
-                      video.srcObject = participant.videoStream;
+                      if (video.srcObject !== participant.videoStream) {
+                        console.log('[Meeting] Setting video srcObject for:', participant.name, {
+                          streamId: participant.videoStream.id,
+                          videoTracks: participant.videoStream.getVideoTracks().map(t => ({
+                            id: t.id,
+                            enabled: t.enabled,
+                            muted: t.muted,
+                            readyState: t.readyState
+                          }))
+                        });
+                        video.srcObject = participant.videoStream;
+                        
+                        // Ensure video plays
+                        video.play().catch(err => {
+                          console.error('[Meeting] Error playing video for:', participant.name, err);
+                        });
+                        
+                        // Add event listeners to track video state
+                        video.onloadedmetadata = () => {
+                          console.log('[Meeting] Video metadata loaded for:', participant.name);
+                          video.play().catch(err => console.error('[Meeting] Play after metadata failed:', err));
+                        };
+                        
+                        video.onplay = () => {
+                          console.log('[Meeting] Video playing for:', participant.name);
+                        };
+                        
+                        video.onpause = () => {
+                          console.log('[Meeting] Video paused for:', participant.name);
+                        };
+                      }
                     }
                   }}
                   className="w-full h-full object-cover"
+                  style={{ transform: 'translateZ(0)' }}
                 />
               ) : participant.avatar ? (
                 <img
@@ -861,6 +1130,17 @@ const Meeting = () => {
               <span className="text-sm">{isScreenSharing ? 'Stop Sharing' : 'Share'}</span>
             </button>
             <button
+              onClick={() => setShowVideoEffects(true)}
+              className={`w-12 h-12 flex items-center justify-center rounded-xl transition-all ${
+                isEffectActive('background-blur')
+                  ? 'bg-primary/20 text-primary border border-primary/20'
+                  : 'bg-slate-800 hover:bg-slate-700 text-white'
+              }`}
+              title="Video Effects"
+            >
+              <span className="material-symbols-outlined">auto_fix_high</span>
+            </button>
+            <button
               onClick={() => setShowChat(!showChat)}
               className={`w-12 h-12 flex items-center justify-center rounded-xl transition-all relative ${
                 showChat ? 'bg-primary/20 text-primary border border-primary/20' : 'bg-slate-800 hover:bg-slate-700 text-white'
@@ -886,23 +1166,44 @@ const Meeting = () => {
                 {allParticipants.length}
               </span>
             </button>
+            
+            {/* Breakout rooms - visible to all participants */}
+            <button
+              onClick={() => {
+                console.log('[Meeting] Breakout Rooms button clicked');
+                setShowBreakoutRooms(true);
+              }}
+              className="w-12 h-12 flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-white transition-all"
+              title="Breakout Rooms"
+            >
+              <span className="material-symbols-outlined">grid_view</span>
+            </button>
+            
+            {/* Whiteboard - Available to ALL participants */}
+            <button
+              onClick={() => setShowWhiteboard(true)}
+              className="w-12 h-12 flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-white transition-all"
+              title="Whiteboard"
+            >
+              <span className="material-symbols-outlined">draw</span>
+            </button>
+            
+            {/* Host-only features */}
             {isHost && (
               <>
-                {/* Breakout rooms - Coming soon
                 <button
-                  onClick={() => setShowBreakoutRooms(true)}
+                  onClick={() => setShowPolls(true)}
                   className="w-12 h-12 flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-white transition-all"
-                  title="Breakout Rooms"
+                  title="Polls"
                 >
-                  <span className="material-symbols-outlined">grid_view</span>
+                  <span className="material-symbols-outlined">poll</span>
                 </button>
-                */}
                 <button
-                  onClick={() => setShowWhiteboard(true)}
+                  onClick={() => setShowQA(true)}
                   className="w-12 h-12 flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-white transition-all"
-                  title="Whiteboard"
+                  title="Q&A"
                 >
-                  <span className="material-symbols-outlined">draw</span>
+                  <span className="material-symbols-outlined">question_answer</span>
                 </button>
                 <button
                   onClick={handleToggleRecording}
@@ -935,6 +1236,7 @@ const Meeting = () => {
                   isOpen={showMoreMenu}
                   onClose={() => setShowMoreMenu(false)}
                   onOpenSettings={() => setShowSettings(true)}
+                  onOpenInvite={() => setShowInviteModal(true)}
                   isHost={isHost}
                   meetingId={meetingId}
                 />
@@ -991,6 +1293,43 @@ const Meeting = () => {
         isOpen={showSettings}
         onClose={() => setShowSettings(false)}
         isHost={isHost}
+      />
+
+      {/* Invite Modal */}
+      <InviteModal
+        isOpen={showInviteModal}
+        onClose={() => setShowInviteModal(false)}
+        meetingId={meetingId}
+        meetingTitle={meetingInfo?.name}
+      />
+
+      {/* Interactive Whiteboard */}
+      {showWhiteboard && (
+        <WhiteboardCanvas
+          meetingId={meetingId}
+          participants={allParticipants}
+          onClose={() => setShowWhiteboard(false)}
+        />
+      )}
+
+      {/* Chat Sidebar */}
+      {showChat && (
+        <ChatSidebar
+          meetingId={meetingId}
+          currentUser={user}
+          isHost={isHost}
+          onClose={() => setShowChat(false)}
+        />
+      )}
+
+      {/* Video Effects Panel */}
+      <VideoEffectsPanel
+        isOpen={showVideoEffects}
+        onClose={() => setShowVideoEffects(false)}
+        onEnableBlur={enableBackgroundBlur}
+        onDisableBlur={disableBackgroundBlur}
+        onSetBlurIntensity={setBlurIntensity}
+        isBlurActive={isEffectActive('background-blur')}
       />
     </div>
   );

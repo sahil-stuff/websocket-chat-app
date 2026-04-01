@@ -20,7 +20,7 @@ const MeetingsLanding = () => {
   const handleCreateMeeting = async (meetingData) => {
     try {
       const response = await meetingsAPI.createMeeting(meetingData);
-      const newMeeting = response.channel;
+      const newMeeting = response.data?.channel;
       
       if (!newMeeting || !newMeeting._id) {
         toast.error('Meeting created but data is invalid');
@@ -42,6 +42,13 @@ const MeetingsLanding = () => {
       <nav className="fixed top-0 left-0 right-0 z-50 backdrop-blur-md bg-background-dark/70 border-b border-white/5">
         <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
           <div className="flex items-center gap-3">
+            <button
+              onClick={() => navigate('/')}
+              className="flex items-center justify-center w-10 h-10 rounded-full hover:bg-white/10 transition-colors text-slate-400 hover:text-white"
+              aria-label="Go back to home"
+            >
+              <span className="material-symbols-outlined">arrow_back</span>
+            </button>
             <div className="w-10 h-10 bg-gradient-to-br from-primary to-[#5a92ff] rounded-lg flex items-center justify-center shadow-lg shadow-primary/20">
               <span className="material-symbols-outlined text-white text-2xl">grid_view</span>
             </div>

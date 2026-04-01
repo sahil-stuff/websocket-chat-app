@@ -58,6 +58,10 @@ const LocationAnalytics = require('./LocationAnalytics');
 const DatingProfile = require('./DatingProfile');
 const DatingLocation = require('./DatingLocation');
 
+// Meetings Engagement Models
+const Poll = require('./Poll');
+const Question = require('./Question');
+
 module.exports = {
     User,
     Story,
@@ -107,5 +111,8 @@ module.exports = {
     LocationAnalytics,
     // Dual-Profile Dating System
     DatingProfile,
-    DatingLocation
+    DatingLocation,
+    // Meetings Engagement
+    Poll,
+    Question
 };

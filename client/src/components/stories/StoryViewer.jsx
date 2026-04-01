@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
 import { useSelector } from 'react-redux'
 import { formatDistanceToNow } from 'date-fns'
+import toast from 'react-hot-toast'
 import { storyService } from '../../services'
 import { getAvatarUrl, getFallbackAvatarUrl } from '../../utils/avatarUtils'
+import ConfirmModal from '../common/ConfirmModal'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
@@ -15,6 +17,8 @@ export default function StoryViewer({ storyGroups, initialGroupIndex = 0, onClos
   const [replyText, setReplyText] = useState('')
   const [touchStart, setTouchStart] = useState(null)
   const [showViewers, setShowViewers] = useState(false)
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
   
   const { user } = useSelector((state) => state.auth)
   const progressInterval = useRef(null)
@@ -75,9 +79,9 @@ export default function StoryViewer({ storyGroups, initialGroupIndex = 0, onClos
       setCurrentStoryIndex(0)
       setProgress(0)
     } 
-    // No more stories
+    // No more stories - schedule close for next tick
     else {
-      onClose()
+      setTimeout(() => onClose(), 0)
     }
   }
 
@@ -139,6 +143,37 @@ export default function StoryViewer({ storyGroups, initialGroupIndex = 0, onClos
       // Show success feedback
     } catch (error) {
       console.error('Failed to send reply:', error)
+    }
+  }
+
+  const handleDeleteStory = async () => {
+    setIsDeleting(true)
+    try {
+      await storyService.deleteStory(currentStory._id)
+      toast.success('Story deleted successfully')
+      
+      // Remove story from current group
+      const updatedStories = [...currentGroup.stories]
+      updatedStories.splice(currentStoryIndex, 1)
+      
+      // If no more stories in this group, close viewer
+      if (updatedStories.length === 0) {
+        onClose()
+        return
+      }
+      
+      // Move to next story or previous if at end
+      if (currentStoryIndex >= updatedStories.length) {
+        setCurrentStoryIndex(updatedStories.length - 1)
+      }
+      
+      setProgress(0)
+      setShowDeleteConfirm(false)
+    } catch (error) {
+      console.error('Failed to delete story:', error)
+      toast.error('Failed to delete story. Please try again.')
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -216,15 +251,29 @@ export default function StoryViewer({ storyGroups, initialGroupIndex = 0, onClos
           </div>
         </div>
 
-        {/* Mute/Unmute Button */}
-        <button
-          onClick={() => setIsMuted(!isMuted)}
-          className="text-white hover:bg-white/20 rounded-full p-2 transition-colors"
-        >
-          <span className="material-symbols-outlined">
-            {isMuted ? 'volume_off' : 'volume_up'}
-          </span>
-        </button>
+        {/* Action Buttons */}
+        <div className="flex items-center gap-2">
+          {/* Delete Button (only for own stories) */}
+          {isOwn && (
+            <button
+              onClick={() => setShowDeleteConfirm(true)}
+              className="text-white hover:bg-red-500/30 rounded-full p-2 transition-colors"
+              title="Delete story"
+            >
+              <span className="material-symbols-outlined">delete</span>
+            </button>
+          )}
+
+          {/* Mute/Unmute Button */}
+          <button
+            onClick={() => setIsMuted(!isMuted)}
+            className="text-white hover:bg-white/20 rounded-full p-2 transition-colors"
+          >
+            <span className="material-symbols-outlined">
+              {isMuted ? 'volume_off' : 'volume_up'}
+            </span>
+          </button>
+        </div>
       </div>
 
       {/* Story Content */}
@@ -250,16 +299,16 @@ export default function StoryViewer({ storyGroups, initialGroupIndex = 0, onClos
 
         {/* Media Content */}
         <div className="relative w-full h-full flex items-center justify-center">
-          {currentStory.type === 'image' || currentStory.media?.[0]?.endsWith('.jpg') || currentStory.media?.[0]?.endsWith('.png') ? (
+          {currentStory.type === 'image' ? (
             <img
-              src={currentStory.media?.[0] ? `${API_URL}/${currentStory.media[0]}` : ''}
+              src={currentStory.mediaUrl}
               alt="Story"
               className="max-h-full max-w-full object-contain"
             />
           ) : currentStory.type === 'video' ? (
             <video
               ref={videoRef}
-              src={currentStory.media?.[0] ? `${API_URL}/${currentStory.media[0]}` : ''}
+              src={currentStory.mediaUrl}
               className="max-h-full max-w-full object-contain"
               autoPlay
               muted={isMuted}
@@ -269,16 +318,19 @@ export default function StoryViewer({ storyGroups, initialGroupIndex = 0, onClos
           ) : currentStory.type === 'text' ? (
             <div
               className="w-full h-full flex items-center justify-center p-8"
-              style={{ backgroundColor: currentStory.backgroundColor || '#000' }}
+              style={{ backgroundColor: currentStory.backgroundColor || '#667eea' }}
             >
-              <p className="text-white text-2xl md:text-4xl font-bold text-center max-w-md">
-                {currentStory.content}
+              <p 
+                className="text-2xl md:text-4xl font-bold text-center max-w-md"
+                style={{ color: currentStory.textColor || '#FFFFFF' }}
+              >
+                {currentStory.caption}
               </p>
             </div>
           ) : null}
 
-          {/* Text Overlay (for image/video stories with text) */}
-          {currentStory.content && currentStory.type !== 'text' && (
+          {/* Text Overlay (for image/video stories with caption) */}
+          {currentStory.caption && currentStory.type !== 'text' && (
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
               <p
                 className="text-white text-xl md:text-2xl font-bold text-center px-6 max-w-md"
@@ -286,7 +338,7 @@ export default function StoryViewer({ storyGroups, initialGroupIndex = 0, onClos
                   textShadow: '0 2px 8px rgba(0,0,0,0.8), 0 0 20px rgba(0,0,0,0.5)'
                 }}
               >
-                {currentStory.content}
+                {currentStory.caption}
               </p>
             </div>
           )}
@@ -381,6 +433,18 @@ export default function StoryViewer({ storyGroups, initialGroupIndex = 0, onClos
           </button>
         ))}
       </div>
+
+      {/* Delete Confirmation Modal */}
+      <ConfirmModal
+        isOpen={showDeleteConfirm}
+        onClose={() => setShowDeleteConfirm(false)}
+        onConfirm={handleDeleteStory}
+        title="Delete Story"
+        message="Are you sure you want to delete this story? This action cannot be undone."
+        confirmText={isDeleting ? 'Deleting...' : 'Delete'}
+        cancelText="Cancel"
+        confirmButtonClass="bg-red-500 hover:bg-red-600"
+      />
     </div>
   )
 }

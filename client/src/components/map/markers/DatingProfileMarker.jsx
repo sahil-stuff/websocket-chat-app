@@ -1,0 +1,81 @@
+import { Marker, Tooltip } from 'react-leaflet';
+import { createProfileIcon, formatDistance } from '../utils/markerUtils';
+
+/**
+ * DatingProfileMarker - Displays dating profile with profile picture
+ * Shows online status, story indicator, and compatibility score
+ * Enhanced with photo display and location blur support
+ */
+function DatingProfileMarker({ 
+  profile, 
+  onClick = null, 
+  isSelected = false,
+  showBlur = true // Apply location blur for privacy (within 1km radius)
+}) {
+  // Apply location blur if enabled (show within 1km radius, not exact location)
+  const getDisplayPosition = () => {
+    const lat = profile.location.coordinates[1];
+    const lng = profile.location.coordinates[0];
+    
+    if (showBlur) {
+      // Add random offset within ~1km radius for privacy
+      // 0.009 degrees ≈ 1km at equator
+      const offsetLat = (Math.random() - 0.5) * 0.018;
+      const offsetLng = (Math.random() - 0.5) * 0.018;
+      return [lat + offsetLat, lng + offsetLng];
+    }
+    
+    return [lat, lng];
+  };
+
+  const icon = createProfileIcon(profile, isSelected);
+
+  const handleClick = () => {
+    if (onClick) {
+      onClick({
+        id: `dating-${profile._id}`,
+        type: 'dating',
+        data: profile,
+        position: {
+          lat: profile.location.coordinates[1],
+          lng: profile.location.coordinates[0]
+        },
+        isBlurred: showBlur
+      });
+    }
+  };
+
+  return (
+    <Marker
+      position={getDisplayPosition()}
+      icon={icon}
+      eventHandlers={{
+        click: handleClick
+      }}
+      zIndexOffset={isSelected ? 1000 : 0}
+    >
+      <Tooltip direction="top" offset={[0, -25]} className="custom-tooltip">
+        <div className="text-sm">
+          <div className="font-semibold text-white">
+            {profile.displayName || profile.mainProfile?.username}, {profile.age}
+          </div>
+          <div className="text-gray-300">
+            {formatDistance(profile.distance)} away
+          </div>
+          {profile.compatibilityScore > 0 && (
+            <div className="text-pink-400">
+              💕 {profile.compatibilityScore}% match
+            </div>
+          )}
+          {profile.mainProfile?.isOnline && (
+            <div className="text-green-400 text-xs">
+              🟢 Online
+            </div>
+          )}
+        </div>
+      </Tooltip>
+    </Marker>
+  );
+}
+
+export default DatingProfileMarker;

@@ -1,0 +1,67 @@
+MOBILE TESTING - QUICK COMMAND REFERENCE
+========================================
+
+CURRENT SITUATION:
+- You have ngrok tunneling to frontend (localhost:5173)
+- Mobile can load the page but can't login
+- Problem: Frontend tries to call localhost:4000 API (doesn't exist on mobile)
+
+SOLUTION: Tunnel backend instead, configure frontend to use it
+
+STEP-BY-STEP COMMANDS:
+======================
+
+1. STOP current ngrok (Ctrl+C)
+
+2. START BACKEND NGROK:
+   Terminal 1:
+   $ ngrok http 4000
+   
+   Copy the URL shown (e.g., https://abc123.ngrok-free.app)
+
+3. UPDATE FRONTEND CONFIG:
+   Edit: client/.env.local
+   Replace YOUR_BACKEND_NGROK_URL with the URL from step 2
+   
+   Example:
+   VITE_API_URL=https://abc123.ngrok-free.app/api
+   VITE_SOCKET_URL=https://abc123.ngrok-free.app
+
+4. BUILD FRONTEND:
+   Terminal 2:
+   $ cd client
+   $ npm run build
+
+5. SERVE PRODUCTION BUILD:
+   (Same terminal)
+   $ npm run preview
+   
+   This starts on port 4173
+
+6. START FRONTEND NGROK:
+   Terminal 3:
+   $ ngrok http 4173
+   
+   Copy this URL for mobile access
+
+7. OPEN ON MOBILE:
+   Use the URL from step 6 on your mobile browser
+
+WHAT YOU SHOULD HAVE RUNNING:
+==============================
+Terminal 1: node index.js (backend)
+Terminal 2: ngrok http 4000 (backend tunnel)
+Terminal 3: cd client && npm run preview (frontend)
+Terminal 4: ngrok http 4173 (frontend tunnel)
+
+QUICK TEST:
+===========
+1. Open frontend ngrok URL on mobile
+2. Try to login
+3. Should work now!
+
+TROUBLESHOOTING:
+================
+- If login still fails: Check client/.env.local has correct ngrok URL
+- If WebSocket fails: Verify VITE_SOCKET_URL matches backend ngrok
+- If "localhost" errors: Rebuild frontend after changing .env.local

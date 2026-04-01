@@ -82,7 +82,8 @@ module.exports = (io, socket) => {
         .filter(s => s.userId && s.userId !== socket.userId)
         .map(s => ({
           userId: s.userId,
-          userName: s.user?.name || s.user?.handle || 'User'
+          userName: s.user?.name || s.user?.handle || 'User',
+          avatar: s.user?.avatar
         }));
 
       logger.info('User joining voice channel', {
@@ -103,15 +104,17 @@ module.exports = (io, socket) => {
       socket.to(`voice-channel:${channelId}`).emit('voice:user-joined', {
         userId: socket.userId,
         userName: socket.user?.name || socket.user?.handle || 'User',
+        avatar: socket.user?.avatar,
         participants: channel.participants
       });
 
       // For each existing connected user, trigger peer connection setup
-      connectedUserIds.forEach(({ userId, userName }) => {
+      connectedUserIds.forEach(({ userId, userName, avatar }) => {
         // Tell the new user about each existing user
         socket.emit('voice:user-joined', {
           userId,
           userName,
+          avatar,
           participants: channel.participants
         });
       });
@@ -306,6 +309,7 @@ module.exports = (io, socket) => {
       io.to(`user:${targetUserId}`).emit('voice:offer', {
         fromUserId: socket.userId,
         fromUserName: socket.user?.name || socket.user?.handle || 'User',
+        fromUserAvatar: socket.user?.avatar,
         offer,
         channelId
       });
@@ -1133,6 +1137,57 @@ module.exports.emitUserRoleChanged = emitUserRoleChanged;
       });
     } catch (error) {
       logger.error('Error clearing whiteboard', {
+        userId: socket.userId,
+        meetingId,
+        error: error.message
+      });
+    }
+  });
+
+  /**
+   * Invite users to whiteboard
+   */
+  socket.on('whiteboard:invite', async ({ meetingId, invitedUsers }) => {
+    console.log('[WHITEBOARD] Received whiteboard:invite event', {
+      meetingId,
+      invitedUsers,
+      senderId: socket.userId
+    });
+
+    try {
+      const User = require('../models/User');
+      const inviter = await User.findById(socket.userId).select('name handle avatar');
+
+      console.log('[WHITEBOARD] Inviter info fetched:', {
+        inviterId: inviter._id,
+        inviterName: inviter.name
+      });
+
+      // Send invitation to each invited user
+      invitedUsers.forEach(userId => {
+        console.log('[WHITEBOARD] Emitting to user room:', `user:${userId}`);
+        
+        io.to(`user:${userId}`).emit('whiteboard:invited', {
+          meetingId,
+          invitedBy: {
+            id: inviter._id,
+            name: inviter.name,
+            handle: inviter.handle,
+            avatar: inviter.avatar
+          }
+        });
+      });
+
+      console.log('[WHITEBOARD] Invitations sent successfully');
+
+      logger.info('Whiteboard invitations sent', {
+        userId: socket.userId,
+        meetingId,
+        invitedCount: invitedUsers.length
+      });
+    } catch (error) {
+      console.error('[WHITEBOARD] Error sending invitations:', error);
+      logger.error('Error sending whiteboard invitations', {
         userId: socket.userId,
         meetingId,
         error: error.message

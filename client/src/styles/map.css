@@ -1,0 +1,382 @@
+/* Leaflet Map Custom Styles */
+
+/* Map Container */
+.leaflet-container {
+  font-family: inherit;
+  background: #1a1a2e;
+}
+
+/* Custom Marker Styles */
+.custom-marker {
+  background: transparent;
+  border: none;
+}
+
+/* Dating Profile Marker */
+.profile-marker {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.profile-marker:hover {
+  transform: scale(1.1);
+  z-index: 1000 !important;
+}
+
+.profile-marker.selected {
+  animation: pulse-selected 1.5s infinite;
+}
+
+.profile-ring {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  border: 3px solid #ec4899; /* Pink for dating profiles */
+  overflow: hidden;
+  background: white;
+  box-shadow: 0 2px 8px rgba(236, 72, 153, 0.4);
+}
+
+.profile-ring.online {
+  border-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+}
+
+.profile-ring.has-story {
+  border-color: #ec4899;
+  border-width: 4px;
+  animation: pulse-story 2s infinite;
+}
+
+.profile-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@keyframes pulse-story {
+  0%, 100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgba(236, 72, 153, 0.7);
+  }
+  50% {
+    opacity: 0.8;
+    box-shadow: 0 0 0 10px rgba(236, 72, 153, 0);
+  }
+}
+
+@keyframes pulse-selected {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.15);
+    opacity: 0.9;
+  }
+}
+
+/* Event Marker */
+.event-marker {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.event-marker:hover {
+  transform: scale(1.1);
+  z-index: 1000 !important;
+}
+
+.event-marker.selected {
+  animation: pulse-selected 1.5s infinite;
+}
+
+.event-icon {
+  width: 40px;
+  height: 40px;
+  background: #f97316; /* Orange for events */
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  box-shadow: 0 2px 8px rgba(249, 115, 22, 0.4);
+  border: 3px solid rgba(249, 115, 22, 0.6);
+}
+
+/* Business Marker */
+.business-marker {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.business-marker:hover {
+  transform: scale(1.1);
+  z-index: 1000 !important;
+}
+
+.business-marker.selected {
+  animation: pulse-selected 1.5s infinite;
+}
+
+.business-icon {
+  width: 40px;
+  height: 40px;
+  background: #3b82f6; /* Blue for businesses */
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.4);
+  border: 3px solid rgba(59, 130, 246, 0.6);
+}
+
+/* Friend Marker */
+.friend-marker {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.friend-marker:hover {
+  transform: scale(1.1);
+  z-index: 1000 !important;
+}
+
+.friend-marker.selected {
+  animation: pulse-selected 1.5s infinite;
+}
+
+.friend-icon {
+  width: 40px;
+  height: 40px;
+  background: #10b981; /* Green for friends */
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.4);
+  border: 3px solid rgba(16, 185, 129, 0.6);
+}
+
+.friend-marker.online .friend-icon {
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.3);
+}
+
+.online-indicator {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 12px;
+  height: 12px;
+  background: #10b981;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 4px rgba(16, 185, 129, 0.6);
+}
+
+/* Group Marker */
+.group-marker {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.group-marker:hover {
+  transform: scale(1.1);
+  z-index: 1000 !important;
+}
+
+.group-marker.selected {
+  animation: pulse-selected 1.5s infinite;
+}
+
+.group-icon {
+  width: 40px;
+  height: 40px;
+  background: #a855f7; /* Purple for groups */
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  box-shadow: 0 2px 8px rgba(168, 85, 247, 0.4);
+  border: 3px solid rgba(168, 85, 247, 0.6);
+}
+
+/* User Location Marker */
+.user-location-marker {
+  width: 20px;
+  height: 20px;
+  background: #3b82f6;
+  border: 3px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 8px rgba(59, 130, 246, 0.2);
+  animation: pulse-location 2s infinite;
+}
+
+@keyframes pulse-location {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7);
+  }
+  50% {
+    box-shadow: 0 0 0 15px rgba(59, 130, 246, 0);
+  }
+}
+
+/* Marker Clusters */
+.marker-cluster {
+  background: rgba(59, 130, 246, 0.6);
+  border: 3px solid rgba(59, 130, 246, 0.9);
+  border-radius: 50%;
+  color: white;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(10px);
+}
+
+.marker-cluster span {
+  font-size: 14px;
+}
+
+/* Custom Cluster Icon */
+.custom-cluster {
+  background: transparent;
+  border: none;
+}
+
+/* Leaflet Popup Customization */
+.leaflet-popup-content-wrapper {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  padding: 0;
+}
+
+.leaflet-popup-content {
+  margin: 0;
+  min-width: 200px;
+}
+
+.leaflet-popup-tip {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+}
+
+/* Leaflet Tooltip Customization */
+.leaflet-tooltip {
+  background: rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(10px);
+  border: none;
+  border-radius: 8px;
+  color: white;
+  font-size: 12px;
+  padding: 6px 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.leaflet-tooltip-top:before,
+.leaflet-tooltip-bottom:before,
+.leaflet-tooltip-left:before,
+.leaflet-tooltip-right:before {
+  border-top-color: rgba(0, 0, 0, 0.8);
+}
+
+/* Map Controls */
+.map-controls {
+  position: absolute;
+  z-index: 1000;
+}
+
+.map-controls.bottom-left {
+  bottom: 20px;
+  left: 20px;
+}
+
+.map-controls.bottom-right {
+  bottom: 20px;
+  right: 20px;
+}
+
+.map-controls.top-right {
+  top: 20px;
+  right: 20px;
+}
+
+/* Glassmorphism for map overlays */
+.map-overlay {
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+}
+
+/* Loading State */
+.map-loading {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2000;
+}
+
+/* Mobile Optimizations */
+@media (max-width: 768px) {
+  .profile-marker {
+    width: 40px;
+    height: 40px;
+  }
+  
+  .profile-ring {
+    width: 40px;
+    height: 40px;
+  }
+  
+  .event-marker,
+  .business-marker,
+  .friend-marker,
+  .group-marker {
+    width: 35px;
+    height: 35px;
+  }
+  
+  .event-icon,
+  .business-icon,
+  .friend-icon,
+  .group-icon {
+    width: 35px;
+    height: 35px;
+    font-size: 18px;
+  }
+  
+  .map-controls {
+    bottom: 10px;
+  }
+  
+  .map-controls.bottom-left {
+    left: 10px;
+  }
+  
+  .map-controls.bottom-right {
+    right: 10px;
+  }
+}

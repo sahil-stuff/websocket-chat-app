@@ -131,17 +131,18 @@ export default function MessageInput({ chatId, replyTo, onCancelReply }) {
 
   // Handle typing indicator
   const handleTyping = useCallback(() => {
-    console.log('[MessageInput] ===== handleTyping called =====')
+    console.log('[MessageInput] ===== TYPING EVENT TRIGGERED =====')
     console.log('[MessageInput] chatId:', chatId)
     console.log('[MessageInput] current isTyping:', isTyping)
     console.log('[MessageInput] socketService.connected:', socketService.connected)
-    console.log('[MessageInput] socketService.socket:', !!socketService.socket)
+    console.log('[MessageInput] socketService.socket exists:', !!socketService.socket)
+    console.log('[MessageInput] socketService.socket.id:', socketService.socket?.id)
     
     if (!isTyping) {
-      console.log('[MessageInput] ✅ Starting typing indicator')
-      console.log('[MessageInput] Calling socketService.sendTyping(', chatId, ', true)')
+      console.log('[MessageInput] ✅ SENDING TYPING=TRUE')
+      console.log('[MessageInput] Emitting: chat:typing { chatId:', chatId, ', isTyping: true }')
       socketService.sendTyping(chatId, true);
-      console.log('[MessageInput] sendTyping called')
+      console.log('[MessageInput] ✅ TYPING EVENT SENT TO BACKEND')
       setIsTyping(true);
     } else {
       console.log('[MessageInput] Already typing, just resetting timeout')
@@ -154,7 +155,7 @@ export default function MessageInput({ chatId, replyTo, onCancelReply }) {
 
     // Set new timeout to stop typing after 3 seconds of inactivity
     typingTimeoutRef.current = setTimeout(() => {
-      console.log('[MessageInput] ⏱️ Stopping typing indicator (timeout)')
+      console.log('[MessageInput] ⏱️ SENDING TYPING=FALSE (timeout)')
       socketService.sendTyping(chatId, false);
       setIsTyping(false);
     }, 3000);
@@ -217,10 +218,25 @@ export default function MessageInput({ chatId, replyTo, onCancelReply }) {
         }
       }
 
+      // Auto-detect message type based on attachments
+      let messageType = 'text';
+      if (mediaUrls.length > 0) {
+        const firstFile = mediaUrls[0];
+        if (firstFile.type?.startsWith('image/')) {
+          messageType = 'image';
+        } else if (firstFile.type?.startsWith('video/')) {
+          messageType = 'video';
+        } else if (firstFile.type?.startsWith('audio/')) {
+          messageType = 'audio';
+        } else {
+          messageType = 'file';
+        }
+      }
+
       const messageData = {
         chatId,
         content: message,
-        type: attachments.length > 0 ? 'file' : 'text',
+        type: messageType,
         replyTo: replyTo?._id,
         attachments: mediaUrls.length > 0 ? mediaUrls : undefined
       };

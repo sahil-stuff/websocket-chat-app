@@ -51,15 +51,27 @@ module.exports = (io, socket) => {
     });
 
     /**
-     * Typing indicator
+     * Typing indicator with type support (text, voice, video)
      */
     socket.on('chat:typing', async (data) => {
-        const { chatId, isTyping } = data;
+        const { chatId, isTyping, typingType = 'text' } = data;
+
+        console.log('[ChatHandlers] ===== TYPING EVENT RECEIVED FROM CLIENT =====');
+        console.log('[ChatHandlers] userId:', userId);
+        console.log('[ChatHandlers] chatId:', chatId);
+        console.log('[ChatHandlers] isTyping:', isTyping);
+        console.log('[ChatHandlers] typingType:', typingType);
 
         try {
             const chat = await Chat.findById(chatId);
             
-            if (!chat || !chat.isParticipant(userId)) {
+            if (!chat) {
+                console.error('[ChatHandlers] Chat not found:', chatId);
+                return;
+            }
+            
+            if (!chat.isParticipant(userId)) {
+                console.error('[ChatHandlers] User not participant:', userId);
                 return;
             }
 
@@ -67,17 +79,37 @@ module.exports = (io, socket) => {
             const User = require('../models/User');
             const user = await User.findById(userId).select('name handle');
 
-            // Broadcast to other participants
-            socket.to(`chat:${chatId}`).emit('chat:typing', {
+            const typingData = {
                 chatId,
                 userId,
                 userName: user?.name || user?.handle || 'User',
-                isTyping
-            });
+                isTyping,
+                typingType // 'text', 'voice', 'video'
+            };
 
-            console.log(`[ChatHandlers] User ${userId} typing in chat ${chatId}: ${isTyping}`);
+            console.log('[ChatHandlers] ✅ Broadcasting typing event to room: chat:' + chatId);
+            console.log('[ChatHandlers] Typing data:', JSON.stringify(typingData, null, 2));
+
+            // Broadcast to other participants
+            socket.to(`chat:${chatId}`).emit('chat:typing', typingData);
+
+            console.log('[ChatHandlers] ✅ TYPING EVENT BROADCASTED');
+            
+            // Auto-clear after 5 seconds if isTyping is true
+            if (isTyping) {
+                setTimeout(() => {
+                    console.log('[ChatHandlers] ⏱️ Auto-clearing typing indicator after 5s');
+                    socket.to(`chat:${chatId}`).emit('chat:typing', {
+                        chatId,
+                        userId,
+                        userName: user?.name || user?.handle || 'User',
+                        isTyping: false,
+                        typingType
+                    });
+                }, 5000);
+            }
         } catch (error) {
-            console.error('Typing indicator error:', error);
+            console.error('[ChatHandlers] Typing indicator error:', error);
         }
     });
 

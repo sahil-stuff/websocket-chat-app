@@ -200,18 +200,18 @@ export default function Home() {
         const trendingContent = []
         if (trendingRes.status === 'fulfilled' && trendingRes.value.success) {
           console.log('Trending posts loaded:', trendingRes.value.posts)
-          trendingContent.push(...trendingRes.value.posts.slice(0, 3))
+          trendingContent.push(...trendingRes.value.posts) // Show all trending posts
         }
         if (vlogsRes.status === 'fulfilled' && vlogsRes.value.success) {
           console.log('Vlogs loaded:', vlogsRes.value.vlogs)
-          trendingContent.push(...vlogsRes.value.vlogs.slice(0, 3))
+          trendingContent.push(...vlogsRes.value.vlogs) // Show all vlogs
         }
         if (postsRes.status === 'fulfilled' && postsRes.value.success) {
           console.log('Posts feed loaded:', postsRes.value.posts)
           const posts = postsRes.value.posts || []
-          trendingContent.push(...posts.slice(0, 2))
+          trendingContent.push(...posts) // Show all posts
         }
-        setTrendingPosts(trendingContent.slice(0, 6))
+        setTrendingPosts(trendingContent) // No limit - show all posts
         
         // Debug: Log the trending content
         console.log('Final trending content:', trendingContent)
@@ -598,23 +598,45 @@ export default function Home() {
                 <span className="material-symbols-outlined text-pink-500">tag</span>
                 Trending Hashtags
               </h3>
-              <div className="flex gap-3 overflow-x-auto pb-2 scroll-container">
-                <div className="flex-shrink-0 px-4 py-2 bg-pink-500/20 text-pink-500 rounded-full text-sm font-medium cursor-pointer hover:bg-pink-500/30 transition-colors">
+              <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
+                {/* Sorted by priority/popularity - highest first */}
+                <div className="flex-shrink-0 px-4 py-2 bg-gradient-to-r from-pink-500 to-rose-500 text-white rounded-full text-sm font-medium cursor-pointer hover:shadow-lg hover:scale-105 transition-all">
                   #technology
                 </div>
-                <div className="flex-shrink-0 px-4 py-2 bg-pink-500/20 text-pink-500 rounded-full text-sm font-medium cursor-pointer hover:bg-pink-500/30 transition-colors">
+                <div className="flex-shrink-0 px-4 py-2 bg-gradient-to-r from-purple-500 to-indigo-500 text-white rounded-full text-sm font-medium cursor-pointer hover:shadow-lg hover:scale-105 transition-all">
                   #gaming
                 </div>
-                <div className="flex-shrink-0 px-4 py-2 bg-pink-500/20 text-pink-500 rounded-full text-sm font-medium cursor-pointer hover:bg-pink-500/30 transition-colors">
+                <div className="flex-shrink-0 px-4 py-2 bg-gradient-to-r from-blue-500 to-cyan-500 text-white rounded-full text-sm font-medium cursor-pointer hover:shadow-lg hover:scale-105 transition-all">
                   #lifestyle
+                </div>
+                <div className="flex-shrink-0 px-4 py-2 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-full text-sm font-medium cursor-pointer hover:shadow-lg hover:scale-105 transition-all">
+                  #fitness
+                </div>
+                <div className="flex-shrink-0 px-4 py-2 bg-gradient-to-r from-orange-500 to-amber-500 text-white rounded-full text-sm font-medium cursor-pointer hover:shadow-lg hover:scale-105 transition-all">
+                  #travel
+                </div>
+                <div className="flex-shrink-0 px-4 py-2 bg-gradient-to-r from-red-500 to-pink-500 text-white rounded-full text-sm font-medium cursor-pointer hover:shadow-lg hover:scale-105 transition-all">
+                  #food
+                </div>
+                <div className="flex-shrink-0 px-4 py-2 bg-gradient-to-r from-yellow-500 to-orange-500 text-white rounded-full text-sm font-medium cursor-pointer hover:shadow-lg hover:scale-105 transition-all">
+                  #photography
+                </div>
+                <div className="flex-shrink-0 px-4 py-2 bg-gradient-to-r from-indigo-500 to-purple-500 text-white rounded-full text-sm font-medium cursor-pointer hover:shadow-lg hover:scale-105 transition-all">
+                  #music
+                </div>
+                <div className="flex-shrink-0 px-4 py-2 bg-gradient-to-r from-teal-500 to-green-500 text-white rounded-full text-sm font-medium cursor-pointer hover:shadow-lg hover:scale-105 transition-all">
+                  #art
+                </div>
+                <div className="flex-shrink-0 px-4 py-2 bg-gradient-to-r from-slate-500 to-gray-500 text-white rounded-full text-sm font-medium cursor-pointer hover:shadow-lg hover:scale-105 transition-all">
+                  #business
                 </div>
               </div>
             </div>
 
-            {/* Trending Posts/Videos */}
-            <div className="grid grid-cols-1 gap-4">
+            {/* Trending Posts/Videos - Scrollable Container */}
+            <div className="max-h-[600px] overflow-y-auto pr-2 space-y-4 scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700 scrollbar-track-transparent hover:scrollbar-thumb-slate-400 dark:hover:scrollbar-thumb-slate-600">
               {loading ? (
-                <div className="col-span-full text-center py-8">
+                <div className="text-center py-8">
                   <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-[#0d59f2]/20 flex items-center justify-center">
                     <span className="material-symbols-outlined text-[#0d59f2] text-2xl animate-spin">refresh</span>
                   </div>
@@ -657,7 +679,7 @@ export default function Home() {
                   return null
                 })
               ) : (
-                <div className="col-span-full text-center py-8">
+                <div className="text-center py-8">
                   <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-500/20 flex items-center justify-center">
                     <span className="material-symbols-outlined text-slate-400 text-2xl">video_camera_front</span>
                   </div>

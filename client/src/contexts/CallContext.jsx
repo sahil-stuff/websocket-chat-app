@@ -102,11 +102,12 @@ export const CallProvider = ({ children }) => {
     console.log('[CallContext] ✅ Setting up call event listeners');
     console.log('[CallContext] Socket ID:', socketService.socket.id);
 
-    // Debug: Listen to ALL events
-    const anyEventHandler = (eventName, ...args) => {
-      console.log('[CallContext] 📡 ANY EVENT:', eventName, args);
-    };
-    socketService.socket.onAny(anyEventHandler);
+    // Debug: Listen to ALL events (only for debugging typing issues)
+    // DISABLED: This creates too much console noise
+    // const anyEventHandler = (eventName, ...args) => {
+    //   console.log('[CallContext] 📡 ANY EVENT:', eventName, args);
+    // };
+    // socketService.socket.onAny(anyEventHandler);
 
     // Listen for incoming calls
     const handleIncomingCall = (data) => {
@@ -182,7 +183,7 @@ export const CallProvider = ({ children }) => {
     return () => {
       console.log('[CallContext] Cleaning up event listeners');
       if (socketService.socket) {
-        socketService.socket.offAny(anyEventHandler);
+        // anyEventHandler was disabled, so don't try to remove it
         socketService.socket.off('call:incoming', handleIncomingCall);
         socketService.socket.off('call:accepted', handleCallAccepted);
         socketService.socket.off('call:rejected', handleCallRejected);

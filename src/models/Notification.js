@@ -46,6 +46,8 @@ const notificationSchema = new mongoose.Schema({
             'incoming_call', 'missed_call', 'voicemail',
             // Location
             'location_share', 'geofence_alert',
+            // Whiteboard
+            'whiteboard_invite',
             // System
             'reminder', 'alert', 'announcement', 'security_alert', 'system'
         ],
@@ -77,7 +79,7 @@ const notificationSchema = new mongoose.Schema({
     reference: {
         model: {
             type: String,
-            enum: ['User', 'Chat', 'Message', 'Story', 'Post', 'Community', 'CallLog', 'Location', null],
+            enum: ['User', 'Chat', 'Message', 'Story', 'Post', 'Community', 'CallLog', 'Location', 'Meeting', null],
             default: null
         },
         id: {

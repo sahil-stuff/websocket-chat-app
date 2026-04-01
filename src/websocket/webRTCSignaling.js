@@ -282,7 +282,7 @@ function registerWebRTCHandlers(io, socket) {
       });
 
       // Broadcast screen share start to all users in the channel
-      socket.to(`voice-channel-${channelId}`).emit('webrtc:screen-share-started', {
+      socket.to(`voice-channel:${channelId}`).emit('webrtc:screen-share-started', {
         userId
       });
     } catch (error) {
@@ -314,7 +314,7 @@ function registerWebRTCHandlers(io, socket) {
       });
 
       // Broadcast screen share stop to all users in the channel
-      socket.to(`voice-channel-${channelId}`).emit('webrtc:screen-share-stopped', {
+      socket.to(`voice-channel:${channelId}`).emit('webrtc:screen-share-stopped', {
         userId
       });
     } catch (error) {

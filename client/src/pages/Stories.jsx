@@ -22,38 +22,84 @@ export default function Stories() {
 
   const loadStories = async () => {
     try {
+      console.log('[Stories] Loading stories...')
+      console.log('[Stories] Current user:', user._id, user.handle)
       const response = await storyService.getStories()
-      if (response.data.success) {
-        // Group stories by user
-        const storyGroups = groupStoriesByUser(response.data.stories || [])
-        setStories(storyGroups)
+      console.log('[Stories] Raw response:', response)
+      console.log('[Stories] Response data:', response.data)
+      
+      // Handle different response structures
+      let storiesArray = []
+      
+      if (response.data) {
+        if (response.data.success) {
+          // Structure: {success: true, data: {stories: [...], count: 10}}
+          storiesArray = response.data.data?.stories || response.data.stories || []
+        } else if (response.data.stories) {
+          // Structure: {stories: [...], count: 10}
+          storiesArray = response.data.stories
+        } else if (Array.isArray(response.data)) {
+          // Structure: [...]
+          storiesArray = response.data
+        }
+      } else if (response.stories) {
+        // Direct stories array
+        storiesArray = response.stories
       }
+      
+      console.log('[Stories] Extracted stories array:', storiesArray.length, 'stories')
+      
+      if (storiesArray.length > 0) {
+        console.log('[Stories] First story sample:', {
+          id: storiesArray[0]._id,
+          user: storiesArray[0].user,
+          userId: storiesArray[0].user?._id || storiesArray[0].user,
+          type: storiesArray[0].type,
+          caption: storiesArray[0].caption
+        })
+      }
+      
+      // Group stories by user
+      const storyGroups = groupStoriesByUser(storiesArray)
+      console.log('[Stories] Story groups created:', storyGroups.length, 'groups')
+      setStories(storyGroups)
     } catch (error) {
-      console.error('Failed to load stories:', error)
+      console.error('[Stories] Failed to load stories:', error)
+      console.error('[Stories] Error response:', error.response?.data)
+      console.error('[Stories] Error message:', error.message)
     } finally {
       setLoading(false)
     }
   }
 
   const groupStoriesByUser = (storiesArray) => {
+    console.log('Grouping stories. Current user ID:', user._id)
+    console.log('Stories to group:', storiesArray.length)
+    
     const grouped = {}
     const userStory = []
 
     storiesArray.forEach(story => {
-      const userId = story.user._id
-      if (userId === user._id) {
+      // Handle both populated user object and user ID string
+      const userId = story.user?._id || story.user
+      const storyUser = typeof story.user === 'object' ? story.user : { _id: story.user }
+      
+      console.log('Processing story:', story._id, 'from user:', userId, 'isOwn:', String(userId) === String(user._id))
+      
+      // Convert both to strings for comparison (handles ObjectId vs string)
+      if (String(userId) === String(user._id)) {
         userStory.push(story)
       } else {
         if (!grouped[userId]) {
           grouped[userId] = {
-            user: story.user,
+            user: storyUser,
             stories: [],
             hasUnviewed: false
           }
         }
         grouped[userId].stories.push(story)
         // Check if any story is unviewed
-        if (!story.viewedBy?.some(v => v.user === user._id)) {
+        if (!story.viewedBy?.some(v => String(v.user) === String(user._id))) {
           grouped[userId].hasUnviewed = true
         }
       }
@@ -63,6 +109,7 @@ export default function Stories() {
     
     // Add user's own story first if exists
     if (userStory.length > 0) {
+      console.log('Adding user stories:', userStory.length)
       result.push({
         user: user,
         stories: userStory,
@@ -76,6 +123,7 @@ export default function Stories() {
       .sort((a, b) => b.hasUnviewed - a.hasUnviewed)
       .forEach(group => result.push(group))
 
+    console.log('Final grouped result:', result.length, 'groups')
     return result
   }
 

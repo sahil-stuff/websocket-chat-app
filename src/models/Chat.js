@@ -14,7 +14,7 @@ const chatSchema = new mongoose.Schema({
     // ===== BASIC FIELDS =====
     type: {
         type: String,
-        enum: ['individual', 'group', 'community'],
+        enum: ['individual', 'group', 'community', 'dating'],
         required: [true, 'Chat type is required'],
         index: true
     },
@@ -252,6 +252,14 @@ const chatSchema = new mongoose.Schema({
     chatbotEnabled: {
         type: Boolean,
         default: false
+    },
+    
+    // ===== DATING CHAT FIELDS =====
+    matchId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Match',
+        default: null,
+        index: true
     },
     
     webhooks: [{

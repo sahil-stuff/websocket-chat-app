@@ -13,7 +13,7 @@ const {
   WhiteboardData, 
   MeetingRecording,
   VoiceChannel,
-  User 
+  User
 } = require('../models');
 const { NotFoundError, ValidationError, ForbiddenError } = require('../utils/errors');
 const logger = require('../utils/logger');
@@ -179,70 +179,140 @@ async function clearMeetingChat(meetingId, userId) {
  * @returns {Promise<Array>} Created breakout rooms
  */
 async function createBreakoutRooms(meetingId, userId, data) {
-  const { numberOfRooms, duration = 10, assignmentType = 'manual', participants = [] } = data;
+  try {
+    const { 
+      numberOfRooms, 
+      duration = 10, 
+      assignmentType = 'manual', 
+      participants = [], 
+      roomNames = [],
+      allowParticipantsToReturn = true 
+    } = data;
 
-  // Validate meeting exists
-  const meeting = await VoiceChannel.findById(meetingId);
-  if (!meeting) {
-    throw new NotFoundError('Meeting not found');
-  }
-
-  // Verify user is moderator
-  const participant = meeting.participants.find(
-    p => p.user.toString() === userId.toString()
-  );
-
-  if (!participant || !['owner', 'moderator'].includes(participant.role)) {
-    throw new ForbiddenError('Only moderators can create breakout rooms');
-  }
-
-  // Validate number of rooms
-  if (numberOfRooms < 2 || numberOfRooms > 20) {
-    throw new ValidationError('Number of rooms must be between 2 and 20');
-  }
-
-  // Close any existing active breakout rooms
-  await BreakoutRoom.updateMany(
-    { meeting: meetingId, status: 'active' },
-    { status: 'closed', endTime: new Date() }
-  );
-
-  // Create breakout rooms
-  const rooms = [];
-  const endTime = new Date(Date.now() + duration * 60 * 1000);
-
-  for (let i = 1; i <= numberOfRooms; i++) {
-    const room = await BreakoutRoom.create({
-      meeting: meetingId,
-      name: `Room ${i}`,
-      roomNumber: i,
-      participants: [],
-      duration,
-      startTime: new Date(),
-      endTime,
-      status: 'active',
-      createdBy: userId
+    logger.info('Creating breakout rooms', { 
+      meetingId, 
+      userId, 
+      numberOfRooms, 
+      assignmentType, 
+      participantCount: participants.length,
+      customNames: roomNames.length > 0,
+      allowParticipantsToReturn
     });
-    rooms.push(room);
-  }
 
-  // Auto-assign participants if specified
-  if (assignmentType === 'automatic' && participants.length > 0) {
-    const participantsPerRoom = Math.ceil(participants.length / numberOfRooms);
-    let roomIndex = 0;
+    // Validate meeting exists
+    const meeting = await VoiceChannel.findById(meetingId);
+    if (!meeting) {
+      throw new NotFoundError('Meeting not found');
+    }
 
-    for (let i = 0; i < participants.length; i++) {
-      if (i > 0 && i % participantsPerRoom === 0) {
-        roomIndex++;
-      }
-      if (roomIndex < rooms.length) {
-        await rooms[roomIndex].addParticipant(participants[i]);
+    // Verify user is moderator
+    const participant = meeting.participants.find(
+      p => p.user.toString() === userId.toString()
+    );
+
+    if (!participant || !['owner', 'moderator'].includes(participant.role)) {
+      throw new ForbiddenError('Only moderators can create breakout rooms');
+    }
+
+    // Validate number of rooms
+    if (numberOfRooms < 2 || numberOfRooms > 20) {
+      throw new ValidationError('Number of rooms must be between 2 and 20');
+    }
+
+    // Delete any existing breakout rooms for this meeting
+    // (We delete instead of closing because of unique index on meeting + roomNumber)
+    const deleteResult = await BreakoutRoom.deleteMany({ meeting: meetingId });
+    logger.info('Deleted existing breakout rooms', { 
+      meetingId, 
+      deletedCount: deleteResult.deletedCount 
+    });
+
+    // Create breakout rooms
+    const rooms = [];
+    const endTime = new Date(Date.now() + duration * 60 * 1000);
+
+    for (let i = 1; i <= numberOfRooms; i++) {
+      try {
+        // Use custom name if provided, otherwise default to "Room {number}"
+        const roomName = roomNames[i - 1] || `Room ${i}`;
+        
+        const room = await BreakoutRoom.create({
+          meeting: meetingId,
+          name: roomName,
+          roomNumber: i,
+          participants: [],
+          duration,
+          startTime: new Date(),
+          endTime,
+          status: 'active',
+          createdBy: userId,
+          settings: {
+            allowParticipantsToReturn
+          }
+        });
+        rooms.push(room);
+        logger.info(`Created breakout room ${i}`, { roomId: room._id, name: roomName });
+      } catch (error) {
+        logger.error(`Failed to create breakout room ${i}`, { 
+          error: error.message, 
+          stack: error.stack 
+        });
+        throw error;
       }
     }
-  }
 
-  logger.info('Breakout rooms created', { meetingId, userId, numberOfRooms });
-  return rooms;
+    // Auto-assign participants if specified
+    if (assignmentType === 'automatic' && participants.length > 0) {
+      logger.info('Auto-assigning participants', { 
+        participantCount: participants.length, 
+        roomCount: rooms.length 
+      });
+      
+      const participantsPerRoom = Math.ceil(participants.length / numberOfRooms);
+      let roomIndex = 0;
+
+      for (let i = 0; i < participants.length; i++) {
+        if (i > 0 && i % participantsPerRoom === 0) {
+          roomIndex++;
+        }
+        if (roomIndex < rooms.length) {
+          try {
+            await rooms[roomIndex].addParticipant(participants[i]);
+            logger.info('Assigned participant to room', { 
+              participantId: participants[i], 
+              roomIndex, 
+              roomId: rooms[roomIndex]._id 
+            });
+          } catch (error) {
+            logger.error('Error adding participant to breakout room', { 
+              error: error.message, 
+              stack: error.stack,
+              participantId: participants[i], 
+              roomIndex 
+            });
+            // Continue with other participants even if one fails
+          }
+        }
+      }
+    }
+
+    logger.info('Breakout rooms created successfully', { 
+      meetingId, 
+      userId, 
+      numberOfRooms, 
+      roomIds: rooms.map(r => r._id) 
+    });
+    
+    return rooms;
+  } catch (error) {
+    logger.error('Failed to create breakout rooms', { 
+      meetingId, 
+      userId, 
+      error: error.message, 
+      stack: error.stack 
+    });
+    throw error;
+  }
 }
 
 /**
@@ -408,10 +478,12 @@ async function saveWhiteboardStrokes(meetingId, userId, strokes) {
     throw new NotFoundError('Meeting not found');
   }
 
-  // Verify user is participant
-  const isParticipant = meeting.participants.some(
-    p => p.user.toString() === userId.toString()
-  );
+  // Verify user is participant - handle both populated and non-populated cases
+  const isParticipant = meeting.participants.some(p => {
+    const participantId = p.user?._id || p.user;
+    return participantId.toString() === userId.toString();
+  });
+  
   if (!isParticipant) {
     throw new ForbiddenError('You are not a participant in this meeting');
   }
@@ -493,16 +565,27 @@ async function clearWhiteboard(meetingId, userId) {
  */
 async function startRecording(meetingId, userId) {
   // Verify user is moderator
-  const meeting = await VoiceChannel.findById(meetingId);
+  const meeting = await VoiceChannel.findById(meetingId).populate('participants.user', 'name email');
   if (!meeting) {
     throw new NotFoundError('Meeting not found');
   }
 
+  // Safe user access - handle both populated and unpopulated cases
   const participant = meeting.participants.find(
-    p => p.user.toString() === userId.toString()
+    p => {
+      const participantUserId = p.user._id || p.user;
+      return participantUserId.toString() === userId.toString();
+    }
   );
 
-  if (!participant || !['owner', 'moderator'].includes(participant.role)) {
+  // Also check if user is the meeting creator
+  const isCreator = meeting.creator.toString() === userId.toString();
+
+  if (!participant && !isCreator) {
+    throw new ForbiddenError('You are not a participant in this meeting');
+  }
+
+  if (participant && !['owner', 'moderator'].includes(participant.role) && !isCreator) {
     throw new ForbiddenError('Only moderators can start recording');
   }
 
@@ -527,7 +610,7 @@ async function startRecording(meetingId, userId) {
     status: 'recording',
     startedAt: new Date(),
     startedBy: userId,
-    participants: meeting.participants.map(p => p.user)
+    participants: meeting.participants.map(p => p.user._id || p.user)
   });
 
   logger.info('Recording started', { meetingId, userId, recordingId: recording._id });
@@ -551,12 +634,24 @@ async function stopRecording(meetingId, userId) {
   }
 
   // Verify user is moderator
-  const meeting = await VoiceChannel.findById(meetingId);
+  const meeting = await VoiceChannel.findById(meetingId).populate('participants.user', 'name email');
+  
+  // Safe user access - handle both populated and unpopulated cases
   const participant = meeting.participants.find(
-    p => p.user.toString() === userId.toString()
+    p => {
+      const participantUserId = p.user._id || p.user;
+      return participantUserId.toString() === userId.toString();
+    }
   );
 
-  if (!participant || !['owner', 'moderator'].includes(participant.role)) {
+  // Also check if user is the meeting creator
+  const isCreator = meeting.creator.toString() === userId.toString();
+
+  if (!participant && !isCreator) {
+    throw new ForbiddenError('You are not a participant in this meeting');
+  }
+
+  if (participant && !['owner', 'moderator'].includes(participant.role) && !isCreator) {
     throw new ForbiddenError('Only moderators can stop recording');
   }
 

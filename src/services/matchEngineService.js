@@ -327,14 +327,30 @@ class MatchEngineService {
       const { page = 1, limit = 20 } = pagination;
       const skip = (page - 1) * limit;
 
+      logger.info('Fetching matches', { datingProfileId, page, limit });
+
+      // Convert to string for comparison
+      const datingProfileIdStr = datingProfileId.toString();
+
       const matches = await Match.find({
         datingProfiles: datingProfileId,
         status: 'active'
       })
-        .populate('datingProfiles', 'displayName age photos bio interests activities isVerified')
+        .populate({
+          path: 'datingProfiles',
+          select: 'displayName age photos bio interests activities isVerified mainProfile',
+          populate: {
+            path: 'mainProfile',
+            select: 'name handle avatar'
+          }
+        })
         .sort({ matchedAt: -1 })
         .skip(skip)
-        .limit(limit);
+        .limit(limit)
+        .lean()
+        .maxTimeMS(10000); // 10 second timeout
+
+      logger.info('Matches found', { count: matches.length });
 
       const total = await Match.countDocuments({
         datingProfiles: datingProfileId,
@@ -343,14 +359,27 @@ class MatchEngineService {
 
       // Format matches to show the other profile
       const formattedMatches = matches.map(match => {
-        const otherProfileId = match.getOtherProfile(datingProfileId);
-        const otherProfile = match.datingProfiles.find(p =>
-          p._id.equals(otherProfileId)
-        );
+        // With .lean(), datingProfiles is an array of plain objects
+        // Find the other profile by comparing _id strings
+        const otherProfile = match.datingProfiles.find(p => {
+          const profileIdStr = p._id.toString();
+          return profileIdStr !== datingProfileIdStr;
+        });
+
+        if (!otherProfile) {
+          logger.warn('Match missing other profile', { 
+            matchId: match._id,
+            datingProfileId: datingProfileIdStr,
+            profilesInMatch: match.datingProfiles.map(p => p._id.toString())
+          });
+        }
 
         return {
+          _id: match._id,
           matchId: match._id,
-          profile: otherProfile,
+          otherProfile: otherProfile, // Frontend expects this field
+          user: otherProfile, // Backward compatibility
+          profile: otherProfile, // Additional compatibility
           compatibilityScore: match.compatibilityScore,
           matchedAt: match.matchedAt,
           distanceAtMatch: match.distanceAtMatch,
@@ -360,9 +389,14 @@ class MatchEngineService {
         };
       });
 
-      logger.info('Matches retrieved', {
-        datingProfileId,
-        count: formattedMatches.length
+      logger.info('Matches formatted', {
+        datingProfileId: datingProfileIdStr,
+        count: formattedMatches.length,
+        firstMatch: formattedMatches[0] ? {
+          matchId: formattedMatches[0]._id,
+          hasOtherProfile: !!formattedMatches[0].otherProfile,
+          otherProfileId: formattedMatches[0].otherProfile?._id
+        } : null
       });
 
       return {
@@ -377,6 +411,7 @@ class MatchEngineService {
     } catch (error) {
       logger.error('Error getting matches', {
         error: error.message,
+        stack: error.stack,
         datingProfileId
       });
       throw error;

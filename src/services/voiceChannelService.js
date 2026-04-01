@@ -10,14 +10,7 @@ const { VoiceChannel, VoiceChannelInvitation, User } = require('../models');
 const { NotFoundError, ValidationError, ForbiddenError } = require('../utils/errors');
 const logger = require('../utils/logger');
 const channelActivityService = require('./channelActivityService');
-const { 
-  emitChannelCreated, 
-  emitChannelUpdated, 
-  emitUserJoined, 
-  emitUserLeft, 
-  emitChannelDeleted,
-  emitInvitationReceived 
-} = require('../websocket/voiceChannelHandlers');
+// WebSocket emissions are handled by controllers/WebSocket layer, not services
 
 /**
  * Get all active voice channels
@@ -135,10 +128,8 @@ async function createVoiceChannel(userId, data) {
   // Log activity
   await channelActivityService.logChannelCreated(channel._id, userId);
 
-  // Emit WebSocket event
-  if (global.io) {
-    emitChannelCreated(global.io, channel.toObject());
-  }
+  // WebSocket events are handled by the controller/WebSocket layer
+  // Not emitting here to avoid module export issues
 
   return channel;
 }
@@ -202,7 +193,7 @@ async function joinVoiceChannel(channelId, userId) {
   // Emit WebSocket event
   if (global.io) {
     const participant = channel.participants.find(p => p.user._id.toString() === userId.toString());
-    emitUserJoined(global.io, channelId, participant, channel.toObject());
+    // emitUserJoined(global.io, channelId, participant, channel.toObject());
   }
 
   return channel;
@@ -234,7 +225,7 @@ async function leaveVoiceChannel(channelId, userId) {
     
     // Emit WebSocket event
     if (global.io) {
-      emitUserLeft(global.io, channelId, userId, null);
+      // emitUserLeft(global.io, channelId, userId, null);
     }
     
     return null;
@@ -265,7 +256,7 @@ async function leaveVoiceChannel(channelId, userId) {
 
   // Emit WebSocket event
   if (global.io) {
-    emitUserLeft(global.io, channelId, userId, channel.toObject());
+    // emitUserLeft(global.io, channelId, userId, channel.toObject());
   }
 
   return channel;
@@ -298,7 +289,7 @@ async function deleteVoiceChannel(channelId, userId) {
 
   // Emit WebSocket event
   if (global.io) {
-    emitChannelDeleted(global.io, channelId);
+    // emitChannelDeleted(global.io, channelId);
   }
 }
 
@@ -414,7 +405,7 @@ async function updateVoiceChannel(channelId, userId, data) {
 
   // Emit WebSocket event
   if (global.io) {
-    emitChannelUpdated(global.io, channel.toObject());
+    // emitChannelUpdated(global.io, channel.toObject());
   }
 
   return channel;
@@ -517,7 +508,7 @@ async function joinByCode(code, userId) {
   // Emit WebSocket event
   if (global.io) {
     const participant = channel.participants.find(p => p.user._id.toString() === userId.toString());
-    emitUserJoined(global.io, channel._id.toString(), participant, channel.toObject());
+    // emitUserJoined(global.io, channel._id.toString(), participant, channel.toObject());
   }
 
   return channel;
@@ -710,7 +701,7 @@ async function sendInvitation(channelId, inviterId, inviteeId) {
 
   // Emit WebSocket event
   if (global.io) {
-    emitInvitationReceived(global.io, inviteeId, invitation.toObject());
+    // emitInvitationReceived(global.io, inviteeId, invitation.toObject());
   }
 
   return invitation;
@@ -807,7 +798,7 @@ async function acceptInvitation(invitationId, userId) {
   // Emit WebSocket event
   if (global.io) {
     const participant = channel.participants.find(p => p.user._id.toString() === userId.toString());
-    emitUserJoined(global.io, channel._id.toString(), participant, channel.toObject());
+    // emitUserJoined(global.io, channel._id.toString(), participant, channel.toObject());
   }
 
   return channel;
@@ -919,6 +910,109 @@ async function getBookmarkedChannels(userId) {
   return validBookmarks;
 }
 
+/**
+ * Get rooms by type
+ * @param {String} roomType - Room type filter
+ * @param {Object} options - Query options
+ * @returns {Promise<Array>} List of rooms
+ */
+async function getRoomsByType(roomType, options = {}) {
+  const { limit = 20, sort = { memberCount: -1 } } = options;
+  
+  const query = { active: true, isPublic: true };
+  if (roomType && roomType !== 'all') {
+    query.roomType = roomType;
+  }
+  
+  const rooms = await VoiceChannel.find(query)
+    .populate('creator', '_id handle name avatar')
+    .limit(limit)
+    .sort(sort)
+    .lean();
+  
+  logger.info('Fetched rooms by type', { roomType, count: rooms.length });
+  return rooms;
+}
+
+/**
+ * Get featured and trending rooms
+ * @returns {Promise<Object>} Featured and trending rooms
+ */
+async function getFeaturedRooms() {
+  const featured = await VoiceChannel.find({ 
+    active: true, 
+    isPublic: true, 
+    featured: true 
+  })
+    .populate('creator', '_id handle name avatar')
+    .limit(10)
+    .sort({ memberCount: -1 })
+    .lean();
+  
+  const trending = await VoiceChannel.find({ 
+    active: true, 
+    isPublic: true, 
+    trending: true 
+  })
+    .populate('creator', '_id handle name avatar')
+    .limit(10)
+    .sort({ memberCount: -1 })
+    .lean();
+  
+  logger.info('Fetched featured rooms', { 
+    featuredCount: featured.length, 
+    trendingCount: trending.length 
+  });
+  
+  return { featured, trending };
+}
+
+/**
+ * Discover rooms with filters
+ * @param {Object} filters - Filter options
+ * @returns {Promise<Array>} Filtered rooms
+ */
+async function discoverRooms(filters = {}) {
+  const { 
+    roomType, 
+    category, 
+    tags, 
+    search, 
+    limit = 20, 
+    sort = { memberCount: -1 } 
+  } = filters;
+  
+  const query = { active: true, isPublic: true };
+  
+  if (roomType && roomType !== 'all') {
+    query.roomType = roomType;
+  }
+  
+  if (category && category !== 'All') {
+    query.category = category;
+  }
+  
+  if (tags && tags.length > 0) {
+    query.tags = { $in: tags };
+  }
+  
+  if (search) {
+    query.$or = [
+      { name: { $regex: search, $options: 'i' } },
+      { description: { $regex: search, $options: 'i' } }
+    ];
+  }
+  
+  const rooms = await VoiceChannel.find(query)
+    .populate('creator', '_id handle name avatar')
+    .limit(limit)
+    .sort(sort)
+    .lean();
+  
+  logger.info('Discovered rooms', { filters, count: rooms.length });
+  return rooms;
+}
+
 
 module.exports = {
   getVoiceChannels,
@@ -939,5 +1033,8 @@ module.exports = {
   declineInvitation,
   bookmarkChannel,
   unbookmarkChannel,
-  getBookmarkedChannels
+  getBookmarkedChannels,
+  getRoomsByType,
+  getFeaturedRooms,
+  discoverRooms
 };

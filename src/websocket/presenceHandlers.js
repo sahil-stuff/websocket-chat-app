@@ -2,22 +2,39 @@
  * Presence WebSocket Handlers
  * 
  * Online/offline status, last seen, typing indicators
- * Enhanced with immediate broadcasts and grace period handling
+ * Enhanced with debouncing, grace period, and stable status tracking
  * 
  * @module websocket/presenceHandlers
  */
 
 const User = require('../models/User');
 const logger = require('../utils/logger');
+const debounce = require('../utils/debounce');
 
-// Track disconnect timers for grace period
+// Track disconnect timers for grace period (30 seconds)
 const disconnectTimers = new Map();
+const GRACE_PERIOD = 30000; // 30 seconds
+
+// Debounced status update function (1 second debounce)
+const updateUserStatusDebounced = debounce(async (userId, status) => {
+    try {
+        await User.findByIdAndUpdate(userId, {
+            'presence.status': status,
+            'presence.lastSeen': new Date(),
+            isOnline: status === 'online',
+            lastSeen: new Date()
+        });
+        logger.debug(`[Presence] Updated user ${userId} status to ${status} in database`);
+    } catch (error) {
+        logger.error('[Presence] Database update error:', error);
+    }
+}, 1000);
 
 module.exports = (io, socket) => {
     const userId = socket.userId;
 
     /**
-     * User goes online - IMMEDIATE broadcast
+     * User goes online - IMMEDIATE broadcast with debounced DB update
      */
     const setOnline = async () => {
         try {
@@ -28,19 +45,21 @@ module.exports = (io, socket) => {
                 logger.debug(`[Presence] Cleared disconnect timer for user ${userId}`);
             }
 
-            // Update database
-            await User.findByIdAndUpdate(userId, {
-                'presence.status': 'online',
-                'presence.lastSeen': new Date(),
-                isOnline: true,
-                lastSeen: new Date()
-            });
-
             // IMMEDIATE broadcast to ALL connected clients
             io.emit('user:online', {
                 userId,
                 timestamp: new Date()
             });
+
+            // Also emit user:status for backward compatibility
+            io.emit('user:status', {
+                userId,
+                status: 'online',
+                timestamp: new Date()
+            });
+
+            // Debounced database update (prevents rapid writes)
+            updateUserStatusDebounced(userId, 'online');
 
             logger.info(`[Presence] User ${userId} is now ONLINE - broadcasted immediately`);
         } catch (error) {
@@ -49,13 +68,14 @@ module.exports = (io, socket) => {
     };
 
     /**
-     * User goes offline - with 5-second grace period
+     * User goes offline - with 30-second grace period
      */
     const setOffline = async () => {
         try {
-            // Set a grace period timer (5 seconds)
+            // Set a grace period timer (30 seconds)
             const timer = setTimeout(async () => {
                 try {
+                    // Update database
                     await User.findByIdAndUpdate(userId, {
                         'presence.status': 'offline',
                         'presence.lastSeen': new Date(),
@@ -69,15 +89,22 @@ module.exports = (io, socket) => {
                         lastSeen: new Date()
                     });
 
+                    // Also emit user:status for backward compatibility
+                    io.emit('user:status', {
+                        userId,
+                        status: 'offline',
+                        lastSeen: new Date()
+                    });
+
                     disconnectTimers.delete(userId);
                     logger.info(`[Presence] User ${userId} is now OFFLINE after grace period`);
                 } catch (error) {
                     logger.error('[Presence] Set offline error:', error);
                 }
-            }, 5000); // 5-second grace period
+            }, GRACE_PERIOD);
 
             disconnectTimers.set(userId, timer);
-            logger.debug(`[Presence] Set disconnect timer for user ${userId}`);
+            logger.debug(`[Presence] Set ${GRACE_PERIOD/1000}s disconnect timer for user ${userId}`);
         } catch (error) {
             logger.error('[Presence] Set offline error:', error);
         }
@@ -119,6 +146,12 @@ module.exports = (io, socket) => {
      */
     socket.on('presence:heartbeat', async () => {
         try {
+            // Clear any pending disconnect timer on heartbeat
+            if (disconnectTimers.has(userId)) {
+                clearTimeout(disconnectTimers.get(userId));
+                disconnectTimers.delete(userId);
+            }
+
             await User.findByIdAndUpdate(userId, {
                 'presence.lastSeen': new Date(),
                 lastSeen: new Date()

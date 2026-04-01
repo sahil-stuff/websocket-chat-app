@@ -10,12 +10,19 @@ import PropTypes from 'prop-types';
 import toast from 'react-hot-toast';
 import socketService from '../../services/socketService';
 import api from '../../services/api';
+import ConfirmModal from '../common/ConfirmModal';
 
 const ChatSidebar = ({ meetingId, currentUser, isHost, onClose }) => {
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [confirmModal, setConfirmModal] = useState({
+    isOpen: false,
+    title: '',
+    message: '',
+    onConfirm: () => {}
+  });
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
 
@@ -95,27 +102,45 @@ const ChatSidebar = ({ meetingId, currentUser, isHost, onClose }) => {
   };
 
   const handleDeleteMessage = async (messageId) => {
-    if (!window.confirm('Delete this message?')) return;
-
-    try {
-      await api.delete(`/meetings/${meetingId}/messages/${messageId}`);
-    } catch (error) {
-      console.error('Error deleting message:', error);
-      toast.error('Failed to delete message');
-    }
+    setConfirmModal({
+      isOpen: true,
+      title: 'Delete Message',
+      message: 'Delete this message?',
+      confirmText: 'Delete',
+      cancelText: 'Cancel',
+      confirmButtonClass: 'bg-red-500 hover:bg-red-600',
+      onConfirm: async () => {
+        try {
+          await api.delete(`/meetings/${meetingId}/messages/${messageId}`);
+        } catch (error) {
+          console.error('Error deleting message:', error);
+          toast.error('Failed to delete message');
+        }
+        setConfirmModal({ ...confirmModal, isOpen: false });
+      }
+    });
   };
 
   const handleClearChat = async () => {
-    if (!window.confirm('Clear all chat messages? This cannot be undone.')) return;
-
-    try {
-      await api.delete(`/meetings/${meetingId}/messages/clear`);
-      setMessages([]);
-      toast.success('Chat cleared');
-    } catch (error) {
-      console.error('Error clearing chat:', error);
-      toast.error('Failed to clear chat');
-    }
+    setConfirmModal({
+      isOpen: true,
+      title: 'Clear Chat',
+      message: 'Clear all chat messages? This cannot be undone.',
+      confirmText: 'Clear',
+      cancelText: 'Cancel',
+      confirmButtonClass: 'bg-red-500 hover:bg-red-600',
+      onConfirm: async () => {
+        try {
+          await api.delete(`/meetings/${meetingId}/messages/clear`);
+          setMessages([]);
+          toast.success('Chat cleared');
+        } catch (error) {
+          console.error('Error clearing chat:', error);
+          toast.error('Failed to clear chat');
+        }
+        setConfirmModal({ ...confirmModal, isOpen: false });
+      }
+    });
   };
 
   const formatTime = (timestamp) => {
@@ -297,6 +322,18 @@ const ChatSidebar = ({ meetingId, currentUser, isHost, onClose }) => {
           </button>
         </div>
       </form>
+
+      {/* Confirm Modal */}
+      <ConfirmModal
+        isOpen={confirmModal.isOpen}
+        onClose={() => setConfirmModal({ ...confirmModal, isOpen: false })}
+        onConfirm={confirmModal.onConfirm}
+        title={confirmModal.title}
+        message={confirmModal.message}
+        confirmText={confirmModal.confirmText}
+        cancelText={confirmModal.cancelText}
+        confirmButtonClass={confirmModal.confirmButtonClass}
+      />
     </div>
   );
 };
