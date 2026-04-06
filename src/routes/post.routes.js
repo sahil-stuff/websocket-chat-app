@@ -1,7 +1,6 @@
 const express = require('express');
 const router = express.Router();
 const postController = require('../controllers/postController');
-const commentController = require('../controllers/commentController');
 const { authenticate } = require('../middleware');
 
 // All routes require authentication
@@ -22,11 +21,6 @@ router.get('/:handle', postController.getUserPosts);
 // Like/unlike post
 router.post('/:postId/like', postController.toggleLike);
 
-// Comment routes
-router.post('/:postId/comments', commentController.addComment);
-router.get('/:postId/comments', commentController.getComments);
-router.delete('/:postId/comments/:commentId', commentController.deleteComment);
-
 // Delete post
 router.delete('/:postId', postController.deletePost);
 
@@ -35,8 +29,5 @@ router.patch('/:postId/archive', postController.archivePost);
 
 // Hide post
 router.patch('/:postId/hide', postController.hidePost);
-
-// Report post
-router.post('/:postId/report', postController.reportPost);
 
 module.exports = router;

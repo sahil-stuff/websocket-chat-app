@@ -1,4 +1,5 @@
 const logger = require('../utils/logger');
+const meetingService = require('../services/meetingService');
 
 /**
  * Whiteboard WebSocket Handlers
@@ -164,7 +165,7 @@ function whiteboardHandlers(io, socket) {
     }
   });
   
-  // Drawing action
+  // Drawing action — broadcast + persist
   socket.on('whiteboard:draw', async ({ meetingId, action, data }) => {
     try {
       const roomName = `whiteboard:${meetingId}`;
@@ -176,6 +177,13 @@ function whiteboardHandlers(io, socket) {
         data,
         timestamp: new Date().toISOString()
       });
+
+      // Persist strokes to database (fire-and-forget, don't block broadcast)
+      if (data && (action === 'add' || action === 'draw')) {
+        meetingService.saveWhiteboardStrokes(meetingId, socket.userId, [data]).catch(err => {
+          logger.debug('Whiteboard stroke persist skipped', { error: err.message, meetingId });
+        });
+      }
       
     } catch (error) {
       logger.error('Error broadcasting draw action', {

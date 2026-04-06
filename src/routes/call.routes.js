@@ -10,6 +10,20 @@ const express = require('express');
 const router = express.Router();
 const { authenticate } = require('../middleware/auth');
 const CallLog = require('../models/CallLog');
+const { getIceServers } = require('../config/webrtc');
+const logger = require('../utils/logger');
+
+/**
+ * @route   GET /api/calls/ice-servers
+ * @desc    Get ICE server configuration for WebRTC
+ * @access  Private
+ */
+router.get('/ice-servers', authenticate, (req, res) => {
+    res.json({
+        success: true,
+        data: { iceServers: getIceServers() }
+    });
+});
 
 /**
  * @route   GET /api/calls/:callId
@@ -49,11 +63,10 @@ router.get('/:callId', authenticate, async (req, res) => {
             data: call
         });
     } catch (error) {
-        console.error('[CallRoutes] Error fetching call:', error);
+        logger.error('[CallRoutes] Error fetching call', { error: error.message, callId: req.params.callId });
         res.status(500).json({
             success: false,
-            message: 'Server error',
-            error: error.message
+            message: 'Server error'
         });
     }
 });

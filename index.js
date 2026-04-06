@@ -16,12 +16,13 @@ const socket = require('socket.io');
 const cors = require('cors');
 const bodyParser = require('body-parser');
 const mongoose = require('mongoose');
-const multer = require('multer');
 const path = require('path');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const helmet = require('helmet');
 const { registerRoutes } = require('./src/routes');
+const { upload, uploadAudio, uploadFiles, uploadVlog } = require('./src/config/upload');
+const logger = require('./src/utils/logger');
 
 // ==========================================
 // CONFIGURATION & VALIDATION
@@ -29,8 +30,7 @@ const { registerRoutes } = require('./src/routes');
 
 // JWT Configuration
 if (!process.env.JWT_SECRET) {
-  console.error('🚨 FATAL ERROR: JWT_SECRET environment variable is not set!');
-  console.error('   Please add JWT_SECRET to your .env file.');
+  logger.error('FATAL: JWT_SECRET environment variable is not set');
   process.exit(1);
 }
 
@@ -78,9 +78,9 @@ app.use((req, res, next) => {
   next();
 });
 
-// Body parsers
-app.use(bodyParser.json());
-app.use(bodyParser.urlencoded({ extended: true }));
+// Body parsers with size limits
+app.use(bodyParser.json({ limit: '10mb' }));
+app.use(bodyParser.urlencoded({ extended: true, limit: '10mb' }));
 
 // Static file serving with CORS headers
 app.use('/uploads', cors(), express.static(path.join(__dirname, 'public/uploads')));
@@ -94,72 +94,16 @@ if (process.env.NODE_ENV === 'production') {
   // Check if client/dist exists
   if (fs.existsSync(clientDistPath)) {
     app.use(express.static(clientDistPath));
-    console.log('✅ Serving frontend from:', clientDistPath);
+    logger.info('Serving frontend from: ' + clientDistPath);
   } else {
-    console.warn('⚠️ Frontend build not found at:', clientDistPath);
-    console.warn('⚠️ API-only mode - frontend will not be served');
+    logger.warn('Frontend build not found at: ' + clientDistPath);
+    logger.warn('API-only mode - frontend will not be served');
   }
 }
 
 // ==========================================
-// MULTER FILE UPLOAD CONFIGURATION
+// FILE UPLOAD CONFIGURATION (from src/config/upload.js)
 // ==========================================
-
-// Avatar uploads
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, 'public/avatars'),
-  filename: (req, file, cb) => cb(null, Date.now() + path.extname(file.originalname))
-});
-const upload = multer({ storage });
-
-// Audio uploads
-const audioStorage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, 'public/uploads'),
-  filename: (req, file, cb) => cb(null, 'audio-' + Date.now() + '.webm')
-});
-const uploadAudio = multer({ 
-  storage: audioStorage,
-  limits: { fileSize: 10 * 1024 * 1024 },
-  fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith('audio/')) {
-      cb(null, true);
-    } else {
-      cb(new Error('Only audio files allowed!'));
-    }
-  }
-});
-
-// General file uploads
-const fileStorage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, 'public/uploads'),
-  filename: (req, file, cb) => {
-    const uniqueName = 'file-' + Date.now() + '-' + Math.random().toString(36).substring(7) + path.extname(file.originalname);
-    cb(null, uniqueName);
-  }
-});
-const uploadFiles = multer({
-  storage: fileStorage,
-  limits: { fileSize: 10 * 1024 * 1024 },
-  fileFilter: (req, file, cb) => {
-    const allowedTypes = /jpeg|jpg|png|gif|webp|mp4|avi|mov|mp3|wav|pdf|doc|docx|xls|xlsx|txt|zip|rar/;
-    const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-    const mimetype = allowedTypes.test(file.mimetype);
-    cb(mimetype && extname ? null : new Error('File type not supported!'), mimetype && extname);
-  }
-});
-
-// Vlog uploads
-const vlogStorage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    const uploadPath = file.fieldname === 'video' ? 'public/vlogs' : 'public/vlog-thumbs';
-    cb(null, uploadPath);
-  },
-  filename: (req, file, cb) => {
-    const prefix = file.fieldname === 'video' ? 'vlog-' : 'thumb-';
-    cb(null, prefix + Date.now() + path.extname(file.originalname));
-  }
-});
-const uploadVlog = multer({ storage: vlogStorage });
 
 // Export multer configs for use in routes
 app.locals.upload = upload;
@@ -218,9 +162,9 @@ mongoose.connect(MONGODB_URI, {
 });
 
 const db = mongoose.connection;
-db.on('error', console.error.bind(console, '❌ MongoDB connection error:'));
+db.on('error', (err) => logger.error('MongoDB connection error', { error: err.message }));
 db.once('open', () => {
-  console.log('✅ Connected to MongoDB');
+  logger.info('Connected to MongoDB');
 });
 
 // ==========================================
@@ -286,7 +230,7 @@ if (process.env.NODE_ENV === 'production') {
 // ==========================================
 
 const server = app.listen(PORT, () => {
-  console.log(`🚀 Server running on port ${PORT}`);
+  logger.info(`Server running on port ${PORT}`);
 });
 
 // Initialize WebSocket with proper authentication
@@ -296,7 +240,7 @@ const io = initializeWebSocket(server);
 // Make io available globally
 global.io = io;
 
-console.log('✅ WebSocket server initialized with JWT authentication');
+logger.info('WebSocket server initialized with JWT authentication');
 
 // Online users tracking (kept for backward compatibility)
 const onlineUsers = new Map();

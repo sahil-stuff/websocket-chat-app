@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Map UI Mockup</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+
+  body { background: #0f0f1a; color: #fff; height: 100vh; overflow: hidden; display: flex; gap: 20px; padding: 20px; }
+
+  /* ========== PHONE FRAME ========== */
+  .phone-frame {
+    width: 375px;
+    height: 812px;
+    border-radius: 40px;
+    overflow: hidden;
+    border: 8px solid #2a2a3e;
+    box-shadow: 0 0 60px rgba(99,102,241,0.3), 0 30px 80px rgba(0,0,0,0.8);
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .phone-frame.light { border-color: #d0d0e0; }
+
+  /* ========== MAP CANVAS ========== */
+  .map-canvas {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    background: #1a1a2e;
+    overflow: hidden;
+  }
+  .map-canvas.light { background: #f0eeea; }
+
+  /* Fake map tiles */
+  .map-tiles {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+  .light .map-tiles {
+    background-image:
+      linear-gradient(rgba(0,0,0,0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,0,0,0.06) 1px, transparent 1px);
+  }
+
+  /* Fake roads */
+  .road { position: absolute; background: #2d2d44; border-radius: 3px; }
+  .road.h { height: 3px; left: 0; right: 0; }
+  .road.v { width: 3px; top: 0; bottom: 0; }
+  .road.major { background: #3a3a55; }
+  .road.major.h { height: 6px; }
+  .road.major.v { width: 6px; }
+  .light .road { background: #ddd; }
+  .light .road.major { background: #c8c8c8; }
+
+  /* Fake park */
+  .park {
+    position: absolute;
+    background: rgba(34,80,50,0.4);
+    border-radius: 12px;
+  }
+  .light .park { background: rgba(144,200,130,0.4); }
+
+  /* Fake water */
+  .water { position: absolute; background: rgba(22,55,90,0.5); border-radius: 50%; }
+  .light .water { background: rgba(100,160,220,0.4); }
+
+  /* ========== TOP: SEARCH BAR ========== */
+  .search-bar {
+    position: absolute; top: 50px; left: 16px; right: 16px; z-index: 10;
+    background: rgba(30,30,50,0.92);
+    backdrop-filter: blur(20px);
+    border-radius: 24px;
+    padding: 12px 16px;
+    display: flex; align-items: center; gap: 10px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .light .search-bar { background: rgba(255,255,255,0.95); border-color: rgba(0,0,0,0.1); color: #333; }
+  .search-bar .icon { font-size: 16px; opacity: 0.6; }
+  .search-bar input {
+    background: none; border: none; outline: none;
+    color: #fff; font-size: 15px; flex: 1;
+  }
+  .light .search-bar input { color: #333; }
+  .search-bar input::placeholder { color: rgba(255,255,255,0.4); }
+  .light .search-bar input::placeholder { color: rgba(0,0,0,0.35); }
+
+  /* ========== TOP-RIGHT: FLOATING BUTTONS ========== */
+  .float-btn {
+    position: absolute; z-index: 10;
+    width: 42px; height: 42px; border-radius: 50%;
+    background: rgba(30,30,50,0.92);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255,255,255,0.1);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; cursor: pointer;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  }
+  .light .float-btn { background: rgba(255,255,255,0.95); border-color: rgba(0,0,0,0.1); }
+
+  /* ========== LAYER PILLS ========== */
+  .layer-pills {
+    position: absolute; bottom: 220px; left: 0; right: 0; z-index: 10;
+    display: flex; gap: 8px; padding: 0 16px;
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .layer-pills::-webkit-scrollbar { display: none; }
+  .pill {
+    flex-shrink: 0;
+    padding: 7px 14px;
+    border-radius: 20px;
+    font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s;
+    display: flex; align-items: center; gap: 5px;
+    white-space: nowrap;
+  }
+  .pill.inactive { background: rgba(30,30,50,0.85); border: 1px solid rgba(255,255,255,0.1); color: rgba(255,255,255,0.7); }
+  .pill.active { border: 1px solid transparent; color: #fff; }
+  .light .pill.inactive { background: rgba(255,255,255,0.9); border-color: rgba(0,0,0,0.12); color: #555; }
+  .pill-count { font-size: 10px; opacity: 0.8; background: rgba(0,0,0,0.2); border-radius: 8px; padding: 1px 5px; }
+
+  /* ========== HUD ========== */
+  .hud {
+    position: absolute; bottom: 172px; left: 16px; right: 16px; z-index: 10;
+    background: rgba(30,30,50,0.85);
+    backdrop-filter: blur(20px);
+    border-radius: 16px;
+    padding: 10px 14px;
+    display: flex; align-items: center; justify-content: space-around;
+    border: 1px solid rgba(255,255,255,0.07);
+    font-size: 12px;
+  }
+  .light .hud { background: rgba(255,255,255,0.92); border-color: rgba(0,0,0,0.08); color: #333; }
+  .hud-item { display: flex; align-items: center; gap: 5px; }
+  .hud-item .dot { width: 6px; height: 6px; border-radius: 50%; }
+
+  /* ========== BOTTOM SHEET ========== */
+  .bottom-sheet {
+    position: absolute; bottom: 0; left: 0; right: 0; z-index: 20;
+    background: #1e1e32;
+    border-radius: 24px 24px 0 0;
+    padding: 16px;
+    height: 168px;
+    box-shadow: 0 -8px 40px rgba(0,0,0,0.5);
+    border-top: 1px solid rgba(255,255,255,0.08);
+  }
+  .light .bottom-sheet { background: #fff; border-top-color: rgba(0,0,0,0.08); color: #111; }
+  .sheet-handle { width: 36px; height: 4px; background: rgba(255,255,255,0.2); border-radius: 2px; margin: 0 auto 14px; }
+  .light .sheet-handle { background: rgba(0,0,0,0.12); }
+
+  .quick-actions { display: flex; gap: 8px; }
+  .qa-btn {
+    flex: 1; padding: 10px 6px;
+    border-radius: 14px;
+    background: rgba(99,102,241,0.15);
+    border: 1px solid rgba(99,102,241,0.25);
+    text-align: center; font-size: 11px; font-weight: 600;
+    color: #a5b4fc; cursor: pointer;
+  }
+  .qa-btn .qa-icon { font-size: 20px; display: block; margin-bottom: 4px; }
+  .light .qa-btn { background: #f0f0ff; border-color: #c7c7ff; color: #6366f1; }
+
+  /* ========== MAP MARKERS ========== */
+  .marker {
+    position: absolute; z-index: 5;
+    transform: translate(-50%, -100%);
+    cursor: pointer;
+    transition: transform 0.2s;
+  }
+  .marker:hover { transform: translate(-50%, -100%) scale(1.2); z-index: 6; }
+
+  .marker-avatar {
+    width: 44px; height: 44px; border-radius: 50%;
+    border: 3px solid;
+    overflow: hidden; position: relative;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+  }
+  .marker-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .marker-avatar-emoji { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+  .marker-tail {
+    width: 0; height: 0;
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    margin: 0 auto;
+  }
+  .marker-live::after {
+    content: '';
+    position: absolute; inset: -4px;
+    border-radius: 50%;
+    border: 2px solid;
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:0.4; transform:scale(1.3); } }
+
+  /* Friend markers - green */
+  .friend-marker .marker-avatar { border-color: #22c55e; background: #1a3a2a; }
+  .friend-marker .marker-tail { border-top: 8px solid #22c55e; }
+  .friend-marker.marker-live::after { border-color: #22c55e; }
+
+  /* Dating markers - pink */
+  .dating-marker .marker-avatar { border-color: #ec4899; background: #3a1a2a; }
+  .dating-marker .marker-tail { border-top: 8px solid #ec4899; }
+
+  /* Online indicator */
+  .online-dot {
+    position: absolute; bottom: 1px; right: 1px;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #22c55e; border: 2px solid #1e1e32;
+  }
+
+  /* Event pin */
+  .event-pin {
+    background: #f97316;
+    border-radius: 50% 50% 50% 0;
+    transform: rotate(-45deg);
+    width: 36px; height: 36px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 12px rgba(249,115,22,0.4);
+  }
+  .event-pin-inner { transform: rotate(45deg); font-size: 16px; }
+  .event-pin-pulse {
+    position: absolute; inset: -4px;
+    border-radius: 50%;
+    background: rgba(249,115,22,0.3);
+    animation: eventpulse 2s infinite;
+  }
+  @keyframes eventpulse { 0%,100%{transform:scale(1);opacity:0.8} 50%{transform:scale(1.5);opacity:0} }
+
+  /* Business pin */
+  .biz-pin {
+    width: 36px; height: 36px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  }
+  .biz-pin.coffee { background: #92400e; border: 2px solid #b45309; }
+  .biz-pin.food { background: #1e40af; border: 2px solid #3b82f6; }
+  .biz-pin.gym { background: #6d28d9; border: 2px solid #8b5cf6; }
+
+  /* Cluster */
+  .cluster {
+    width: 48px; height: 48px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+    position: relative;
+    cursor: pointer; transition: transform 0.2s;
+  }
+  .cluster:hover { transform: scale(1.1); }
+  .cluster-inner { position: relative; z-index: 1; text-align: center; }
+  .cluster-sub { font-size: 9px; opacity: 0.8; display: block; }
+  .cluster-ring {
+    position: absolute; inset: -3px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.2);
+  }
+
+  /* My location */
+  .my-location {
+    width: 20px; height: 20px; border-radius: 50%;
+    background: #6366f1;
+    border: 3px solid #fff;
+    box-shadow: 0 0 0 6px rgba(99,102,241,0.25), 0 4px 12px rgba(99,102,241,0.5);
+    animation: myloc 3s infinite;
+  }
+  @keyframes myloc { 0%,100%{box-shadow:0 0 0 6px rgba(99,102,241,0.25),0 4px 12px rgba(99,102,241,0.5)} 50%{box-shadow:0 0 0 12px rgba(99,102,241,0.1),0 4px 12px rgba(99,102,241,0.5)} }
+
+  /* Route line */
+  svg.route-line { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+
+  /* ========== ENTITY DETAIL SHEET (expanded state) ========== */
+  .entity-sheet {
+    position: absolute; bottom: 0; left: 0; right: 0; z-index: 30;
+    background: #1e1e32;
+    border-radius: 24px 24px 0 0;
+    padding: 0 16px 24px;
+    box-shadow: 0 -8px 40px rgba(0,0,0,0.6);
+    border-top: 1px solid rgba(255,255,255,0.08);
+    display: none; flex-direction: column;
+  }
+  .entity-sheet.show { display: flex; }
+  .light .entity-sheet { background: #fff; }
+
+  .sheet-header { display: flex; align-items: center; gap: 12px; padding: 16px 0 12px; }
+  .sheet-avatar { width: 52px; height: 52px; border-radius: 50%; background: #2a2a44; display: flex; align-items: center; justify-content: center; font-size: 24px; border: 2px solid #22c55e; overflow: hidden; }
+  .sheet-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .sheet-info { flex: 1; }
+  .sheet-name { font-size: 16px; font-weight: 700; }
+  .sheet-meta { font-size: 12px; color: rgba(255,255,255,0.5); margin-top: 2px; display: flex; gap: 8px; }
+  .light .sheet-meta { color: #888; }
+  .sheet-close { width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 14px; }
+  .light .sheet-close { background: #f0f0f0; color: #333; }
+
+  .sheet-actions { display: flex; gap: 8px; margin-bottom: 14px; }
+  .action-btn {
+    flex: 1; padding: 10px 8px; border-radius: 14px;
+    text-align: center; font-size: 12px; font-weight: 600;
+    cursor: pointer;
+  }
+  .action-btn.primary { background: #6366f1; color: #fff; }
+  .action-btn.secondary { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.8); }
+  .light .action-btn.secondary { background: #f3f4f6; color: #555; }
+  .action-btn .ab-icon { font-size: 18px; display: block; margin-bottom: 3px; }
+
+  .sheet-row { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 8px; color: rgba(255,255,255,0.7); }
+  .light .sheet-row { color: #555; }
+  .sheet-label { font-size: 11px; font-weight: 600; color: rgba(255,255,255,0.35); text-transform: uppercase; letter-spacing: 0.5px; margin: 10px 0 6px; }
+  .light .sheet-label { color: #999; }
+  .friend-row { display: flex; gap: 6px; margin-top: 6px; }
+  .friend-chip { width: 32px; height: 32px; border-radius: 50%; background: #2a2a44; border: 2px solid #3a3a5a; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+
+  /* ========== SIDE PANELS ========== */
+  .side-info {
+    flex: 1; display: flex; flex-direction: column; gap: 16px; overflow-y: auto;
+    padding-right: 4px; max-width: 320px;
+  }
+  .side-info::-webkit-scrollbar { width: 4px; }
+  .side-info::-webkit-scrollbar-thumb { background: #2a2a3e; border-radius: 2px; }
+
+  .info-card {
+    background: #1a1a2e; border-radius: 16px;
+    padding: 16px; border: 1px solid rgba(255,255,255,0.06);
+  }
+  .info-card h3 { font-size: 14px; font-weight: 700; margin-bottom: 12px; color: rgba(255,255,255,0.9); }
+  .info-card p { font-size: 12px; color: rgba(255,255,255,0.5); line-height: 1.6; }
+
+  .screen-label {
+    font-size: 11px; font-weight: 700; letter-spacing: 1px;
+    color: rgba(255,255,255,0.3); text-transform: uppercase;
+    text-align: center; margin-bottom: 8px;
+  }
+
+  .state-pill {
+    display: inline-block; padding: 2px 8px; border-radius: 8px;
+    font-size: 10px; font-weight: 600;
+  }
+  .state-default { background: rgba(99,102,241,0.2); color: #a5b4fc; }
+  .state-sheet { background: rgba(34,197,94,0.2); color: #86efac; }
+
+  /* Theme toggle */
+  .theme-toggle {
+    position: absolute; top: 50px; right: 16px; z-index: 15;
+    background: rgba(99,102,241,0.2); border: 1px solid rgba(99,102,241,0.4);
+    border-radius: 20px; padding: 5px 12px; font-size: 11px; font-weight: 600;
+    color: #a5b4fc; cursor: pointer;
+  }
+
+  /* Status bar */
+  .status-bar {
+    position: absolute; top: 0; left: 0; right: 0;
+    height: 44px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px; font-size: 12px; font-weight: 600; z-index: 20;
+    background: rgba(0,0,0,0.2);
+  }
+  .light .status-bar { background: rgba(255,255,255,0.5); color: #333; }
+  .status-right { display: flex; gap: 6px; align-items: center; font-size: 11px; }
+
+  /* Notification badge */
+  .notif-badge {
+    position: absolute; top: -3px; right: -3px;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: #ef4444; font-size: 8px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    border: 2px solid #1a1a2e;
+  }
+
+  /* ETA chip on friend marker */
+  .eta-chip {
+    position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%);
+    background: rgba(30,30,50,0.95); border-radius: 8px;
+    padding: 2px 6px; font-size: 9px; font-weight: 700;
+    white-space: nowrap; color: #22c55e;
+    border: 1px solid rgba(34,197,94,0.3);
+  }
+
+  /* Promo badge on business */
+  .promo-badge {
+    position: absolute; top: -8px; right: -8px;
+    background: #f59e0b; color: #000;
+    border-radius: 8px; padding: 2px 5px;
+    font-size: 8px; font-weight: 800;
+    border: 1px solid #fbbf24;
+  }
+
+  /* Page title */
+  .page-title { font-size: 28px; font-weight: 800; color: #fff; margin-bottom: 4px; }
+  .page-sub { font-size: 14px; color: rgba(255,255,255,0.4); margin-bottom: 20px; }
+
+  .screens-row { display: flex; gap: 20px; align-items: flex-start; }
+  .screen-wrapper { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+</style>
+</head>
+<body>
+
+<div class="side-info">
+  <div>
+    <div class="page-title">Map UI Redesign</div>
+    <div class="page-sub">Visualize the new spatial social experience</div>
+  </div>
+
+  <div class="info-card">
+    <h3>🗺️ Screen 1 — Main Map (Dark)</h3>
+    <p>Full-bleed dark map with floating search bar, friend avatars, event pins, business markers, and layer pills at the bottom. The HUD shows live stats. Quick actions in the bottom sheet.</p>
+  </div>
+
+  <div class="info-card">
+    <h3>👤 Screen 2 — Friend Detail Sheet</h3>
+    <p>Tap any friend marker to open their detail: distance, activity status, battery, ETA, plus Chat / Route / Meet Here actions. Shows shared location history below.</p>
+  </div>
+
+  <div class="info-card">
+    <h3>☀️ Screen 3 — Light Mode</h3>
+    <p>Full light theme with the same layout. All markers adapt. Layer pills and HUD use white cards. Businesses show open/closed status and active promotions.</p>
+  </div>
+
+  <div class="info-card">
+    <h3>🏪 Screen 4 — Business Detail Sheet</h3>
+    <p>Tap a business marker: shows rating, open hours, distance, plus active promotion highlight. Friends attending shown as chips. Navigate and Call actions.</p>
+  </div>
+
+  <div class="info-card">
+    <h3>💡 Key Design Decisions</h3>
+    <p>
+      <strong style="color:#a5b4fc">• Map-first:</strong> Opens full-screen, no tab bar overlay<br>
+      <strong style="color:#86efac">• Layer pills:</strong> Horizontal scroll — All / Friends / Events / Places / Dating / Meetings<br>
+      <strong style="color:#fbbf24">• Markers:</strong> Typed by entity (avatars=friends, pin=events, square=business)<br>
+      <strong style="color:#f87171">• Bottom sheet:</strong> Swipe-up for detail — no page navigation needed<br>
+      <strong style="color:#c084fc">• Live pulse:</strong> Animated rings on live-sharing friends
+    </p>
+  </div>
+</div>
+
+<div class="screens-row">
+
+  <!-- SCREEN 1: Main Map Dark -->
+  <div class="screen-wrapper">
+    <div class="screen-label">Main Map · Dark Mode</div>
+    <div class="phone-frame" id="phone1">
+      <div class="map-canvas" id="canvas1">
+        <!-- Roads -->
+        <div class="map-tiles"></div>
+        <div class="road h major" style="top:30%"></div>
+        <div class="road h major" style="top:55%"></div>
+        <div class="road h" style="top:42%"></div>
+        <div class="road h" style="top:68%"></div>
+        <div class="road v major" style="left:35%"></div>
+        <div class="road v major" style="left:65%"></div>
+        <div class="road v" style="left:22%"></div>
+        <div class="road v" style="left:80%"></div>
+        <!-- Park -->
+        <div class="park" style="left:40%;top:20%;width:120px;height:80px;"></div>
+        <!-- Water -->
+        <div class="water" style="left:55%;top:60%;width:80px;height:50px;border-radius:35%;"></div>
+
+        <!-- Route line SVG -->
+        <svg class="route-line" viewBox="0 0 375 812" preserveAspectRatio="none">
+          <path d="M 188 680 Q 150 550 200 420 Q 230 350 260 290" stroke="#6366f1" stroke-width="3" fill="none" stroke-dasharray="8 4" opacity="0.7"/>
+        </svg>
+
+        <!-- STATUS BAR -->
+        <div class="status-bar">
+          <span>9:41</span>
+          <div class="status-right">
+            <span>●●●</span><span>WiFi</span><span>100%🔋</span>
+          </div>
+        </div>
+
+        <!-- SEARCH BAR -->
+        <div class="search-bar">
+          <span class="icon">🔍</span>
+          <input type="text" placeholder="Search friends, places, events..." readonly>
+          <span style="font-size:20px;opacity:0.6">👤</span>
+        </div>
+
+        <!-- My Location -->
+        <div class="marker" style="left:50%;top:83%">
+          <div class="my-location"></div>
+        </div>
+
+        <!-- Friend 1 (live sharing) -->
+        <div class="marker friend-marker marker-live" style="left:42%;top:36%">
+          <div class="marker-avatar" style="position:relative">
+            <div class="marker-avatar-emoji">👩</div>
+            <div class="online-dot"></div>
+          </div>
+          <div class="marker-tail" style="border-top-color:#22c55e"></div>
+          <div class="eta-chip">2 min</div>
+        </div>
+
+        <!-- Friend 2 -->
+        <div class="marker friend-marker" style="left:68%;top:28%">
+          <div class="marker-avatar">
+            <div class="marker-avatar-emoji">🧑</div>
+          </div>
+          <div class="marker-tail" style="border-top-color:#22c55e"></div>
+        </div>
+
+        <!-- Friend 3 -->
+        <div class="marker friend-marker" style="left:28%;top:52%">
+          <div class="marker-avatar">
+            <div class="marker-avatar-emoji">👱</div>
+          </div>
+          <div class="marker-tail" style="border-top-color:#22c55e"></div>
+        </div>
+
+        <!-- Dating profile -->
+        <div class="marker dating-marker" style="left:75%;top:48%">
+          <div class="marker-avatar">
+            <div class="marker-avatar-emoji">💁‍♀️</div>
+          </div>
+          <div class="marker-tail" style="border-top-color:#ec4899"></div>
+        </div>
+
+        <!-- Event pin -->
+        <div class="marker" style="left:60%;top:25%;transform:translate(-50%,-50%)">
+          <div style="position:relative">
+            <div class="event-pin-pulse"></div>
+            <div class="event-pin"><div class="event-pin-inner">🎉</div></div>
+          </div>
+        </div>
+
+        <!-- Business: coffee -->
+        <div class="marker" style="left:32%;top:35%;transform:translate(-50%,-50%)">
+          <div style="position:relative">
+            <div class="biz-pin coffee">☕</div>
+            <div class="promo-badge">20% OFF</div>
+          </div>
+        </div>
+
+        <!-- Business: food -->
+        <div class="marker" style="left:78%;top:62%;transform:translate(-50%,-50%)">
+          <div class="biz-pin food">🍕</div>
+        </div>
+
+        <!-- Business: gym -->
+        <div class="marker" style="left:20%;top:67%;transform:translate(-50%,-50%)">
+          <div class="biz-pin gym">💪</div>
+        </div>
+
+        <!-- Cluster -->
+        <div class="marker" style="left:55%;top:72%;transform:translate(-50%,-50%)">
+          <div class="cluster" style="background:linear-gradient(135deg,#1e3a5f,#1e5a3a)">
+            <div class="cluster-ring"></div>
+            <div class="cluster-inner">
+              <span>12</span>
+              <span class="cluster-sub">nearby</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Float buttons -->
+        <div class="float-btn" style="top:104px;right:16px;font-size:16px">☰</div>
+        <div class="float-btn" style="bottom:230px;right:16px;font-size:20px">
+          📍
+          <div class="notif-badge">3</div>
+        </div>
+
+        <!-- LAYER PILLS -->
+        <div class="layer-pills">
+          <div class="pill active" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">✦ All <span class="pill-count">47</span></div>
+          <div class="pill active" style="background:linear-gradient(135deg,#16a34a,#15803d)">👥 Friends <span class="pill-count">8</span></div>
+          <div class="pill inactive">🎉 Events <span class="pill-count">3</span></div>
+          <div class="pill inactive">🏪 Places <span class="pill-count">24</span></div>
+          <div class="pill inactive">❤️ Dating <span class="pill-count">12</span></div>
+          <div class="pill inactive">📅 Meetings</div>
+        </div>
+
+        <!-- HUD -->
+        <div class="hud">
+          <div class="hud-item">
+            <div class="dot" style="background:#22c55e"></div>
+            <span>8 friends near</span>
+          </div>
+          <div style="width:1px;height:20px;background:rgba(255,255,255,0.1)"></div>
+          <div class="hud-item">
+            <div class="dot" style="background:#f97316"></div>
+            <span>3 events</span>
+          </div>
+          <div style="width:1px;height:20px;background:rgba(255,255,255,0.1)"></div>
+          <div class="hud-item">
+            <div class="dot" style="background:#3b82f6"></div>
+            <span>24 open</span>
+          </div>
+        </div>
+
+        <!-- BOTTOM SHEET — Quick Actions -->
+        <div class="bottom-sheet">
+          <div class="sheet-handle"></div>
+          <div class="quick-actions">
+            <div class="qa-btn"><span class="qa-icon">📍</span>Share Location</div>
+            <div class="qa-btn"><span class="qa-icon">👥</span>Find Friends</div>
+            <div class="qa-btn"><span class="qa-icon">🎉</span>Nearby Events</div>
+            <div class="qa-btn"><span class="qa-icon">➕</span>Create Event</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: Friend Detail Sheet -->
+  <div class="screen-wrapper">
+    <div class="screen-label">Friend Tapped · Detail Sheet</div>
+    <div class="phone-frame" id="phone2">
+      <div class="map-canvas">
+        <div class="map-tiles"></div>
+        <div class="road h major" style="top:40%"></div>
+        <div class="road v major" style="left:50%"></div>
+        <div class="road h" style="top:60%"></div>
+        <div class="park" style="left:15%;top:25%;width:100px;height:70px;"></div>
+
+        <svg class="route-line" viewBox="0 0 375 812" preserveAspectRatio="none">
+          <path d="M 188 620 Q 160 500 190 380 Q 210 320 200 260" stroke="#6366f1" stroke-width="3.5" fill="none" stroke-dasharray="6 3"/>
+        </svg>
+
+        <div class="status-bar">
+          <span>9:41</span>
+          <div class="status-right"><span>●●●</span><span>100%🔋</span></div>
+        </div>
+
+        <!-- My location (dimmed) -->
+        <div class="marker" style="left:50%;top:76%">
+          <div class="my-location" style="opacity:0.5"></div>
+        </div>
+
+        <!-- Selected friend (enlarged) -->
+        <div class="marker friend-marker" style="left:53%;top:32%;z-index:15">
+          <div class="marker-avatar" style="width:54px;height:54px;box-shadow:0 0 0 4px rgba(34,197,94,0.3),0 8px 20px rgba(0,0,0,0.5);position:relative">
+            <div class="marker-avatar-emoji" style="font-size:26px">👩</div>
+            <div class="online-dot" style="width:12px;height:12px"></div>
+          </div>
+          <div class="marker-tail" style="border-top-color:#22c55e"></div>
+        </div>
+
+        <!-- Route end pin -->
+        <div style="position:absolute;left:53%;top:30%;transform:translate(-50%,-100%);z-index:4;font-size:10px;background:rgba(34,197,94,0.2);border:1px solid rgba(34,197,94,0.4);border-radius:8px;padding:3px 7px;color:#86efac;white-space:nowrap">
+          📍 Central Park
+        </div>
+
+        <!-- Other markers faded -->
+        <div class="marker friend-marker" style="left:25%;top:55%;opacity:0.3">
+          <div class="marker-avatar"><div class="marker-avatar-emoji">🧑</div></div>
+        </div>
+        <div class="marker" style="left:70%;top:45%;opacity:0.3;transform:translate(-50%,-50%)">
+          <div class="biz-pin coffee">☕</div>
+        </div>
+
+        <!-- ENTITY DETAIL SHEET -->
+        <div class="entity-sheet show">
+          <div class="sheet-handle"></div>
+          <div class="sheet-header">
+            <div class="sheet-avatar"><div style="font-size:26px">👩</div></div>
+            <div class="sheet-info">
+              <div class="sheet-name">Alice Chen</div>
+              <div class="sheet-meta">
+                <span>🟢 Active now</span>
+                <span>📏 0.4 km away</span>
+              </div>
+              <div class="sheet-meta" style="margin-top:3px">
+                <span>🚶 Central Park</span>
+                <span>⚡ 78%</span>
+              </div>
+            </div>
+            <div class="sheet-close">✕</div>
+          </div>
+
+          <div class="sheet-actions">
+            <div class="action-btn primary"><span class="ab-icon">💬</span>Chat</div>
+            <div class="action-btn secondary"><span class="ab-icon">🧭</span>Route<br><span style="font-size:10px;color:#86efac">5 min walk</span></div>
+            <div class="action-btn secondary"><span class="ab-icon">🤝</span>Meet Here</div>
+          </div>
+
+          <div class="sheet-label">Shared Locations</div>
+          <div class="sheet-row">📍 Blue Bottle Coffee &nbsp;<span style="color:rgba(255,255,255,0.3)">today 8:23am</span></div>
+          <div class="sheet-row">📍 Gym Central &nbsp;<span style="color:rgba(255,255,255,0.3)">yesterday 7:15pm</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 3: Light Mode -->
+  <div class="screen-wrapper">
+    <div class="screen-label">Main Map · Light Mode</div>
+    <div class="phone-frame light" id="phone3">
+      <div class="map-canvas light">
+        <div class="map-tiles"></div>
+        <div class="road h major" style="top:33%"></div>
+        <div class="road h major" style="top:58%"></div>
+        <div class="road h" style="top:45%"></div>
+        <div class="road v major" style="left:38%"></div>
+        <div class="road v major" style="left:68%"></div>
+        <div class="road v" style="left:22%"></div>
+        <div class="park" style="left:42%;top:22%;width:110px;height:75px;"></div>
+        <div class="water" style="left:58%;top:62%;width:70px;height:45px;border-radius:38%;"></div>
+
+        <div class="status-bar" style="color:#333">
+          <span>9:41</span>
+          <div class="status-right"><span>●●●</span><span>WiFi</span><span>100%🔋</span></div>
+        </div>
+
+        <!-- Search bar -->
+        <div class="search-bar light" style="background:rgba(255,255,255,0.96);border-color:rgba(0,0,0,0.1)">
+          <span class="icon" style="color:#666">🔍</span>
+          <input type="text" placeholder="Search friends, places, events..." style="color:#333" readonly>
+          <span style="font-size:20px;opacity:0.5">👤</span>
+        </div>
+
+        <!-- My location -->
+        <div class="marker" style="left:48%;top:78%">
+          <div class="my-location"></div>
+        </div>
+
+        <!-- Friends -->
+        <div class="marker friend-marker" style="left:44%;top:34%">
+          <div class="marker-avatar" style="background:#e8f5e8">
+            <div class="marker-avatar-emoji">👩</div>
+            <div class="online-dot" style="border-color:#f0eeea"></div>
+          </div>
+          <div class="marker-tail" style="border-top-color:#22c55e"></div>
+          <div class="eta-chip" style="background:rgba(255,255,255,0.95);color:#16a34a;border-color:rgba(22,163,74,0.2)">Online</div>
+        </div>
+
+        <div class="marker friend-marker" style="left:70%;top:26%">
+          <div class="marker-avatar" style="background:#e8f5e8">
+            <div class="marker-avatar-emoji">🧑</div>
+          </div>
+          <div class="marker-tail" style="border-top-color:#22c55e"></div>
+        </div>
+
+        <!-- Dating -->
+        <div class="marker dating-marker" style="left:78%;top:50%">
+          <div class="marker-avatar" style="background:#fce7f3">
+            <div class="marker-avatar-emoji">💁‍♀️</div>
+          </div>
+          <div class="marker-tail" style="border-top-color:#ec4899"></div>
+        </div>
+
+        <!-- Event -->
+        <div class="marker" style="left:62%;top:24%;transform:translate(-50%,-50%)">
+          <div style="position:relative">
+            <div class="event-pin-pulse"></div>
+            <div class="event-pin" style="background:#ea580c"><div class="event-pin-inner">🎵</div></div>
+          </div>
+        </div>
+
+        <!-- Businesses -->
+        <div class="marker" style="left:30%;top:38%;transform:translate(-50%,-50%)">
+          <div style="position:relative">
+            <div class="biz-pin coffee" style="background:#fef3c7;border-color:#f59e0b">☕</div>
+            <div class="promo-badge" style="background:#16a34a;color:#fff;border-color:#22c55e">OPEN</div>
+          </div>
+        </div>
+
+        <div class="marker" style="left:80%;top:65%;transform:translate(-50%,-50%)">
+          <div class="biz-pin" style="background:#dbeafe;border:2px solid #93c5fd">🍜</div>
+        </div>
+
+        <!-- Cluster -->
+        <div class="marker" style="left:52%;top:68%;transform:translate(-50%,-50%)">
+          <div class="cluster" style="background:linear-gradient(135deg,#ede9fe,#dbeafe)">
+            <div class="cluster-ring" style="border-color:rgba(99,102,241,0.3)"></div>
+            <div class="cluster-inner" style="color:#4f46e5">
+              <span>8</span>
+              <span class="cluster-sub" style="color:#7c3aed">nearby</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Float btn -->
+        <div class="float-btn light" style="bottom:232px;right:16px;font-size:20px;background:rgba(255,255,255,0.96);color:#6366f1">📍</div>
+
+        <!-- Layer pills (light) -->
+        <div class="layer-pills">
+          <div class="pill active" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">✦ All <span class="pill-count">38</span></div>
+          <div class="pill active" style="background:linear-gradient(135deg,#16a34a,#15803d)">👥 Friends <span class="pill-count">6</span></div>
+          <div class="pill inactive light" style="background:rgba(255,255,255,0.95);border-color:rgba(0,0,0,0.1);color:#666">🎉 Events <span class="pill-count">2</span></div>
+          <div class="pill inactive light" style="background:rgba(255,255,255,0.95);border-color:rgba(0,0,0,0.1);color:#666">🏪 Places</div>
+          <div class="pill inactive light" style="background:rgba(255,255,255,0.95);border-color:rgba(0,0,0,0.1);color:#666">❤️ Dating</div>
+        </div>
+
+        <!-- HUD (light) -->
+        <div class="hud" style="background:rgba(255,255,255,0.94);border-color:rgba(0,0,0,0.07);color:#333">
+          <div class="hud-item"><div class="dot" style="background:#22c55e"></div><span>6 friends</span></div>
+          <div style="width:1px;height:20px;background:rgba(0,0,0,0.1)"></div>
+          <div class="hud-item"><div class="dot" style="background:#f97316"></div><span>2 events</span></div>
+          <div style="width:1px;height:20px;background:rgba(0,0,0,0.1)"></div>
+          <div class="hud-item"><div class="dot" style="background:#3b82f6"></div><span>18 open</span></div>
+        </div>
+
+        <!-- Bottom sheet (light) -->
+        <div class="bottom-sheet" style="background:#fff;border-top-color:rgba(0,0,0,0.07)">
+          <div class="sheet-handle" style="background:rgba(0,0,0,0.1)"></div>
+          <div class="quick-actions">
+            <div class="qa-btn" style="background:#f0f0ff;border-color:#c7c7ff;color:#6366f1"><span class="qa-icon">📍</span>Share</div>
+            <div class="qa-btn" style="background:#f0fff4;border-color:#bbf7d0;color:#16a34a"><span class="qa-icon">👥</span>Friends</div>
+            <div class="qa-btn" style="background:#fff7ed;border-color:#fed7aa;color:#ea580c"><span class="qa-icon">🎉</span>Events</div>
+            <div class="qa-btn" style="background:#fdf4ff;border-color:#f0abfc;color:#a21caf"><span class="qa-icon">➕</span>Create</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 4: Business Detail -->
+  <div class="screen-wrapper">
+    <div class="screen-label">Business Tapped · Detail Sheet</div>
+    <div class="phone-frame" id="phone4">
+      <div class="map-canvas">
+        <div class="map-tiles"></div>
+        <div class="road h major" style="top:38%"></div>
+        <div class="road v major" style="left:45%"></div>
+        <div class="road h" style="top:55%"></div>
+        <div class="park" style="left:55%;top:18%;width:90px;height:65px;"></div>
+
+        <div class="status-bar">
+          <span>9:41</span>
+          <div class="status-right"><span>●●●</span><span>100%🔋</span></div>
+        </div>
+
+        <!-- My location -->
+        <div class="marker" style="left:45%;top:72%">
+          <div class="my-location" style="opacity:0.5"></div>
+        </div>
+
+        <!-- Selected business (highlighted) -->
+        <div class="marker" style="left:48%;top:36%;transform:translate(-50%,-50%);z-index:15">
+          <div style="position:relative">
+            <div class="biz-pin coffee" style="width:50px;height:50px;font-size:24px;border-radius:16px;box-shadow:0 0 0 6px rgba(146,64,14,0.3),0 8px 24px rgba(0,0,0,0.5)">☕</div>
+            <div class="promo-badge" style="font-size:9px;top:-10px;right:-10px">20% OFF</div>
+          </div>
+        </div>
+
+        <!-- Walking route -->
+        <svg class="route-line" viewBox="0 0 375 812" preserveAspectRatio="none">
+          <path d="M 168 585 L 168 500 L 180 420 L 178 296" stroke="#b45309" stroke-width="3" fill="none" stroke-dasharray="7 4"/>
+        </svg>
+
+        <!-- Faded markers -->
+        <div class="marker friend-marker" style="left:28%;top:48%;opacity:0.25">
+          <div class="marker-avatar"><div class="marker-avatar-emoji">👩</div></div>
+        </div>
+        <div class="marker" style="left:72%;top:55%;opacity:0.25;transform:translate(-50%,-50%)">
+          <div class="biz-pin food">🍕</div>
+        </div>
+
+        <!-- BUSINESS DETAIL SHEET -->
+        <div class="entity-sheet show" style="height:auto">
+          <div class="sheet-handle"></div>
+          <div class="sheet-header">
+            <div class="sheet-avatar" style="border-radius:12px;border-color:#b45309;background:#3a2210;font-size:28px">☕</div>
+            <div class="sheet-info">
+              <div class="sheet-name">Blue Bottle Coffee</div>
+              <div class="sheet-meta">
+                <span>⭐ 4.7 (238 reviews)</span>
+              </div>
+              <div class="sheet-meta" style="margin-top:3px">
+                <span>🟢 Open until 8pm</span>
+                <span>📏 0.2 km</span>
+              </div>
+            </div>
+            <div class="sheet-close">✕</div>
+          </div>
+
+          <!-- Promo highlight -->
+          <div style="background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);border-radius:12px;padding:10px 12px;margin-bottom:14px;display:flex;align-items:center;gap:10px">
+            <span style="font-size:22px">🎁</span>
+            <div>
+              <div style="font-size:13px;font-weight:700;color:#fbbf24">20% OFF before noon</div>
+              <div style="font-size:11px;color:rgba(255,255,255,0.5)">Show coupon at checkout · Expires today</div>
+            </div>
+          </div>
+
+          <div class="sheet-actions">
+            <div class="action-btn primary"><span class="ab-icon">🧭</span>Navigate<br><span style="font-size:10px;color:#c7d2fe">3 min walk</span></div>
+            <div class="action-btn secondary"><span class="ab-icon">📞</span>Call</div>
+            <div class="action-btn secondary"><span class="ab-icon">📋</span>Menu</div>
+          </div>
+
+          <div class="sheet-label">Friends who've been here</div>
+          <div class="friend-row">
+            <div class="friend-chip">👩</div>
+            <div class="friend-chip">🧑</div>
+            <div class="friend-chip">👱</div>
+            <div class="friend-chip" style="font-size:11px;font-weight:700;color:rgba(255,255,255,0.6)">+5</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end screens-row -->
+
+</body>
+</html>

@@ -12,6 +12,8 @@ const Message = require('../models/Message');
 const User = require('../models/User');
 const fs = require('fs');
 const path = require('path');
+const { Cache, CacheKeys, CacheTTL } = require('../utils/cache');
+const logger = require('../utils/logger');
 
 /**
  * Get user's chats with filtering
@@ -20,23 +22,27 @@ const path = require('path');
  * @returns {Promise<Array>} Array of chats
  */
 exports.getUserChats = async (userId, archived = false) => {
-    const query = {
-        participants: userId
-    };
+    const cacheKey = `${CacheKeys.userChats(userId)}:${archived ? 'archived' : 'active'}`;
     
-    if (archived) {
-        query['archivedBy'] = userId;
-    } else {
-        query['archivedBy'] = { $ne: userId };
-    }
-    
-    const chats = await Chat.find(query)
-        .populate('participants', 'handle name avatar status.isOnline')
-        .populate('lastMessage', 'content type createdAt sender')
-        .sort({ updatedAt: -1 })
-        .lean();
-    
-    return chats;
+    return Cache.getOrSet(cacheKey, async () => {
+        const query = {
+            participants: userId
+        };
+        
+        if (archived) {
+            query['archivedBy'] = userId;
+        } else {
+            query['archivedBy'] = { $ne: userId };
+        }
+        
+        const chats = await Chat.find(query)
+            .populate('participants', 'handle name avatar status.isOnline')
+            .populate('lastMessage', 'content type createdAt sender')
+            .sort({ updatedAt: -1 })
+            .lean();
+        
+        return chats;
+    }, CacheTTL.SHORT);
 };
 
 /**
@@ -177,6 +183,13 @@ exports.updateChat = async (chatId, userId, updates) => {
     
     await chat.save();
     
+    // Invalidate chat cache for all participants
+    for (const p of chat.participants) {
+        await Cache.del(`${CacheKeys.userChats(p.toString())}:active`);
+        await Cache.del(`${CacheKeys.userChats(p.toString())}:archived`);
+    }
+    await Cache.del(CacheKeys.chat(chatId));
+    
     return chat;
 };
 
@@ -209,6 +222,11 @@ exports.addParticipants = async (chatId, currentUserId, userIds) => {
     
     await chat.populate('participants', 'handle name avatar');
     
+    // Invalidate cache for all participants including new ones
+    for (const uid of [...chat.participants.map(p => p._id.toString()), ...userIds]) {
+        await Cache.del(`${CacheKeys.userChats(uid)}:active`);
+    }
+    
     return chat;
 };
 
@@ -235,6 +253,10 @@ exports.removeParticipant = async (chatId, currentUserId, targetUserId) => {
     }
     
     await chat.removeParticipant(targetUserId);
+    
+    // Invalidate cache for removed user and remaining participants
+    await Cache.del(`${CacheKeys.userChats(targetUserId)}:active`);
+    await Cache.del(`${CacheKeys.userChats(currentUserId)}:active`);
     
     return { isSelf };
 };
@@ -291,6 +313,10 @@ exports.archiveChat = async (chatId, userId, archive = true) => {
     } else {
         await chat.unarchiveChat(userId);
     }
+    
+    // Invalidate both active and archived cache
+    await Cache.del(`${CacheKeys.userChats(userId)}:active`);
+    await Cache.del(`${CacheKeys.userChats(userId)}:archived`);
 };
 
 /**
@@ -349,10 +375,17 @@ exports.deleteChat = async (chatId, userId, deleteMedia = false) => {
         // Delete the chat itself
         await Chat.findByIdAndDelete(chatId);
         
+        // Invalidate cache for all participants
+        for (const p of chat.participants) {
+            await Cache.del(`${CacheKeys.userChats(p.toString())}:active`);
+            await Cache.del(`${CacheKeys.userChats(p.toString())}:archived`);
+        }
+        
         return { permanent: true };
     } else {
         // For group chats, only remove user from participants
         await chat.removeParticipant(userId);
+        await Cache.del(`${CacheKeys.userChats(userId)}:active`);
         
         return { permanent: false };
     }
@@ -375,6 +408,10 @@ exports.markAsRead = async (chatId, userId) => {
     
     // Also mark messages as read
     await Message.markChatAsRead(chatId, userId);
+    
+    // Invalidate unread count cache
+    await Cache.del(CacheKeys.unreadCount(userId));
+    await Cache.del(`${CacheKeys.userChats(userId)}:active`);
 };
 
 /**

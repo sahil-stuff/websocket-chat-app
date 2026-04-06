@@ -769,6 +769,152 @@ async function muteParticipant(meetingId, moderatorId, targetUserId) {
   return meeting;
 }
 
+// ============================================================================
+// MEETING LIFECYCLE METHODS
+// ============================================================================
+
+/**
+ * Schedule a meeting
+ * @param {String} userId - Creator user ID
+ * @param {Object} data - Meeting data
+ * @returns {Promise<Object>} Created meeting
+ */
+async function scheduleMeeting(userId, data) {
+  const { name, description, startTime, endTime, timezone, recurrence, invitedUsers, roomType, maxParticipants } = data;
+
+  if (!name || !startTime) {
+    throw new ValidationError('Name and start time are required');
+  }
+
+  if (new Date(startTime) <= new Date()) {
+    throw new ValidationError('Start time must be in the future');
+  }
+
+  if (endTime && new Date(endTime) <= new Date(startTime)) {
+    throw new ValidationError('End time must be after start time');
+  }
+
+  const meeting = await VoiceChannel.create({
+    name,
+    description: description || '',
+    creator: userId,
+    roomType: roomType || 'meeting',
+    status: 'scheduled',
+    schedule: {
+      startTime: new Date(startTime),
+      endTime: endTime ? new Date(endTime) : null,
+      timezone: timezone || 'UTC',
+      recurrence: recurrence || 'none'
+    },
+    invitedUsers: invitedUsers || [],
+    maxParticipants: maxParticipants || 50,
+    active: false
+  });
+
+  await meeting.populate('creator', '_id handle name avatar');
+  logger.info('Meeting scheduled', { meetingId: meeting._id, userId, startTime });
+  return meeting;
+}
+
+/**
+ * Start a scheduled meeting (transition to live)
+ * @param {String} meetingId - Meeting ID
+ * @param {String} userId - User starting the meeting
+ * @returns {Promise<Object>} Updated meeting
+ */
+async function startMeeting(meetingId, userId) {
+  const meeting = await VoiceChannel.findById(meetingId);
+  if (!meeting) {
+    throw new NotFoundError('Meeting not found');
+  }
+
+  if (meeting.creator.toString() !== userId.toString()) {
+    const isModeratorOrOwner = meeting.participants.some(
+      p => p.user.toString() === userId.toString() && ['owner', 'moderator'].includes(p.role)
+    );
+    if (!isModeratorOrOwner) {
+      throw new ForbiddenError('Only the creator or moderator can start this meeting');
+    }
+  }
+
+  meeting.status = 'live';
+  meeting.active = true;
+  meeting.isActive = true;
+  meeting.analytics.lastActivity = new Date();
+  await meeting.save();
+
+  logger.info('Meeting started', { meetingId, userId });
+  return meeting;
+}
+
+/**
+ * End a meeting
+ * @param {String} meetingId - Meeting ID
+ * @param {String} userId - User ending the meeting
+ * @returns {Promise<Object>} Updated meeting
+ */
+async function endMeeting(meetingId, userId) {
+  const meeting = await VoiceChannel.findById(meetingId);
+  if (!meeting) {
+    throw new NotFoundError('Meeting not found');
+  }
+
+  if (meeting.creator.toString() !== userId.toString()) {
+    const isModeratorOrOwner = meeting.participants.some(
+      p => p.user.toString() === userId.toString() && ['owner', 'moderator'].includes(p.role)
+    );
+    if (!isModeratorOrOwner) {
+      throw new ForbiddenError('Only the creator or moderator can end this meeting');
+    }
+  }
+
+  const startTime = meeting.schedule?.startTime || meeting.createdAt;
+  const duration = Math.floor((Date.now() - new Date(startTime).getTime()) / 1000);
+
+  meeting.status = 'ended';
+  meeting.active = false;
+  meeting.isActive = false;
+  meeting.analytics.totalDuration = duration;
+  meeting.participants = [];
+  meeting.memberCount = 0;
+  await meeting.save();
+
+  logger.info('Meeting ended', { meetingId, userId, duration });
+  return meeting;
+}
+
+/**
+ * Get scheduled meetings for a user
+ * @param {String} userId - User ID
+ * @param {Object} options - Query options
+ * @returns {Promise<Array>} List of scheduled meetings
+ */
+async function getScheduledMeetings(userId, options = {}) {
+  const { limit = 20, includeEnded = false } = options;
+  
+  const query = {
+    $or: [
+      { creator: userId },
+      { invitedUsers: userId },
+      { 'participants.user': userId }
+    ],
+    'schedule.startTime': { $ne: null }
+  };
+
+  if (!includeEnded) {
+    query.status = { $in: ['scheduled', 'live'] };
+  }
+
+  const meetings = await VoiceChannel.find(query)
+    .populate('creator', '_id handle name avatar')
+    .sort({ 'schedule.startTime': 1 })
+    .limit(limit)
+    .lean();
+
+  logger.info('Fetched scheduled meetings', { userId, count: meetings.length });
+  return meetings;
+}
+
 module.exports = {
   // Chat methods
   sendMeetingMessage,
@@ -796,5 +942,11 @@ module.exports = {
   
   // Moderation methods
   kickParticipant,
-  muteParticipant
+  muteParticipant,
+  
+  // Lifecycle methods
+  scheduleMeeting,
+  startMeeting,
+  endMeeting,
+  getScheduledMeetings
 };

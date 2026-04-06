@@ -3,11 +3,13 @@ import { createEventIcon, formatDistance } from '../utils/markerUtils';
 
 /**
  * EventMarker - Displays event location on map
- * Shows event name, date, and attendee count
- * Enhanced with improved styling and selection highlighting
+ * Shows event name, date, attendee count, and category
+ * Orange pin with pulsing animation for upcoming events
  */
 function EventMarker({ event, onClick = null, isSelected = false }) {
-  const icon = createEventIcon(event, isSelected);
+  // Events starting within 2 hours get the "happening soon" pulse
+  const isSoon = event.date && (new Date(event.date) - Date.now()) < 2 * 60 * 60 * 1000;
+  const icon = createEventIcon(event, isSelected, isSoon);
 
   const handleClick = () => {
     if (onClick) {
@@ -25,6 +27,16 @@ function EventMarker({ event, onClick = null, isSelected = false }) {
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = date - now;
+    const diffHours = diffMs / (1000 * 60 * 60);
+
+    if (diffHours > 0 && diffHours < 1) {
+      return `Starts in ${Math.round(diffHours * 60)} min`;
+    }
+    if (diffHours > 0 && diffHours < 24) {
+      return `Starts in ${Math.round(diffHours)}h`;
+    }
     return date.toLocaleDateString('en-US', { 
       month: 'short', 
       day: 'numeric',
@@ -32,6 +44,8 @@ function EventMarker({ event, onClick = null, isSelected = false }) {
       minute: '2-digit'
     });
   };
+
+  const attendeeCount = event.attendees?.length || event.attendeeCount || 0;
 
   return (
     <Marker
@@ -51,14 +65,22 @@ function EventMarker({ event, onClick = null, isSelected = false }) {
             {formatDistance(event.distance)} away
           </div>
           {event.date && (
-            <div className="text-orange-400 text-xs">
+            <div className={`text-xs font-medium ${isSoon ? 'text-orange-300' : 'text-orange-400'}`}>
               📅 {formatDate(event.date)}
             </div>
           )}
-          {event.attendees && event.attendees.length > 0 && (
-            <div className="text-gray-300 text-xs">
-              👥 {event.attendees.length} attending
+          {event.category && (
+            <div className="text-gray-400 text-xs capitalize">
+              {event.category}
             </div>
+          )}
+          {attendeeCount > 0 && (
+            <div className="text-gray-300 text-xs">
+              👥 {attendeeCount} attending
+            </div>
+          )}
+          {event.isFree && (
+            <div className="text-green-400 text-xs font-medium">Free</div>
           )}
         </div>
       </Tooltip>

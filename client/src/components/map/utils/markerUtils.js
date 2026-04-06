@@ -35,14 +35,15 @@ export function createProfileIcon(profile, isSelected = false) {
 
 /**
  * Create custom icon for event marker
- * Enhanced with selection highlighting
+ * Enhanced with pulsing animation for "happening soon" events
  */
-export function createEventIcon(event, isSelected = false) {
+export function createEventIcon(event, isSelected = false, isSoon = false) {
   const iconHtml = `
-    <div class="event-marker ${isSelected ? 'selected' : ''}">
+    <div class="event-marker ${isSelected ? 'selected' : ''} ${isSoon ? 'happening-soon' : ''}">
       <div class="event-icon">
         📅
       </div>
+      ${isSoon ? '<div class="event-pulse-ring"></div>' : ''}
     </div>
   `;
 
@@ -55,16 +56,28 @@ export function createEventIcon(event, isSelected = false) {
   });
 }
 
+const BUSINESS_CATEGORY_ICONS = {
+  cafe: '☕', coffee: '☕', restaurant: '🍕', food: '🍕',
+  gym: '💪', fitness: '💪', bar: '🍸', nightlife: '🍸',
+  shopping: '🛍️', retail: '🛍️', hotel: '🏨', health: '🏥',
+  beauty: '💇', gas: '⛽', parking: '🅿️', default: '🏪'
+};
+
 /**
  * Create custom icon for business marker
- * Enhanced with selection highlighting
+ * Shows category-specific icon and optional promo badge
  */
 export function createBusinessIcon(business, isSelected = false) {
+  const emoji = BUSINESS_CATEGORY_ICONS[business.category?.toLowerCase()] || BUSINESS_CATEGORY_ICONS.default;
+  const promo = business.activePromotion;
+  
   const iconHtml = `
     <div class="business-marker ${isSelected ? 'selected' : ''}">
       <div class="business-icon">
-        🏪
+        ${emoji}
       </div>
+      ${promo ? `<div class="promo-badge">🎁 ${promo.length > 12 ? promo.slice(0, 12) + '…' : promo}</div>` : ''}
+      ${business.isOpen === false ? '<div class="closed-badge">Closed</div>' : ''}
     </div>
   `;
 
@@ -79,24 +92,42 @@ export function createBusinessIcon(business, isSelected = false) {
 
 /**
  * Create custom icon for friend marker
- * Green person icon with online status indicator
+ * Shows avatar image with green border, online glow, and ETA chip
  */
 export function createFriendIcon(friend, isSelected = false, isOnline = false) {
+  const avatarUrl = getAvatarUrl(friend.avatar);
+  const displayName = friend.displayName || friend.username || '';
+  const initial = displayName.charAt(0).toUpperCase();
+
+  // Calculate rough walking ETA
+  let etaLabel = '';
+  if (friend.distance && friend.distance > 0) {
+    const walkMin = Math.round((friend.distance / 5) * 60);
+    etaLabel = walkMin < 60 ? `${walkMin} min` : `${Math.floor(walkMin / 60)}h`;
+  }
+
   const iconHtml = `
-    <div class="friend-marker ${isSelected ? 'selected' : ''} ${isOnline ? 'online' : ''}">
-      <div class="friend-icon">
-        👤
+    <div class="friend-marker ${isSelected ? 'selected' : ''} ${isOnline ? 'online live-sharing' : ''}">
+      <div class="friend-avatar-ring">
+        <img
+          src="${avatarUrl}"
+          alt="${displayName}"
+          class="friend-avatar-img"
+          onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"
+        />
+        <div class="friend-avatar-fallback" style="display:none">${initial}</div>
       </div>
       ${isOnline ? '<div class="online-indicator"></div>' : ''}
+      ${etaLabel ? `<div class="eta-chip">${etaLabel}</div>` : ''}
     </div>
   `;
 
   return L.divIcon({
     html: iconHtml,
     className: 'custom-marker',
-    iconSize: [40, 40],
-    iconAnchor: [20, 40],
-    popupAnchor: [0, -40]
+    iconSize: [48, 56],
+    iconAnchor: [24, 56],
+    popupAnchor: [0, -56]
   });
 }
 
@@ -123,33 +154,63 @@ export function createGroupIcon(group, isSelected = false) {
 }
 
 /**
- * Create custom icon for user location
- * Blue pulsing circle, distinct from other markers
+ * Create custom icon for user location — mockup style
+ * Indigo dot with white border and pulsing ring
  */
 export function createUserLocationIcon() {
   const iconHtml = `
-    <div class="user-location-marker"></div>
+    <div style="
+      width: 22px; height: 22px; border-radius: 50%;
+      background: #6366f1;
+      border: 3px solid #fff;
+      box-shadow: 0 0 0 8px rgba(99,102,241,0.25), 0 4px 12px rgba(99,102,241,0.5);
+      animation: myloc-pulse 3s infinite;
+    "></div>
+    <style>
+      @keyframes myloc-pulse {
+        0%,100% { box-shadow: 0 0 0 8px rgba(99,102,241,0.25), 0 4px 12px rgba(99,102,241,0.5); }
+        50% { box-shadow: 0 0 0 16px rgba(99,102,241,0.08), 0 4px 12px rgba(99,102,241,0.5); }
+      }
+    </style>
   `;
 
   return L.divIcon({
     html: iconHtml,
     className: 'custom-marker',
-    iconSize: [20, 20],
-    iconAnchor: [10, 10]
+    iconSize: [22, 22],
+    iconAnchor: [11, 11]
   });
 }
 
 /**
- * Create custom cluster icon
+ * Create custom cluster icon — mockup style
+ * Gradient circle with ring and count
  */
 export function createClusterIcon(cluster) {
   const count = cluster.getChildCount();
-  const size = count < 10 ? 40 : count < 100 ? 50 : 60;
+  const size = count < 10 ? 48 : count < 100 ? 56 : 64;
 
   return L.divIcon({
-    html: `<div class="marker-cluster"><span>${count}</span></div>`,
+    html: `
+      <div style="
+        width: ${size}px; height: ${size}px; border-radius: 50%;
+        background: linear-gradient(135deg, #1e3a5f, #1e5a3a);
+        display: flex; align-items: center; justify-content: center;
+        font-size: ${count < 10 ? 14 : 13}px; font-weight: 700; color: #fff;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+        position: relative; cursor: pointer;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      ">
+        <div style="position:absolute;inset:-3px;border-radius:50%;border:2px solid rgba(255,255,255,0.2);"></div>
+        <div style="text-align:center;position:relative;z-index:1;">
+          <span>${count}</span>
+          <span style="font-size:9px;opacity:0.8;display:block;">nearby</span>
+        </div>
+      </div>
+    `,
     className: 'custom-cluster',
-    iconSize: [size, size]
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2]
   });
 }
 

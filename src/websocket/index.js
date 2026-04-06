@@ -37,9 +37,28 @@ const datingHandlers = require('./datingHandlers');
  * Initialize WebSocket server
  */
 function initializeWebSocket(server) {
+    // CORS configuration - support multiple origins
+    const allowedOrigins = [
+        'http://localhost:5173',
+        'http://localhost:3000',
+        'http://localhost:4000',
+        'https://websocket-chat-app-x7xr.onrender.com',
+        'https://run.pinggy-free.link',
+        process.env.CORS_ORIGIN
+    ].filter(Boolean);
+
     const io = socketIO(server, {
         cors: {
-            origin: process.env.CORS_ORIGIN || '*',
+            origin: function (origin, callback) {
+                // Allow requests with no origin
+                if (!origin) return callback(null, true);
+                
+                if (allowedOrigins.indexOf(origin) !== -1 || process.env.CORS_ORIGIN === '*') {
+                    callback(null, true);
+                } else {
+                    callback(null, true); // Allow all for now during development
+                }
+            },
             methods: ['GET', 'POST'],
             credentials: true
         },
@@ -113,6 +132,11 @@ function initializeWebSocket(server) {
         }
     });
 
+    // Rate limiting for WebSocket events
+    const socketRateLimit = new Map(); // socketId → { count, resetTime }
+    const WS_RATE_LIMIT = 100; // max events per second
+    const WS_RATE_WINDOW = 1000; // 1 second window
+
     // Connection handler
     io.on('connection', (socket) => {
         const roomName = `user:${socket.userId}`;
@@ -121,6 +145,23 @@ function initializeWebSocket(server) {
             socketId: socket.id,
             handle: socket.user.handle
         });
+
+        // WebSocket rate limiter middleware
+        const originalOnEvent = socket.onevent;
+        socket.onevent = function(packet) {
+            const now = Date.now();
+            let bucket = socketRateLimit.get(socket.id);
+            if (!bucket || now > bucket.resetTime) {
+                bucket = { count: 0, resetTime: now + WS_RATE_WINDOW };
+                socketRateLimit.set(socket.id, bucket);
+            }
+            bucket.count++;
+            if (bucket.count > WS_RATE_LIMIT) {
+                logger.warn('WebSocket rate limit exceeded', { userId: socket.userId, socketId: socket.id });
+                return; // Drop the event
+            }
+            originalOnEvent.call(socket, packet);
+        };
 
         // Join user room for notifications
         socket.join(roomName);
@@ -155,6 +196,7 @@ function initializeWebSocket(server) {
 
         // Disconnect handler
         socket.on('disconnect', (reason) => {
+            socketRateLimit.delete(socket.id);
             logger.info('User disconnected from WebSocket', {
                 userId: socket.userId,
                 socketId: socket.id,

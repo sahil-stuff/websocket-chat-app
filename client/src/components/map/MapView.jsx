@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react';
-import { MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet';
+import { MapContainer, TileLayer, useMapEvents } from 'react-leaflet';
 
 /**
  * MapView - Core Leaflet map wrapper component
- * Handles map initialization, tiles, and events
+ * Handles map initialization, tiles, and events.
+ * NOTE: No MapController — the map is driven by user interaction only.
+ * Programmatic moves use the map instance directly (flyTo/setView).
  */
 function MapView({ 
   center, 
@@ -26,26 +28,24 @@ function MapView({
       touchZoom={true}
       dragging={true}
       tap={true}
-      zoomSnap={0.1}
-      zoomDelta={0.25}
-      wheelPxPerZoomLevel={30}
-      wheelDebounceTime={40}
+      zoomSnap={0.5}
+      zoomDelta={1}
       inertia={true}
-      inertiaDeceleration={1500}
-      inertiaMaxSpeed={2500}
+      inertiaDeceleration={3000}
+      inertiaMaxSpeed={1500}
       worldCopyJump={true}
       minZoom={2}
       maxZoom={20}
     >
       <TileLayer
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        maxZoom={19}
+        url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/">CARTO</a>'
+        maxZoom={20}
         minZoom={3}
+        subdomains="abcd"
       />
       
       <MapEventHandler onMove={onMove} onZoom={onZoom} onLoad={onLoad} />
-      <MapController center={center} zoom={zoom} />
       
       {children}
     </MapContainer>
@@ -53,15 +53,24 @@ function MapView({
 }
 
 /**
- * MapEventHandler - Handles map events
+ * MapEventHandler - Handles map events and exposes map instance
  */
 function MapEventHandler({ onMove, onZoom, onLoad }) {
+  const onMoveRef = useRef(onMove);
+  const onZoomRef = useRef(onZoom);
+  const onLoadRef = useRef(onLoad);
+  const loadedRef = useRef(false);
+
+  onMoveRef.current = onMove;
+  onZoomRef.current = onZoom;
+  onLoadRef.current = onLoad;
+
   const map = useMapEvents({
     moveend: () => {
-      if (onMove) {
+      if (onMoveRef.current) {
         const center = map.getCenter();
         const bounds = map.getBounds();
-        onMove({
+        onMoveRef.current({
           center: { lat: center.lat, lng: center.lng },
           bounds: {
             north: bounds.getNorth(),
@@ -74,55 +83,18 @@ function MapEventHandler({ onMove, onZoom, onLoad }) {
       }
     },
     zoomend: () => {
-      if (onZoom) {
-        onZoom(map.getZoom());
+      if (onZoomRef.current) {
+        onZoomRef.current(map.getZoom());
       }
     }
   });
 
   useEffect(() => {
-    if (onLoad && map) {
-      onLoad(map);
+    if (!loadedRef.current && map && onLoadRef.current) {
+      loadedRef.current = true;
+      onLoadRef.current(map);
     }
-  }, [map, onLoad]);
-
-  return null;
-}
-
-/**
- * MapController - Controls map programmatically
- */
-function MapController({ center, zoom }) {
-  const map = useMap();
-  const prevCenterRef = useRef({ lat: center.lat, lng: center.lng });
-  const prevZoomRef = useRef(zoom);
-
-  useEffect(() => {
-    if (!center || !center.lat || !center.lng) return;
-
-    const currentLat = center.lat;
-    const currentLng = center.lng;
-    const prevLat = prevCenterRef.current.lat;
-    const prevLng = prevCenterRef.current.lng;
-
-    // Only update if center or zoom actually changed (with threshold)
-    const centerChanged = 
-      Math.abs(prevLat - currentLat) > 0.001 ||
-      Math.abs(prevLng - currentLng) > 0.001;
-    
-    const zoomChanged = prevZoomRef.current !== zoom;
-
-    if (centerChanged || zoomChanged) {
-      map.setView([currentLat, currentLng], zoom, {
-        animate: true,
-        duration: 0.5
-      });
-      
-      // Update refs
-      prevCenterRef.current = { lat: currentLat, lng: currentLng };
-      prevZoomRef.current = zoom;
-    }
-  }, [center.lat, center.lng, zoom, map]);
+  }, [map]);
 
   return null;
 }

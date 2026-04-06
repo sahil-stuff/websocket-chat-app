@@ -58,6 +58,38 @@ const voiceChannelSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User'
   }],
+  // Scheduling fields for meetings and webinars
+  schedule: {
+    startTime: {
+      type: Date,
+      default: null
+    },
+    endTime: {
+      type: Date,
+      default: null
+    },
+    timezone: {
+      type: String,
+      default: 'UTC'
+    },
+    recurrence: {
+      type: String,
+      enum: ['none', 'daily', 'weekly', 'biweekly', 'monthly'],
+      default: 'none'
+    },
+    recurrenceEndDate: {
+      type: Date,
+      default: null
+    },
+    reminders: [{
+      type: Number  // minutes before start
+    }]
+  },
+  status: {
+    type: String,
+    enum: ['scheduled', 'live', 'ended', 'cancelled'],
+    default: 'live'
+  },
   participants: [{
     user: {
       type: mongoose.Schema.Types.ObjectId,
@@ -273,6 +305,7 @@ voiceChannelSchema.index({ roomType: 1, isPublic: 1 });
 voiceChannelSchema.index({ tags: 1 });
 voiceChannelSchema.index({ uniqueCode: 1 });
 voiceChannelSchema.index({ featured: 1, trending: 1 });
+voiceChannelSchema.index({ 'schedule.startTime': 1, status: 1 });
 
 // Export as 'Channel' for clarity - supports meetings, webinars, classes, events, and voice rooms
 module.exports = mongoose.model('Channel', voiceChannelSchema, 'voicechannels');

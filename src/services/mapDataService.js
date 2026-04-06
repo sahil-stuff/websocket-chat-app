@@ -9,6 +9,7 @@ const Event = require('../models/Event');
 const User = require('../models/User');
 const Group = require('../models/Group');
 const Friendship = require('../models/Friendship');
+const Location = require('../models/Location');
 const logger = require('../utils/logger');
 
 /**
@@ -309,53 +310,78 @@ exports.getFriends = async (userId, location, radius, filters = {}) => {
       return [];
     }
 
-    // Build query for friends with location
-    const query = {
-      _id: { $in: friendIds },
-      'location.coordinates': {
-        $exists: true,
-        $ne: null,
-        $near: {
-          $geometry: {
-            type: 'Point',
-            coordinates: [location.longitude, location.latitude]
-          },
-          $maxDistance: radius * 1000 // Convert km to meters
-        }
-      }
-    };
-
-    // Apply filters
+    // Query friends from User model (no $near — User model has no 2dsphere index)
+    const userQuery = { _id: { $in: friendIds } };
     if (filters.onlineOnly) {
-      query.isOnline = true;
+      userQuery.isOnline = true;
     }
 
-    const friends = await User.find(query)
-      .select('username displayName avatar isOnline location lastSeen')
-      .limit(100)
-      .lean();
+    const [friends, friendLocations] = await Promise.all([
+      User.find(userQuery)
+        .select('username displayName avatar isOnline location lastSeen')
+        .limit(100)
+        .lean(),
+      // Also look up Location model entries (which have GeoJSON + 2dsphere index)
+      Location.find({ user: { $in: friendIds } })
+        .sort({ createdAt: -1 })
+        .lean()
+    ]);
 
-    return friends.map(friend => ({
-      _id: friend._id,
-      id: friend._id,
-      latitude: friend.location.coordinates[1],
-      longitude: friend.location.coordinates[0],
-      username: friend.username,
-      displayName: friend.displayName || friend.username,
-      avatar: friend.avatar,
-      isOnline: friend.isOnline || false,
-      lastSeen: friend.lastSeen,
-      distance: calculateDistance(
-        location.latitude,
-        location.longitude,
-        friend.location.coordinates[1],
-        friend.location.coordinates[0]
-      ),
-      location: {
-        type: 'Point',
-        coordinates: friend.location.coordinates
+    // Build a map of latest Location per user
+    const locationMap = {};
+    friendLocations.forEach(loc => {
+      const uid = loc.user.toString();
+      if (!locationMap[uid]) {
+        locationMap[uid] = loc;
       }
-    }));
+    });
+
+    const radiusKm = radius; // radius is already in km
+    const results = [];
+
+    for (const friend of friends) {
+      const fid = friend._id.toString();
+      const locEntry = locationMap[fid];
+
+      // Determine lat/lng: prefer Location model (GeoJSON), fallback to User.location.coordinates
+      let lat, lng;
+      if (locEntry?.coordinates?.coordinates?.length === 2) {
+        lng = locEntry.coordinates.coordinates[0];
+        lat = locEntry.coordinates.coordinates[1];
+      } else if (locEntry?.latitude != null && locEntry?.longitude != null) {
+        lat = locEntry.latitude;
+        lng = locEntry.longitude;
+      } else if (friend.location?.coordinates?.latitude != null) {
+        lat = friend.location.coordinates.latitude;
+        lng = friend.location.coordinates.longitude;
+      } else {
+        continue; // No location data for this friend
+      }
+
+      const dist = calculateDistance(location.latitude, location.longitude, lat, lng);
+      if (dist > radiusKm) continue; // Outside radius
+
+      results.push({
+        _id: friend._id,
+        id: friend._id,
+        latitude: lat,
+        longitude: lng,
+        username: friend.username,
+        displayName: friend.displayName || friend.username,
+        avatar: friend.avatar,
+        isOnline: friend.isOnline || false,
+        lastSeen: friend.lastSeen,
+        distance: dist,
+        location: {
+          type: 'Point',
+          coordinates: [lng, lat]
+        }
+      });
+    }
+
+    // Sort by distance
+    results.sort((a, b) => a.distance - b.distance);
+    return results;
   } catch (error) {
     logger.error('Error in getFriends:', error);
     return [];

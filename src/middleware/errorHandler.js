@@ -6,11 +6,20 @@
  * @module middleware/errorHandler
  */
 
+const logger = require('../utils/logger');
+
 /**
  * Global error handler
  */
 exports.errorHandler = (err, req, res, next) => {
-    console.error('Error:', err);
+    logger.error('Unhandled error', {
+        message: err.message,
+        name: err.name,
+        status: err.status,
+        path: req.path,
+        method: req.method,
+        ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
+    });
     
     // Custom DuplicateError
     if (err.name === 'DuplicateError') {
@@ -66,10 +75,12 @@ exports.errorHandler = (err, req, res, next) => {
         });
     }
     
-    // Default error
-    res.status(err.status || 500).json({
+    // Default error — never leak internal details in production
+    const isProduction = process.env.NODE_ENV === 'production';
+    const status = err.status || 500;
+    res.status(status).json({
         success: false,
-        message: err.message || 'Internal server error',
+        message: status === 500 && isProduction ? 'Internal server error' : (err.message || 'Internal server error'),
         ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
     });
 };

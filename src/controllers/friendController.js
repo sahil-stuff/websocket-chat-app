@@ -1,30 +1,37 @@
-/**
- * Friend Controller
- * 
- * Handles HTTP requests for friend operations
- * Delegates business logic to friendService
- * 
- * @module controllers/friendController
- */
-
-const friendService = require('../services/friendService');
+const User = require('../models/User');
+const Friendship = require('../models/Friendship');
+const FriendRequest = require('../models/FriendRequest');
 
 /**
  * Get friends list
  * GET /api/friends
  */
-exports.getFriends = async (req, res, next) => {
+exports.getFriends = async (req, res) => {
     try {
         const handle = req.user.handle;
         
-        const result = await friendService.getFriends(handle);
+        const friendships = await Friendship.find({
+            $or: [{ user1: handle }, { user2: handle }]
+        });
+        
+        const friendHandles = friendships.map(f => 
+            f.user1 === handle ? f.user2 : f.user1
+        );
+        
+        const friends = await User.find({ 
+            handle: { $in: friendHandles } 
+        }).select('handle name photo').lean();
         
         res.json({ 
             success: true, 
-            data: result
+            data: { friends } 
         });
     } catch (error) {
-        next(error);
+        console.error('Error getting friends:', error);
+        res.status(500).json({ 
+            success: false, 
+            message: 'Failed to get friends' 
+        });
     }
 };
 
@@ -32,48 +39,94 @@ exports.getFriends = async (req, res, next) => {
  * Get friend requests
  * GET /api/friends/requests
  */
-exports.getFriendRequests = async (req, res, next) => {
+exports.getFriendRequests = async (req, res) => {
     try {
         const handle = req.user.handle;
-        const { type = 'received' } = req.query;
         
-        const result = await friendService.getFriendRequests(handle, type);
+        const requests = await FriendRequest.find({
+            to: handle,
+            status: 'pending'
+        }).lean();
+        
+        const senderHandles = requests.map(r => r.from);
+        const senders = await User.find({
+            handle: { $in: senderHandles }
+        }).select('handle name photo').lean();
+        
+        const senderMap = {};
+        senders.forEach(s => { senderMap[s.handle] = s; });
+        
+        const requestsWithSenders = requests.map(r => ({
+            ...r,
+            from: senderMap[r.from]
+        }));
         
         res.json({ 
             success: true, 
-            data: result
+            data: { requests: requestsWithSenders } 
         });
     } catch (error) {
-        next(error);
+        console.error('Error getting friend requests:', error);
+        res.status(500).json({ 
+            success: false, 
+            message: 'Failed to get friend requests' 
+        });
     }
 };
 
 /**
  * Send friend request
  * POST /api/friends/request
- * Body: { to: handle } or { toHandle: handle }
  */
-exports.sendFriendRequest = async (req, res, next) => {
+exports.sendFriendRequest = async (req, res) => {
     try {
-        const fromHandle = req.user.handle;
-        // Support both 'to' and 'toHandle' for backwards compatibility
-        const toHandle = req.body.to || req.body.toHandle;
+        const from = req.user.handle;
+        const { to } = req.body;
         
-        if (!toHandle) {
-            return res.status(400).json({
-                success: false,
-                message: 'Recipient handle is required'
+        if (!to) {
+            return res.status(400).json({ 
+                success: false, 
+                message: 'Recipient handle is required' 
             });
         }
         
-        await friendService.sendFriendRequest(fromHandle, toHandle);
+        // Check if request already exists
+        const existing = await FriendRequest.findOne({ from, to, status: 'pending' });
+        if (existing) {
+            return res.status(400).json({ 
+                success: false, 
+                message: 'Friend request already sent' 
+            });
+        }
+        
+        // Check if already friends
+        const friendship = await Friendship.findOne({
+            $or: [
+                { user1: from, user2: to },
+                { user1: to, user2: from }
+            ]
+        });
+        
+        if (friendship) {
+            return res.status(400).json({ 
+                success: false, 
+                message: 'Already friends' 
+            });
+        }
+        
+        const request = new FriendRequest({ from, to });
+        await request.save();
         
         res.json({ 
             success: true, 
             message: 'Friend request sent' 
         });
     } catch (error) {
-        next(error);
+        console.error('Error sending friend request:', error);
+        res.status(500).json({ 
+            success: false, 
+            message: 'Failed to send friend request' 
+        });
     }
 };
 
@@ -81,19 +134,36 @@ exports.sendFriendRequest = async (req, res, next) => {
  * Accept friend request
  * POST /api/friends/accept
  */
-exports.acceptFriendRequest = async (req, res, next) => {
+exports.acceptFriendRequest = async (req, res) => {
     try {
         const to = req.user.handle;
         const { from } = req.body;
         
-        await friendService.acceptFriendRequest(from, to);
+        const request = await FriendRequest.findOne({ from, to, status: 'pending' });
+        if (!request) {
+            return res.status(404).json({ 
+                success: false, 
+                message: 'Friend request not found' 
+            });
+        }
+        
+        request.status = 'accepted';
+        await request.save();
+        
+        // Create friendship
+        const friendship = new Friendship({ user1: from, user2: to });
+        await friendship.save();
         
         res.json({ 
             success: true, 
             message: 'Friend request accepted' 
         });
     } catch (error) {
-        next(error);
+        console.error('Error accepting friend request:', error);
+        res.status(500).json({ 
+            success: false, 
+            message: 'Failed to accept friend request' 
+        });
     }
 };
 
@@ -101,80 +171,31 @@ exports.acceptFriendRequest = async (req, res, next) => {
  * Reject friend request
  * POST /api/friends/reject
  */
-exports.rejectFriendRequest = async (req, res, next) => {
+exports.rejectFriendRequest = async (req, res) => {
     try {
         const to = req.user.handle;
         const { from } = req.body;
         
-        await friendService.rejectFriendRequest(from, to);
+        const request = await FriendRequest.findOne({ from, to, status: 'pending' });
+        if (!request) {
+            return res.status(404).json({ 
+                success: false, 
+                message: 'Friend request not found' 
+            });
+        }
+        
+        request.status = 'declined';
+        await request.save();
         
         res.json({ 
             success: true, 
             message: 'Friend request rejected' 
         });
     } catch (error) {
-        next(error);
-    }
-};
-
-/**
- * Cancel friend request
- * POST /api/friends/cancel
- */
-exports.cancelFriendRequest = async (req, res, next) => {
-    try {
-        const from = req.user.handle;
-        const { to } = req.body;
-        
-        await friendService.cancelFriendRequest(from, to);
-        
-        res.json({ 
-            success: true, 
-            message: 'Friend request cancelled' 
+        console.error('Error rejecting friend request:', error);
+        res.status(500).json({ 
+            success: false, 
+            message: 'Failed to reject friend request' 
         });
-    } catch (error) {
-        next(error);
     }
 };
-
-/**
- * Remove friend
- * DELETE /api/friends/:friendId
- */
-exports.removeFriend = async (req, res, next) => {
-    try {
-        const handle = req.user.handle;
-        const { friendId } = req.params;
-        
-        await friendService.removeFriend(handle, friendId);
-        
-        res.json({ 
-            success: true, 
-            message: 'Friend removed successfully' 
-        });
-    } catch (error) {
-        next(error);
-    }
-};
-
-/**
- * Check friendship status
- * GET /api/friends/status/:handle
- */
-exports.checkFriendshipStatus = async (req, res, next) => {
-    try {
-        const userHandle = req.user.handle;
-        const { handle } = req.params;
-        
-        const status = await friendService.areFriends(userHandle, handle);
-        
-        res.json({ 
-            success: true, 
-            data: { status } 
-        });
-    } catch (error) {
-        next(error);
-    }
-};
-
-module.exports = exports;

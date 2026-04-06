@@ -25,6 +25,7 @@ const allowedOrigins = [
     'http://localhost:3000',
     'http://localhost:4000',
     'https://websocket-chat-app-x7xr.onrender.com',
+    'https://run.pinggy-free.link',
     process.env.CORS_ORIGIN
 ].filter(Boolean);
 

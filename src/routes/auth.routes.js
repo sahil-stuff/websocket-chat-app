@@ -14,7 +14,7 @@ const { authenticate, validate, authLimiter } = require('../middleware');
 
 // Registration
 router.post('/register',
-    authLimiter,
+    // authLimiter, // Temporarily disabled for development
     [
         body('email').isEmail().normalizeEmail().withMessage('Valid email required'),
         body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
@@ -28,7 +28,7 @@ router.post('/register',
 
 // Login
 router.post('/login',
-    authLimiter,
+    // authLimiter, // Temporarily disabled for development
     [
         body('email').notEmpty().withMessage('Email or handle required'),
         body('password').notEmpty().withMessage('Password is required')

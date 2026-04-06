@@ -40,59 +40,65 @@ const datingRoutes = require('./dating.routes');
 const pollRoutes = require('./poll.routes');
 const questionRoutes = require('./question.routes');
 
+const express = require('express');
+
 /**
  * Register all routes with Express app
+ * Routes are mounted at both /api/ (backward compat) and /api/v1/ (versioned)
  */
 function registerRoutes(app) {
-    // API routes - flat structure to match frontend expectations
-    // Auth routes at /api/auth
-    app.use('/api/auth', authRoutes);
+    const v1Router = express.Router();
+    
+    // Auth routes
+    v1Router.use('/auth', authRoutes);
     
     // Friend routes MUST come before user routes to avoid conflict with /:identifier
-    app.use('/api/friends', friendRoutes);
-    // ALSO mount friend routes at /api/users/friends for frontend compatibility
-    app.use('/api/users/friends', friendRoutes);
+    v1Router.use('/friends', friendRoutes);
+    v1Router.use('/users/friends', friendRoutes);
     
-    // Other routes with prefixes
-    app.use('/api/users', userRoutes);
-    app.use('/api/chats', chatRoutes);
-    app.use('/api/messages', messageRoutes);
-    app.use('/api/stories', storyRoutes);
-    app.use('/api/communities', communityRoutes);
-    app.use('/api/location', locationRoutes);
-    app.use('/api/location3d', location3DRoutes);
-    app.use('/api/posts', postRoutes);
-    app.use('/api/groups', groupRoutes);
-    app.use('/api/vlogs', vlogRoutes);
-    app.use('/api/calls', callRoutes);
-    app.use('/api/voice-channels', voiceChannelRoutes);
-    // Meetings alias - professional meetings and webinars platform
-    app.use('/api/meetings', voiceChannelRoutes);
-    // Rooms alias - backward compatibility
-    app.use('/api/rooms', voiceChannelRoutes);
-    app.use('/api/settings', settingsRoutes);
-    app.use('/api/notifications', notificationRoutes);
-    app.use('/api/upload', uploadRoutes(app)); // Upload routes need app for multer configs
+    // Core routes
+    v1Router.use('/users', userRoutes);
+    v1Router.use('/chats', chatRoutes);
+    v1Router.use('/messages', messageRoutes);
+    v1Router.use('/stories', storyRoutes);
+    v1Router.use('/communities', communityRoutes);
+    v1Router.use('/location', locationRoutes);
+    v1Router.use('/location3d', location3DRoutes);
+    v1Router.use('/posts', postRoutes);
+    v1Router.use('/groups', groupRoutes);
+    v1Router.use('/vlogs', vlogRoutes);
+    v1Router.use('/calls', callRoutes);
+    v1Router.use('/voice-channels', voiceChannelRoutes);
+    v1Router.use('/meetings', voiceChannelRoutes);
+    v1Router.use('/rooms', voiceChannelRoutes);
+    v1Router.use('/settings', settingsRoutes);
+    v1Router.use('/notifications', notificationRoutes);
+    v1Router.use('/upload', uploadRoutes(app));
     
     // Maps & Location-Based Services routes
-    app.use('/api/discovery', discoveryRoutes);
-    // Preferences alias - mount at /api/preferences to match architecture spec
-    app.use('/api/preferences', discoveryRoutes);
-    app.use('/api/businesses', businessRoutes);
-    app.use('/api/events', eventRoutes);
-    app.use('/api/geofences', geofenceRoutes);
-    app.use('/api/analytics', analyticsRoutes);
-    app.use('/api/map', mapRoutes);
+    v1Router.use('/discovery', discoveryRoutes);
+    v1Router.use('/preferences', discoveryRoutes);
+    v1Router.use('/businesses', businessRoutes);
+    v1Router.use('/events', eventRoutes);
+    v1Router.use('/geofences', geofenceRoutes);
+    v1Router.use('/analytics', analyticsRoutes);
+    v1Router.use('/map', mapRoutes);
     
-    // Dating System routes (Dual-Profile Architecture)
-    app.use('/api/dating', datingRoutes);
+    // Dating System routes
+    v1Router.use('/dating', datingRoutes);
     
     // Meetings Engagement routes (Polls & Q&A)
-    app.use('/api', pollRoutes);
-    app.use('/api', questionRoutes);
+    v1Router.use('/', pollRoutes);
+    v1Router.use('/', questionRoutes);
     
-    // Dashboard routes - for home page stats
-    app.use('/api', dashboardRoutes);
+    // Dashboard routes
+    v1Router.use('/', dashboardRoutes);
+    
+    // Mount versioned routes at /api/v1
+    app.use('/api/v1', v1Router);
+    
+    // Backward compatibility: mount same routes at /api
+    app.use('/api', v1Router);
     
     // Health check
     app.get('/health', (req, res) => {

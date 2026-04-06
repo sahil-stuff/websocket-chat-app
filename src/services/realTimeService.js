@@ -8,6 +8,13 @@
 
 const logger = require('../utils/logger');
 
+let Friendship;
+try {
+    Friendship = require('../models/Friendship');
+} catch (e) {
+    // Model may not exist yet
+}
+
 class RealTimeService {
     constructor() {
         this.io = null;
@@ -17,12 +24,14 @@ class RealTimeService {
         this.io = io;
     }
 
-    broadcastLocationUpdate(userId, location) {
+    /**
+     * Broadcast location update only to user's accepted friends (not all users)
+     */
+    async broadcastLocationUpdate(userId, location) {
         try {
             if (!this.io) return;
 
-            // Broadcast to users who can see this location
-            this.io.emit('location:update', {
+            const payload = {
                 userId,
                 location: {
                     latitude: location.latitude,
@@ -30,9 +39,34 @@ class RealTimeService {
                     accuracy: location.accuracy,
                     lastUpdate: location.lastUpdate
                 }
+            };
+
+            // Only send to friends, never broadcast to all users
+            let friendIds = [];
+            if (Friendship) {
+                try {
+                    const friendships = await Friendship.find({
+                        $or: [
+                            { requester: userId, status: 'accepted' },
+                            { recipient: userId, status: 'accepted' }
+                        ]
+                    }).select('requester recipient').lean();
+
+                    friendIds = friendships.map(f =>
+                        f.requester.toString() === userId.toString()
+                            ? f.recipient.toString()
+                            : f.requester.toString()
+                    );
+                } catch (err) {
+                    logger.debug('Friendship query failed, skipping broadcast', { error: err.message });
+                }
+            }
+
+            friendIds.forEach(friendId => {
+                this.io.to(`user:${friendId}`).emit('location:update', payload);
             });
 
-            logger.debug('Location update broadcasted', { userId });
+            logger.debug('Location update broadcasted to friends', { userId, friendCount: friendIds.length });
         } catch (error) {
             logger.error('Error broadcasting location update', { error: error.message, userId });
         }

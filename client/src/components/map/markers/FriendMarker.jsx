@@ -3,17 +3,18 @@ import { createFriendIcon, formatDistance } from '../utils/markerUtils';
 
 /**
  * FriendMarker - Displays friend location on map
- * Shows friend name, online status, and distance
- * Green person icon with online status indicator
+ * Shows friend avatar, online status, distance, and ETA chip
+ * Green border with pulsing glow when live-sharing
  */
-function FriendMarker({ friend, onClick = null, isSelected = false, isOnline = false }) {
+function FriendMarker({ friend, onClick = null, isSelected = false }) {
+  const isOnline = friend.isOnline || false;
   const icon = createFriendIcon(friend, isSelected, isOnline);
 
   const handleClick = () => {
     if (onClick) {
       onClick({
         id: `friend-${friend._id}`,
-        type: 'friend',
+        type: 'user',
         data: friend,
         position: {
           lat: friend.location.coordinates[1],
@@ -22,6 +23,19 @@ function FriendMarker({ friend, onClick = null, isSelected = false, isOnline = f
       });
     }
   };
+
+  // Calculate rough ETA from distance (walking ~5km/h)
+  const getETA = (distKm) => {
+    if (!distKm || distKm <= 0) return null;
+    const walkMinutes = Math.round((distKm / 5) * 60);
+    if (walkMinutes < 1) return '< 1 min';
+    if (walkMinutes < 60) return `${walkMinutes} min`;
+    const hours = Math.floor(walkMinutes / 60);
+    const mins = walkMinutes % 60;
+    return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+  };
+
+  const eta = getETA(friend.distance);
 
   return (
     <Marker
@@ -40,14 +54,19 @@ function FriendMarker({ friend, onClick = null, isSelected = false, isOnline = f
           <div className="text-gray-300">
             {formatDistance(friend.distance)} away
           </div>
+          {eta && (
+            <div className="text-blue-300 text-xs">
+              🚶 {eta} walk
+            </div>
+          )}
           {isOnline && (
             <div className="text-green-400 text-xs">
-              🟢 Online
+              🟢 Active now
             </div>
           )}
           {!isOnline && friend.lastSeen && (
             <div className="text-gray-400 text-xs">
-              Last seen: {new Date(friend.lastSeen).toLocaleDateString()}
+              Last seen {new Date(friend.lastSeen).toLocaleDateString()}
             </div>
           )}
           {friend.mutualFriends > 0 && (

@@ -114,5 +114,7 @@ module.exports = {
     DatingLocation,
     // Meetings Engagement
     Poll,
-    Question
+    Question,
+    // Subscriptions
+    Subscription: require('./Subscription')
 };

@@ -292,7 +292,7 @@ module.exports = (io, socket) => {
         try {
             const { groupId, callType, userId, userName } = data;
             
-            console.log(`[GroupHandlers] User ${userId} joining ${callType} call in group ${groupId}`);
+            logger.info(`[GroupHandlers] User ${userId} joining ${callType} call in group ${groupId}`);
             
             // Join the call room
             socket.join(`group:${groupId}:call`);
@@ -308,7 +308,7 @@ module.exports = (io, socket) => {
             socket.emit('group:call:joined', { groupId, callType });
             
         } catch (error) {
-            console.error('[GroupHandlers] Join group call error:', error);
+            logger.error('[GroupHandlers] Join group call error:', error);
             socket.emit('error', { message: error.message });
         }
     });
@@ -318,7 +318,7 @@ module.exports = (io, socket) => {
         try {
             const { groupId, userId } = data;
             
-            console.log(`[GroupHandlers] User ${userId} leaving call in group ${groupId}`);
+            logger.info(`[GroupHandlers] User ${userId} leaving call in group ${groupId}`);
             
             // Leave the call room
             socket.leave(`group:${groupId}:call`);
@@ -333,7 +333,7 @@ module.exports = (io, socket) => {
             socket.emit('group:call:left', { groupId });
             
         } catch (error) {
-            console.error('[GroupHandlers] Leave group call error:', error);
+            logger.error('[GroupHandlers] Leave group call error:', error);
             socket.emit('error', { message: error.message });
         }
     });
@@ -342,7 +342,7 @@ module.exports = (io, socket) => {
     socket.on('group:call:toggle-audio', (data) => {
         const { groupId, enabled } = data;
         
-        console.log(`[GroupHandlers] User ${userId} toggled audio to ${enabled} in group ${groupId}`);
+        logger.info(`[GroupHandlers] User ${userId} toggled audio to ${enabled} in group ${groupId}`);
         
         socket.to(`group:${groupId}:call`).emit('group:call:audio-toggled', {
             groupId,
@@ -355,7 +355,7 @@ module.exports = (io, socket) => {
     socket.on('group:call:toggle-video', (data) => {
         const { groupId, enabled } = data;
         
-        console.log(`[GroupHandlers] User ${userId} toggled video to ${enabled} in group ${groupId}`);
+        logger.info(`[GroupHandlers] User ${userId} toggled video to ${enabled} in group ${groupId}`);
         
         socket.to(`group:${groupId}:call`).emit('group:call:video-toggled', {
             groupId,
@@ -369,7 +369,7 @@ module.exports = (io, socket) => {
         try {
             const { groupId } = data;
             
-            console.log(`[GroupHandlers] User ${userId} ending call in group ${groupId}`);
+            logger.info(`[GroupHandlers] User ${userId} ending call in group ${groupId}`);
             
             // Notify all participants
             io.to(`group:${groupId}:call`).emit('group:call:ended', {
@@ -378,7 +378,7 @@ module.exports = (io, socket) => {
             });
             
         } catch (error) {
-            console.error('[GroupHandlers] End group call error:', error);
+            logger.error('[GroupHandlers] End group call error:', error);
             socket.emit('error', { message: error.message });
         }
     });
@@ -387,7 +387,7 @@ module.exports = (io, socket) => {
     socket.on('group:call:offer', (data) => {
         const { groupId, offer, to } = data;
         
-        console.log(`[GroupHandlers] Relaying offer from ${userId} to ${to} in group ${groupId}`);
+        logger.info(`[GroupHandlers] Relaying offer from ${userId} to ${to} in group ${groupId}`);
         
         io.to(`user:${to}`).emit('group:call:offer', {
             groupId,
@@ -399,7 +399,7 @@ module.exports = (io, socket) => {
     socket.on('group:call:answer', (data) => {
         const { groupId, answer, to } = data;
         
-        console.log(`[GroupHandlers] Relaying answer from ${userId} to ${to} in group ${groupId}`);
+        logger.info(`[GroupHandlers] Relaying answer from ${userId} to ${to} in group ${groupId}`);
         
         io.to(`user:${to}`).emit('group:call:answer', {
             groupId,
@@ -411,7 +411,7 @@ module.exports = (io, socket) => {
     socket.on('group:call:ice-candidate', (data) => {
         const { groupId, candidate, to } = data;
         
-        console.log(`[GroupHandlers] Relaying ICE candidate from ${userId} in group ${groupId}`);
+        logger.info(`[GroupHandlers] Relaying ICE candidate from ${userId} in group ${groupId}`);
         
         if (to) {
             io.to(`user:${to}`).emit('group:call:ice-candidate', {

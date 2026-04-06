@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import socketService from '../services/socketService';
 import toast from 'react-hot-toast';
 
@@ -164,9 +164,17 @@ function useRealTimeUpdates(
     };
   }, [enabled, onNewContent]);
 
-  // Broadcast user's location (if not in ghost mode)
+  // Broadcast user's location (throttled — max once per 10 seconds)
+  const lastBroadcastRef = useRef(0);
+  const BROADCAST_INTERVAL = 10000; // 10 seconds
+
   const broadcastLocation = useCallback((location, ghostMode = false) => {
     if (!enabled || !connected || ghostMode) return;
+    if (!location || location.lat == null || location.lng == null) return;
+
+    const now = Date.now();
+    if (now - lastBroadcastRef.current < BROADCAST_INTERVAL) return;
+    lastBroadcastRef.current = now;
 
     console.log('[useRealTimeUpdates] Broadcasting location:', location);
     

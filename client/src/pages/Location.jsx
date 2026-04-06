@@ -1,26 +1,59 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import MapEngine from '../services/location3d/MapEngine';
-import PerformanceMonitor from '../services/location3d/PerformanceMonitor';
-import LODManager from '../services/location3d/LODManager';
-import InstancedMarkerManager from '../services/location3d/InstancedMarkerManager';
-import MapControls from '../components/location3d/controls/MapControls';
-import PerformancePanel from '../components/location3d/ui/PerformancePanel';
-import StatsPanel from '../components/location3d/ui/StatsPanel';
-import { useLocationData } from '../hooks/location3d/useLocationData';
+import InteractiveMapEnhanced from '../components/map/InteractiveMapEnhanced';
+
+// Lazy-load 3D dependencies only when needed
+const load3DEngine = () => Promise.all([
+  import('../services/location3d/MapEngine'),
+  import('../services/location3d/PerformanceMonitor'),
+  import('../services/location3d/LODManager'),
+  import('../services/location3d/InstancedMarkerManager'),
+  import('../components/location3d/controls/MapControls'),
+  import('../components/location3d/ui/PerformancePanel'),
+  import('../components/location3d/ui/StatsPanel'),
+  import('../hooks/location3d/useLocationData')
+]);
 
 export default function Location() {
   const navigate = useNavigate();
+  const [viewMode, setViewMode] = useState('2d'); // '2d' | '3d' | 'legacy'
+
+  // 2D Map View (default) — full-screen map matching mockup
+  if (viewMode === '2d') {
+    return (
+      <InteractiveMapEnhanced
+        context="all"
+        fullScreen={true}
+        showControls={true}
+        enableRealTime={true}
+      />
+    );
+  }
+
+  // 3D Map View
+  if (viewMode === '3d') {
+    return <ThreeDMapView onSwitchView={setViewMode} />;
+  }
+
+  // Legacy services view
+  return <LegacyLocationView onBack={() => setViewMode('2d')} />;
+}
+
+/**
+ * 3D Map View - Three.js powered
+ * Loaded lazily only when user switches to 3D mode
+ */
+function ThreeDMapView({ onSwitchView }) {
   const containerRef = useRef(null);
   const engineRef = useRef(null);
   const perfMonitorRef = useRef(null);
   const lodManagerRef = useRef(null);
   const instancedManagerRef = useRef(null);
-  
+
   const [isLoading, setIsLoading] = useState(true);
   const [useInstancing, setUseInstancing] = useState(false);
   const [useLOD, setUseLOD] = useState(false);
-  const [showLegacyView, setShowLegacyView] = useState(false);
+  const [modules, setModules] = useState(null);
   const [stats, setStats] = useState({
     markers: 0,
     clusters: 0,
@@ -28,99 +61,77 @@ export default function Location() {
     updates: 0
   });
 
-  const { locations, loading: locationsLoading } = useLocationData();
-
+  // Lazy-load 3D modules
   useEffect(() => {
-    if (!containerRef.current || showLegacyView) return;
+    let cancelled = false;
+    load3DEngine().then(mods => {
+      if (!cancelled) {
+        setModules({
+          MapEngine: mods[0].default,
+          PerformanceMonitor: mods[1].default,
+          LODManager: mods[2].default,
+          InstancedMarkerManager: mods[3].default,
+          MapControls3D: mods[4].default,
+          PerformancePanel: mods[5].default,
+          StatsPanel: mods[6].default
+        });
+      }
+    }).catch(err => {
+      console.error('[Location] Failed to load 3D modules:', err);
+    });
+    return () => { cancelled = true; };
+  }, []);
 
-    // Initialize map engine
-    const engine = new MapEngine(containerRef.current);
+  // Initialize 3D engine
+  useEffect(() => {
+    if (!containerRef.current || !modules) return;
+
+    let disposed = false;
+
+    const engine = new modules.MapEngine(containerRef.current);
     engine.init();
     engineRef.current = engine;
 
-    // Initialize performance monitor
-    const perfMonitor = new PerformanceMonitor();
+    const perfMonitor = new modules.PerformanceMonitor();
     perfMonitorRef.current = perfMonitor;
 
-    // Initialize LOD manager
-    const lodManager = new LODManager(engine.scene, engine.camera);
+    const lodManager = new modules.LODManager(engine.scene, engine.camera);
     lodManagerRef.current = lodManager;
 
-    // Initialize instanced marker manager
-    const instancedManager = new InstancedMarkerManager(engine.scene, 10000);
+    const instancedManager = new modules.InstancedMarkerManager(engine.scene, 10000);
     instancedManagerRef.current = instancedManager;
 
     setIsLoading(false);
 
-    // Update performance in animation loop
+    // Animation/performance loop with disposal guard
+    let rafId;
     const updatePerformance = () => {
+      if (disposed) return;
       if (perfMonitorRef.current && engineRef.current) {
         perfMonitorRef.current.update(engineRef.current.renderer);
       }
       if (lodManagerRef.current) {
         lodManagerRef.current.update();
       }
-      requestAnimationFrame(updatePerformance);
+      rafId = requestAnimationFrame(updatePerformance);
     };
-    updatePerformance();
+    rafId = requestAnimationFrame(updatePerformance);
 
-    // Cleanup
     return () => {
-      if (engineRef.current) engineRef.current.dispose();
-      if (lodManagerRef.current) lodManagerRef.current.dispose();
-      if (instancedManagerRef.current) instancedManagerRef.current.dispose();
+      disposed = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      if (engineRef.current) { engineRef.current.dispose(); engineRef.current = null; }
+      if (lodManagerRef.current) { lodManagerRef.current.dispose(); lodManagerRef.current = null; }
+      if (instancedManagerRef.current) { instancedManagerRef.current.dispose(); instancedManagerRef.current = null; }
     };
-  }, [showLegacyView]);
-
-  // Load locations as markers
-  useEffect(() => {
-    if (!engineRef.current || !locations || locations.length === 0 || showLegacyView) return;
-
-    // Clear existing markers
-    engineRef.current.clearMarkers();
-    if (instancedManagerRef.current) instancedManagerRef.current.clear();
-    if (lodManagerRef.current) lodManagerRef.current.clear();
-
-    locations.forEach((loc, idx) => {
-      const x = (loc.coordinates[0] - (-74.0060)) * 100;
-      const z = (loc.coordinates[1] - 40.7128) * 100;
-
-      if (useInstancing && instancedManagerRef.current) {
-        instancedManagerRef.current.addMarker(
-          loc._id || `loc-${idx}`,
-          { x, y: 0, z },
-          0x3b82f6
-        );
-      } else if (useLOD && lodManagerRef.current) {
-        lodManagerRef.current.createLODMarker(
-          loc._id || `loc-${idx}`,
-          { x, y: 0, z },
-          { color: 0x3b82f6, label: loc.name }
-        );
-      } else {
-        engineRef.current.addMarker(
-          loc._id || `loc-${idx}`,
-          { x, y: 0, z },
-          { color: 0x3b82f6, size: 1, label: loc.name }
-        );
-      }
-    });
-
-    setStats(prev => ({ ...prev, markers: locations.length }));
-  }, [locations, useInstancing, useLOD, showLegacyView]);
-
-  // Legacy view (old design)
-  if (showLegacyView) {
-    return <LegacyLocationView onBack={() => setShowLegacyView(false)} />;
-  }
+  }, [modules]);
 
   return (
     <div className="relative w-full h-screen bg-gray-900">
-      {/* Map Container */}
       <div ref={containerRef} className="w-full h-full" />
 
       {/* Loading Overlay */}
-      {(isLoading || locationsLoading) && (
+      {isLoading && (
         <div className="absolute inset-0 flex items-center justify-center bg-gray-900/80 backdrop-blur-sm z-50">
           <div className="text-center">
             <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
@@ -129,62 +140,55 @@ export default function Location() {
         </div>
       )}
 
-      {/* Back Button */}
+      {/* View Mode Switcher */}
       {!isLoading && (
-        <button
-          onClick={() => navigate('/')}
-          className="absolute top-4 left-4 z-50 px-4 py-2 bg-black/80 backdrop-blur-sm border border-white/10 rounded-lg text-white hover:bg-black/90 transition-all flex items-center gap-2"
-        >
-          <span className="material-symbols-outlined">arrow_back</span>
-          Home
-        </button>
-      )}
-
-      {/* Legacy View Toggle */}
-      {!isLoading && (
-        <button
-          onClick={() => setShowLegacyView(true)}
-          className="absolute top-4 left-32 z-50 px-4 py-2 bg-black/80 backdrop-blur-sm border border-white/10 rounded-lg text-white/70 hover:text-white hover:bg-black/90 transition-all text-sm"
-        >
-          Legacy View
-        </button>
-      )}
-
-      {/* Performance Panel */}
-      {!isLoading && perfMonitorRef.current && (
-        <PerformancePanel performanceMonitor={perfMonitorRef.current} />
-      )}
-
-      {/* Stats Panel */}
-      {!isLoading && <StatsPanel stats={stats} />}
-
-      {/* Map Controls */}
-      {!isLoading && <MapControls engine={engineRef.current} />}
-
-      {/* Rendering Mode Toggle */}
-      {!isLoading && (
-        <div className="absolute bottom-4 right-4 z-40 space-y-2">
+        <div className="absolute top-4 left-4 z-50 flex gap-2">
           <button
-            onClick={() => setUseInstancing(!useInstancing)}
-            className={`px-4 py-2 rounded-lg backdrop-blur-sm border transition-all ${
-              useInstancing
-                ? 'bg-blue-500/80 border-blue-400 text-white'
-                : 'bg-black/80 border-white/10 text-white/70'
-            }`}
+            onClick={() => onSwitchView('2d')}
+            className="px-3 py-2 bg-black/70 backdrop-blur-md border border-white/10 rounded-lg text-white text-sm hover:bg-black/90 transition-all flex items-center gap-1"
           >
-            Instancing: {useInstancing ? 'ON' : 'OFF'}
+            🗺️ 2D Map
           </button>
           <button
-            onClick={() => setUseLOD(!useLOD)}
-            className={`px-4 py-2 rounded-lg backdrop-blur-sm border transition-all ${
-              useLOD
-                ? 'bg-blue-500/80 border-blue-400 text-white'
-                : 'bg-black/80 border-white/10 text-white/70'
-            }`}
+            onClick={() => onSwitchView('legacy')}
+            className="px-3 py-2 bg-black/70 backdrop-blur-md border border-white/10 rounded-lg text-white/70 text-sm hover:text-white hover:bg-black/90 transition-all"
           >
-            LOD: {useLOD ? 'ON' : 'OFF'}
+            📋 Services
           </button>
         </div>
+      )}
+
+      {/* 3D Controls */}
+      {!isLoading && modules && (
+        <>
+          {perfMonitorRef.current && (
+            <modules.PerformancePanel performanceMonitor={perfMonitorRef.current} />
+          )}
+          <modules.StatsPanel stats={stats} />
+          {engineRef.current && <modules.MapControls3D engine={engineRef.current} />}
+          <div className="absolute bottom-4 right-4 z-40 space-y-2">
+            <button
+              onClick={() => setUseInstancing(!useInstancing)}
+              className={`px-4 py-2 rounded-lg backdrop-blur-sm border transition-all ${
+                useInstancing
+                  ? 'bg-blue-500/80 border-blue-400 text-white'
+                  : 'bg-black/80 border-white/10 text-white/70'
+              }`}
+            >
+              Instancing: {useInstancing ? 'ON' : 'OFF'}
+            </button>
+            <button
+              onClick={() => setUseLOD(!useLOD)}
+              className={`px-4 py-2 rounded-lg backdrop-blur-sm border transition-all ${
+                useLOD
+                  ? 'bg-blue-500/80 border-blue-400 text-white'
+                  : 'bg-black/80 border-white/10 text-white/70'
+              }`}
+            >
+              LOD: {useLOD ? 'ON' : 'OFF'}
+            </button>
+          </div>
+        </>
       )}
     </div>
   );

@@ -1,6 +1,7 @@
 const { Location } = require('../models');
 const { geofencingService, privacyService } = require('../services');
 const realTimeService = require('../services/realTimeService');
+const Event = require('../models/Event');
 const logger = require('../utils/logger');
 
 /**
@@ -16,7 +17,25 @@ module.exports = (io, socket) => {
      */
     socket.on('location:update', async (data) => {
         try {
-            const { latitude, longitude, accuracy } = data;
+            // Accept both payload formats:
+            // Client sends: { location: { lat, lng }, timestamp }
+            // Legacy:       { latitude, longitude, accuracy }
+            let latitude, longitude, accuracy;
+
+            if (data.location && data.location.lat != null) {
+                latitude = data.location.lat;
+                longitude = data.location.lng;
+                accuracy = data.accuracy;
+            } else {
+                latitude = data.latitude;
+                longitude = data.longitude;
+                accuracy = data.accuracy;
+            }
+
+            if (latitude == null || longitude == null) {
+                logger.debug('Invalid location data received', { userId, data });
+                return;
+            }
 
             // Update location
             let location = await Location.getUserLocation(userId);
@@ -43,6 +62,38 @@ module.exports = (io, socket) => {
             geofenceEvents.forEach(({ geofence, event }) => {
                 realTimeService.notifyGeofenceEvent(userId, geofence, event);
             });
+
+            // Check for nearby events (within 1km) and notify
+            try {
+                const nearbyEvents = await Event.find({
+                    'location.coordinates': {
+                        $near: {
+                            $geometry: { type: 'Point', coordinates: [longitude, latitude] },
+                            $maxDistance: 1000 // 1km
+                        }
+                    },
+                    isActive: true,
+                    isCancelled: false,
+                    startDate: {
+                        $gte: new Date(),
+                        $lte: new Date(Date.now() + 24 * 60 * 60 * 1000) // Starting within 24h
+                    }
+                }).select('title startDate location').limit(3).lean();
+
+                if (nearbyEvents.length > 0) {
+                    socket.emit('events:nearby', {
+                        events: nearbyEvents.map(e => ({
+                            id: e._id,
+                            title: e.title,
+                            startDate: e.startDate,
+                            latitude: e.location?.coordinates?.[1],
+                            longitude: e.location?.coordinates?.[0]
+                        }))
+                    });
+                }
+            } catch (eventError) {
+                logger.debug('Nearby events check failed', { error: eventError.message });
+            }
 
             // Broadcast location update to nearby users
             realTimeService.broadcastLocationUpdate(userId, location);

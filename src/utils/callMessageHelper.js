@@ -6,6 +6,7 @@
 
 const Message = require('../models/Message');
 const Chat = require('../models/Chat');
+const logger = require('./logger');
 
 /**
  * Create a call message in chat
@@ -75,7 +76,7 @@ async function createCallMessage({ chatId, callId, callType, status, duration, c
 
         return message;
     } catch (error) {
-        console.error('[CallMessageHelper] Error creating call message:', error);
+        logger.error('[CallMessageHelper] Error creating call message', { error: error.message, chatId, callId });
         throw error;
     }
 }

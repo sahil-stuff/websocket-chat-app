@@ -1148,7 +1148,7 @@ module.exports.emitUserRoleChanged = emitUserRoleChanged;
    * Invite users to whiteboard
    */
   socket.on('whiteboard:invite', async ({ meetingId, invitedUsers }) => {
-    console.log('[WHITEBOARD] Received whiteboard:invite event', {
+    logger.info('[WHITEBOARD] Received whiteboard:invite event', {
       meetingId,
       invitedUsers,
       senderId: socket.userId
@@ -1158,14 +1158,14 @@ module.exports.emitUserRoleChanged = emitUserRoleChanged;
       const User = require('../models/User');
       const inviter = await User.findById(socket.userId).select('name handle avatar');
 
-      console.log('[WHITEBOARD] Inviter info fetched:', {
+      logger.info('[WHITEBOARD] Inviter info fetched:', {
         inviterId: inviter._id,
         inviterName: inviter.name
       });
 
       // Send invitation to each invited user
       invitedUsers.forEach(userId => {
-        console.log('[WHITEBOARD] Emitting to user room:', `user:${userId}`);
+        logger.info('[WHITEBOARD] Emitting to user room:', `user:${userId}`);
         
         io.to(`user:${userId}`).emit('whiteboard:invited', {
           meetingId,
@@ -1178,7 +1178,7 @@ module.exports.emitUserRoleChanged = emitUserRoleChanged;
         });
       });
 
-      console.log('[WHITEBOARD] Invitations sent successfully');
+      logger.info('[WHITEBOARD] Invitations sent successfully');
 
       logger.info('Whiteboard invitations sent', {
         userId: socket.userId,
@@ -1186,7 +1186,7 @@ module.exports.emitUserRoleChanged = emitUserRoleChanged;
         invitedCount: invitedUsers.length
       });
     } catch (error) {
-      console.error('[WHITEBOARD] Error sending invitations:', error);
+      logger.error('[WHITEBOARD] Error sending invitations:', error);
       logger.error('Error sending whiteboard invitations', {
         userId: socket.userId,
         meetingId,

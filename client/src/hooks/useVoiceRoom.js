@@ -3,28 +3,17 @@ import { useSelector } from 'react-redux';
 import socketService from '../services/socketService';
 import audioManager from '../utils/audioManager';
 import toast from 'react-hot-toast';
-
-const ICE_SERVERS = {
-  iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' }
-  ]
-};
+import { ICE_SERVERS } from '../config/webrtc';
 
 // WebRTC configuration with bandwidth and quality constraints
 const RTC_CONFIGURATION = {
-  iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' }
-  ],
+  ...ICE_SERVERS,
   // Enable unified plan for better codec control
   sdpSemantics: 'unified-plan',
   // Bundle policy for better performance
   bundlePolicy: 'max-bundle',
   // RTC policy for better connectivity
   rtcpMuxPolicy: 'require',
-  // ICE candidate pool size for faster connection
-  iceCandidatePoolSize: 10
 };
 
 const SPEAKING_THRESHOLD = 0.02; // Volume threshold for detecting speech

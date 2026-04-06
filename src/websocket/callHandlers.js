@@ -8,6 +8,19 @@
 
 const CallLog = require('../models/CallLog');
 const { createCallMessage } = require('../utils/callMessageHelper');
+const logger = require('../utils/logger');
+
+// Call ring timeout management
+const CALL_RING_TIMEOUT_MS = 60000; // 60 seconds
+const activeCallTimers = new Map(); // callId → timeoutId
+
+function clearCallTimer(callId) {
+    const timer = activeCallTimers.get(callId);
+    if (timer) {
+        clearTimeout(timer);
+        activeCallTimers.delete(callId);
+    }
+}
 
 module.exports = (io, socket) => {
     const userId = socket.userId;
@@ -19,7 +32,7 @@ module.exports = (io, socket) => {
         try {
             const { callId } = data;
             
-            console.log(`[CallHandlers] User ${userId} joining call ${callId}`);
+            logger.info(`[CallHandlers] User ${userId} joining call ${callId}`);
             
             // Join the call room
             socket.join(`call:${callId}`);
@@ -33,7 +46,7 @@ module.exports = (io, socket) => {
             socket.emit('call:joined', { callId });
             
         } catch (error) {
-            console.error('[CallHandlers] Join call error:', error);
+            logger.error('[CallHandlers] Join call error:', error);
             socket.emit('error', { message: error.message });
         }
     });
@@ -45,7 +58,7 @@ module.exports = (io, socket) => {
         try {
             const { callId } = data;
             
-            console.log(`[CallHandlers] User ${userId} leaving call ${callId}`);
+            logger.info(`[CallHandlers] User ${userId} leaving call ${callId}`);
             
             // Leave the call room
             socket.leave(`call:${callId}`);
@@ -58,7 +71,7 @@ module.exports = (io, socket) => {
             socket.emit('call:left', { callId });
             
         } catch (error) {
-            console.error('[CallHandlers] Leave call error:', error);
+            logger.error('[CallHandlers] Leave call error:', error);
             socket.emit('error', { message: error.message });
         }
     });
@@ -69,7 +82,7 @@ module.exports = (io, socket) => {
     socket.on('call:offer', (data) => {
         const { callId, offer, to } = data;
         
-        console.log(`[CallHandlers] Relaying offer from ${userId} to ${to} in call ${callId}`);
+        logger.info(`[CallHandlers] Relaying offer from ${userId} to ${to} in call ${callId}`);
         
         // Relay offer to specific user
         io.to(`user:${to}`).emit('call:offer', {
@@ -85,7 +98,7 @@ module.exports = (io, socket) => {
     socket.on('call:answer', (data) => {
         const { callId, answer, to } = data;
         
-        console.log(`[CallHandlers] Relaying answer from ${userId} to ${to} in call ${callId}`);
+        logger.info(`[CallHandlers] Relaying answer from ${userId} to ${to} in call ${callId}`);
         
         // Relay answer to specific user
         io.to(`user:${to}`).emit('call:answer', {
@@ -101,7 +114,7 @@ module.exports = (io, socket) => {
     socket.on('call:ice-candidate', (data) => {
         const { callId, candidate, to } = data;
 
-        console.log(`[CallHandlers] Relaying ICE candidate from ${userId} in call ${callId}`);
+        logger.info(`[CallHandlers] Relaying ICE candidate from ${userId} in call ${callId}`);
 
         if (to) {
             // Send to specific user
@@ -127,7 +140,7 @@ module.exports = (io, socket) => {
         try {
             const { recipientId, callType, recipientInfo, chatId } = data;
 
-            console.log(`[CallHandlers] User ${userId} initiating ${callType} call to ${recipientId}`);
+            logger.info(`[CallHandlers] User ${userId} initiating ${callType} call to ${recipientId}`);
 
             // Check for simultaneous calls (glare handling)
             const existingCall = await CallLog.findOne({
@@ -138,14 +151,14 @@ module.exports = (io, socket) => {
             }).sort({ createdAt: -1 });
 
             if (existingCall) {
-                console.log(`[CallHandlers] Glare detected between ${userId} and ${recipientId}`);
+                logger.info(`[CallHandlers] Glare detected between ${userId} and ${recipientId}`);
                 
                 // Deterministic winner: lower user ID wins
                 const winner = userId < recipientId ? userId : recipientId;
                 
                 if (userId !== winner) {
                     // This call loses
-                    console.log(`[CallHandlers] User ${userId} loses glare, rejecting call`);
+                    logger.info(`[CallHandlers] User ${userId} loses glare, rejecting call`);
                     socket.emit('call:initiated', {
                         status: 'busy',
                         message: 'User is calling you. Please answer their call.'
@@ -153,7 +166,7 @@ module.exports = (io, socket) => {
                     return;
                 } else {
                     // This call wins - cancel the other
-                    console.log(`[CallHandlers] User ${userId} wins glare, cancelling other call`);
+                    logger.info(`[CallHandlers] User ${userId} wins glare, cancelling other call`);
                     io.to(`user:${recipientId}`).emit('call:cancelled', {
                         callId: existingCall._id.toString(),
                         reason: 'glare',
@@ -184,7 +197,7 @@ module.exports = (io, socket) => {
                 ringingAt: isRecipientOnline ? new Date() : null
             });
 
-            console.log(`[CallHandlers] Call log created:`, callLog._id);
+            logger.info('[CallHandlers] Call log created:', callLog._id);
 
             if (isRecipientOnline) {
                 // Send call invitation to recipient
@@ -203,7 +216,43 @@ module.exports = (io, socket) => {
                     status: 'ringing'
                 });
 
-                console.log(`[CallHandlers] Call invitation sent to online user ${recipientId}`);
+                // Set ring timeout — auto-decline after 60 seconds
+                const callIdStr = callLog._id.toString();
+                const ringTimer = setTimeout(async () => {
+                    activeCallTimers.delete(callIdStr);
+                    try {
+                        const call = await CallLog.findById(callIdStr);
+                        if (call && call.status === 'ringing') {
+                            call.status = 'missed';
+                            call.endedAt = new Date();
+                            call.endReason = 'no_answer';
+                            await call.save();
+
+                            // Notify both parties
+                            io.to(`user:${userId}`).emit('call:ended', {
+                                callId: callIdStr, reason: 'no_answer', timestamp: new Date()
+                            });
+                            io.to(`user:${recipientId}`).emit('call:ended', {
+                                callId: callIdStr, reason: 'no_answer', timestamp: new Date()
+                            });
+
+                            if (chatId) {
+                                await createCallMessage({
+                                    chatId, callId: callIdStr, callType,
+                                    status: 'missed', duration: 0,
+                                    callerId: userId, receiverId: recipientId
+                                }).catch(() => {});
+                            }
+
+                            logger.info('[CallHandlers] Call timed out (no answer)', { callId: callIdStr });
+                        }
+                    } catch (err) {
+                        logger.error('[CallHandlers] Call timeout handler error', { error: err.message });
+                    }
+                }, CALL_RING_TIMEOUT_MS);
+                activeCallTimers.set(callIdStr, ringTimer);
+
+                logger.info(`[CallHandlers] Call invitation sent to online user ${recipientId}`);
             } else {
                 // Recipient is offline - create missed call message
                 if (chatId) {
@@ -218,7 +267,7 @@ module.exports = (io, socket) => {
                             receiverId: recipientId
                         });
                     } catch (msgError) {
-                        console.error('[CallHandlers] Error creating missed call message:', msgError);
+                        logger.error('[CallHandlers] Error creating missed call message:', msgError);
                     }
                 }
 
@@ -228,11 +277,11 @@ module.exports = (io, socket) => {
                     message: 'User is offline'
                 });
 
-                console.log(`[CallHandlers] Recipient ${recipientId} is offline`);
+                logger.info(`[CallHandlers] Recipient ${recipientId} is offline`);
             }
 
         } catch (error) {
-            console.error('[CallHandlers] Initiate call error:', error);
+            logger.error('[CallHandlers] Initiate call error:', error);
             socket.emit('error', { message: error.message });
         }
     });
@@ -244,7 +293,9 @@ module.exports = (io, socket) => {
         try {
             const { callId, answer } = data;
 
-            console.log(`[CallHandlers] User ${userId} accepting call ${callId}`);
+            logger.info(`[CallHandlers] User ${userId} accepting call ${callId}`);
+
+            clearCallTimer(callId);
 
             const callLog = await CallLog.findById(callId);
             
@@ -263,7 +314,7 @@ module.exports = (io, socket) => {
             
             await callLog.save();
 
-            console.log(`[CallHandlers] Call ${callId} accepted, notifying caller ${callLog.caller}`);
+            logger.info(`[CallHandlers] Call ${callId} accepted, notifying caller ${callLog.caller}`);
 
             // Notify caller
             io.to(`user:${callLog.caller}`).emit('call:accepted', {
@@ -280,7 +331,7 @@ module.exports = (io, socket) => {
             });
 
         } catch (error) {
-            console.error('[CallHandlers] Accept call error:', error);
+            logger.error('[CallHandlers] Accept call error:', error);
             socket.emit('error', { message: error.message });
         }
     });
@@ -292,7 +343,9 @@ module.exports = (io, socket) => {
         try {
             const { callId, reason } = data;
 
-            console.log(`[CallHandlers] User ${userId} rejecting call ${callId}, reason: ${reason}`);
+            logger.info(`[CallHandlers] User ${userId} rejecting call ${callId}, reason: ${reason}`);
+
+            clearCallTimer(callId);
 
             const callLog = await CallLog.findById(callId);
             
@@ -312,7 +365,7 @@ module.exports = (io, socket) => {
             
             await callLog.save();
 
-            console.log(`[CallHandlers] Call ${callId} rejected, notifying both users`);
+            logger.info(`[CallHandlers] Call ${callId} rejected, notifying both users`);
 
             // Create call message in chat if it's a 1-on-1 call
             if (callLog.chat) {
@@ -327,7 +380,7 @@ module.exports = (io, socket) => {
                         receiverId: callLog.receiver.toString()
                     });
                 } catch (msgError) {
-                    console.error('[CallHandlers] Error creating declined call message:', msgError);
+                    logger.error('[CallHandlers] Error creating declined call message:', msgError);
                 }
             }
 
@@ -343,7 +396,7 @@ module.exports = (io, socket) => {
             });
 
         } catch (error) {
-            console.error('[CallHandlers] Reject call error:', error);
+            logger.error('[CallHandlers] Reject call error:', error);
             socket.emit('error', { message: error.message });
         }
     });
@@ -355,7 +408,9 @@ module.exports = (io, socket) => {
         try {
             const { callId } = data;
 
-            console.log(`[CallHandlers] User ${userId} ending call ${callId}`);
+            logger.info(`[CallHandlers] User ${userId} ending call ${callId}`);
+
+            clearCallTimer(callId);
 
             const callLog = await CallLog.findById(callId);
             
@@ -383,7 +438,7 @@ module.exports = (io, socket) => {
             
             await callLog.save();
 
-            console.log(`[CallHandlers] Call ${callId} ended, duration: ${callLog.duration || 0}s`);
+            logger.info(`[CallHandlers] Call ${callId} ended, duration: ${callLog.duration || 0}s`);
 
             // Create call message in chat if it's a 1-on-1 call
             if (callLog.chat) {
@@ -398,7 +453,7 @@ module.exports = (io, socket) => {
                         receiverId: callLog.receiver.toString()
                     });
                 } catch (msgError) {
-                    console.error('[CallHandlers] Error creating call message:', msgError);
+                    logger.error('[CallHandlers] Error creating call message:', msgError);
                 }
             }
 
@@ -414,7 +469,7 @@ module.exports = (io, socket) => {
             });
 
         } catch (error) {
-            console.error('[CallHandlers] End call error:', error);
+            logger.error('[CallHandlers] End call error:', error);
             socket.emit('error', { message: error.message });
         }
     });
@@ -425,7 +480,7 @@ module.exports = (io, socket) => {
     socket.on('call:toggle-video', (data) => {
         const { callId, enabled } = data;
 
-        console.log(`[CallHandlers] User ${userId} toggled video to ${enabled} in call ${callId}`);
+        logger.info(`[CallHandlers] User ${userId} toggled video to ${enabled} in call ${callId}`);
 
         socket.to(`call:${callId}`).emit('call:video-toggled', {
             callId,
@@ -440,7 +495,7 @@ module.exports = (io, socket) => {
     socket.on('call:toggle-audio', (data) => {
         const { callId, enabled } = data;
 
-        console.log(`[CallHandlers] User ${userId} toggled audio to ${enabled} in call ${callId}`);
+        logger.info(`[CallHandlers] User ${userId} toggled audio to ${enabled} in call ${callId}`);
 
         socket.to(`call:${callId}`).emit('call:audio-toggled', {
             callId,

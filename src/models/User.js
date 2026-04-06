@@ -34,7 +34,7 @@ const userSchema = new mongoose.Schema({
         trim: true,
         minlength: [3, 'Handle must be at least 3 characters'],
         maxlength: [30, 'Handle cannot exceed 30 characters'],
-        match: [/^[a-z0-9_]+$/, 'Handle can only contain lowercase letters, numbers, and underscores'],
+        match: [/^[a-z0-9_-]+$/, 'Handle can only contain lowercase letters, numbers, underscores, and hyphens'],
         index: true
     },
     

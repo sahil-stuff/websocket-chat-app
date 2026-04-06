@@ -1,9 +1,8 @@
-import LoadingSpinner from '../../common/LoadingSpinner';
-import { XMarkIcon, ArrowPathIcon } from '@heroicons/react/24/outline';
+import { ArrowPathIcon, XMarkIcon } from '@heroicons/react/24/outline';
 
 /**
- * MapHUD - Heads-up display for map overlay elements
- * Shows loading, errors, marker counts, and notifications
+ * MapHUD - Heads-up display matching mockup design
+ * Shows colored-dot stats bar, loading overlay, error, notifications
  */
 function MapHUD({
   loading = false,
@@ -15,88 +14,120 @@ function MapHUD({
   notificationMessage = '',
   onDismissNotification = null
 }) {
+  const stats = [
+    { count: markersByType.friends || 0, label: 'friends near', color: '#22c55e' },
+    { count: markersByType.events || 0, label: 'events', color: '#f97316' },
+    { count: markersByType.businesses || 0, label: 'open', color: '#3b82f6' },
+    { count: markersByType.dating || 0, label: 'profiles', color: '#ec4899' },
+  ].filter(s => s.count > 0);
+
   return (
     <>
-      {/* Loading Indicator */}
+      {/* Loading overlay */}
       {loading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-black/30 z-[2000] pointer-events-none">
-          <div className="bg-white/10 backdrop-blur-md rounded-lg p-6">
-            <LoadingSpinner />
-            <p className="text-white text-sm mt-2">Loading map data...</p>
+        <div className="absolute inset-0 flex items-center justify-center z-[2000] pointer-events-none">
+          <div style={{
+            background: 'rgba(30,30,50,0.85)',
+            backdropFilter: 'blur(12px)',
+            borderRadius: '16px',
+            padding: '24px 32px',
+            textAlign: 'center',
+          }}>
+            <div style={{
+              width: '32px', height: '32px', border: '3px solid #6366f1',
+              borderTopColor: 'transparent', borderRadius: '50%',
+              margin: '0 auto 8px',
+              animation: 'spin 0.8s linear infinite',
+            }} />
+            <p style={{ color: '#fff', fontSize: '13px' }}>Loading map...</p>
           </div>
         </div>
       )}
 
-      {/* Error Message */}
+      {/* Error */}
       {error && (
-        <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-[2000] max-w-md">
-          <div className="bg-red-500 text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-3">
-            <span className="flex-1">{error}</span>
+        <div style={{
+          position: 'absolute', top: '70px', left: '50%', transform: 'translateX(-50%)',
+          zIndex: 2000, maxWidth: '400px',
+        }}>
+          <div style={{
+            background: 'rgba(239,68,68,0.92)', backdropFilter: 'blur(12px)',
+            color: '#fff', padding: '10px 16px', borderRadius: '14px',
+            display: 'flex', alignItems: 'center', gap: '10px',
+            boxShadow: '0 4px 20px rgba(239,68,68,0.3)',
+          }}>
+            <span style={{ flex: 1, fontSize: '13px' }}>{error}</span>
             {onRetry && (
-              <button
-                onClick={onRetry}
-                className="flex items-center gap-1 px-3 py-1 bg-white text-red-500 rounded hover:bg-gray-100 transition text-sm font-semibold"
-              >
-                <ArrowPathIcon className="h-4 w-4" />
-                Retry
+              <button onClick={onRetry} style={{
+                background: '#fff', color: '#ef4444', border: 'none',
+                borderRadius: '8px', padding: '4px 10px', cursor: 'pointer',
+                fontWeight: 600, fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px',
+              }}>
+                <ArrowPathIcon style={{ width: 14, height: 14 }} /> Retry
               </button>
             )}
           </div>
         </div>
       )}
 
-      {/* Marker Counter */}
-      {!loading && totalMarkers > 0 && (
-        <div className="absolute top-4 left-4 z-[1000]">
-          <div className="bg-white/10 backdrop-blur-md px-4 py-3 rounded-lg shadow-lg">
-            <div className="text-sm font-semibold text-white">
-              {totalMarkers} {totalMarkers === 1 ? 'location' : 'locations'} found
+      {/* HUD Stats Bar — matches mockup exactly */}
+      {!loading && stats.length > 0 && (
+        <div className="map-hud-stats" style={{
+          background: 'rgba(30,30,50,0.85)',
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          borderRadius: '16px',
+          padding: '10px 14px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-around',
+          border: '1px solid rgba(255,255,255,0.07)',
+          fontSize: '12px',
+          color: '#fff',
+          gap: '0',
+        }}>
+          {stats.map((stat, i) => (
+            <div key={stat.label} style={{ display: 'contents' }}>
+              {i > 0 && (
+                <div style={{
+                  width: '1px', height: '20px',
+                  background: 'rgba(255,255,255,0.1)',
+                  margin: '0 10px',
+                }} />
+              )}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div style={{
+                  width: '6px', height: '6px', borderRadius: '50%',
+                  background: stat.color,
+                }} />
+                <span>{stat.count} {stat.label}</span>
+              </div>
             </div>
-            <div className="text-xs text-white/80 mt-1 space-y-0.5">
-              {markersByType.dating > 0 && (
-                <div>💕 {markersByType.dating} profiles</div>
-              )}
-              {markersByType.events > 0 && (
-                <div>📅 {markersByType.events} events</div>
-              )}
-              {markersByType.businesses > 0 && (
-                <div>🏪 {markersByType.businesses} businesses</div>
-              )}
-              {markersByType.friends > 0 && (
-                <div>👥 {markersByType.friends} friends</div>
-              )}
-              {markersByType.groups > 0 && (
-                <div>👨‍👩‍👧‍👦 {markersByType.groups} groups</div>
-              )}
-            </div>
-          </div>
+          ))}
         </div>
       )}
 
-      {/* No Data Message */}
-      {!loading && totalMarkers === 0 && !error && (
-        <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-[2000] max-w-md">
-          <div className="bg-yellow-500/90 backdrop-blur-sm text-white px-4 py-3 rounded-lg shadow-lg text-center">
-            <p className="font-semibold">No content found nearby</p>
-            <p className="text-sm mt-1">Try zooming out or moving the map</p>
-          </div>
-        </div>
-      )}
-
-      {/* Notification Badge */}
+      {/* Notification badge */}
       {notificationCount > 0 && notificationMessage && (
-        <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 z-[2000] max-w-md">
-          <div className="bg-blue-500 text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-3">
-            <span className="flex-1">
-              <span className="font-semibold">{notificationCount} new</span> - {notificationMessage}
-            </span>
+        <div style={{
+          position: 'absolute', bottom: '20px', left: '50%', transform: 'translateX(-50%)',
+          zIndex: 2000,
+        }}>
+          <div style={{
+            background: 'rgba(99,102,241,0.92)', backdropFilter: 'blur(12px)',
+            color: '#fff', padding: '10px 16px', borderRadius: '14px',
+            display: 'flex', alignItems: 'center', gap: '10px',
+            boxShadow: '0 4px 20px rgba(99,102,241,0.3)',
+            fontSize: '13px',
+          }}>
+            <span><strong>{notificationCount} new</strong> — {notificationMessage}</span>
             {onDismissNotification && (
-              <button
-                onClick={onDismissNotification}
-                className="hover:bg-white/20 rounded p-1 transition"
-              >
-                <XMarkIcon className="h-5 w-5" />
-              </button>
+              <button onClick={onDismissNotification} style={{
+                background: 'rgba(255,255,255,0.15)', border: 'none',
+                borderRadius: '50%', width: '24px', height: '24px',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                cursor: 'pointer', color: '#fff', fontSize: '12px',
+              }}>✕</button>
             )}
           </div>
         </div>

@@ -8,6 +8,7 @@
 
 const Message = require('../models/Message');
 const Chat = require('../models/Chat');
+const logger = require('../utils/logger');
 
 module.exports = (io, socket) => {
     const userId = socket.userId;
@@ -17,27 +18,27 @@ module.exports = (io, socket) => {
      */
     socket.on('chat:join', async (chatId) => {
         try {
-            console.log(`[ChatHandlers] User ${userId} attempting to join chat ${chatId}`);
+            logger.info(`[ChatHandlers] User ${userId} attempting to join chat ${chatId}`);
             
             // Verify user is participant
             const chat = await Chat.findById(chatId);
             
             if (!chat) {
-                console.error(`[ChatHandlers] Chat not found: ${chatId}`);
+                logger.error(`[ChatHandlers] Chat not found: ${chatId}`);
                 return socket.emit('error', { message: 'Chat not found' });
             }
             
             if (!chat.isParticipant(userId)) {
-                console.error(`[ChatHandlers] User ${userId} not authorized for chat ${chatId}`);
+                logger.error(`[ChatHandlers] User ${userId} not authorized for chat ${chatId}`);
                 return socket.emit('error', { message: 'Not authorized to join this chat' });
             }
 
             socket.join(`chat:${chatId}`);
             socket.emit('chat:joined', { chatId });
 
-            console.log(`[ChatHandlers] User ${userId} successfully joined chat ${chatId}`);
+            logger.info(`[ChatHandlers] User ${userId} successfully joined chat ${chatId}`);
         } catch (error) {
-            console.error(`[ChatHandlers] Error joining chat:`, error);
+            logger.error(`[ChatHandlers] Error joining chat:`, error);
             socket.emit('error', { message: error.message });
         }
     });
@@ -56,22 +57,22 @@ module.exports = (io, socket) => {
     socket.on('chat:typing', async (data) => {
         const { chatId, isTyping, typingType = 'text' } = data;
 
-        console.log('[ChatHandlers] ===== TYPING EVENT RECEIVED FROM CLIENT =====');
-        console.log('[ChatHandlers] userId:', userId);
-        console.log('[ChatHandlers] chatId:', chatId);
-        console.log('[ChatHandlers] isTyping:', isTyping);
-        console.log('[ChatHandlers] typingType:', typingType);
+        logger.info('[ChatHandlers] ===== TYPING EVENT RECEIVED FROM CLIENT =====');
+        logger.info('[ChatHandlers] userId:', userId);
+        logger.info('[ChatHandlers] chatId:', chatId);
+        logger.info('[ChatHandlers] isTyping:', isTyping);
+        logger.info('[ChatHandlers] typingType:', typingType);
 
         try {
             const chat = await Chat.findById(chatId);
             
             if (!chat) {
-                console.error('[ChatHandlers] Chat not found:', chatId);
+                logger.error('[ChatHandlers] Chat not found:', chatId);
                 return;
             }
             
             if (!chat.isParticipant(userId)) {
-                console.error('[ChatHandlers] User not participant:', userId);
+                logger.error('[ChatHandlers] User not participant:', userId);
                 return;
             }
 
@@ -87,18 +88,18 @@ module.exports = (io, socket) => {
                 typingType // 'text', 'voice', 'video'
             };
 
-            console.log('[ChatHandlers] ✅ Broadcasting typing event to room: chat:' + chatId);
-            console.log('[ChatHandlers] Typing data:', JSON.stringify(typingData, null, 2));
+            logger.info('[ChatHandlers] ✅ Broadcasting typing event to room: chat:' + chatId);
+            logger.info('[ChatHandlers] Typing data:', JSON.stringify(typingData, null, 2));
 
             // Broadcast to other participants
             socket.to(`chat:${chatId}`).emit('chat:typing', typingData);
 
-            console.log('[ChatHandlers] ✅ TYPING EVENT BROADCASTED');
+            logger.info('[ChatHandlers] ✅ TYPING EVENT BROADCASTED');
             
             // Auto-clear after 5 seconds if isTyping is true
             if (isTyping) {
                 setTimeout(() => {
-                    console.log('[ChatHandlers] ⏱️ Auto-clearing typing indicator after 5s');
+                    logger.info('[ChatHandlers] ⏱️ Auto-clearing typing indicator after 5s');
                     socket.to(`chat:${chatId}`).emit('chat:typing', {
                         chatId,
                         userId,
@@ -109,7 +110,7 @@ module.exports = (io, socket) => {
                 }, 5000);
             }
         } catch (error) {
-            console.error('[ChatHandlers] Typing indicator error:', error);
+            logger.error('[ChatHandlers] Typing indicator error:', error);
         }
     });
 
@@ -120,18 +121,18 @@ module.exports = (io, socket) => {
         try {
             const { chatId, content, type = 'text', media, replyTo } = data;
             
-            console.log(`[ChatHandlers] User ${userId} sending message to chat ${chatId}`);
-            console.log(`[ChatHandlers] Message content:`, content);
+            logger.info(`[ChatHandlers] User ${userId} sending message to chat ${chatId}`);
+            logger.info(`[ChatHandlers] Message content:`, content);
 
             // Verify access
             const chat = await Chat.findById(chatId);
             if (!chat) {
-                console.error(`[ChatHandlers] Chat not found: ${chatId}`);
+                logger.error(`[ChatHandlers] Chat not found: ${chatId}`);
                 return socket.emit('error', { message: 'Chat not found' });
             }
             
             if (!chat.isParticipant(userId)) {
-                console.error(`[ChatHandlers] User ${userId} not authorized for chat ${chatId}`);
+                logger.error(`[ChatHandlers] User ${userId} not authorized for chat ${chatId}`);
                 return socket.emit('error', { message: 'Not authorized' });
             }
 
@@ -147,14 +148,14 @@ module.exports = (io, socket) => {
 
             await message.populate('sender', 'name handle avatar');
 
-            console.log(`[ChatHandlers] Message created:`, message._id);
+            logger.info(`[ChatHandlers] Message created:`, message._id);
 
             // Update chat last message
             chat.lastMessage = message._id;
             chat.lastMessageAt = new Date();
             await chat.save();
 
-            console.log(`[ChatHandlers] Broadcasting message to chat:${chatId}`);
+            logger.info(`[ChatHandlers] Broadcasting message to chat:${chatId}`);
 
             // Broadcast to chat room
             io.to(`chat:${chatId}`).emit('chat:message', {
@@ -162,7 +163,7 @@ module.exports = (io, socket) => {
                 message
             });
 
-            console.log(`[ChatHandlers] Message broadcast complete`);
+            logger.info(`[ChatHandlers] Message broadcast complete`);
 
             // Send notification to offline users
             const onlineUsers = await getOnlineUsersInChat(chatId);
@@ -170,13 +171,13 @@ module.exports = (io, socket) => {
                 p => !onlineUsers.includes(p.toString())
             );
 
-            console.log(`[ChatHandlers] Online users in chat:`, onlineUsers.length);
-            console.log(`[ChatHandlers] Offline participants:`, offlineParticipants.length);
+            logger.info(`[ChatHandlers] Online users in chat:`, onlineUsers.length);
+            logger.info(`[ChatHandlers] Offline participants:`, offlineParticipants.length);
 
             // TODO: Send push notifications to offline users
 
         } catch (error) {
-            console.error(`[ChatHandlers] Error sending message:`, error);
+            logger.error(`[ChatHandlers] Error sending message:`, error);
             socket.emit('error', { message: error.message });
         }
     });

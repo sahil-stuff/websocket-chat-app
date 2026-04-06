@@ -12,13 +12,17 @@
 
 const Location = require('../models/Location')
 const User = require('../models/User')
-const Community = require('../models/Community')
+const Event = require('../models/Event')
+const Group = require('../models/Group')
+const mapDataService = require('../services/mapDataService')
+const logger = require('../utils/logger')
+const { Cache, CacheTTL } = require('../utils/cache')
 
 /**
  * Update user's current location
  * @route POST /api/location/update
  */
-exports.updateLocation = async (req, res) => {
+exports.updateLocation = async (req, res, next) => {
   try {
     const { coordinates, accuracy } = req.body
     const userId = req.user.id
@@ -54,12 +58,8 @@ exports.updateLocation = async (req, res) => {
       location
     })
   } catch (error) {
-    console.error('Error updating location:', error)
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to update location',
-      error: error.message 
-    })
+    logger.error('Error updating location:', { error: error.message, userId: req.user?.id })
+    next(error)
   }
 }
 
@@ -67,7 +67,7 @@ exports.updateLocation = async (req, res) => {
  * Get nearby users within a specified radius
  * @route GET /api/location/nearby-users?radius=10
  */
-exports.getNearbyUsers = async (req, res) => {
+exports.getNearbyUsers = async (req, res, next) => {
   try {
     const userId = req.user.id
     const radius = parseFloat(req.query.radius) || 10 // Default 10km
@@ -112,7 +112,7 @@ exports.getNearbyUsers = async (req, res) => {
 
     // Calculate distances
     const users = nearbyLocations.map(location => {
-      const distance = Location.schema.statics.calculateDistance(
+      const distance = calculateDistance(
         userLocation.latitude,
         userLocation.longitude,
         location.latitude,
@@ -140,12 +140,8 @@ exports.getNearbyUsers = async (req, res) => {
       count: users.length
     })
   } catch (error) {
-    console.error('Error getting nearby users:', error)
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to get nearby users',
-      error: error.message 
-    })
+    logger.error('Error getting nearby users:', { error: error.message, userId: req.user?.id })
+    next(error)
   }
 }
 
@@ -153,9 +149,10 @@ exports.getNearbyUsers = async (req, res) => {
  * Get map data (users, communities, events)
  * @route GET /api/location/map-data
  */
-exports.getMapData = async (req, res) => {
+exports.getMapData = async (req, res, next) => {
   try {
     const userId = req.user.id
+    const { radius = 25, layers = 'friends,event,business,dating' } = req.query
 
     // Get current user's location
     const userLocation = await Location.findOne({ 
@@ -167,62 +164,35 @@ exports.getMapData = async (req, res) => {
       return res.json({
         success: true,
         users: [],
-        communities: [],
         events: [],
-        stories: []
+        businesses: [],
+        dating: []
       })
     }
 
-    // Get current user's friends
-    const currentUser = await User.findById(userId).select('friends')
-    const friendIds = currentUser?.friends || []
+    const location = {
+      latitude: userLocation.latitude,
+      longitude: userLocation.longitude
+    }
+    const requestedLayers = layers.split(',')
+    const searchRadius = parseFloat(radius)
 
-    // Get nearby users (within 25km for map view)
-    const nearbyLocations = await Location.find({
-      user: { $ne: userId },
-      type: 'static',
-      ghostMode: { $ne: true },
-      timestamp: { $gte: new Date(Date.now() - 60 * 60 * 1000) },
-      $or: [
-        { visibility: 'everyone' },
-        { visibility: 'friends', user: { $in: friendIds } }
-      ],
-      coordinates: {
-        $near: {
-          $geometry: userLocation.coordinates,
-          $maxDistance: 25000 // 25km in meters
-        }
-      }
-    })
-    .populate('user', 'username profilePicture')
-    .limit(100)
-
-    const users = nearbyLocations.map(location => ({
-      _id: location.user._id,
-      username: location.user.username,
-      profilePicture: location.user.profilePicture,
-      location: {
-        coordinates: {
-          latitude: location.latitude,
-          longitude: location.longitude
-        }
-      }
-    }))
+    // Use unified mapDataService for all layers
+    const mapData = await mapDataService.getMapData(
+      userId,
+      location,
+      searchRadius,
+      requestedLayers,
+      {}
+    )
 
     res.json({
       success: true,
-      users,
-      communities: [], // TODO: Implement communities with locations
-      events: [], // TODO: Implement events with locations
-      stories: [] // TODO: Implement location-tagged stories
+      data: mapData
     })
   } catch (error) {
-    console.error('Error getting map data:', error)
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to get map data',
-      error: error.message 
-    })
+    logger.error('Error getting map data:', { error: error.message, userId: req.user?.id })
+    next(error)
   }
 }
 
@@ -230,25 +200,65 @@ exports.getMapData = async (req, res) => {
  * Get nearby communities
  * @route GET /api/location/nearby-communities?radius=10
  */
-exports.getNearbyCommunities = async (req, res) => {
+exports.getNearbyCommunities = async (req, res, next) => {
   try {
     const userId = req.user.id
-    const radius = parseFloat(req.query.radius) || 10
+    const radius = parseFloat(req.query.radius) || 10 // km
 
-    // TODO: Implement when communities have location data
+    // Get current user's location
+    const userLocation = await Location.findOne({ 
+      user: userId, 
+      type: 'static' 
+    }).sort({ timestamp: -1 })
+
+    if (!userLocation) {
+      return res.json({
+        success: true,
+        communities: [],
+        count: 0
+      })
+    }
+
+    // Query groups with location data (public/discoverable)
+    const groups = await Group.find({
+      'location.coordinates': {
+        $near: {
+          $geometry: userLocation.coordinates,
+          $maxDistance: radius * 1000
+        }
+      },
+      privacy: { $in: ['public', 'open'] },
+      isActive: { $ne: false }
+    })
+    .select('name description avatar memberCount location privacy category')
+    .limit(50)
+    .lean()
+
+    const communities = groups.map(g => ({
+      _id: g._id,
+      name: g.name,
+      description: g.description,
+      avatar: g.avatar,
+      memberCount: g.memberCount || 0,
+      category: g.category,
+      privacy: g.privacy,
+      location: g.location,
+      distance: calculateDistance(
+        userLocation.latitude,
+        userLocation.longitude,
+        g.location?.coordinates?.[1],
+        g.location?.coordinates?.[0]
+      )
+    }))
+
     res.json({
       success: true,
-      communities: [],
-      count: 0,
-      message: 'Community location features coming soon'
+      communities,
+      count: communities.length
     })
   } catch (error) {
-    console.error('Error getting nearby communities:', error)
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to get nearby communities',
-      error: error.message 
-    })
+    logger.error('Error getting nearby communities:', { error: error.message, userId: req.user?.id })
+    next(error)
   }
 }
 
@@ -256,25 +266,69 @@ exports.getNearbyCommunities = async (req, res) => {
  * Get nearby events
  * @route GET /api/location/nearby-events?radius=10
  */
-exports.getNearbyEvents = async (req, res) => {
+exports.getNearbyEvents = async (req, res, next) => {
   try {
     const userId = req.user.id
-    const radius = parseFloat(req.query.radius) || 10
+    const radius = parseFloat(req.query.radius) || 10 // km
+    const { category } = req.query
 
-    // TODO: Implement when events feature is added
+    // Get current user's location
+    const userLocation = await Location.findOne({ 
+      user: userId, 
+      type: 'static' 
+    }).sort({ timestamp: -1 })
+
+    if (!userLocation) {
+      return res.json({
+        success: true,
+        events: [],
+        count: 0
+      })
+    }
+
+    // Build query for nearby future events
+    const query = {
+      'location.coordinates': {
+        $near: {
+          $geometry: userLocation.coordinates,
+          $maxDistance: radius * 1000
+        }
+      },
+      isActive: true,
+      isCancelled: false,
+      startDate: { $gte: new Date() }
+    }
+
+    if (category) {
+      query.category = category
+    }
+
+    const events = await Event.find(query)
+      .populate('organizer', 'username profilePicture')
+      .select('title description category location address venue startDate endDate capacity attendeeCount isFree ticketPrice coverImage organizer')
+      .sort({ startDate: 1 })
+      .limit(50)
+      .lean()
+
+    const enrichedEvents = events.map(event => ({
+      ...event,
+      distance: calculateDistance(
+        userLocation.latitude,
+        userLocation.longitude,
+        event.location?.coordinates?.[1],
+        event.location?.coordinates?.[0]
+      ),
+      hasCapacity: !event.capacity || event.attendeeCount < event.capacity
+    }))
+
     res.json({
       success: true,
-      events: [],
-      count: 0,
-      message: 'Events feature coming soon'
+      events: enrichedEvents,
+      count: enrichedEvents.length
     })
   } catch (error) {
-    console.error('Error getting nearby events:', error)
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to get nearby events',
-      error: error.message 
-    })
+    logger.error('Error getting nearby events:', { error: error.message, userId: req.user?.id })
+    next(error)
   }
 }
 
@@ -282,7 +336,7 @@ exports.getNearbyEvents = async (req, res) => {
  * Update location privacy settings
  * @route PUT /api/location/privacy
  */
-exports.updatePrivacySettings = async (req, res) => {
+exports.updatePrivacySettings = async (req, res, next) => {
   try {
     const userId = req.user.id
     const { 
@@ -325,12 +379,8 @@ exports.updatePrivacySettings = async (req, res) => {
       }
     })
   } catch (error) {
-    console.error('Error updating privacy settings:', error)
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to update privacy settings',
-      error: error.message 
-    })
+    logger.error('Error updating privacy settings:', { error: error.message, userId: req.user?.id })
+    next(error)
   }
 }
 
@@ -338,7 +388,7 @@ exports.updatePrivacySettings = async (req, res) => {
  * Get location history
  * @route GET /api/location/history
  */
-exports.getLocationHistory = async (req, res) => {
+exports.getLocationHistory = async (req, res, next) => {
   try {
     const userId = req.user.id
     const limit = parseInt(req.query.limit) || 50
@@ -358,12 +408,8 @@ exports.getLocationHistory = async (req, res) => {
       count: history.length
     })
   } catch (error) {
-    console.error('Error getting location history:', error)
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to get location history',
-      error: error.message 
-    })
+    logger.error('Error getting location history:', { error: error.message, userId: req.user?.id })
+    next(error)
   }
 }
 
@@ -371,7 +417,7 @@ exports.getLocationHistory = async (req, res) => {
  * Clear location history
  * @route DELETE /api/location/history
  */
-exports.clearLocationHistory = async (req, res) => {
+exports.clearLocationHistory = async (req, res, next) => {
   try {
     const userId = req.user.id
 
@@ -385,12 +431,8 @@ exports.clearLocationHistory = async (req, res) => {
       message: 'Location history cleared successfully'
     })
   } catch (error) {
-    console.error('Error clearing location history:', error)
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to clear location history',
-      error: error.message 
-    })
+    logger.error('Error clearing location history:', { error: error.message, userId: req.user?.id })
+    next(error)
   }
 }
 
@@ -398,7 +440,7 @@ exports.clearLocationHistory = async (req, res) => {
  * Get current location settings
  * @route GET /api/location/settings
  */
-exports.getLocationSettings = async (req, res) => {
+exports.getLocationSettings = async (req, res, next) => {
   try {
     const userId = req.user.id
 
@@ -422,12 +464,8 @@ exports.getLocationSettings = async (req, res) => {
       settings
     })
   } catch (error) {
-    console.error('Error getting location settings:', error)
-    res.status(500).json({ 
-      success: false, 
-      message: 'Failed to get location settings',
-      error: error.message 
-    })
+    logger.error('Error getting location settings:', { error: error.message, userId: req.user?.id })
+    next(error)
   }
 }
 
@@ -435,7 +473,7 @@ exports.getLocationSettings = async (req, res) => {
  * Reverse geocoding - Convert coordinates to address
  * @route GET /api/location/reverse?lat=40.7128&lon=-74.0060
  */
-exports.reverseGeocode = async (req, res) => {
+exports.reverseGeocode = async (req, res, next) => {
   try {
     const { lat, lon } = req.query
 
@@ -446,42 +484,45 @@ exports.reverseGeocode = async (req, res) => {
       })
     }
 
-    const axios = require('axios')
+    // Round to 4 decimal places (~11m precision) for cache deduplication
+    const roundedLat = parseFloat(lat).toFixed(4)
+    const roundedLon = parseFloat(lon).toFixed(4)
+    const cacheKey = `geo:reverse:${roundedLat}:${roundedLon}`
 
-    // Call Nominatim API
-    const response = await axios.get(
-      'https://nominatim.openstreetmap.org/reverse',
-      {
-        params: {
-          format: 'json',
-          lat,
-          lon,
-          zoom: 18,
-          addressdetails: 1
-        },
-        headers: {
-          'User-Agent': 'StoryApp/1.0'
+    const data = await Cache.getOrSet(cacheKey, async () => {
+      const axios = require('axios')
+      const response = await axios.get(
+        'https://nominatim.openstreetmap.org/reverse',
+        {
+          params: {
+            format: 'json',
+            lat: roundedLat,
+            lon: roundedLon,
+            zoom: 18,
+            addressdetails: 1
+          },
+          headers: {
+            'User-Agent': 'StoryApp/1.0'
+          },
+          timeout: 5000
         }
-      }
-    )
+      )
 
-    const data = {
-      latitude: parseFloat(lat),
-      longitude: parseFloat(lon),
-      name: response.data.display_name || `${lat}, ${lon}`,
-      address: response.data.address || {}
-    }
+      return {
+        latitude: parseFloat(lat),
+        longitude: parseFloat(lon),
+        name: response.data.display_name || `${lat}, ${lon}`,
+        address: response.data.address || {}
+      }
+    }, CacheTTL.VERY_LONG)
 
     res.json({
       success: true,
       data
     })
   } catch (error) {
-    console.error('Reverse geocoding error:', error)
-    res.status(500).json({
-      success: false,
-      message: 'Failed to reverse geocode location'
-    })
+    logger.error('Reverse geocoding error:', { error: error.message })
+    next(error)
   }
 }
 
@@ -489,7 +530,7 @@ exports.reverseGeocode = async (req, res) => {
  * Location search - Search for locations by name
  * @route GET /api/location/search?q=New+York
  */
-exports.searchLocations = async (req, res) => {
+exports.searchLocations = async (req, res, next) => {
   try {
     const { q } = req.query
 
@@ -500,45 +541,52 @@ exports.searchLocations = async (req, res) => {
       })
     }
 
-    const axios = require('axios')
+    const cacheKey = `geo:search:${q.toLowerCase().trim()}`
 
-    // Call Nominatim API
-    const response = await axios.get(
-      'https://nominatim.openstreetmap.org/search',
-      {
-        params: {
-          format: 'json',
-          q,
-          limit: 10
-        },
-        headers: {
-          'User-Agent': 'StoryApp/1.0'
+    const data = await Cache.getOrSet(cacheKey, async () => {
+      const axios = require('axios')
+      const response = await axios.get(
+        'https://nominatim.openstreetmap.org/search',
+        {
+          params: {
+            format: 'json',
+            q,
+            limit: 10
+          },
+          headers: {
+            'User-Agent': 'StoryApp/1.0'
+          },
+          timeout: 5000
         }
-      }
-    )
+      )
 
-    const data = response.data.map(item => ({
-      latitude: parseFloat(item.lat),
-      longitude: parseFloat(item.lon),
-      name: item.display_name,
-      address: item.address || {}
-    }))
+      return response.data.map(item => ({
+        latitude: parseFloat(item.lat),
+        longitude: parseFloat(item.lon),
+        name: item.display_name,
+        address: item.address || {}
+      }))
+    }, CacheTTL.VERY_LONG)
 
     res.json({
       success: true,
       data
     })
   } catch (error) {
-    console.error('Location search error:', error)
-    res.status(500).json({
-      success: false,
-      message: 'Failed to search locations'
-    })
+    logger.error('Location search error:', { error: error.message, query: req.query?.q })
+    next(error)
   }
 }
 
-// Helper function to calculate distance (already in Location model)
-Location.schema.statics.calculateDistance = function(lat1, lon1, lat2, lon2) {
+/**
+ * Calculate distance between two coordinates (Haversine formula)
+ * @param {Number} lat1
+ * @param {Number} lon1
+ * @param {Number} lat2
+ * @param {Number} lon2
+ * @returns {Number} Distance in kilometers
+ */
+function calculateDistance(lat1, lon1, lat2, lon2) {
   const R = 6371 // Earth's radius in km
   const dLat = (lat2 - lat1) * Math.PI / 180
   const dLon = (lon2 - lon1) * Math.PI / 180

@@ -10,13 +10,7 @@ import { useSelector } from 'react-redux';
 import socketService from '../services/socketService';
 import audioManager from '../utils/audioManager';
 import toast from 'react-hot-toast';
-
-const ICE_SERVERS = {
-  iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' }
-  ]
-};
+import { ICE_SERVERS } from '../config/webrtc';
 
 const SPEAKING_THRESHOLD = 0.02;
 const SPEAKING_INTERVAL = 100;

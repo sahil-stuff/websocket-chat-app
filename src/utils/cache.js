@@ -7,10 +7,25 @@
  */
 
 const { getRedisClient, isRedisConnected } = require('../config/redis');
+const logger = require('./logger');
 
-// In-memory cache fallback
+// In-memory cache fallback with LRU eviction
+const MAX_MEMORY_CACHE_SIZE = 1000;
 const memoryCache = new Map();
 const DEFAULT_TTL = 3600; // 1 hour in seconds
+
+/**
+ * Evict oldest entries when memory cache exceeds max size
+ */
+function evictMemoryCache() {
+    if (memoryCache.size <= MAX_MEMORY_CACHE_SIZE) return;
+    const keysToDelete = memoryCache.size - MAX_MEMORY_CACHE_SIZE;
+    const iterator = memoryCache.keys();
+    for (let i = 0; i < keysToDelete; i++) {
+        const key = iterator.next().value;
+        memoryCache.delete(key);
+    }
+}
 
 /**
  * Cache utility class
@@ -31,6 +46,9 @@ class Cache {
                 // Fallback to memory cache
                 const cached = memoryCache.get(key);
                 if (cached && cached.expiry > Date.now()) {
+                    // Move to end for LRU (re-insert)
+                    memoryCache.delete(key);
+                    memoryCache.set(key, cached);
                     return cached.value;
                 } else if (cached) {
                     memoryCache.delete(key);
@@ -38,7 +56,7 @@ class Cache {
                 return null;
             }
         } catch (error) {
-            console.error('Cache get error:', error);
+            logger.error('Cache get error', { error: error.message, key });
             return null;
         }
     }
@@ -57,15 +75,16 @@ class Cache {
                 await client.setEx(key, ttl, JSON.stringify(value));
                 return true;
             } else {
-                // Fallback to memory cache
+                // Fallback to memory cache with LRU eviction
                 memoryCache.set(key, {
                     value,
                     expiry: Date.now() + (ttl * 1000)
                 });
+                evictMemoryCache();
                 return true;
             }
         } catch (error) {
-            console.error('Cache set error:', error);
+            logger.error('Cache set error', { error: error.message, key });
             return false;
         }
     }
@@ -86,13 +105,13 @@ class Cache {
                 return true;
             }
         } catch (error) {
-            console.error('Cache delete error:', error);
+            logger.error('Cache delete error', { error: error.message, key });
             return false;
         }
     }
     
     /**
-     * Delete multiple keys matching pattern
+     * Delete multiple keys matching pattern using SCAN (non-blocking)
      * @param {string} pattern - Key pattern (e.g., 'user:*')
      * @returns {Promise<number>} Number of keys deleted
      */
@@ -100,12 +119,17 @@ class Cache {
         try {
             if (isRedisConnected()) {
                 const client = getRedisClient();
-                const keys = await client.keys(pattern);
-                if (keys.length > 0) {
-                    await client.del(keys);
-                    return keys.length;
-                }
-                return 0;
+                let count = 0;
+                let cursor = 0;
+                do {
+                    const result = await client.scan(cursor, { MATCH: pattern, COUNT: 100 });
+                    cursor = result.cursor;
+                    if (result.keys.length > 0) {
+                        await client.del(result.keys);
+                        count += result.keys.length;
+                    }
+                } while (cursor !== 0);
+                return count;
             } else {
                 // Fallback to memory cache
                 const regex = new RegExp('^' + pattern.replace('*', '.*') + '$');
@@ -119,7 +143,7 @@ class Cache {
                 return count;
             }
         } catch (error) {
-            console.error('Cache delete pattern error:', error);
+            logger.error('Cache delPattern error', { error: error.message, pattern });
             return 0;
         }
     }
@@ -140,7 +164,7 @@ class Cache {
                 return cached && cached.expiry > Date.now();
             }
         } catch (error) {
-            console.error('Cache exists error:', error);
+            logger.error('Cache exists error', { error: error.message, key });
             return false;
         }
     }
@@ -162,7 +186,7 @@ class Cache {
                 return Math.max(0, Math.floor((cached.expiry - Date.now()) / 1000));
             }
         } catch (error) {
-            console.error('Cache TTL error:', error);
+            logger.error('Cache TTL error', { error: error.message, key });
             return -2;
         }
     }
@@ -189,7 +213,7 @@ class Cache {
                 return newValue;
             }
         } catch (error) {
-            console.error('Cache increment error:', error);
+            logger.error('Cache increment error', { error: error.message, key });
             return 0;
         }
     }
@@ -227,7 +251,7 @@ class Cache {
             
             return value;
         } catch (error) {
-            console.error('Cache getOrSet error:', error);
+            logger.error('Cache getOrSet error', { error: error.message, key });
             // If caching fails, still return the computed value
             return await fn();
         }
@@ -248,7 +272,7 @@ class Cache {
                 return true;
             }
         } catch (error) {
-            console.error('Cache clear error:', error);
+            logger.error('Cache clear error', { error: error.message });
             return false;
         }
     }
@@ -271,7 +295,7 @@ class Cache {
                 };
             }
         } catch (error) {
-            console.error('Cache stats error:', error);
+            logger.error('Cache stats error', { error: error.message });
             return null;
         }
     }

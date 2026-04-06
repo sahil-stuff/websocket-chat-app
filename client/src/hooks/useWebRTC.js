@@ -1,14 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import socketService from '../services/socketService';
-
-const ICE_SERVERS = {
-  iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun2.l.google.com:19302' }
-  ]
-};
+import { ICE_SERVERS } from '../config/webrtc';
 
 const useWebRTC = (callId, options = {}) => {
   const { audioOnly = false } = options;

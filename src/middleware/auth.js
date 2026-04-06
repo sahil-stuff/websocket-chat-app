@@ -8,9 +8,12 @@
 
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { Cache, CacheKeys, CacheTTL } = require('../utils/cache');
+const logger = require('../utils/logger');
 
 /**
- * Verify JWT token and attach user to request
+ * Verify JWT token and attach user to request.
+ * Uses Redis cache to avoid DB lookup on every request.
  */
 exports.authenticate = async (req, res, next) => {
     try {
@@ -29,18 +32,34 @@ exports.authenticate = async (req, res, next) => {
         // Verify token
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         
-        // Check if user still exists
-        const user = await User.findById(decoded.id).select('-password');
+        // Try cache first, then DB
+        const cacheKey = CacheKeys.user(decoded.id);
+        let userData = await Cache.get(cacheKey);
         
-        if (!user) {
-            return res.status(401).json({
-                success: false,
-                message: 'User not found'
-            });
+        if (!userData) {
+            const user = await User.findById(decoded.id).select('-password').lean();
+            
+            if (!user) {
+                return res.status(401).json({
+                    success: false,
+                    message: 'User not found'
+                });
+            }
+            
+            userData = {
+                id: user._id.toString(),
+                handle: user.handle,
+                email: user.email,
+                role: user.role,
+                accountStatus: user.accountStatus
+            };
+            
+            // Cache for 5 minutes
+            await Cache.set(cacheKey, userData, CacheTTL.SHORT);
         }
         
         // Check if user is active
-        if (user.accountStatus === 'suspended' || user.accountStatus === 'deleted') {
+        if (userData.accountStatus === 'suspended' || userData.accountStatus === 'deleted') {
             return res.status(403).json({
                 success: false,
                 message: 'Account is not active'
@@ -49,10 +68,10 @@ exports.authenticate = async (req, res, next) => {
         
         // Attach user to request
         req.user = {
-            id: user._id.toString(),
-            handle: user.handle,
-            email: user.email,
-            role: user.role
+            id: userData.id,
+            handle: userData.handle,
+            email: userData.email,
+            role: userData.role
         };
         
         next();
@@ -72,11 +91,10 @@ exports.authenticate = async (req, res, next) => {
             });
         }
         
-        console.error('Authentication error:', error);
+        logger.error('Authentication error:', { error: error.message });
         res.status(500).json({
             success: false,
-            message: 'Authentication failed',
-            error: error.message
+            message: 'Authentication failed'
         });
     }
 };
@@ -95,14 +113,30 @@ exports.optionalAuth = async (req, res, next) => {
         const token = authHeader.substring(7);
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         
-        const user = await User.findById(decoded.id).select('-password');
+        // Try cache first
+        const cacheKey = CacheKeys.user(decoded.id);
+        let userData = await Cache.get(cacheKey);
         
-        if (user && user.accountStatus === 'active') {
+        if (!userData) {
+            const user = await User.findById(decoded.id).select('-password').lean();
+            if (user) {
+                userData = {
+                    id: user._id.toString(),
+                    handle: user.handle,
+                    email: user.email,
+                    role: user.role,
+                    accountStatus: user.accountStatus
+                };
+                await Cache.set(cacheKey, userData, CacheTTL.SHORT);
+            }
+        }
+        
+        if (userData && userData.accountStatus === 'active') {
             req.user = {
-                id: user._id.toString(),
-                handle: user.handle,
-                email: user.email,
-                role: user.role
+                id: userData.id,
+                handle: userData.handle,
+                email: userData.email,
+                role: userData.role
             };
         }
         

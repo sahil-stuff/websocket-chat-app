@@ -14,31 +14,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import socketService from '../services/socketService';
-
-// Production ICE servers with TURN fallback
-const ICE_SERVERS = {
-  iceServers: [
-    // Public STUN servers
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun2.l.google.com:19302' },
-    { urls: 'stun:stun3.l.google.com:19302' },
-    { urls: 'stun:stun4.l.google.com:19302' },
-    
-    // TODO: Add your TURN server (Coturn)
-    // {
-    //   urls: 'turn:your-turn-server.com:3478',
-    //   username: 'username',
-    //   credential: 'password'
-    // },
-    // {
-    //   urls: 'turns:your-turn-server.com:5349',
-    //   username: 'username',
-    //   credential: 'password'
-    // }
-  ],
-  iceCandidatePoolSize: 10
-};
+import { ICE_SERVERS } from '../config/webrtc';
 
 // Advanced media constraints for maximum quality
 const getMediaConstraints = (audioOnly = false, quality = 'high') => {

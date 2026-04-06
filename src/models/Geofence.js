@@ -31,11 +31,22 @@ const geofenceSchema = new mongoose.Schema({
   
   description: String,
   
-  // Geofence area
+  // Geofence area — GeoJSON Point for 2dsphere indexing
   center: {
-    latitude: { type: Number, required: true },
-    longitude: { type: Number, required: true }
+    type: {
+      type: String,
+      enum: ['Point'],
+      default: 'Point'
+    },
+    coordinates: {
+      type: [Number], // [longitude, latitude]
+      required: true
+    }
   },
+
+  // Legacy fields for backward compat (virtual getters)
+  centerLatitude: { type: Number },
+  centerLongitude: { type: Number },
   
   radius: {
     type: Number,
@@ -97,14 +108,25 @@ const geofenceSchema = new mongoose.Schema({
 
 // Indexes
 geofenceSchema.index({ owner: 1, isActive: 1 });
+geofenceSchema.index({ 'center': '2dsphere' });
+
+// Virtual getters for backward compat
+geofenceSchema.virtual('centerLat').get(function() {
+  return this.center && this.center.coordinates ? this.center.coordinates[1] : null;
+});
+geofenceSchema.virtual('centerLng').get(function() {
+  return this.center && this.center.coordinates ? this.center.coordinates[0] : null;
+});
 
 // Check if point is inside geofence
 geofenceSchema.methods.containsPoint = function(lat, lng) {
   const R = 6371000; // Earth's radius in meters
-  const φ1 = this.center.latitude * Math.PI / 180;
+  const centerLat = this.center.coordinates[1];
+  const centerLng = this.center.coordinates[0];
+  const φ1 = centerLat * Math.PI / 180;
   const φ2 = lat * Math.PI / 180;
-  const Δφ = (lat - this.center.latitude) * Math.PI / 180;
-  const Δλ = (lng - this.center.longitude) * Math.PI / 180;
+  const Δφ = (lat - centerLat) * Math.PI / 180;
+  const Δλ = (lng - centerLng) * Math.PI / 180;
   
   const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
             Math.cos(φ1) * Math.cos(φ2) *
@@ -131,24 +153,18 @@ geofenceSchema.methods.isActiveNow = function() {
   return currentTime >= todaySchedule.start && currentTime <= todaySchedule.end;
 };
 
-// Static method to find geofences near a point
+// Static method to find geofences near a point using 2dsphere index
 geofenceSchema.statics.findNear = function(lat, lng, maxDistance = 10000) {
   return this.find({
     isActive: true,
-    $where: function() {
-      const R = 6371000;
-      const φ1 = this.center.latitude * Math.PI / 180;
-      const φ2 = lat * Math.PI / 180;
-      const Δφ = (lat - this.center.latitude) * Math.PI / 180;
-      const Δλ = (lng - this.center.longitude) * Math.PI / 180;
-      
-      const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
-                Math.cos(φ1) * Math.cos(φ2) *
-                Math.sin(Δλ/2) * Math.sin(Δλ/2);
-      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-      
-      const distance = R * c;
-      return distance <= maxDistance;
+    center: {
+      $nearSphere: {
+        $geometry: {
+          type: 'Point',
+          coordinates: [lng, lat] // GeoJSON: [longitude, latitude]
+        },
+        $maxDistance: maxDistance // meters
+      }
     }
   });
 };

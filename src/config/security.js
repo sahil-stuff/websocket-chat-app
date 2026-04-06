@@ -26,7 +26,13 @@ const corsOptions = {
         // Allow requests with no origin (mobile apps, Postman, etc.)
         if (!origin) return callback(null, true);
         
-        if (allowedOrigins.indexOf(origin) !== -1 || process.env.NODE_ENV === 'development') {
+        // Allow configured origins + common local dev ports
+        const devOrigins = process.env.NODE_ENV === 'development'
+            ? ['http://localhost:3000', 'http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175']
+            : [];
+        const allOrigins = [...allowedOrigins, ...devOrigins];
+        
+        if (allOrigins.indexOf(origin) !== -1) {
             callback(null, true);
         } else {
             callback(new Error('Not allowed by CORS'));

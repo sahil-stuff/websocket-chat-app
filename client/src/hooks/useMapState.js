@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 
 /**
  * Custom hook to manage map state with localStorage persistence
@@ -66,40 +66,42 @@ function useMapState() {
     return DEFAULT_GHOST_MODE;
   });
 
-  // Save to localStorage whenever state changes
+  // Debounced localStorage persistence (save at most once per 2 seconds)
+  const saveTimerRef = useRef(null);
   useEffect(() => {
-    const state = {
-      center: mapCenter,
-      zoom: mapZoom,
-      distanceRadius,
-      ghostMode,
-      lastUpdated: new Date().toISOString()
-    };
-    localStorage.setItem('mapState', JSON.stringify(state));
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      const state = {
+        center: mapCenter,
+        zoom: mapZoom,
+        distanceRadius,
+        ghostMode,
+        lastUpdated: new Date().toISOString()
+      };
+      localStorage.setItem('mapState', JSON.stringify(state));
+    }, 2000);
+    return () => { if (saveTimerRef.current) clearTimeout(saveTimerRef.current); };
   }, [mapCenter, mapZoom, distanceRadius, ghostMode]);
 
-  // Setters with validation
+  // Setters with validation — skip updates when value hasn't meaningfully changed
   const setMapCenter = useCallback((center) => {
-    if (!center || typeof center.lat !== 'number' || typeof center.lng !== 'number') {
-      console.error('Invalid map center:', center);
-      return;
-    }
-    // Validate lat/lng ranges
-    if (center.lat < -90 || center.lat > 90 || center.lng < -180 || center.lng > 180) {
-      console.error('Map center out of valid range:', center);
-      return;
-    }
-    setMapCenterState(center);
+    if (!center || typeof center.lat !== 'number' || typeof center.lng !== 'number') return;
+    if (center.lat < -90 || center.lat > 90 || center.lng < -180 || center.lng > 180) return;
+    setMapCenterState(prev => {
+      if (Math.abs(prev.lat - center.lat) < 0.0001 && Math.abs(prev.lng - center.lng) < 0.0001) {
+        return prev; // No meaningful change — return same reference
+      }
+      return center;
+    });
   }, []);
 
   const setMapZoom = useCallback((zoom) => {
-    if (typeof zoom !== 'number') {
-      console.error('Invalid zoom level:', zoom);
-      return;
-    }
-    // Validate zoom range (1-18)
+    if (typeof zoom !== 'number') return;
     const validZoom = Math.max(1, Math.min(18, zoom));
-    setMapZoomState(validZoom);
+    setMapZoomState(prev => {
+      if (Math.abs(prev - validZoom) < 0.01) return prev;
+      return validZoom;
+    });
   }, []);
 
   const setDistanceRadius = useCallback((radius) => {

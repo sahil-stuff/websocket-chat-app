@@ -1,20 +1,28 @@
 import axios from 'axios'
 
 // API URLs from environment
-// In development with Vite proxy, ALWAYS use relative URLs so proxy can forward
-// In production, use absolute URL
+// In development with Vite proxy, use relative URLs so proxy can forward
+// In production OR when VITE_API_URL is set to external URL, use absolute URL
 const isDevelopment = import.meta.env.DEV
+const envApiUrl = import.meta.env.VITE_API_URL
 
-// CRITICAL: In development, use relative URLs to leverage Vite proxy
-// This ensures all requests go through the proxy configured in vite.config.js
+// CRITICAL: Use absolute URL if VITE_API_URL is set to external URL (not localhost)
+// This allows using ngrok frontend with Render backend
 const getBaseURL = () => {
+  // If VITE_API_URL is set and NOT localhost, use it (even in dev mode)
+  if (envApiUrl && !envApiUrl.includes('localhost')) {
+    console.log('[API] Using external backend:', envApiUrl)
+    return envApiUrl
+  }
+  
+  // In development with localhost, use relative URLs for Vite proxy
   if (isDevelopment) {
     console.log('[API] Development mode: using relative URLs for Vite proxy')
     return '/api'
   }
   
   // In production, use environment variable or fallback to production URL
-  return import.meta.env.VITE_API_URL || 'https://websocket-chat-app-x7xr.onrender.com/api'
+  return envApiUrl || 'https://websocket-chat-app-x7xr.onrender.com/api'
 }
 
 const API_URL = getBaseURL()
