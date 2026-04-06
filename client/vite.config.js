@@ -36,6 +36,7 @@ export default defineConfig(({ mode }) => {
       allowedHosts: [
         '.ngrok-free.app',
         '.trycloudflare.com',
+        '.pinggy-free.link',
         'defendant-extreme-boxed-westminster.trycloudflare.com'
       ],
       // Only use proxy if connecting to localhost backend
