@@ -27,7 +27,9 @@ export default defineConfig(({ mode }) => {
         '@hooks': path.resolve(__dirname, './src/hooks'),
         '@utils': path.resolve(__dirname, './src/utils'),
         '@services': path.resolve(__dirname, './src/services'),
-        '@assets': path.resolve(__dirname, './src/assets')
+        '@assets': path.resolve(__dirname, './src/assets'),
+        // Add shared folder alias for Vercel build
+        'shared': path.resolve(__dirname, '../shared')
       }
     },
     server: {
@@ -68,6 +70,9 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: 'dist',
       sourcemap: false,
+      commonjsOptions: {
+        include: [/shared/, /node_modules/]
+      },
       rollupOptions: {
         output: {
           manualChunks: {
