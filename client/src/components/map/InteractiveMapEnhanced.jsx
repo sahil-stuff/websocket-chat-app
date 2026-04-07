@@ -364,7 +364,7 @@ function InteractiveMapEnhanced({
         top: '50px',
         left: '16px',
         right: '16px',
-        zIndex: 10,
+        zIndex: 1100, // Increased from 10 to be above map
         pointerEvents: 'auto',
       }}>
         <MapSearchBar
@@ -381,10 +381,11 @@ function InteractiveMapEnhanced({
           position: 'absolute',
           top: '104px',
           right: '16px',
-          zIndex: 10,
+          zIndex: 1100, // Increased from 10 to be above map
           display: 'flex',
           flexDirection: 'column',
           gap: '8px',
+          pointerEvents: 'auto', // Ensure clicks work
         }}>
           <button onClick={handleZoomIn} style={floatBtnStyle} aria-label="Zoom in">+</button>
           <button onClick={handleZoomOut} style={floatBtnStyle} aria-label="Zoom out">−</button>
@@ -529,7 +530,8 @@ function InteractiveMapEnhanced({
             bottom: '220px',
             left: 0,
             right: 0,
-            zIndex: 10,
+            zIndex: 1100, // Increased from 10 to be above map
+            pointerEvents: 'auto',
           }}>
             <LayerPills
               activeLayers={activeLayers}
@@ -544,7 +546,8 @@ function InteractiveMapEnhanced({
             bottom: '172px',
             left: '16px',
             right: '16px',
-            zIndex: 10,
+            zIndex: 1100, // Increased from 10 to be above map
+            pointerEvents: 'auto',
           }}>
             <MapHUD
               loading={loading}
@@ -621,7 +624,8 @@ function InteractiveMapEnhanced({
             bottom: '220px',
             left: 0,
             right: 0,
-            zIndex: 10,
+            zIndex: 1100, // Increased from 10 to be above map
+            pointerEvents: 'auto',
           }}>
             <LayerPills
               activeLayers={activeLayers}
@@ -636,7 +640,8 @@ function InteractiveMapEnhanced({
             bottom: '172px',
             left: '16px',
             right: '16px',
-            zIndex: 10,
+            zIndex: 1100, // Increased from 10 to be above map
+            pointerEvents: 'auto',
           }}>
             <MapHUD
               loading={loading}

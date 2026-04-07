@@ -37,30 +37,35 @@ function MapBottomSheet({
             key={a.id}
             onClick={a.onClick}
             style={{
-              padding: '10px 16px',
+              padding: '12px 20px',
               borderRadius: '14px',
-              background: 'rgba(99,102,241,0.15)',
-              border: '1px solid rgba(99,102,241,0.25)',
-              fontSize: '12px',
+              background: 'rgba(30,30,50,0.95)', // Much darker background
+              backdropFilter: 'blur(12px)',
+              WebkitBackdropFilter: 'blur(12px)',
+              border: '1px solid rgba(99,102,241,0.4)',
+              fontSize: '13px',
               fontWeight: 600,
-              color: '#a5b4fc',
+              color: '#e0e7ff', // Brighter text
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: '6px',
-              transition: 'all 0.15s',
+              gap: '8px',
+              transition: 'all 0.2s',
               fontFamily: 'inherit',
+              boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
             }}
             onMouseEnter={e => {
-              e.currentTarget.style.background = 'rgba(99,102,241,0.25)';
-              e.currentTarget.style.transform = 'translateY(-1px)';
+              e.currentTarget.style.background = 'rgba(99,102,241,0.8)';
+              e.currentTarget.style.transform = 'translateY(-2px)';
+              e.currentTarget.style.boxShadow = '0 6px 16px rgba(99,102,241,0.4)';
             }}
             onMouseLeave={e => {
-              e.currentTarget.style.background = 'rgba(99,102,241,0.15)';
+              e.currentTarget.style.background = 'rgba(30,30,50,0.95)';
               e.currentTarget.style.transform = 'none';
+              e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.3)';
             }}
           >
-            <span style={{ fontSize: '16px' }}>{a.icon}</span>
+            <span style={{ fontSize: '18px' }}>{a.icon}</span>
             {a.label}
           </button>
         ))}
@@ -100,23 +105,26 @@ function MapBottomSheet({
             onClick={a.onClick}
             style={{
               flex: 1,
-              padding: '10px 6px',
+              padding: '12px 8px',
               borderRadius: '14px',
-              background: 'rgba(99,102,241,0.15)',
-              border: '1px solid rgba(99,102,241,0.25)',
+              background: 'rgba(30,30,50,0.95)', // Much darker background
+              backdropFilter: 'blur(12px)',
+              WebkitBackdropFilter: 'blur(12px)',
+              border: '1px solid rgba(99,102,241,0.4)',
               textAlign: 'center',
               fontSize: '11px',
               fontWeight: 600,
-              color: '#a5b4fc',
+              color: '#e0e7ff', // Brighter text
               cursor: 'pointer',
               fontFamily: 'inherit',
               transition: 'all 0.15s',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
             }}
             onTouchStart={e => {
-              e.currentTarget.style.background = 'rgba(99,102,241,0.25)';
+              e.currentTarget.style.background = 'rgba(99,102,241,0.8)';
             }}
             onTouchEnd={e => {
-              e.currentTarget.style.background = 'rgba(99,102,241,0.15)';
+              e.currentTarget.style.background = 'rgba(30,30,50,0.95)';
             }}
           >
             <span style={{ 
