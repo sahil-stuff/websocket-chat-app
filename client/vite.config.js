@@ -37,6 +37,8 @@ export default defineConfig(({ mode }) => {
         '.ngrok-free.app',
         '.trycloudflare.com',
         '.pinggy-free.link',
+        '.vercel.app',
+        '.onrender.com',
         'defendant-extreme-boxed-westminster.trycloudflare.com'
       ],
       // Only use proxy if connecting to localhost backend
@@ -62,6 +64,19 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true
         }
       } : undefined
+    },
+    build: {
+      outDir: 'dist',
+      sourcemap: false,
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+            'three-vendor': ['three', '@react-three/fiber', '@react-three/drei'],
+            'map-vendor': ['leaflet', 'react-leaflet']
+          }
+        }
+      }
     }
   }
 })

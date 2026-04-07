@@ -44,7 +44,9 @@ function initializeWebSocket(server) {
         'http://localhost:4000',
         'https://websocket-chat-app-x7xr.onrender.com',
         'https://run.pinggy-free.link',
-        process.env.CORS_ORIGIN
+        'https://*.vercel.app',  // Allow all Vercel deployments
+        process.env.CORS_ORIGIN,
+        process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null
     ].filter(Boolean);
 
     const io = socketIO(server, {

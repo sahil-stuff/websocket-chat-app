@@ -26,7 +26,9 @@ const allowedOrigins = [
     'http://localhost:4000',
     'https://websocket-chat-app-x7xr.onrender.com',
     'https://run.pinggy-free.link',
-    process.env.CORS_ORIGIN
+    'https://*.vercel.app',  // Allow all Vercel deployments
+    process.env.CORS_ORIGIN,
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null
 ].filter(Boolean);
 
 app.use(cors({
@@ -34,7 +36,18 @@ app.use(cors({
         // Allow requests with no origin (like mobile apps or curl requests)
         if (!origin) return callback(null, true);
         
-        if (allowedOrigins.indexOf(origin) !== -1 || process.env.CORS_ORIGIN === '*') {
+        // Check if origin matches any allowed pattern
+        const isAllowed = allowedOrigins.some(allowed => {
+            if (allowed === '*') return true;
+            if (allowed.includes('*')) {
+                // Handle wildcard patterns like https://*.vercel.app
+                const pattern = allowed.replace(/\*/g, '.*');
+                return new RegExp(pattern).test(origin);
+            }
+            return allowed === origin;
+        });
+        
+        if (isAllowed || process.env.CORS_ORIGIN === '*') {
             callback(null, true);
         } else {
             callback(new Error('Not allowed by CORS'));
