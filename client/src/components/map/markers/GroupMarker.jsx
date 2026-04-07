@@ -1,5 +1,6 @@
 import { Marker, Tooltip } from 'react-leaflet';
-import { createGroupIcon, formatDistance } from '../utils/markerUtils';
+import { createGroupIcon } from '../utils/customMarkerIcons';
+import { formatDistance } from '../utils/markerUtils';
 
 /**
  * GroupMarker - Displays group location on map
@@ -7,7 +8,7 @@ import { createGroupIcon, formatDistance } from '../utils/markerUtils';
  * Purple group icon with member count display
  */
 function GroupMarker({ group, onClick = null, isSelected = false }) {
-  const icon = createGroupIcon(group, isSelected);
+  const icon = createGroupIcon(group);
 
   const handleClick = () => {
     if (onClick) {

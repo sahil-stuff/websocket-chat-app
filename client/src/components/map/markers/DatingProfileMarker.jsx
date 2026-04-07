@@ -1,5 +1,6 @@
 import { Marker, Tooltip } from 'react-leaflet';
-import { createProfileIcon, formatDistance } from '../utils/markerUtils';
+import { createDatingIcon } from '../utils/customMarkerIcons';
+import { formatDistance } from '../utils/markerUtils';
 
 /**
  * DatingProfileMarker - Displays dating profile with profile picture
@@ -28,7 +29,7 @@ function DatingProfileMarker({
     return [lat, lng];
   };
 
-  const icon = createProfileIcon(profile, isSelected);
+  const icon = createDatingIcon(profile);
 
   const handleClick = () => {
     if (onClick) {

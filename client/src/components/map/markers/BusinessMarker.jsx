@@ -1,5 +1,6 @@
 import { Marker, Tooltip } from 'react-leaflet';
-import { createBusinessIcon, formatDistance } from '../utils/markerUtils';
+import { formatDistance } from '../utils/markerUtils';
+import { createBusinessIcon } from '../utils/customMarkerIcons';
 
 const CATEGORY_ICONS = {
   cafe: '☕', coffee: '☕', restaurant: '🍕', food: '🍕',
@@ -13,7 +14,7 @@ const CATEGORY_ICONS = {
  * Shows business name, category icon, rating, and promo badges
  */
 function BusinessMarker({ business, onClick = null, isSelected = false }) {
-  const icon = createBusinessIcon(business, isSelected);
+  const icon = createBusinessIcon(business);
   const categoryIcon = CATEGORY_ICONS[business.category?.toLowerCase()] || CATEGORY_ICONS.default;
 
   const handleClick = () => {

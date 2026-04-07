@@ -1,5 +1,5 @@
 import { Marker, Tooltip } from 'react-leaflet';
-import { createUserLocationIcon } from '../utils/markerUtils';
+import { createUserLocationIcon } from '../utils/customMarkerIcons';
 
 /**
  * UserLocationMarker - Displays user's current location on map

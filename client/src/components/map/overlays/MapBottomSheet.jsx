@@ -1,6 +1,14 @@
 /**
  * MapBottomSheet - Quick actions tray matching mockup exactly
  * Bottom sheet with handle, 4 quick action buttons in frosted glass
+ * Design tokens from mockup:
+ * - Mobile background: #1e1e32 (solid, not transparent)
+ * - Desktop buttons: rgba(99,102,241,0.15) bg, rgba(99,102,241,0.25) border
+ * - Border radius: 24px 24px 0 0 (mobile), 14px (buttons)
+ * - Handle: 36px × 4px, rgba(255,255,255,0.2)
+ * - Icon size: 20px
+ * - Label size: 11px
+ * - Color: #a5b4fc
  */
 function MapBottomSheet({
   onShareLocation,
@@ -60,7 +68,7 @@ function MapBottomSheet({
     );
   }
 
-  // Mobile: bottom sheet matching mockup
+  // Mobile: bottom sheet matching mockup exactly
   return (
     <div style={{
       position: 'absolute',
@@ -68,22 +76,23 @@ function MapBottomSheet({
       left: 0,
       right: 0,
       zIndex: 1500,
-      background: 'rgba(30,30,50,0.95)',
-      backdropFilter: 'blur(20px)',
-      WebkitBackdropFilter: 'blur(20px)',
+      background: '#1e1e32', // Solid color from mockup
       borderRadius: '24px 24px 0 0',
-      padding: '12px 16px 20px',
+      padding: '16px',
+      height: '168px', // Fixed height from mockup
       boxShadow: '0 -8px 40px rgba(0,0,0,0.5)',
       borderTop: '1px solid rgba(255,255,255,0.08)',
     }}>
-      {/* Handle */}
+      {/* Handle - 36px × 4px */}
       <div style={{
-        width: '36px', height: '4px',
+        width: '36px', 
+        height: '4px',
         background: 'rgba(255,255,255,0.2)',
         borderRadius: '2px',
-        margin: '0 auto 12px',
+        margin: '0 auto 14px',
       }} />
-      {/* Quick actions */}
+      
+      {/* Quick actions grid */}
       <div style={{ display: 'flex', gap: '8px' }}>
         {actions.map(a => (
           <button
@@ -101,9 +110,22 @@ function MapBottomSheet({
               color: '#a5b4fc',
               cursor: 'pointer',
               fontFamily: 'inherit',
+              transition: 'all 0.15s',
+            }}
+            onTouchStart={e => {
+              e.currentTarget.style.background = 'rgba(99,102,241,0.25)';
+            }}
+            onTouchEnd={e => {
+              e.currentTarget.style.background = 'rgba(99,102,241,0.15)';
             }}
           >
-            <span style={{ fontSize: '20px', display: 'block', marginBottom: '4px' }}>{a.icon}</span>
+            <span style={{ 
+              fontSize: '20px', 
+              display: 'block', 
+              marginBottom: '4px' 
+            }}>
+              {a.icon}
+            </span>
             {a.label}
           </button>
         ))}

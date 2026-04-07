@@ -33,6 +33,10 @@ const geofenceRoutes = require('./geofence.routes');
 const analyticsRoutes = require('./analytics.routes');
 const mapRoutes = require('./map.routes');
 
+// Map Services Integration (MapTiler, Foursquare, Yelp, OpenRouteService)
+const routingRoutes = require('./routing.routes');
+const placesRoutes = require('./places.routes');
+
 // Dating System routes (Dual-Profile Architecture)
 const datingRoutes = require('./dating.routes');
 
@@ -83,6 +87,10 @@ function registerRoutes(app) {
     v1Router.use('/geofences', geofenceRoutes);
     v1Router.use('/analytics', analyticsRoutes);
     v1Router.use('/map', mapRoutes);
+    
+    // Map Services Integration
+    v1Router.use('/routing', routingRoutes);
+    v1Router.use('/places', placesRoutes);
     
     // Dating System routes
     v1Router.use('/dating', datingRoutes);

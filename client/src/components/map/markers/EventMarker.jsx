@@ -1,5 +1,6 @@
 import { Marker, Tooltip } from 'react-leaflet';
-import { createEventIcon, formatDistance } from '../utils/markerUtils';
+import { formatDistance } from '../utils/markerUtils';
+import { createEventIcon } from '../utils/customMarkerIcons';
 
 /**
  * EventMarker - Displays event location on map
@@ -9,7 +10,7 @@ import { createEventIcon, formatDistance } from '../utils/markerUtils';
 function EventMarker({ event, onClick = null, isSelected = false }) {
   // Events starting within 2 hours get the "happening soon" pulse
   const isSoon = event.date && (new Date(event.date) - Date.now()) < 2 * 60 * 60 * 1000;
-  const icon = createEventIcon(event, isSelected, isSoon);
+  const icon = createEventIcon(event);
 
   const handleClick = () => {
     if (onClick) {

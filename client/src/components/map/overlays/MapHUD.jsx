@@ -1,8 +1,16 @@
-import { ArrowPathIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { ArrowPathIcon } from '@heroicons/react/24/outline';
 
 /**
- * MapHUD - Heads-up display matching mockup design
- * Shows colored-dot stats bar, loading overlay, error, notifications
+ * MapHUD - Heads-up display matching mockup design exactly
+ * Shows colored-dot stats bar with dividers, loading overlay, error, notifications
+ * Design tokens from mockup:
+ * - Background: rgba(30,30,50,0.85)
+ * - Border: rgba(255,255,255,0.07)
+ * - Border radius: 16px
+ * - Backdrop filter: blur(20px)
+ * - Font size: 12px
+ * - Dot size: 6px circles
+ * - Divider: 1px rgba(255,255,255,0.1)
  */
 function MapHUD({
   loading = false,
@@ -14,11 +22,11 @@ function MapHUD({
   notificationMessage = '',
   onDismissNotification = null
 }) {
+  // Build stats array with colors matching mockup
   const stats = [
     { count: markersByType.friends || 0, label: 'friends near', color: '#22c55e' },
     { count: markersByType.events || 0, label: 'events', color: '#f97316' },
     { count: markersByType.businesses || 0, label: 'open', color: '#3b82f6' },
-    { count: markersByType.dating || 0, label: 'profiles', color: '#ec4899' },
   ].filter(s => s.count > 0);
 
   return (
@@ -29,6 +37,7 @@ function MapHUD({
           <div style={{
             background: 'rgba(30,30,50,0.85)',
             backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
             borderRadius: '16px',
             padding: '24px 32px',
             textAlign: 'center',
@@ -51,7 +60,9 @@ function MapHUD({
           zIndex: 2000, maxWidth: '400px',
         }}>
           <div style={{
-            background: 'rgba(239,68,68,0.92)', backdropFilter: 'blur(12px)',
+            background: 'rgba(239,68,68,0.92)', 
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
             color: '#fff', padding: '10px 16px', borderRadius: '14px',
             display: 'flex', alignItems: 'center', gap: '10px',
             boxShadow: '0 4px 20px rgba(239,68,68,0.3)',
@@ -72,7 +83,7 @@ function MapHUD({
 
       {/* HUD Stats Bar — matches mockup exactly */}
       {!loading && stats.length > 0 && (
-        <div className="map-hud-stats" style={{
+        <div style={{
           background: 'rgba(30,30,50,0.85)',
           backdropFilter: 'blur(20px)',
           WebkitBackdropFilter: 'blur(20px)',
@@ -85,22 +96,31 @@ function MapHUD({
           fontSize: '12px',
           color: '#fff',
           gap: '0',
+          transition: 'all 0.2s ease',
         }}>
           {stats.map((stat, i) => (
             <div key={stat.label} style={{ display: 'contents' }}>
               {i > 0 && (
                 <div style={{
-                  width: '1px', height: '20px',
+                  width: '1px', 
+                  height: '20px',
                   background: 'rgba(255,255,255,0.1)',
-                  margin: '0 10px',
                 }} />
               )}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <div style={{ 
+                display: 'flex', 
+                alignItems: 'center', 
+                gap: '5px',
+                padding: '0 8px',
+              }}>
                 <div style={{
-                  width: '6px', height: '6px', borderRadius: '50%',
+                  width: '6px', 
+                  height: '6px', 
+                  borderRadius: '50%',
                   background: stat.color,
+                  flexShrink: 0,
                 }} />
-                <span>{stat.count} {stat.label}</span>
+                <span style={{ whiteSpace: 'nowrap' }}>{stat.count} {stat.label}</span>
               </div>
             </div>
           ))}
@@ -114,7 +134,9 @@ function MapHUD({
           zIndex: 2000,
         }}>
           <div style={{
-            background: 'rgba(99,102,241,0.92)', backdropFilter: 'blur(12px)',
+            background: 'rgba(99,102,241,0.92)', 
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
             color: '#fff', padding: '10px 16px', borderRadius: '14px',
             display: 'flex', alignItems: 'center', gap: '10px',
             boxShadow: '0 4px 20px rgba(99,102,241,0.3)',

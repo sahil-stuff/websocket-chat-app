@@ -119,6 +119,27 @@ function InteractiveMap({
     }
   }, [onMarkerClick]);
 
+  // Zoom controls handlers
+  const handleZoomIn = useCallback(() => {
+    if (mapInstance) {
+      mapInstance.zoomIn();
+    }
+  }, [mapInstance]);
+
+  const handleZoomOut = useCallback(() => {
+    if (mapInstance) {
+      mapInstance.zoomOut();
+    }
+  }, [mapInstance]);
+
+  const handleRecenter = useCallback(() => {
+    if (mapInstance && userLocation) {
+      mapInstance.flyTo([userLocation.lat, userLocation.lng], 15, {
+        duration: 1.5
+      });
+    }
+  }, [mapInstance, userLocation]);
+
   // Group markers by type for rendering
   const markersByType = useMemo(() => {
     const grouped = {
@@ -186,7 +207,16 @@ function InteractiveMap({
         onLoad={handleMapLoad}
       >
         {/* Zoom Controls */}
-        <ZoomControls />
+        <div className="absolute bottom-4 right-4 z-[1000]">
+          <ZoomControls
+            onZoomIn={handleZoomIn}
+            onZoomOut={handleZoomOut}
+            onRecenter={handleRecenter}
+            currentZoom={mapZoom}
+            minZoom={2}
+            maxZoom={20}
+          />
+        </div>
 
         {/* User location marker */}
         {userLocation && (

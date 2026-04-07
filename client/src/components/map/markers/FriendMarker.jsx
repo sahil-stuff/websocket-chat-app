@@ -1,5 +1,6 @@
 import { Marker, Tooltip } from 'react-leaflet';
-import { createFriendIcon, formatDistance } from '../utils/markerUtils';
+import { createFriendIcon } from '../utils/customMarkerIcons';
+import { formatDistance } from '../utils/markerUtils';
 
 /**
  * FriendMarker - Displays friend location on map
@@ -8,7 +9,25 @@ import { createFriendIcon, formatDistance } from '../utils/markerUtils';
  */
 function FriendMarker({ friend, onClick = null, isSelected = false }) {
   const isOnline = friend.isOnline || false;
-  const icon = createFriendIcon(friend, isSelected, isOnline);
+  
+  // Calculate rough ETA from distance (walking ~5km/h)
+  const getETA = (distKm) => {
+    if (!distKm || distKm <= 0) return null;
+    const walkMinutes = Math.round((distKm / 5) * 60);
+    if (walkMinutes < 1) return '< 1 min';
+    if (walkMinutes < 60) return `${walkMinutes} min`;
+    const hours = Math.floor(walkMinutes / 60);
+    const mins = walkMinutes % 60;
+    return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+  };
+
+  const eta = getETA(friend.distance);
+  
+  const icon = createFriendIcon(friend, { 
+    isOnline, 
+    isLive: friend.isLiveSharing, 
+    eta 
+  });
 
   const handleClick = () => {
     if (onClick) {
@@ -23,19 +42,6 @@ function FriendMarker({ friend, onClick = null, isSelected = false }) {
       });
     }
   };
-
-  // Calculate rough ETA from distance (walking ~5km/h)
-  const getETA = (distKm) => {
-    if (!distKm || distKm <= 0) return null;
-    const walkMinutes = Math.round((distKm / 5) * 60);
-    if (walkMinutes < 1) return '< 1 min';
-    if (walkMinutes < 60) return `${walkMinutes} min`;
-    const hours = Math.floor(walkMinutes / 60);
-    const mins = walkMinutes % 60;
-    return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
-  };
-
-  const eta = getETA(friend.distance);
 
   return (
     <Marker

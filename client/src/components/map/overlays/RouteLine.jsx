@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Polyline, Popup } from 'react-leaflet';
-import api from '../../../services/api';
+import { getRoute } from '../../../services/routingService';
 
 /**
  * RouteLine - Renders a dashed route line between two points on the map
- * Uses backend OSRM route preview API for actual road routes
+ * Uses OpenRouteService via backend for actual road routes
  */
-function RouteLine({ from, to, profile = 'walking', color = '#a855f7', onRouteLoaded = null }) {
+function RouteLine({ from, to, profile = 'foot-walking', color = '#a855f7', onRouteLoaded = null }) {
   const [routeCoords, setRouteCoords] = useState(null);
   const [routeInfo, setRouteInfo] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -22,36 +22,29 @@ function RouteLine({ from, to, profile = 'walking', color = '#a855f7', onRouteLo
     const fetchRoute = async () => {
       setLoading(true);
       try {
-        const response = await api.get('/map/route', {
-          params: {
-            from: `${from.lat},${from.lng}`,
-            to: `${to.lat},${to.lng}`,
-            profile
-          },
-          timeout: 8000
-        });
+        const route = await getRoute(from, to, profile);
 
         if (cancelled) return;
 
-        if (response.data?.success && response.data.data) {
-          const { geometry, distance, duration } = response.data.data;
-
-          // GeoJSON LineString coords are [lng, lat] — Leaflet needs [lat, lng]
-          if (geometry && geometry.coordinates) {
-            const leafletCoords = geometry.coordinates.map(([lng, lat]) => [lat, lng]);
-            setRouteCoords(leafletCoords);
-          }
-
+        if (route && route.coordinates) {
+          setRouteCoords(route.coordinates); // Already in [lat, lng] format
+          
           const info = {
-            distance: distance ? (distance / 1000).toFixed(1) : null, // km
-            duration: duration ? Math.round(duration / 60) : null, // minutes
-            profile
+            distance: route.distance ? (route.distance / 1000).toFixed(1) : null, // km
+            duration: route.duration ? Math.round(route.duration / 60) : null, // minutes
+            profile: route.profile || profile,
+            fallback: route.fallback || false
           };
           setRouteInfo(info);
           if (onRouteLoaded) onRouteLoaded(info);
+        } else {
+          // Fallback: straight line
+          setRouteCoords([[from.lat, from.lng], [to.lat, to.lng]]);
+          setRouteInfo(null);
         }
       } catch (err) {
         if (!cancelled) {
+          console.error('Route fetch error:', err);
           // Fallback: straight line
           setRouteCoords([[from.lat, from.lng], [to.lat, to.lng]]);
           setRouteInfo(null);
@@ -75,7 +68,12 @@ function RouteLine({ from, to, profile = 'walking', color = '#a855f7', onRouteLo
     return m > 0 ? `${h}h ${m}m` : `${h}h`;
   };
 
-  const profileIcons = { walking: '🚶', driving: '🚗', cycling: '🚴' };
+  const profileIcons = { 
+    'foot-walking': '🚶',
+    'driving-car': '🚗',
+    'cycling-regular': '🚴',
+    'straight-line': '📏'
+  };
 
   return (
     <Polyline
@@ -84,7 +82,7 @@ function RouteLine({ from, to, profile = 'walking', color = '#a855f7', onRouteLo
         color,
         weight: 4,
         opacity: 0.8,
-        dashArray: '10, 8',
+        dashArray: routeInfo?.fallback ? '5, 10' : '10, 8',
         lineCap: 'round',
         lineJoin: 'round'
       }}
@@ -93,11 +91,16 @@ function RouteLine({ from, to, profile = 'walking', color = '#a855f7', onRouteLo
         <Popup>
           <div className="text-sm p-1">
             <div className="font-semibold">
-              {profileIcons[profile] || '📍'} {routeInfo.distance} km
+              {profileIcons[routeInfo.profile] || '📍'} {routeInfo.distance} km
             </div>
             {routeInfo.duration && (
               <div className="text-gray-600">
-                {formatDuration(routeInfo.duration)} {profile}
+                {formatDuration(routeInfo.duration)} {routeInfo.profile.replace('-', ' ')}
+              </div>
+            )}
+            {routeInfo.fallback && (
+              <div className="text-xs text-orange-500 mt-1">
+                ⚠️ Straight line (routing unavailable)
               </div>
             )}
           </div>

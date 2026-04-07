@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Marker, Tooltip } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
+import toast from 'react-hot-toast';
 import MapView from './MapView';
+import DarkMapTiles from './DarkMapTiles';
 import DatingProfileMarker from './markers/DatingProfileMarker';
 import EventMarker from './markers/EventMarker';
 import BusinessMarker from './markers/BusinessMarker';
@@ -59,6 +61,9 @@ function InteractiveMapEnhanced({
   const [isMobile, setIsMobile] = useState(false);
   const [routeTarget, setRouteTarget] = useState(null); // {lat, lng} for route line
   const [isSharing, setIsSharing] = useState(false);
+  const [touchStartTime, setTouchStartTime] = useState(null);
+  const [touchedMarker, setTouchedMarker] = useState(null);
+  const [highContrastMode, setHighContrastMode] = useState(false);
 
   // Layer management
   const { activeLayers, toggleLayer } = useMapLayers(['dating', 'events', 'businesses', 'friends']);
@@ -104,14 +109,29 @@ function InteractiveMapEnhanced({
     handleNewContent
   );
 
-  // Detect mobile
+  // Detect mobile and reduced motion preference
   useEffect(() => {
     const checkMobile = () => {
       setIsMobile(window.innerWidth < 768);
     };
     checkMobile();
     window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
+    
+    // Check for reduced motion preference
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const handleMotionChange = () => {
+      if (mediaQuery.matches) {
+        // Disable animations if user prefers reduced motion
+        document.documentElement.style.setProperty('--animation-duration', '0s');
+      }
+    };
+    handleMotionChange();
+    mediaQuery.addEventListener('change', handleMotionChange);
+    
+    return () => {
+      window.removeEventListener('resize', checkMobile);
+      mediaQuery.removeEventListener('change', handleMotionChange);
+    };
   }, []);
 
   // Fetch current user's dating profile
@@ -219,6 +239,87 @@ function InteractiveMapEnhanced({
     }
   }, [setGhostMode, userLocation, broadcastLocation]);
 
+  // Handle tap-and-hold for tooltips on mobile (500ms)
+  const handleTouchStart = useCallback((marker) => {
+    if (!isMobile) return;
+    setTouchStartTime(Date.now());
+    setTouchedMarker(marker);
+  }, [isMobile]);
+
+  const handleTouchEnd = useCallback(() => {
+    if (!isMobile || !touchStartTime) return;
+    const duration = Date.now() - touchStartTime;
+    if (duration >= 500 && touchedMarker) {
+      // Show tooltip for tap-and-hold
+      // Tooltip is already shown by marker component
+    } else if (duration < 500 && touchedMarker) {
+      // Quick tap - open detail card
+      handleMarkerClickInternal(touchedMarker);
+    }
+    setTouchStartTime(null);
+    setTouchedMarker(null);
+  }, [isMobile, touchStartTime, touchedMarker, handleMarkerClickInternal]);
+
+  // Keyboard navigation support
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      // ESC to close detail card
+      if (e.key === 'Escape' && selectedMarker) {
+        setSelectedMarker(null);
+        setRouteTarget(null);
+      }
+      
+      // Tab navigation for controls
+      if (e.key === 'Tab') {
+        // Let browser handle default tab navigation
+        return;
+      }
+      
+      // Arrow keys for map navigation
+      if (mapInstance && !selectedMarker) {
+        const panAmount = 50;
+        switch(e.key) {
+          case 'ArrowUp':
+            e.preventDefault();
+            mapInstance.panBy([0, -panAmount]);
+            break;
+          case 'ArrowDown':
+            e.preventDefault();
+            mapInstance.panBy([0, panAmount]);
+            break;
+          case 'ArrowLeft':
+            e.preventDefault();
+            mapInstance.panBy([-panAmount, 0]);
+            break;
+          case 'ArrowRight':
+            e.preventDefault();
+            mapInstance.panBy([panAmount, 0]);
+            break;
+          case '+':
+          case '=':
+            e.preventDefault();
+            handleZoomIn();
+            break;
+          case '-':
+          case '_':
+            e.preventDefault();
+            handleZoomOut();
+            break;
+          default:
+            break;
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedMarker, mapInstance, handleZoomIn, handleZoomOut]);
+
+  // High contrast mode toggle
+  const toggleHighContrast = useCallback(() => {
+    setHighContrastMode(prev => !prev);
+  }, []);
+
   // Group markers by type
   const markersByType = useMemo(() => {
     const grouped = {
@@ -257,59 +358,57 @@ function InteractiveMapEnhanced({
 
   return (
     <div className={`relative ${fullScreen ? 'w-full h-screen' : 'w-full h-full'}`} style={{ background: '#1a1a2e' }}>
-      {/* ===== TOP BAR: Search + Layer pills (desktop inline, mobile stacked) ===== */}
+      {/* ===== SEARCH BAR (top: 50px per mockup) ===== */}
       <div style={{
-        position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1500,
-        display: 'flex', alignItems: isMobile ? 'stretch' : 'center',
-        flexDirection: isMobile ? 'column' : 'row',
-        gap: isMobile ? '8px' : '12px',
-        padding: isMobile ? '12px 16px' : '16px 20px',
-        background: 'linear-gradient(to bottom, rgba(10,10,20,0.7), transparent)',
-        pointerEvents: 'none',
+        position: 'absolute',
+        top: '50px',
+        left: '16px',
+        right: '16px',
+        zIndex: 10,
+        pointerEvents: 'auto',
       }}>
-        <div style={{ pointerEvents: 'auto' }}>
-          <MapSearchBar
-            value={searchQuery}
-            onChange={setSearchQuery}
-            onClear={() => setSearchQuery('')}
-            resultCount={matchCount}
-          />
-        </div>
-        {!isMobile && (
-          <div style={{ pointerEvents: 'auto' }}>
-            <LayerPills
-              activeLayers={activeLayers}
-              onLayerToggle={toggleLayer}
-              markerCounts={markerCounts}
-            />
-          </div>
-        )}
+        <MapSearchBar
+          value={searchQuery}
+          onChange={setSearchQuery}
+          onClear={() => setSearchQuery('')}
+          resultCount={matchCount}
+        />
       </div>
 
-      {/* ===== RIGHT CONTROLS: Zoom + Float buttons (desktop) ===== */}
-      {!isMobile && showControls && (
+      {/* ===== TOP-RIGHT: FLOATING BUTTONS ===== */}
+      {showControls && (
         <div style={{
           position: 'absolute',
-          top: '50%', right: selectedMarker ? '360px' : '20px',
-          transform: 'translateY(-50%)',
-          zIndex: 1500,
-          display: 'flex', flexDirection: 'column', gap: '4px',
-          transition: 'right 0.3s ease',
+          top: '104px',
+          right: '16px',
+          zIndex: 10,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '8px',
         }}>
-          <button onClick={handleZoomIn} style={zoomBtnStyle}>+</button>
-          <button onClick={handleZoomOut} style={zoomBtnStyle}>−</button>
-          <div style={{ height: '8px' }} />
-          <button onClick={() => handleLocationFound && navigator.geolocation?.getCurrentPosition(
-            pos => handleLocationFound({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-            () => {}
-          )} style={zoomBtnStyle}>📍</button>
+          <button onClick={handleZoomIn} style={floatBtnStyle} aria-label="Zoom in">+</button>
+          <button onClick={handleZoomOut} style={floatBtnStyle} aria-label="Zoom out">−</button>
+          <button 
+            onClick={() => handleLocationFound && navigator.geolocation?.getCurrentPosition(
+              pos => handleLocationFound({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+              () => {}
+            )} 
+            style={floatBtnStyle}
+            aria-label="My location"
+          >
+            📍
+          </button>
         </div>
       )}
 
       {/* ===== RIGHT PANEL: Detail card (desktop) ===== */}
       {!isMobile && selectedMarker && (
         <div style={{
-          position: 'absolute', top: '70px', right: '20px', width: '320px', zIndex: 1500,
+          position: 'absolute',
+          top: '50px',
+          right: '20px',
+          width: '320px',
+          zIndex: 30,
         }}>
           <MarkerDetailCard
             marker={selectedMarker}
@@ -332,6 +431,9 @@ function InteractiveMapEnhanced({
         onMove={handleMapMove}
         onLoad={handleMapLoad}
       >
+        {/* Dark map tiles overlay - renders behind all markers */}
+        <DarkMapTiles isDark={true} />
+        
         {/* User location marker */}
         {userLocation && !ghostMode && (
           <Marker
@@ -418,15 +520,16 @@ function InteractiveMapEnhanced({
         )}
       </MapView>
 
-      {/* ===== BOTTOM AREA ===== */}
-      {/* Mobile: Layer pills above HUD above Bottom sheet */}
+      {/* ===== BOTTOM AREA (Mobile) ===== */}
       {isMobile && (
         <>
-          {/* Layer pills */}
+          {/* Layer pills - bottom: 220px per mockup */}
           <div style={{
             position: 'absolute',
-            bottom: '180px', left: 0, right: 0,
-            zIndex: 1500,
+            bottom: '220px',
+            left: 0,
+            right: 0,
+            zIndex: 10,
           }}>
             <LayerPills
               activeLayers={activeLayers}
@@ -434,11 +537,14 @@ function InteractiveMapEnhanced({
               markerCounts={markerCounts}
             />
           </div>
-          {/* HUD */}
+          
+          {/* HUD - bottom: 172px per mockup */}
           <div style={{
             position: 'absolute',
-            bottom: '140px', left: '16px', right: '16px',
-            zIndex: 1500,
+            bottom: '172px',
+            left: '16px',
+            right: '16px',
+            zIndex: 10,
           }}>
             <MapHUD
               loading={loading}
@@ -451,58 +557,87 @@ function InteractiveMapEnhanced({
               onDismissNotification={() => setNotificationCount(0)}
             />
           </div>
-          {/* Mobile zoom controls */}
-          {showControls && (
-            <div style={{
-              position: 'absolute', bottom: '200px', right: '16px', zIndex: 1500,
-              display: 'flex', flexDirection: 'column', gap: '4px',
-            }}>
-              <button onClick={handleZoomIn} style={zoomBtnStyle}>+</button>
-              <button onClick={handleZoomOut} style={zoomBtnStyle}>−</button>
-            </div>
-          )}
-          {/* Bottom sheet */}
-          <MapBottomSheet
-            isSharing={isSharing}
-            isMobile={true}
-            onShareLocation={() => {
-              if (isSharing) {
-                setIsSharing(false); setGhostMode(true);
-                api.post('/location/privacy', { mode: 'ghost' }).catch(() => {});
-              } else {
-                setIsSharing(true); setGhostMode(false);
-                if (userLocation) broadcastLocation(userLocation, false);
-              }
-            }}
-            onFindFriends={() => { if (!activeLayers.includes('friends')) toggleLayer('friends'); refetch(); }}
-            onNearbyEvents={() => { if (!activeLayers.includes('events')) toggleLayer('events'); refetch(); }}
-            onCreateEvent={() => {}}
-          />
-          {/* Mobile detail card */}
-          {selectedMarker && (
-            <MarkerDetailCard
-              marker={selectedMarker}
-              isOpen={true}
-              onClose={() => { setSelectedMarker(null); setRouteTarget(null); }}
-              onAction={(action) => {
-                if (action === 'navigate' && selectedMarker?.position) setRouteTarget(selectedMarker.position);
-                if (['like', 'rsvp', 'join'].includes(action)) refetch();
+          
+          {/* Bottom sheet - height: 168px per mockup */}
+          <div style={{
+            position: 'absolute',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            zIndex: 1000, // Increased from 20 to ensure visibility
+            pointerEvents: 'auto', // Ensure clicks work
+          }}>
+            <MapBottomSheet
+              isSharing={isSharing}
+              isMobile={true}
+              onShareLocation={() => {
+                if (isSharing) {
+                  setIsSharing(false); setGhostMode(true);
+                  api.post('/location/privacy', { mode: 'ghost' }).catch(() => {});
+                } else {
+                  setIsSharing(true); setGhostMode(false);
+                  if (userLocation) broadcastLocation(userLocation, false);
+                }
+              }}
+              onFindFriends={() => { if (!activeLayers.includes('friends')) toggleLayer('friends'); refetch(); }}
+              onNearbyEvents={() => { if (!activeLayers.includes('events')) toggleLayer('events'); refetch(); }}
+              onCreateEvent={() => {
+                // Navigate to event creation with current location
+                console.log('[Map] Create Event clicked', userLocation);
+                toast('Create Event feature coming soon!', { icon: '🎉' });
               }}
             />
+          </div>
+          
+          {/* Mobile detail card */}
+          {selectedMarker && (
+            <div style={{
+              position: 'absolute',
+              bottom: 0,
+              left: 0,
+              right: 0,
+              zIndex: 30,
+            }}>
+              <MarkerDetailCard
+                marker={selectedMarker}
+                isOpen={true}
+                onClose={() => { setSelectedMarker(null); setRouteTarget(null); }}
+                onAction={(action) => {
+                  if (action === 'navigate' && selectedMarker?.position) setRouteTarget(selectedMarker.position);
+                  if (['like', 'rsvp', 'join'].includes(action)) refetch();
+                }}
+              />
+            </div>
           )}
         </>
       )}
 
-      {/* Desktop: HUD (left) + Quick actions (right) at bottom */}
+      {/* ===== BOTTOM AREA (Desktop) ===== */}
       {!isMobile && (
-        <div style={{
-          position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 1500,
-          display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between',
-          padding: '0 20px 16px',
-          background: 'linear-gradient(to top, rgba(10,10,20,0.6), transparent)',
-          pointerEvents: 'none',
-        }}>
-          <div style={{ pointerEvents: 'auto' }}>
+        <>
+          {/* Layer pills - bottom: 220px per mockup */}
+          <div style={{
+            position: 'absolute',
+            bottom: '220px',
+            left: 0,
+            right: 0,
+            zIndex: 10,
+          }}>
+            <LayerPills
+              activeLayers={activeLayers}
+              onLayerToggle={toggleLayer}
+              markerCounts={markerCounts}
+            />
+          </div>
+          
+          {/* HUD - bottom: 172px per mockup */}
+          <div style={{
+            position: 'absolute',
+            bottom: '172px',
+            left: '16px',
+            right: '16px',
+            zIndex: 10,
+          }}>
             <MapHUD
               loading={loading}
               error={error}
@@ -514,7 +649,16 @@ function InteractiveMapEnhanced({
               onDismissNotification={() => setNotificationCount(0)}
             />
           </div>
-          <div style={{ pointerEvents: 'auto' }}>
+          
+          {/* Bottom sheet - height: 168px per mockup */}
+          <div style={{
+            position: 'absolute',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            zIndex: 1000, // Increased from 20 to ensure visibility
+            pointerEvents: 'auto', // Ensure clicks work
+          }}>
             <MapBottomSheet
               isSharing={isSharing}
               isMobile={false}
@@ -529,24 +673,35 @@ function InteractiveMapEnhanced({
               }}
               onFindFriends={() => { if (!activeLayers.includes('friends')) toggleLayer('friends'); refetch(); }}
               onNearbyEvents={() => { if (!activeLayers.includes('events')) toggleLayer('events'); refetch(); }}
-              onCreateEvent={() => {}}
+              onCreateEvent={() => {
+                console.log('[Map] Create Event clicked', userLocation);
+                toast('Create Event feature coming soon!', { icon: '🎉' });
+              }}
             />
           </div>
-        </div>
+        </>
       )}
     </div>
   );
 }
 
-// Zoom button style matching mockup
-const zoomBtnStyle = {
-  width: '40px', height: '40px', borderRadius: '12px',
+// Float button style matching mockup
+const floatBtnStyle = {
+  width: '42px',
+  height: '42px',
+  borderRadius: '50%',
   background: 'rgba(30,30,50,0.92)',
   backdropFilter: 'blur(20px)',
   border: '1px solid rgba(255,255,255,0.1)',
-  display: 'flex', alignItems: 'center', justifyContent: 'center',
-  fontSize: '20px', cursor: 'pointer', color: 'rgba(255,255,255,0.7)',
-  transition: 'all 0.15s', fontFamily: 'inherit',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  fontSize: '18px',
+  cursor: 'pointer',
+  color: 'rgba(255,255,255,0.7)',
+  boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
+  transition: 'all 0.15s',
+  fontFamily: 'inherit',
 };
 
 export default InteractiveMapEnhanced;

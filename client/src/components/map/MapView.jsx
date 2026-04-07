@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { MapContainer, TileLayer, useMapEvents } from 'react-leaflet';
+import DarkMapTiles from './DarkMapTiles';
 
 /**
  * MapView - Core Leaflet map wrapper component
@@ -37,12 +38,15 @@ function MapView({
       minZoom={2}
       maxZoom={20}
     >
+      {/* DarkMapTiles overlay - renders behind all markers and controls */}
+      <DarkMapTiles isDark={true} />
+      
+      {/* OpenStreetMap tiles - free, no API key required */}
       <TileLayer
-        url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/">CARTO</a>'
-        maxZoom={20}
+        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        maxZoom={19}
         minZoom={3}
-        subdomains="abcd"
       />
       
       <MapEventHandler onMove={onMove} onZoom={onZoom} onLoad={onLoad} />

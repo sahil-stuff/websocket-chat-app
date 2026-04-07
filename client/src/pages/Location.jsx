@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import InteractiveMapEnhanced from '../components/map/InteractiveMapEnhanced';
+import ErrorBoundary from '../components/common/ErrorBoundary';
 
 // Lazy-load 3D dependencies only when needed
 const load3DEngine = () => Promise.all([
@@ -21,12 +22,18 @@ export default function Location() {
   // 2D Map View (default) — full-screen map matching mockup
   if (viewMode === '2d') {
     return (
-      <InteractiveMapEnhanced
-        context="all"
-        fullScreen={true}
-        showControls={true}
-        enableRealTime={true}
-      />
+      <ErrorBoundary
+        onError={(error, errorInfo) => {
+          console.error('[Location] Map error:', error, errorInfo);
+        }}
+      >
+        <InteractiveMapEnhanced
+          context="all"
+          fullScreen={true}
+          showControls={true}
+          enableRealTime={true}
+        />
+      </ErrorBoundary>
     );
   }
 
