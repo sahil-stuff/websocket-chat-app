@@ -75,12 +75,20 @@ exports.getComments = async (req, res) => {
             });
         }
         
-        // Get comments with populated user info
+        // Get comments with populated user info and replies
         const comments = await Comment.find({ 
             post: postId,
             isDeleted: false 
         })
             .populate('user', 'handle name avatar')
+            .populate({
+                path: 'replies',
+                match: { isDeleted: false },
+                populate: {
+                    path: 'user',
+                    select: 'handle name avatar'
+                }
+            })
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(limit);
@@ -151,6 +159,103 @@ exports.deleteComment = async (req, res) => {
         res.status(500).json({
             success: false,
             message: 'Failed to delete comment',
+            error: error.message
+        });
+    }
+};
+
+/**
+ * Like/unlike comment
+ * POST /api/posts/:postId/comments/:commentId/like
+ */
+exports.likeComment = async (req, res) => {
+    try {
+        const { commentId } = req.params;
+        const userId = req.user.id;
+        
+        const comment = await Comment.findById(commentId);
+        if (!comment) {
+            return res.status(404).json({
+                success: false,
+                message: 'Comment not found'
+            });
+        }
+        
+        // Toggle like
+        const likeIndex = comment.likes.indexOf(userId);
+        if (likeIndex > -1) {
+            comment.likes.splice(likeIndex, 1);
+        } else {
+            comment.likes.push(userId);
+        }
+        
+        await comment.save();
+        
+        res.json({
+            success: true,
+            data: {
+                liked: likeIndex === -1,
+                likeCount: comment.likes.length
+            }
+        });
+    } catch (error) {
+        console.error('Error liking comment:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Failed to like comment',
+            error: error.message
+        });
+    }
+};
+
+/**
+ * Reply to comment
+ * POST /api/posts/:postId/comments/:commentId/reply
+ */
+exports.replyToComment = async (req, res) => {
+    try {
+        const { postId, commentId } = req.params;
+        const { content } = req.body;
+        const userId = req.user.id;
+        
+        if (!content || !content.trim()) {
+            return res.status(400).json({
+                success: false,
+                message: 'Reply content is required'
+            });
+        }
+        
+        const parentComment = await Comment.findById(commentId);
+        if (!parentComment) {
+            return res.status(404).json({
+                success: false,
+                message: 'Comment not found'
+            });
+        }
+        
+        // Create reply as a new comment
+        const reply = await Comment.create({
+            post: postId,
+            user: userId,
+            content: content.trim()
+        });
+        
+        // Add reply to parent comment
+        parentComment.replies.push(reply._id);
+        await parentComment.save();
+        
+        // Populate user info
+        await reply.populate('user', 'handle name avatar');
+        
+        res.json({
+            success: true,
+            data: { reply }
+        });
+    } catch (error) {
+        console.error('Error replying to comment:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Failed to reply to comment',
             error: error.message
         });
     }

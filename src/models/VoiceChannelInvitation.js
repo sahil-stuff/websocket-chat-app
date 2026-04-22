@@ -6,25 +6,26 @@ const voiceChannelInvitationSchema = new mongoose.Schema({
     ref: 'VoiceChannel',
     required: true
   },
+  
   inviter: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
     required: true
   },
+  
   invitee: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
     required: true
   },
+  
+  // Status
   status: {
     type: String,
     enum: ['pending', 'accepted', 'declined'],
     default: 'pending'
   },
-  createdAt: {
-    type: Date,
-    default: Date.now
-  },
+  
   respondedAt: {
     type: Date
   }
@@ -32,12 +33,10 @@ const voiceChannelInvitationSchema = new mongoose.Schema({
   timestamps: true
 });
 
-// Indexes for faster queries
+// Indexes
 voiceChannelInvitationSchema.index({ invitee: 1, status: 1 });
 voiceChannelInvitationSchema.index({ channel: 1, invitee: 1 });
 voiceChannelInvitationSchema.index({ createdAt: -1 });
-
-// Compound index to prevent duplicate invitations
 voiceChannelInvitationSchema.index({ channel: 1, invitee: 1, status: 1 }, { unique: true });
 
 module.exports = mongoose.model('VoiceChannelInvitation', voiceChannelInvitationSchema);

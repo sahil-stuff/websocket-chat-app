@@ -63,6 +63,7 @@ export default function MainLayout({ children }) {
     { to: '/', icon: 'home', label: 'Home', exact: true },
     { to: '/chat', icon: 'chat', label: 'Chats', fill: true },
     { to: '/meetings', icon: 'videocam', label: 'Meetings', fill: true },
+    { to: '/voice-channels', icon: 'mic', label: 'Voice Channels', fill: true },
     { to: '/stories', icon: 'auto_awesome', label: 'Stories' },
     { to: '/vlogging', icon: 'video_library', label: 'Vlogging' },
     { to: '/communities', icon: 'diversity_3', label: 'Communities' },

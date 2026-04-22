@@ -11,8 +11,9 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import meetingsAPI from '../../services/meetingsAPI';
 import CreateMeetingModal from '../../components/meetings/CreateMeetingModal';
+import MeetingCard from '../../components/meetings/MeetingCard';
+import ConfirmModal from '../../components/common/ConfirmModal';
 import { getAvatarUrl } from '../../utils/avatarUtils';
-import toast from 'react-hot-toast';
 
 const MeetingsDiscovery = () => {
   const navigate = useNavigate();
@@ -21,6 +22,12 @@ const MeetingsDiscovery = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All Sessions');
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [alertModal, setAlertModal] = useState({
+    isOpen: false,
+    title: '',
+    message: '',
+    onConfirm: () => {}
+  });
 
   const categories = ['All Sessions', 'Design & UX', 'Engineering', 'Marketing', 'Product Strategy'];
 
@@ -40,7 +47,14 @@ const MeetingsDiscovery = () => {
       }
     } catch (error) {
       console.error('[MeetingsDiscovery] Error fetching meetings:', error);
-      toast.error('Failed to load meetings');
+      setAlertModal({
+        isOpen: true,
+        title: 'Error',
+        message: 'Failed to load meetings. Please try again.',
+        confirmText: 'OK',
+        confirmButtonClass: 'bg-red-500 hover:bg-red-600',
+        onConfirm: () => setAlertModal({ ...alertModal, isOpen: false })
+      });
       setMeetings([]);
     } finally {
       setLoading(false);

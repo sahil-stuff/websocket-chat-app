@@ -6,6 +6,7 @@ import { LayoutProvider } from './contexts/LayoutContext'
 import { CallProvider } from './contexts/CallContext'
 import { ToastProvider } from './contexts/ToastContext'
 import socketService from './services/socketService'
+import { initializeVoiceChannelSocket } from './services/voiceChannelSocket'
 
 // Leaflet CSS
 import 'leaflet/dist/leaflet.css'
@@ -45,6 +46,11 @@ import MeetingsLanding from './pages/meetings/MeetingsLanding'
 import MeetingsDiscovery from './pages/meetings/MeetingsDiscovery'
 import MeetingJoin from './pages/meetings/MeetingJoin'
 import BreakoutRoomSession from './pages/meetings/BreakoutRoomSession'
+import VoiceChannels from './pages/voice/VoiceChannels'
+import VoiceRoom from './pages/voice/VoiceRoom'
+import PreJoin from './pages/voice/PreJoin'
+import VoiceChannelsBrowse from './pages/voice-channels/VoiceChannelsBrowse'
+import VoiceChannelRoom from './pages/voice-channels/VoiceChannelRoom'
 import DiscoveryFeed from './pages/discovery/DiscoveryFeed'
 import Matches from './pages/discovery/Matches'
 import DatingLanding from './pages/dating/DatingLanding'
@@ -102,6 +108,9 @@ function App() {
     if (isAuthenticated && token) {
       console.log('[App] Connecting socket globally');
       socketService.connect(token);
+      
+      // Initialize voice channel WebSocket
+      initializeVoiceChannelSocket(token);
     }
 
     // Cleanup on unmount or logout
@@ -335,6 +344,50 @@ function App() {
       <Route path="/meetings/:channelId" element={
         <ProtectedRoute>
           <Meeting />
+        </ProtectedRoute>
+      } />
+
+      {/* Voice Channels Routes (New Redesigned System) */}
+      <Route path="/voice-channels" element={
+        <ProtectedRoute>
+          <MainLayout>
+            <VoiceChannelsBrowse />
+          </MainLayout>
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/voice-channels/:id" element={
+        <ProtectedRoute>
+          <VoiceChannelRoom />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/voice-channels/bookmarks" element={
+        <ProtectedRoute>
+          <MainLayout>
+            <VoiceChannelsBrowse />
+          </MainLayout>
+        </ProtectedRoute>
+      } />
+
+      {/* Voice Channels Routes (Legacy IMO-style Voice Rooms) */}
+      <Route path="/voice" element={
+        <ProtectedRoute>
+          <MainLayout>
+            <VoiceChannels />
+          </MainLayout>
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/voice/:channelId/join" element={
+        <ProtectedRoute>
+          <PreJoin />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/voice/:channelId" element={
+        <ProtectedRoute>
+          <VoiceRoom />
         </ProtectedRoute>
       } />
 

@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import { MapContainer, TileLayer, useMapEvents } from 'react-leaflet';
-import DarkMapTiles from './DarkMapTiles';
 
 /**
  * MapView - Core Leaflet map wrapper component
@@ -20,7 +19,7 @@ function MapView({
     <MapContainer
       center={[center.lat, center.lng]}
       zoom={zoom}
-      style={{ width: '100%', height: '100%' }}
+      style={{ width: '100%', height: '100%', position: 'relative', zIndex: 1 }}
       zoomControl={false}
       attributionControl={true}
       className="leaflet-container"
@@ -29,18 +28,21 @@ function MapView({
       touchZoom={true}
       dragging={true}
       tap={true}
-      zoomSnap={0.5}
-      zoomDelta={1}
+      zoomSnap={0.1}
+      zoomDelta={0.5}
+      wheelPxPerZoomLevel={120}
       inertia={true}
-      inertiaDeceleration={3000}
-      inertiaMaxSpeed={1500}
+      inertiaDeceleration={2000}
+      inertiaMaxSpeed={2000}
+      easeLinearity={0.2}
       worldCopyJump={true}
       minZoom={2}
       maxZoom={20}
+      zoomAnimation={true}
+      zoomAnimationThreshold={4}
+      fadeAnimation={true}
+      markerZoomAnimation={true}
     >
-      {/* DarkMapTiles overlay - renders behind all markers and controls */}
-      <DarkMapTiles isDark={true} />
-      
       {/* OpenStreetMap tiles - free, no API key required */}
       <TileLayer
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

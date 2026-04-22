@@ -1,10 +1,12 @@
 import { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
+import toast from 'react-hot-toast'
 import Avatar from '../common/Avatar'
 import UserProfile from '../common/UserProfile'
 import GlassCard from '../ui/GlassCard'
 import GlassModal from '../ui/GlassModal'
+import ConfirmModal from '../common/ConfirmModal'
 import { storyService } from '../../services'
 
 const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
@@ -21,6 +23,19 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
   const [isLoadingComments, setIsLoadingComments] = useState(false)
   const [showMenu, setShowMenu] = useState(false)
   const [showMediaModal, setShowMediaModal] = useState(false)
+  const [replyingTo, setReplyingTo] = useState(null)
+  const [replyText, setReplyText] = useState('')
+  const [commentLikes, setCommentLikes] = useState({})
+  const [confirmModal, setConfirmModal] = useState({
+    isOpen: false,
+    title: '',
+    message: '',
+    onConfirm: () => {}
+  })
+  const [reportModal, setReportModal] = useState({
+    isOpen: false,
+    reportReason: ''
+  })
   
   const isOwner = user?._id === post.author?._id
   
@@ -94,6 +109,22 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
             const fetchedComments = response.data.comments || []
             console.log('Fetched comments:', fetchedComments)
             setComments(fetchedComments)
+            
+            // Initialize like states for comments and replies
+            const initialLikes = {}
+            fetchedComments.forEach(comment => {
+              if (comment.likes && comment.likes.includes(user?._id)) {
+                initialLikes[comment._id] = true
+              }
+              if (comment.replies) {
+                comment.replies.forEach(reply => {
+                  if (reply.likes && reply.likes.includes(user?._id)) {
+                    initialLikes[reply._id] = true
+                  }
+                })
+              }
+            })
+            setCommentLikes(initialLikes)
           }
         } catch (error) {
           console.error('Failed to load comments:', error)
@@ -103,11 +134,12 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
       } else {
         // Reset comments when closing
         setComments([])
+        setCommentLikes({})
       }
     }
     
     loadComments()
-  }, [showComments, post._id])
+  }, [showComments, post._id, user?._id])
   
   // Handle comment submission
   const handleCommentSubmit = async () => {
@@ -126,9 +158,65 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
       }
     } catch (error) {
       console.error('Failed to post comment:', error)
-      alert('Failed to post comment. Please try again.')
+      toast.error('Failed to post comment. Please try again.')
     } finally {
       setIsSubmittingComment(false)
+    }
+  }
+  
+  // Handle reply submission
+  const handleReplySubmit = async (commentId) => {
+    if (!replyText.trim()) return
+    
+    setIsSubmittingComment(true)
+    try {
+      const response = await storyService.addCommentReply(post._id, commentId, replyText)
+      
+      if (response && response.success) {
+        // Reload comments to show the new reply
+        const commentsResponse = await storyService.getComments(post._id)
+        if (commentsResponse && commentsResponse.success) {
+          setComments(commentsResponse.data.comments || [])
+        }
+        setReplyText('')
+        setReplyingTo(null)
+      }
+    } catch (error) {
+      console.error('Failed to post reply:', error)
+      toast.error('Failed to post reply. Please try again.')
+    } finally {
+      setIsSubmittingComment(false)
+    }
+  }
+  
+  // Handle comment like
+  const handleCommentLike = async (commentId) => {
+    try {
+      const response = await storyService.likeComment(post._id, commentId)
+      
+      if (response && response.success) {
+        // Update the comment in the list with new like count
+        setComments(prev => prev.map(comment => {
+          if (comment._id === commentId) {
+            return {
+              ...comment,
+              likes: response.data.liked 
+                ? [...(comment.likes || []), user._id]
+                : (comment.likes || []).filter(id => id !== user._id)
+            }
+          }
+          return comment
+        }))
+        
+        // Toggle like state for UI
+        setCommentLikes(prev => ({
+          ...prev,
+          [commentId]: response.data.liked
+        }))
+      }
+    } catch (error) {
+      console.error('Failed to like comment:', error)
+      toast.error('Failed to like comment')
     }
   }
   
@@ -137,22 +225,35 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
     // Copy link to clipboard
     const postUrl = `${window.location.origin}/posts/${post._id}`
     navigator.clipboard.writeText(postUrl)
-    alert('Link copied to clipboard!')
+    toast.success('Link copied to clipboard!')
   }
   
   // Handle delete post
   const handleDelete = async () => {
-    if (!window.confirm('Are you sure you want to delete this post?')) return
-    
     try {
       await storyService.deletePost(post._id)
       if (onPostDeleted) {
         onPostDeleted(post._id)
       }
+      toast.success('Post deleted successfully')
     } catch (error) {
       console.error('Failed to delete post:', error)
-      alert('Failed to delete post')
+      toast.error('Failed to delete post')
     }
+  }
+  
+  // Show delete confirmation
+  const showDeleteConfirmation = () => {
+    setShowMenu(false)
+    setConfirmModal({
+      isOpen: true,
+      title: 'Delete Post',
+      message: 'Are you sure you want to delete this post? This action cannot be undone.',
+      confirmText: 'Delete',
+      cancelText: 'Cancel',
+      confirmButtonClass: 'bg-red-500 hover:bg-red-600',
+      onConfirm: handleDelete
+    })
   }
   
   // Handle hide post
@@ -164,23 +265,31 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
       }
     } catch (error) {
       console.error('Failed to hide post:', error)
-      alert('Failed to hide post')
+      toast.error('Failed to hide post')
     }
   }
   
   // Handle report post
   const handleReport = async () => {
-    const reason = prompt('Why are you reporting this post?')
-    if (!reason) return
+    if (!reportModal.reportReason.trim()) {
+      toast.error('Please provide a reason for reporting')
+      return
+    }
     
     try {
-      await storyService.reportPost(post._id, reason)
-      alert('Post reported successfully')
-      setShowMenu(false)
+      await storyService.reportPost(post._id, reportModal.reportReason)
+      toast.success('Post reported successfully')
+      setReportModal({ isOpen: false, reportReason: '' })
     } catch (error) {
       console.error('Failed to report post:', error)
-      alert('Failed to report post')
+      toast.error('Failed to report post')
     }
+  }
+  
+  // Show report modal
+  const showReportModal = () => {
+    setShowMenu(false)
+    setReportModal({ isOpen: true, reportReason: '' })
   }
   
   return (
@@ -227,7 +336,7 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
                         onClick={() => {
                           setShowMenu(false)
                           // TODO: Implement edit
-                          alert('Edit feature coming soon!')
+                          toast('Edit feature coming soon!', { icon: 'ℹ️' })
                         }}
                         className="w-full px-4 py-3 text-left hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-3 text-slate-700 dark:text-slate-300"
                       >
@@ -351,25 +460,40 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
       
       {/* Comments Section */}
       {showComments && (
-        <div className="border-t border-slate-200/50 dark:border-slate-700/50 p-4 space-y-4 relative z-10 backdrop-blur-sm bg-white/5 dark:bg-black/10">
+        <div className="border-t border-slate-200/50 dark:border-slate-700/50 p-6 space-y-5 relative z-10 bg-gradient-to-b from-white/30 to-white/10 dark:from-slate-800/30 dark:to-slate-900/10 backdrop-blur-xl">
           {/* Comment Input */}
-          <div className="flex items-start gap-3">
-            <Avatar user={{ name: 'You' }} size="sm" />
+          <div className="flex items-start gap-3 bg-white/40 dark:bg-slate-800/40 backdrop-blur-xl rounded-2xl p-4 shadow-lg border border-white/60 dark:border-slate-700/60">
+            <Avatar user={user} size="sm" />
             <div className="flex-1">
               <textarea
                 value={newComment}
                 onChange={(e) => setNewComment(e.target.value)}
-                placeholder="Write a comment..."
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-white placeholder-slate-400"
+                placeholder="Share your thoughts..."
+                className="w-full px-4 py-3 bg-white/60 dark:bg-slate-700/60 backdrop-blur-sm border-2 border-white/80 dark:border-slate-600/80 rounded-xl resize-none focus:outline-none focus:border-blue-400/80 dark:focus:border-blue-400/80 text-slate-900 dark:text-white placeholder-slate-400 transition-all shadow-inner"
                 rows="2"
               />
-              <div className="flex items-center justify-end gap-2 mt-2">
+              <div className="flex items-center justify-between mt-3">
+                <div className="flex items-center gap-2 text-slate-400">
+                  <button className="p-1.5 hover:bg-white/50 dark:hover:bg-slate-700/50 rounded-lg transition-colors backdrop-blur-sm">
+                    <span className="material-symbols-outlined text-lg">sentiment_satisfied</span>
+                  </button>
+                  <button className="p-1.5 hover:bg-white/50 dark:hover:bg-slate-700/50 rounded-lg transition-colors backdrop-blur-sm">
+                    <span className="material-symbols-outlined text-lg">image</span>
+                  </button>
+                </div>
                 <button
                   onClick={handleCommentSubmit}
                   disabled={!newComment.trim() || isSubmittingComment}
-                  className="px-4 py-1.5 bg-blue-500 hover:bg-blue-600 disabled:bg-slate-300 dark:disabled:bg-slate-600 text-white text-sm font-medium rounded-lg transition-colors disabled:cursor-not-allowed"
+                  className="px-5 py-2 bg-gradient-to-r from-blue-500/90 to-blue-600/90 hover:from-blue-600/90 hover:to-blue-700/90 disabled:from-slate-300/60 disabled:to-slate-300/60 dark:disabled:from-slate-600/60 dark:disabled:to-slate-600/60 text-white text-sm font-semibold rounded-xl transition-all disabled:cursor-not-allowed shadow-lg shadow-blue-500/30 disabled:shadow-none backdrop-blur-sm"
                 >
-                  {isSubmittingComment ? 'Posting...' : 'Post'}
+                  {isSubmittingComment ? (
+                    <span className="flex items-center gap-2">
+                      <span className="animate-spin material-symbols-outlined text-sm">progress_activity</span>
+                      Posting...
+                    </span>
+                  ) : (
+                    'Post Comment'
+                  )}
                 </button>
               </div>
             </div>
@@ -377,49 +501,185 @@ const PostCard = ({ post, onPostUpdate, onPostDeleted }) => {
           
           {/* Loading Comments */}
           {isLoadingComments && (
-            <div className="flex items-center justify-center py-4">
-              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-500"></div>
-              <span className="ml-2 text-slate-500 dark:text-slate-400">Loading comments...</span>
+            <div className="flex items-center justify-center py-8">
+              <div className="flex flex-col items-center gap-3 bg-white/40 dark:bg-slate-800/40 backdrop-blur-xl rounded-2xl p-6 border border-white/60 dark:border-slate-700/60">
+                <div className="animate-spin rounded-full h-8 w-8 border-3 border-blue-500/80 border-t-transparent"></div>
+                <span className="text-sm text-slate-600 dark:text-slate-300 font-medium">Loading comments...</span>
+              </div>
             </div>
           )}
           
           {/* No Comments Message */}
           {!isLoadingComments && comments.length === 0 && (
-            <div className="text-center py-4 text-slate-500 dark:text-slate-400">
-              No comments yet. Be the first to comment!
+            <div className="text-center py-12 bg-white/30 dark:bg-slate-800/30 backdrop-blur-xl rounded-2xl border-2 border-dashed border-white/60 dark:border-slate-700/60">
+              <span className="material-symbols-outlined text-5xl text-slate-400 dark:text-slate-500 mb-3 block">
+                chat_bubble_outline
+              </span>
+              <p className="text-slate-600 dark:text-slate-300 font-medium">No comments yet</p>
+              <p className="text-slate-400 dark:text-slate-500 text-sm mt-1">Be the first to share your thoughts!</p>
             </div>
           )}
           
           {/* Comments List */}
           {!isLoadingComments && comments.length > 0 && (
-            <div className="space-y-3">
+            <div className="space-y-4">
               {comments.map((comment) => (
-                <div key={comment._id} className="flex items-start gap-3">
-                  <UserProfile
-                    user={comment.user}
-                    size="sm"
-                    showName={false}
-                    showAvatar={true}
-                    clickable={true}
-                  />
-                  <div className="flex-1">
-                    <div className="bg-slate-50 dark:bg-slate-700 rounded-lg p-3">
-                      <UserProfile
-                        user={comment.user}
-                        size="sm"
-                        showName={true}
-                        showAvatar={false}
-                        clickable={true}
-                        nameClassName="text-slate-900 dark:text-white font-semibold"
-                      />
-                      <p className="text-slate-700 dark:text-slate-300 text-sm mt-1">
-                        {comment.content}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-4 mt-1 text-xs text-slate-500 dark:text-slate-400">
-                      <span>{formatTimeAgo(comment.createdAt)}</span>
-                      <button className="hover:underline">Like</button>
-                      <button className="hover:underline">Reply</button>
+                <div key={comment._id} className="space-y-3">
+                  <div className="flex items-start gap-3 group">
+                    <UserProfile
+                      user={comment.user}
+                      size="sm"
+                      showName={false}
+                      showAvatar={true}
+                      clickable={true}
+                    />
+                    <div className="flex flex-col items-start min-w-0">
+                      {/* Comment Bubble - Width fits content */}
+                      <div className="inline-block min-w-[12rem] max-w-[85%] bg-white/50 dark:bg-slate-700/50 backdrop-blur-xl rounded-2xl rounded-tl-sm p-4 shadow-lg border border-white/70 dark:border-slate-600/70 group-hover:shadow-xl group-hover:bg-white/60 dark:group-hover:bg-slate-700/60 transition-all">
+                        <UserProfile
+                          user={comment.user}
+                          size="sm"
+                          showName={true}
+                          showAvatar={false}
+                          clickable={true}
+                          nameClassName="text-slate-900 dark:text-white font-bold text-sm"
+                        />
+                        <p className="text-slate-700 dark:text-slate-200 text-sm mt-2 leading-relaxed break-words">
+                          {comment.content}
+                        </p>
+                      </div>
+                      
+                      {/* Comment Actions */}
+                      <div className="flex items-center gap-4 mt-2 px-2">
+                        <span className="text-xs text-slate-400 dark:text-slate-500 font-medium">
+                          {formatTimeAgo(comment.createdAt)}
+                        </span>
+                        <button 
+                          onClick={() => handleCommentLike(comment._id)}
+                          className={`text-xs font-semibold hover:underline flex items-center gap-1.5 transition-colors ${
+                            commentLikes[comment._id] || (comment.likes && comment.likes.includes(user?._id))
+                              ? 'text-red-500' 
+                              : 'text-slate-500 dark:text-slate-400 hover:text-red-500'
+                          }`}
+                        >
+                          <span className={`material-symbols-outlined text-base ${
+                            commentLikes[comment._id] || (comment.likes && comment.likes.includes(user?._id))
+                              ? 'fill'
+                              : ''
+                          }`}>
+                            favorite
+                          </span>
+                          {commentLikes[comment._id] || (comment.likes && comment.likes.includes(user?._id)) 
+                            ? 'Liked' 
+                            : 'Like'}
+                          {comment.likes && comment.likes.length > 0 && (
+                            <span className="ml-0.5 text-slate-400">({comment.likes.length})</span>
+                          )}
+                        </button>
+                        <button 
+                          onClick={() => setReplyingTo(comment._id)}
+                          className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-blue-500 dark:hover:text-blue-400 hover:underline transition-colors"
+                        >
+                          Reply
+                        </button>
+                      </div>
+                      
+                      {/* Reply Input */}
+                      {replyingTo === comment._id && (
+                        <div className="mt-3 w-full flex items-start gap-2 bg-white/40 dark:bg-slate-800/40 backdrop-blur-xl rounded-xl p-3 border border-white/60 dark:border-slate-700/60 shadow-lg">
+                          <Avatar user={user} size="xs" />
+                          <div className="flex-1">
+                            <textarea
+                              value={replyText}
+                              onChange={(e) => setReplyText(e.target.value)}
+                              placeholder={`Reply to ${comment.user?.name || 'user'}...`}
+                              className="w-full px-3 py-2 bg-white/60 dark:bg-slate-700/60 backdrop-blur-sm border border-white/80 dark:border-slate-600/80 rounded-lg resize-none focus:outline-none focus:border-blue-400/80 dark:focus:border-blue-400/80 text-slate-900 dark:text-white placeholder-slate-400 text-sm transition-all shadow-inner"
+                              rows="2"
+                              autoFocus
+                            />
+                            <div className="flex items-center justify-end gap-2 mt-2">
+                              <button
+                                onClick={() => {
+                                  setReplyingTo(null)
+                                  setReplyText('')
+                                }}
+                                className="px-3 py-1.5 text-slate-600 dark:text-slate-300 text-sm font-medium hover:bg-white/50 dark:hover:bg-slate-700/50 rounded-lg transition-colors backdrop-blur-sm"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                onClick={() => handleReplySubmit(comment._id)}
+                                disabled={!replyText.trim() || isSubmittingComment}
+                                className="px-4 py-1.5 bg-gradient-to-r from-blue-500/90 to-blue-600/90 hover:from-blue-600/90 hover:to-blue-700/90 disabled:from-slate-300/60 disabled:to-slate-300/60 dark:disabled:from-slate-600/60 dark:disabled:to-slate-600/60 text-white text-sm font-semibold rounded-lg transition-all disabled:cursor-not-allowed shadow-md shadow-blue-500/30 disabled:shadow-none backdrop-blur-sm"
+                              >
+                                {isSubmittingComment ? 'Posting...' : 'Reply'}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                      
+                      {/* Replies */}
+                      {comment.replies && comment.replies.length > 0 && (
+                        <div className="mt-3 space-y-3 pl-6 border-l-2 border-white/40 dark:border-slate-600/40">
+                          {comment.replies.map((reply) => (
+                            <div key={reply._id} className="flex items-start gap-2 group">
+                              <UserProfile
+                                user={reply.user}
+                                size="xs"
+                                showName={false}
+                                showAvatar={true}
+                                clickable={true}
+                              />
+                              <div className="flex flex-col items-start min-w-0">
+                                {/* Reply Bubble - Width fits content */}
+                                <div className="inline-block min-w-[10rem] max-w-[80%] bg-white/40 dark:bg-slate-800/40 backdrop-blur-xl rounded-xl rounded-tl-sm p-3 shadow-md border border-white/60 dark:border-slate-700/60 group-hover:shadow-lg group-hover:bg-white/50 dark:group-hover:bg-slate-800/50 transition-all">
+                                  <UserProfile
+                                    user={reply.user}
+                                    size="xs"
+                                    showName={true}
+                                    showAvatar={false}
+                                    clickable={true}
+                                    nameClassName="text-slate-900 dark:text-white font-bold text-xs"
+                                  />
+                                  <p className="text-slate-700 dark:text-slate-200 text-xs mt-1.5 leading-relaxed break-words">
+                                    {reply.content}
+                                  </p>
+                                </div>
+                                
+                                {/* Reply Actions */}
+                                <div className="flex items-center gap-3 mt-1.5 px-2">
+                                  <span className="text-xs text-slate-400 dark:text-slate-500 font-medium">
+                                    {formatTimeAgo(reply.createdAt)}
+                                  </span>
+                                  <button 
+                                    onClick={() => handleCommentLike(reply._id)}
+                                    className={`text-xs font-semibold hover:underline flex items-center gap-1 transition-colors ${
+                                      commentLikes[reply._id] || (reply.likes && reply.likes.includes(user?._id))
+                                        ? 'text-red-500' 
+                                        : 'text-slate-500 dark:text-slate-400 hover:text-red-500'
+                                    }`}
+                                  >
+                                    <span className={`material-symbols-outlined text-sm ${
+                                      commentLikes[reply._id] || (reply.likes && reply.likes.includes(user?._id))
+                                        ? 'fill'
+                                        : ''
+                                    }`}>
+                                      favorite
+                                    </span>
+                                    {commentLikes[reply._id] || (reply.likes && reply.likes.includes(user?._id))
+                                      ? 'Liked' 
+                                      : 'Like'}
+                                    {reply.likes && reply.likes.length > 0 && (
+                                      <span className="ml-0.5 text-slate-400">({reply.likes.length})</span>
+                                    )}
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>

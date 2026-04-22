@@ -7,6 +7,7 @@ import userReducer from './slices/userSlice'
 import notificationReducer from './slices/notificationSlice'
 import communityReducer from './slices/communitySlice'
 import groupReducer from './slices/groupSlice'
+import voiceChannelReducer from './slices/voiceChannelSlice'
 
 export const store = configureStore({
   reducer: {
@@ -18,6 +19,7 @@ export const store = configureStore({
     notifications: notificationReducer,
     community: communityReducer,
     groups: groupReducer,
+    voiceChannel: voiceChannelReducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({

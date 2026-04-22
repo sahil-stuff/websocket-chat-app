@@ -9,10 +9,10 @@ import EventMarker from './markers/EventMarker';
 import BusinessMarker from './markers/BusinessMarker';
 import FriendMarker from './markers/FriendMarker';
 import GroupMarker from './markers/GroupMarker';
-import MapSearchBar from './controls/MapSearchBar';
-import LayerPills from './controls/LayerPills';
+import ModernMapControls from './controls/ModernMapControls';
+import ModernLayerPills from './controls/ModernLayerPills';
+import ModernActionBar from './controls/ModernActionBar';
 import MapHUD from './overlays/MapHUD';
-import MapBottomSheet from './overlays/MapBottomSheet';
 import RouteLine from './overlays/RouteLine';
 import MarkerDetailCard from './MarkerDetailCard';
 import useMapData from '../../hooks/useMapData';
@@ -64,6 +64,8 @@ function InteractiveMapEnhanced({
   const [touchStartTime, setTouchStartTime] = useState(null);
   const [touchedMarker, setTouchedMarker] = useState(null);
   const [highContrastMode, setHighContrastMode] = useState(false);
+  const [showLayersPanel, setShowLayersPanel] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
 
   // Layer management
   const { activeLayers, toggleLayer } = useMapLayers(['dating', 'events', 'businesses', 'friends']);
@@ -356,82 +358,90 @@ function InteractiveMapEnhanced({
     groups: markersByType.groups.length
   }), [markersByType]);
 
-  return (
-    <div className={`relative ${fullScreen ? 'w-full h-screen' : 'w-full h-full'}`} style={{ background: '#1a1a2e' }}>
-      {/* ===== SEARCH BAR (top: 50px per mockup) ===== */}
-      <div style={{
-        position: 'absolute',
-        top: '50px',
-        left: '16px',
-        right: '16px',
-        zIndex: 1100, // Increased from 10 to be above map
-        pointerEvents: 'auto',
-      }}>
-        <MapSearchBar
-          value={searchQuery}
-          onChange={setSearchQuery}
-          onClear={() => setSearchQuery('')}
-          resultCount={matchCount}
-        />
-      </div>
+  // Get current user from context/auth
+  const [currentUser, setCurrentUser] = useState(null);
+  
+  useEffect(() => {
+    const fetchCurrentUser = async () => {
+      try {
+        const response = await api.get('/auth/me');
+        if (response.data?.success) {
+          setCurrentUser(response.data.data);
+        }
+      } catch (err) {
+        console.log('[InteractiveMapEnhanced] Could not fetch current user');
+      }
+    };
+    fetchCurrentUser();
+  }, []);
 
-      {/* ===== TOP-RIGHT: FLOATING BUTTONS ===== */}
+  return (
+    <div 
+      className={`relative ${fullScreen ? 'fixed top-0 bottom-0 right-0' : 'w-full h-full'}`} 
+      style={{ 
+        background: '#1a1a2e', 
+        zIndex: 1,
+        left: fullScreen ? '200px' : 0,
+        width: fullScreen ? 'calc(100vw - 200px)' : '100%',
+        height: fullScreen ? '100vh' : '100%',
+        overflow: 'hidden', // Prevent scrolling
+        border: fullScreen ? '6px solid rgba(99, 102, 241, 0.6)' : 'none', // Thicker colored border with more opacity
+        boxShadow: fullScreen ? 'inset 0 0 30px rgba(99, 102, 241, 0.15), 0 0 40px rgba(99, 102, 241, 0.2)' : 'none'
+      }}
+    >
+      {/* ===== MODERN TOP BAR & RIGHT CONTROLS ===== */}
       {showControls && (
-        <div style={{
-          position: 'absolute',
-          top: '104px',
-          right: '16px',
-          zIndex: 1100, // Increased from 10 to be above map
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '8px',
-          pointerEvents: 'auto', // Ensure clicks work
-        }}>
-          <button onClick={handleZoomIn} style={floatBtnStyle} aria-label="Zoom in">+</button>
-          <button onClick={handleZoomOut} style={floatBtnStyle} aria-label="Zoom out">−</button>
-          <button 
-            onClick={() => handleLocationFound && navigator.geolocation?.getCurrentPosition(
+        <ModernMapControls
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchResultCount={matchCount}
+          onZoomIn={handleZoomIn}
+          onZoomOut={handleZoomOut}
+          onMyLocation={() => {
+            navigator.geolocation?.getCurrentPosition(
               pos => handleLocationFound({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-              () => {}
-            )} 
-            style={floatBtnStyle}
-            aria-label="My location"
-          >
-            📍
-          </button>
-        </div>
+              () => toast.error('Could not get your location')
+            );
+          }}
+          onToggleLayers={() => setShowLayersPanel(!showLayersPanel)}
+          showLayersPanel={showLayersPanel}
+          currentUser={currentUser}
+          isMobile={isMobile}
+        />
       )}
 
-      {/* ===== RIGHT PANEL: Detail card (desktop) ===== */}
+      {/* ===== RIGHT PANEL: Detail card (desktop) - handled by MarkerDetailCard internally ===== */}
       {!isMobile && selectedMarker && (
-        <div style={{
-          position: 'absolute',
-          top: '50px',
-          right: '20px',
-          width: '320px',
-          zIndex: 30,
-        }}>
-          <MarkerDetailCard
-            marker={selectedMarker}
-            isOpen={true}
-            onClose={() => { setSelectedMarker(null); setRouteTarget(null); }}
-            onAction={(action, data) => {
-              if (action === 'navigate' && selectedMarker?.position) {
-                setRouteTarget(selectedMarker.position);
-              }
-              if (['like', 'rsvp', 'join'].includes(action)) refetch();
-            }}
-          />
-        </div>
+        <MarkerDetailCard
+          marker={selectedMarker}
+          isOpen={true}
+          onClose={() => { setSelectedMarker(null); setRouteTarget(null); }}
+          onAction={(action, data) => {
+            if (action === 'navigate' && selectedMarker?.position) {
+              setRouteTarget(selectedMarker.position);
+            }
+            if (['like', 'rsvp', 'join'].includes(action)) refetch();
+          }}
+          isMobile={false}
+        />
       )}
 
       {/* ===== MAP ===== */}
-      <MapView
-        center={initialCenter || mapCenter}
-        zoom={mapZoom}
-        onMove={handleMapMove}
-        onLoad={handleMapLoad}
-      >
+      <div style={{ 
+        position: 'absolute', 
+        top: 0, 
+        left: 0, 
+        right: 0, 
+        bottom: 0, 
+        zIndex: 1,
+        overflow: 'hidden' // Prevent scrolling, only dragging
+      }}>
+        <MapView
+          center={initialCenter || mapCenter}
+          zoom={mapZoom}
+          onMove={handleMapMove}
+          onLoad={handleMapLoad}
+        >
         {/* Dark map tiles overlay - renders behind all markers */}
         <DarkMapTiles isDark={true} />
         
@@ -520,193 +530,94 @@ function InteractiveMapEnhanced({
           <RouteLine from={userLocation} to={routeTarget} profile="walking" color="#6366f1" />
         )}
       </MapView>
+      </div>
 
-      {/* ===== BOTTOM AREA (Mobile) ===== */}
-      {isMobile && (
-        <>
-          {/* Layer pills - bottom: 220px per mockup */}
-          <div style={{
-            position: 'absolute',
-            bottom: '220px',
-            left: 0,
-            right: 0,
-            zIndex: 1100, // Increased from 10 to be above map
-            pointerEvents: 'auto',
-          }}>
-            <LayerPills
-              activeLayers={activeLayers}
-              onLayerToggle={toggleLayer}
-              markerCounts={markerCounts}
-            />
-          </div>
-          
-          {/* HUD - bottom: 172px per mockup */}
-          <div style={{
-            position: 'absolute',
-            bottom: '172px',
-            left: '16px',
-            right: '16px',
-            zIndex: 1100, // Increased from 10 to be above map
-            pointerEvents: 'auto',
-          }}>
-            <MapHUD
-              loading={loading}
-              error={error}
-              onRetry={refetch}
-              totalMarkers={filteredMarkers.length}
-              markersByType={markerCounts}
-              notificationCount={notificationCount}
-              notificationMessage={notificationCount > 0 ? 'new items nearby' : ''}
-              onDismissNotification={() => setNotificationCount(0)}
-            />
-          </div>
-          
-          {/* Bottom sheet - height: 168px per mockup */}
-          <div style={{
-            position: 'absolute',
-            bottom: 0,
-            left: 0,
-            right: 0,
-            zIndex: 1000, // Increased from 20 to ensure visibility
-            pointerEvents: 'auto', // Ensure clicks work
-          }}>
-            <MapBottomSheet
-              isSharing={isSharing}
-              isMobile={true}
-              onShareLocation={() => {
-                if (isSharing) {
-                  setIsSharing(false); setGhostMode(true);
-                  api.post('/location/privacy', { mode: 'ghost' }).catch(() => {});
-                } else {
-                  setIsSharing(true); setGhostMode(false);
-                  if (userLocation) broadcastLocation(userLocation, false);
-                }
-              }}
-              onFindFriends={() => { if (!activeLayers.includes('friends')) toggleLayer('friends'); refetch(); }}
-              onNearbyEvents={() => { if (!activeLayers.includes('events')) toggleLayer('events'); refetch(); }}
-              onCreateEvent={() => {
-                // Navigate to event creation with current location
-                console.log('[Map] Create Event clicked', userLocation);
-                toast('Create Event feature coming soon!', { icon: '🎉' });
-              }}
-            />
-          </div>
-          
-          {/* Mobile detail card */}
-          {selectedMarker && (
-            <div style={{
-              position: 'absolute',
-              bottom: 0,
-              left: 0,
-              right: 0,
-              zIndex: 30,
-            }}>
-              <MarkerDetailCard
-                marker={selectedMarker}
-                isOpen={true}
-                onClose={() => { setSelectedMarker(null); setRouteTarget(null); }}
-                onAction={(action) => {
-                  if (action === 'navigate' && selectedMarker?.position) setRouteTarget(selectedMarker.position);
-                  if (['like', 'rsvp', 'join'].includes(action)) refetch();
-                }}
-              />
-            </div>
-          )}
-        </>
-      )}
+      {/* ===== MODERN LAYER PILLS ===== */}
+      <ModernLayerPills
+        activeLayers={activeLayers}
+        onLayerToggle={toggleLayer}
+        markerCounts={markerCounts}
+        isMobile={isMobile}
+      />
 
-      {/* ===== BOTTOM AREA (Desktop) ===== */}
-      {!isMobile && (
-        <>
-          {/* Layer pills - bottom: 220px per mockup */}
-          <div style={{
-            position: 'absolute',
-            bottom: '220px',
-            left: 0,
-            right: 0,
-            zIndex: 1100, // Increased from 10 to be above map
-            pointerEvents: 'auto',
-          }}>
-            <LayerPills
-              activeLayers={activeLayers}
-              onLayerToggle={toggleLayer}
-              markerCounts={markerCounts}
-            />
-          </div>
-          
-          {/* HUD - bottom: 172px per mockup */}
-          <div style={{
-            position: 'absolute',
-            bottom: '172px',
-            left: '16px',
-            right: '16px',
-            zIndex: 1100, // Increased from 10 to be above map
-            pointerEvents: 'auto',
-          }}>
-            <MapHUD
-              loading={loading}
-              error={error}
-              onRetry={refetch}
-              totalMarkers={filteredMarkers.length}
-              markersByType={markerCounts}
-              notificationCount={notificationCount}
-              notificationMessage={notificationCount > 0 ? 'new items nearby' : ''}
-              onDismissNotification={() => setNotificationCount(0)}
-            />
-          </div>
-          
-          {/* Bottom sheet - height: 168px per mockup */}
-          <div style={{
-            position: 'absolute',
-            bottom: 0,
-            left: 0,
-            right: 0,
-            zIndex: 1000, // Increased from 20 to ensure visibility
-            pointerEvents: 'auto', // Ensure clicks work
-          }}>
-            <MapBottomSheet
-              isSharing={isSharing}
-              isMobile={false}
-              onShareLocation={() => {
-                if (isSharing) {
-                  setIsSharing(false); setGhostMode(true);
-                  api.post('/location/privacy', { mode: 'ghost' }).catch(() => {});
-                } else {
-                  setIsSharing(true); setGhostMode(false);
-                  if (userLocation) broadcastLocation(userLocation, false);
-                }
-              }}
-              onFindFriends={() => { if (!activeLayers.includes('friends')) toggleLayer('friends'); refetch(); }}
-              onNearbyEvents={() => { if (!activeLayers.includes('events')) toggleLayer('events'); refetch(); }}
-              onCreateEvent={() => {
-                console.log('[Map] Create Event clicked', userLocation);
-                toast('Create Event feature coming soon!', { icon: '🎉' });
-              }}
-            />
-          </div>
-        </>
+      {/* ===== MAP HUD (Stats & Notifications) ===== */}
+      <div style={{
+        position: 'fixed',
+        bottom: '160px', // Changed from 88px to be above action bar
+        left: '204px',
+        right: '16px',
+        zIndex: 1100,
+        pointerEvents: 'none',
+      }}>
+        <MapHUD
+          loading={loading}
+          error={error}
+          onRetry={refetch}
+          totalMarkers={filteredMarkers.length}
+          markersByType={markerCounts}
+          notificationCount={notificationCount}
+          notificationMessage={notificationCount > 0 ? 'new items nearby' : ''}
+          onDismissNotification={() => setNotificationCount(0)}
+          showNotifications={showNotifications}
+        />
+      </div>
+
+      {/* ===== MODERN ACTION BAR ===== */}
+      <ModernActionBar
+        isSharing={isSharing}
+        onShareLocation={() => {
+          if (isSharing) {
+            setIsSharing(false);
+            setGhostMode(true);
+            api.post('/location/privacy', { mode: 'ghost' }).catch(() => {});
+            toast.success('Location sharing disabled');
+          } else {
+            setIsSharing(true);
+            setGhostMode(false);
+            if (userLocation) broadcastLocation(userLocation, false);
+            toast.success('Location sharing enabled');
+          }
+        }}
+        onFindFriends={() => {
+          if (!activeLayers.includes('friends')) toggleLayer('friends');
+          refetch();
+          toast.success('Showing nearby friends');
+        }}
+        onNearbyEvents={() => {
+          if (!activeLayers.includes('events')) toggleLayer('events');
+          refetch();
+          toast.success('Showing nearby events');
+        }}
+        onCreateEvent={() => {
+          console.log('[Map] Create Event clicked', userLocation);
+        }}
+        notificationCount={notificationCount}
+        onShowNotifications={() => setShowNotifications(!showNotifications)}
+        isMobile={isMobile}
+      />
+
+      {/* ===== MOBILE DETAIL CARD ===== */}
+      {isMobile && selectedMarker && (
+        <MarkerDetailCard
+          marker={selectedMarker}
+          isOpen={true}
+          onClose={() => {
+            setSelectedMarker(null);
+            setRouteTarget(null);
+          }}
+          onAction={(action) => {
+            if (action === 'navigate' && selectedMarker?.position) {
+              setRouteTarget(selectedMarker.position);
+            }
+            if (['like', 'rsvp', 'join'].includes(action)) {
+              refetch();
+            }
+          }}
+          isMobile={true}
+        />
       )}
     </div>
   );
 }
-
-// Float button style matching mockup
-const floatBtnStyle = {
-  width: '42px',
-  height: '42px',
-  borderRadius: '50%',
-  background: 'rgba(30,30,50,0.92)',
-  backdropFilter: 'blur(20px)',
-  border: '1px solid rgba(255,255,255,0.1)',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  fontSize: '18px',
-  cursor: 'pointer',
-  color: 'rgba(255,255,255,0.7)',
-  boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
-  transition: 'all 0.15s',
-  fontFamily: 'inherit',
-};
 
 export default InteractiveMapEnhanced;

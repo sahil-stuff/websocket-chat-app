@@ -15,9 +15,12 @@ const DarkMapTiles = ({ isDark = true }) => {
     <div
       style={{
         position: 'absolute',
-        inset: 0,
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
         background: bgColor,
-        zIndex: 0,
+        zIndex: 0, // Changed back to 0 to be in the map pane layer
         pointerEvents: 'none'
       }}
       className="dark-map-tiles"

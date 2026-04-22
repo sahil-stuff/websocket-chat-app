@@ -22,6 +22,7 @@ const dashboardRoutes = require('./dashboard.routes');
 const callRoutes = require('./call.routes');
 const uploadRoutes = require('./upload.routes');
 const voiceChannelRoutes = require('./voiceChannel.routes');
+const meetingRoutes = require('./voiceRoom.routes'); // Meetings (separate from voice channels)
 const settingsRoutes = require('./settings.routes');
 const notificationRoutes = require('./notification.routes');
 
@@ -72,9 +73,9 @@ function registerRoutes(app) {
     v1Router.use('/groups', groupRoutes);
     v1Router.use('/vlogs', vlogRoutes);
     v1Router.use('/calls', callRoutes);
-    v1Router.use('/voice-channels', voiceChannelRoutes);
-    v1Router.use('/meetings', voiceChannelRoutes);
-    v1Router.use('/rooms', voiceChannelRoutes);
+    v1Router.use('/voice-channels', voiceChannelRoutes); // Voice Channels (Discord-style)
+    v1Router.use('/meetings', meetingRoutes); // Meetings (separate system)
+    v1Router.use('/rooms', meetingRoutes); // Meetings alias
     v1Router.use('/settings', settingsRoutes);
     v1Router.use('/notifications', notificationRoutes);
     v1Router.use('/upload', uploadRoutes(app));

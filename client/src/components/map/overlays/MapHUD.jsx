@@ -20,7 +20,8 @@ function MapHUD({
   markersByType = {},
   notificationCount = 0,
   notificationMessage = '',
-  onDismissNotification = null
+  onDismissNotification = null,
+  showNotifications = false
 }) {
   // Build stats array with colors matching mockup
   const stats = [
@@ -87,40 +88,42 @@ function MapHUD({
           background: 'rgba(30,30,50,0.85)',
           backdropFilter: 'blur(20px)',
           WebkitBackdropFilter: 'blur(20px)',
-          borderRadius: '16px',
-          padding: '10px 14px',
+          borderRadius: '12px',
+          padding: '6px 10px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-around',
-          border: '1px solid rgba(255,255,255,0.07)',
-          fontSize: '12px',
+          border: '1px solid rgba(255,255,255,0.15)',
+          fontSize: '11px',
           color: '#fff',
           gap: '0',
           transition: 'all 0.2s ease',
+          maxWidth: '400px',
+          margin: '0 auto'
         }}>
           {stats.map((stat, i) => (
             <div key={stat.label} style={{ display: 'contents' }}>
               {i > 0 && (
                 <div style={{
                   width: '1px', 
-                  height: '20px',
+                  height: '16px',
                   background: 'rgba(255,255,255,0.1)',
                 }} />
               )}
               <div style={{ 
                 display: 'flex', 
                 alignItems: 'center', 
-                gap: '5px',
-                padding: '0 8px',
+                gap: '4px',
+                padding: '0 6px',
               }}>
                 <div style={{
-                  width: '6px', 
-                  height: '6px', 
+                  width: '5px', 
+                  height: '5px', 
                   borderRadius: '50%',
                   background: stat.color,
                   flexShrink: 0,
                 }} />
-                <span style={{ whiteSpace: 'nowrap' }}>{stat.count} {stat.label}</span>
+                <span style={{ whiteSpace: 'nowrap', fontSize: '11px' }}>{stat.count} {stat.label}</span>
               </div>
             </div>
           ))}
@@ -150,6 +153,69 @@ function MapHUD({
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 cursor: 'pointer', color: '#fff', fontSize: '12px',
               }}>✕</button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Notification Panel */}
+      {showNotifications && (
+        <div style={{
+          position: 'fixed',
+          top: '80px',
+          right: '16px',
+          width: '320px',
+          maxHeight: '500px',
+          zIndex: 2000,
+          background: 'rgba(30,30,50,0.95)',
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          borderRadius: '16px',
+          border: '1px solid rgba(255,255,255,0.1)',
+          boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
+          overflow: 'hidden',
+        }}>
+          <div style={{
+            padding: '16px',
+            borderBottom: '1px solid rgba(255,255,255,0.1)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}>
+            <h3 style={{ color: '#fff', fontSize: '16px', fontWeight: 600, margin: 0 }}>
+              Notifications
+            </h3>
+            {notificationCount > 0 && (
+              <span style={{
+                background: 'rgba(99,102,241,0.8)',
+                color: '#fff',
+                padding: '2px 8px',
+                borderRadius: '12px',
+                fontSize: '12px',
+                fontWeight: 600,
+              }}>
+                {notificationCount}
+              </span>
+            )}
+          </div>
+          <div style={{
+            maxHeight: '400px',
+            overflowY: 'auto',
+            padding: '8px',
+          }}>
+            {notificationCount === 0 ? (
+              <div style={{
+                padding: '32px 16px',
+                textAlign: 'center',
+                color: 'rgba(255,255,255,0.5)',
+                fontSize: '14px',
+              }}>
+                No new notifications
+              </div>
+            ) : (
+              <div style={{ color: '#fff', fontSize: '14px', padding: '16px' }}>
+                {notificationMessage}
+              </div>
             )}
           </div>
         </div>

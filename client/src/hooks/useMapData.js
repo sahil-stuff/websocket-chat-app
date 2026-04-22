@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import api from '../services/api';
+import { smoothPosition } from '../utils/locationUtils';
 
 /**
  * Custom hook to fetch and manage map data
@@ -11,6 +12,7 @@ import api from '../services/api';
  * - Batch loading (100 markers at a time)
  * - Improved cache invalidation (60s TTL)
  * - Error handling and retry logic
+ * - Position smoothing to prevent GPS jitter
  */
 function useMapData(center, radius = 10000, layers = ['dating', 'events', 'businesses'], filters = {}) {
   const [markers, setMarkers] = useState([]);
@@ -20,6 +22,7 @@ function useMapData(center, radius = 10000, layers = ['dating', 'events', 'busin
   const abortControllerRef = useRef(null);
   const debounceTimerRef = useRef(null);
   const retryCountRef = useRef(0);
+  const previousPositionsRef = useRef(new Map()); // Store previous positions for smoothing
 
   const fetchData = useCallback(async (immediate = false) => {
     if (!center || !center.lat || !center.lng) {
@@ -105,8 +108,8 @@ function useMapData(center, radius = 10000, layers = ['dating', 'events', 'busin
         throw new Error('Invalid response format');
       }
 
-      // Transform markers with batch loading (100 at a time)
-      const transformedMarkers = await transformToMarkersBatched(mapData);
+      // Transform markers with batch loading (100 at a time) and position smoothing
+      const transformedMarkers = await transformToMarkersBatched(mapData, previousPositionsRef);
       
       console.log('[useMapData] Transformed markers:', transformedMarkers.length);
       
@@ -198,8 +201,9 @@ export { useMapData }; // Named export for compatibility
 /**
  * Transform API response to marker format with batch loading
  * Processes markers in batches of 100 to avoid blocking the UI
+ * Applies position smoothing to prevent GPS jitter
  */
-async function transformToMarkersBatched(apiData) {
+async function transformToMarkersBatched(apiData, previousPositionsRef) {
   const BATCH_SIZE = 100;
   const allMarkers = [];
   
@@ -226,9 +230,9 @@ async function transformToMarkersBatched(apiData) {
   for (let i = 0; i < items.length; i += BATCH_SIZE) {
     const batch = items.slice(i, i + BATCH_SIZE);
     
-    // Process batch
+    // Process batch with position smoothing
     const batchMarkers = batch.map(({ type, data }) => {
-      return transformItemToMarker(type, data);
+      return transformItemToMarker(type, data, previousPositionsRef);
     }).filter(marker => marker !== null);
     
     allMarkers.push(...batchMarkers);
@@ -243,9 +247,9 @@ async function transformToMarkersBatched(apiData) {
 }
 
 /**
- * Transform a single item to marker format
+ * Transform a single item to marker format with position smoothing
  */
-function transformItemToMarker(type, item) {
+function transformItemToMarker(type, item, previousPositionsRef) {
   // Extract coordinates
   let lat, lng;
   
@@ -270,10 +274,21 @@ function transformItemToMarker(type, item) {
     return null;
   }
   
+  // Apply position smoothing to prevent GPS jitter
+  const markerId = `${type}-${item._id || item.id}`;
+  const newPosition = { lat, lng };
+  const previousPosition = previousPositionsRef.current.get(markerId);
+  
+  // Only update position if moved more than 20 meters (prevents GPS jitter)
+  const smoothedPosition = smoothPosition(newPosition, previousPosition, 20);
+  
+  // Store smoothed position for next update
+  previousPositionsRef.current.set(markerId, smoothedPosition);
+  
   const baseMarker = {
-    id: `${type}-${item._id || item.id}`,
+    id: markerId,
     type,
-    position: { lat, lng }
+    position: smoothedPosition
   };
   
   // Type-specific data transformation

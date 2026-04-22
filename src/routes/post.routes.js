@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const postController = require('../controllers/postController');
+const commentController = require('../controllers/commentController');
 const { authenticate } = require('../middleware');
 
 // All routes require authentication
@@ -20,6 +21,13 @@ router.get('/:handle', postController.getUserPosts);
 
 // Like/unlike post
 router.post('/:postId/like', postController.toggleLike);
+
+// Comment routes
+router.post('/:postId/comments', commentController.addComment);
+router.get('/:postId/comments', commentController.getComments);
+router.post('/:postId/comments/:commentId/like', commentController.likeComment);
+router.post('/:postId/comments/:commentId/reply', commentController.replyToComment);
+router.delete('/:postId/comments/:commentId', commentController.deleteComment);
 
 // Delete post
 router.delete('/:postId', postController.deletePost);

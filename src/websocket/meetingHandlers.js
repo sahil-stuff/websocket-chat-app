@@ -1,0 +1,275 @@
+/**
+ * Meeting WebSocket Handlers
+ * 
+ * Real-time event handlers for meeting operations
+ * 
+ * @module websocket/meetingHandlers
+ */
+
+const meetingService = require('../services/meetingService');
+const logger = require('../utils/logger');
+
+/**
+ * Initialize meeting WebSocket handlers
+ * @param {Object} io - Socket.IO server instance
+ * @param {Object} socket - Socket instance
+ */
+module.exports = function(io, socket) {
+  const userId = socket.userId;
+
+  /**
+   * Join meeting room
+   */
+  socket.on('meeting:join', async (data) => {
+    try {
+      const { meetingId, displayName } = data;
+      
+      // Join socket room
+      socket.join(`meeting:${meetingId}`);
+      
+      // Get meeting data
+      const meeting = await meetingService.getMeetingById(meetingId);
+      
+      // Emit to user
+      socket.emit('meeting:joined', {
+        meeting,
+        timestamp: new Date()
+      });
+      
+      // Notify other participants
+      socket.to(`meeting:${meetingId}`).emit('meeting:user-joined', {
+        userId,
+        displayName,
+        timestamp: new Date()
+      });
+      
+      logger.info('User joined meeting room', { meetingId, userId });
+    } catch (error) {
+      logger.error('Meeting join error', { error: error.message, userId });
+      socket.emit('meeting:error', {
+        message: error.message || 'Failed to join meeting'
+      });
+    }
+  });
+
+  /**
+   * Leave meeting room
+   */
+  socket.on('meeting:leave', async (data) => {
+    try {
+      const { meetingId } = data;
+      
+      // Leave socket room
+      socket.leave(`meeting:${meetingId}`);
+      
+      // Notify other participants
+      socket.to(`meeting:${meetingId}`).emit('meeting:user-left', {
+        userId,
+        timestamp: new Date()
+      });
+      
+      logger.info('User left meeting room', { meetingId, userId });
+    } catch (error) {
+      logger.error('Meeting leave error', { error: error.message, userId });
+    }
+  });
+
+  /**
+   * Participant update (mute, speaking, etc.)
+   */
+  socket.on('meeting:participant-update', async (data) => {
+    try {
+      const { meetingId, updates } = data;
+      
+      // Update participant
+      await meetingService.updateParticipant(meetingId, userId, updates);
+      
+      // Broadcast to meeting
+      io.to(`meeting:${meetingId}`).emit('meeting:participant-updated', {
+        userId,
+        updates,
+        timestamp: new Date()
+      });
+      
+      logger.info('Participant updated', { meetingId, userId, updates });
+    } catch (error) {
+      logger.error('Participant update error', { error: error.message, userId });
+      socket.emit('meeting:error', {
+        message: error.message || 'Failed to update participant'
+      });
+    }
+  });
+
+  /**
+   * Hand raise
+   */
+  socket.on('meeting:hand-raise', async (data) => {
+    try {
+      const { meetingId } = data;
+      
+      // Broadcast to meeting
+      io.to(`meeting:${meetingId}`).emit('meeting:hand-raised', {
+        userId,
+        timestamp: new Date()
+      });
+      
+      logger.info('Hand raised', { meetingId, userId });
+    } catch (error) {
+      logger.error('Hand raise error', { error: error.message, userId });
+    }
+  });
+
+  /**
+   * Hand lower
+   */
+  socket.on('meeting:hand-lower', async (data) => {
+    try {
+      const { meetingId } = data;
+      
+      // Broadcast to meeting
+      io.to(`meeting:${meetingId}`).emit('meeting:hand-lowered', {
+        userId,
+        timestamp: new Date()
+      });
+      
+      logger.info('Hand lowered', { meetingId, userId });
+    } catch (error) {
+      logger.error('Hand lower error', { error: error.message, userId });
+    }
+  });
+
+  /**
+   * Recording start
+   */
+  socket.on('meeting:recording-start', async (data) => {
+    try {
+      const { meetingId } = data;
+      
+      const recording = await meetingService.startRecording(meetingId, userId);
+      
+      // Broadcast to meeting
+      io.to(`meeting:${meetingId}`).emit('meeting:recording-started', {
+        recording,
+        timestamp: new Date()
+      });
+      
+      logger.info('Recording started', { meetingId, userId });
+    } catch (error) {
+      logger.error('Recording start error', { error: error.message, userId });
+      socket.emit('meeting:error', {
+        message: error.message || 'Failed to start recording'
+      });
+    }
+  });
+
+  /**
+   * Recording stop
+   */
+  socket.on('meeting:recording-stop', async (data) => {
+    try {
+      const { meetingId } = data;
+      
+      const recording = await meetingService.stopRecording(meetingId, userId);
+      
+      // Broadcast to meeting
+      io.to(`meeting:${meetingId}`).emit('meeting:recording-stopped', {
+        recording,
+        timestamp: new Date()
+      });
+      
+      logger.info('Recording stopped', { meetingId, userId });
+    } catch (error) {
+      logger.error('Recording stop error', { error: error.message, userId });
+      socket.emit('meeting:error', {
+        message: error.message || 'Failed to stop recording'
+      });
+    }
+  });
+
+  /**
+   * Waiting room join
+   */
+  socket.on('meeting:waiting-room-join', async (data) => {
+    try {
+      const { meetingId, displayName } = data;
+      
+      await meetingService.addToWaitingRoom(meetingId, userId, displayName);
+      
+      // Notify host
+      const meeting = await meetingService.getMeetingById(meetingId);
+      const hostId = meeting.creator._id.toString();
+      
+      io.to(`user:${hostId}`).emit('meeting:waiting-room-request', {
+        meetingId,
+        userId,
+        displayName,
+        timestamp: new Date()
+      });
+      
+      logger.info('User joined waiting room', { meetingId, userId });
+    } catch (error) {
+      logger.error('Waiting room join error', { error: error.message, userId });
+      socket.emit('meeting:error', {
+        message: error.message || 'Failed to join waiting room'
+      });
+    }
+  });
+
+  /**
+   * Chat message in meeting
+   */
+  socket.on('meeting:chat-message', async (data) => {
+    try {
+      const { meetingId, message } = data;
+      
+      // Broadcast to meeting
+      io.to(`meeting:${meetingId}`).emit('meeting:chat-message', {
+        userId,
+        message,
+        timestamp: new Date()
+      });
+      
+      logger.info('Meeting chat message', { meetingId, userId });
+    } catch (error) {
+      logger.error('Meeting chat error', { error: error.message, userId });
+    }
+  });
+
+  /**
+   * Screen share start
+   */
+  socket.on('meeting:screen-share-start', async (data) => {
+    try {
+      const { meetingId } = data;
+      
+      // Broadcast to meeting
+      io.to(`meeting:${meetingId}`).emit('meeting:screen-share-started', {
+        userId,
+        timestamp: new Date()
+      });
+      
+      logger.info('Screen share started', { meetingId, userId });
+    } catch (error) {
+      logger.error('Screen share start error', { error: error.message, userId });
+    }
+  });
+
+  /**
+   * Screen share stop
+   */
+  socket.on('meeting:screen-share-stop', async (data) => {
+    try {
+      const { meetingId } = data;
+      
+      // Broadcast to meeting
+      io.to(`meeting:${meetingId}`).emit('meeting:screen-share-stopped', {
+        userId,
+        timestamp: new Date()
+      });
+      
+      logger.info('Screen share stopped', { meetingId, userId });
+    } catch (error) {
+      logger.error('Screen share stop error', { error: error.message, userId });
+    }
+  });
+};

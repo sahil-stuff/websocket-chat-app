@@ -1,105 +1,60 @@
 /**
- * Custom Error Classes
- * 
- * Standardized error handling for the application
- * 
- * @module utils/errors
+ * Custom error classes for consistent error handling
  */
 
-/**
- * Base Application Error
- */
-class AppError extends Error {
-    constructor(message, statusCode = 500) {
-        super(message);
-        this.statusCode = statusCode;
-        this.isOperational = true;
-        Error.captureStackTrace(this, this.constructor);
-    }
+class NotFoundError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'NotFoundError';
+    this.statusCode = 404;
+  }
 }
 
-/**
- * Validation Error (400)
- */
-class ValidationError extends AppError {
-    constructor(message = 'Validation failed', errors = []) {
-        super(message, 400);
-        this.errors = errors;
-    }
+class ValidationError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'ValidationError';
+    this.statusCode = 400;
+  }
 }
 
-/**
- * Not Found Error (404)
- */
-class NotFoundError extends AppError {
-    constructor(resource = 'Resource') {
-        super(`${resource} not found`, 404);
-        this.resource = resource;
-    }
+class ForbiddenError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'ForbiddenError';
+    this.statusCode = 403;
+  }
 }
 
-/**
- * Unauthorized Error (401)
- */
-class UnauthorizedError extends AppError {
-    constructor(message = 'Unauthorized access') {
-        super(message, 401);
-    }
+class UnauthorizedError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'UnauthorizedError';
+    this.statusCode = 401;
+  }
 }
 
-/**
- * Forbidden Error (403)
- */
-class ForbiddenError extends AppError {
-    constructor(message = 'Access forbidden') {
-        super(message, 403);
-    }
+class RateLimitError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'RateLimitError';
+    this.statusCode = 429;
+  }
 }
 
-/**
- * Conflict Error (409)
- */
-class ConflictError extends AppError {
-    constructor(message = 'Resource conflict') {
-        super(message, 409);
-    }
-}
-
-/**
- * Too Many Requests Error (429)
- */
-class TooManyRequestsError extends AppError {
-    constructor(message = 'Too many requests') {
-        super(message, 429);
-    }
-}
-
-/**
- * Internal Server Error (500)
- */
-class InternalServerError extends AppError {
-    constructor(message = 'Internal server error') {
-        super(message, 500);
-    }
-}
-
-/**
- * Bad Request Error (400)
- */
-class BadRequestError extends AppError {
-    constructor(message = 'Bad request') {
-        super(message, 400);
-    }
+class ConflictError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'ConflictError';
+    this.statusCode = 409;
+  }
 }
 
 module.exports = {
-    AppError,
-    ValidationError,
-    NotFoundError,
-    UnauthorizedError,
-    ForbiddenError,
-    ConflictError,
-    TooManyRequestsError,
-    InternalServerError,
-    BadRequestError
+  NotFoundError,
+  ValidationError,
+  ForbiddenError,
+  UnauthorizedError,
+  RateLimitError,
+  ConflictError
 };

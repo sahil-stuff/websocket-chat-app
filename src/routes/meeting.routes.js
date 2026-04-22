@@ -1,0 +1,46 @@
+/**
+ * Meeting Routes
+ * 
+ * API routes for meeting operations
+ * Base path: /api/meetings
+ * 
+ * @module routes/meeting.routes
+ */
+
+const express = require('express');
+const router = express.Router();
+const meetingController = require('../controllers/meetingController');
+const { authenticate } = require('../middleware');
+const { checkIsMeetingHost, checkIsMeetingModerator } = require('../middleware/meetingPermissions');
+
+// All routes require authentication
+router.use(authenticate);
+
+// CRUD Operations
+router.get('/', meetingController.getMeetings);
+router.post('/', meetingController.createMeeting);
+router.get('/:id', meetingController.getMeeting);
+router.put('/:id', checkIsMeetingHost, meetingController.updateMeeting);
+router.delete('/:id', checkIsMeetingHost, meetingController.deleteMeeting);
+
+// Participant Management
+router.post('/:id/join', meetingController.joinMeeting);
+router.post('/:id/leave', meetingController.leaveMeeting);
+router.get('/:id/participants', meetingController.getParticipants);
+
+// Invitations
+router.post('/:id/invite', checkIsMeetingHost, meetingController.sendInvitation);
+router.post('/invitations/:id/accept', meetingController.acceptInvitation);
+router.post('/invitations/:id/decline', meetingController.declineInvitation);
+
+// Recording
+router.post('/:id/recording/start', checkIsMeetingHost, meetingController.startRecording);
+router.post('/:id/recording/stop', checkIsMeetingHost, meetingController.stopRecording);
+router.post('/:id/recording/pause', checkIsMeetingHost, meetingController.pauseRecording);
+router.post('/:id/recording/resume', checkIsMeetingHost, meetingController.resumeRecording);
+
+// Waiting Room
+router.post('/:id/waiting-room/approve/:userId', checkIsMeetingHost, meetingController.approveWaitingUser);
+router.post('/:id/waiting-room/reject/:userId', checkIsMeetingHost, meetingController.rejectWaitingUser);
+
+module.exports = router;

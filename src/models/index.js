@@ -20,8 +20,9 @@ const GroupMember = require('./GroupMember');
 const GroupMessage = require('./GroupMessage');
 const GroupInvite = require('./GroupInvite');
 const GroupJoinRequest = require('./GroupJoinRequest');
-// Channel model (formerly VoiceChannel) - supports meetings, webinars, classes, events, voice rooms
+// Channel model (formerly VoiceChannel) - supports meetings, webinars, classes, events
 const Channel = require('./VoiceChannel'); // File still named VoiceChannel.js for now
+const VoiceRoom = require('./VoiceRoom'); // Casual voice channels (audio-only, drop-in/out)
 const VoiceChannelInvitation = require('./VoiceChannelInvitation');
 const VoiceChannelParticipant = require('./VoiceChannelParticipant');
 const VoiceChannelAuditLog = require('./VoiceChannelAuditLog');
@@ -77,8 +78,9 @@ module.exports = {
     GroupMessage,
     GroupInvite,
     GroupJoinRequest,
-    Channel, // Generic channel model (meetings, webinars, classes, events, voice rooms)
+    Channel, // Generic channel model (meetings, webinars, classes, events)
     VoiceChannel: Channel, // Backward compatibility alias
+    VoiceRoom, // Casual voice channels (audio-only, drop-in/out)
     VoiceChannelInvitation,
     VoiceChannelParticipant,
     VoiceChannelAuditLog,

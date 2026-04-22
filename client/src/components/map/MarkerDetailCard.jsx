@@ -17,10 +17,11 @@ import {
 } from '@heroicons/react/24/outline';
 
 /**
- * MarkerDetailCard - Bottom sheet detail card matching mockup design
- * Swipeable sheet with type-specific content and actions
+ * MarkerDetailCard - Responsive detail card matching mockup design
+ * Desktop: Right-side panel with larger layout
+ * Mobile: Bottom sheet with swipe handle
  */
-function MarkerDetailCard({ marker, isOpen, onClose, onAction }) {
+function MarkerDetailCard({ marker, isOpen, onClose, onAction, isMobile = true }) {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [alertModal, setAlertModal] = useState({
@@ -29,6 +30,18 @@ function MarkerDetailCard({ marker, isOpen, onClose, onAction }) {
     message: '',
     onConfirm: () => {}
   });
+
+  // Detect mobile if not provided
+  const [isSmallScreen, setIsSmallScreen] = useState(isMobile);
+  
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsSmallScreen(window.innerWidth < 768);
+    };
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
 
   if (!marker || !isOpen) return null;
 
@@ -120,32 +133,79 @@ function MarkerDetailCard({ marker, isOpen, onClose, onAction }) {
   const renderContent = () => {
     switch (marker.type) {
       case 'dating':
-        return <DatingProfileContent marker={marker} onAction={handleAction} loading={loading} />;
+        return <DatingProfileContent marker={marker} onAction={handleAction} onClose={onClose} loading={loading} />;
       case 'event':
-        return <EventContent marker={marker} onAction={handleAction} loading={loading} />;
+        return <EventContent marker={marker} onAction={handleAction} onClose={onClose} loading={loading} />;
       case 'business':
-        return <BusinessContent marker={marker} onAction={handleAction} loading={loading} />;
+        return <BusinessContent marker={marker} onAction={handleAction} onClose={onClose} loading={loading} />;
       case 'user':
-        return <FriendContent marker={marker} onAction={handleAction} loading={loading} />;
+        return <FriendContent marker={marker} onAction={handleAction} onClose={onClose} loading={loading} />;
       case 'group':
-        return <GroupContent marker={marker} onAction={handleAction} loading={loading} />;
+        return <GroupContent marker={marker} onAction={handleAction} onClose={onClose} loading={loading} />;
       default:
         return <div className="text-gray-400 text-sm">No details available</div>;
     }
   };
 
+  // Desktop view (right-side panel with glassmorphism)
+  if (!isSmallScreen) {
+    return (
+      <>
+        {/* Desktop Card - Right Side Panel with Glassmorphism */}
+        <div 
+          className={`fixed top-[50px] right-[20px] w-[380px] z-[1300] transition-all duration-300 ${isOpen ? 'opacity-100 translate-x-0' : 'opacity-0 translate-x-[400px] pointer-events-none'}`}
+          style={{ 
+            maxHeight: 'calc(100vh - 100px)', 
+            overflowY: 'auto',
+            background: 'rgba(30, 30, 50, 0.75)',
+            backdropFilter: 'blur(20px)',
+            WebkitBackdropFilter: 'blur(20px)',
+            borderRadius: '24px',
+            border: '1px solid rgba(255, 255, 255, 0.1)',
+            boxShadow: '0 8px 40px rgba(0, 0, 0, 0.6)'
+          }}
+        >
+          {/* Content */}
+          <div className="p-5">
+            {renderContent()}
+          </div>
+        </div>
+
+        <ConfirmModal
+          isOpen={alertModal.isOpen}
+          onClose={() => setAlertModal({ ...alertModal, isOpen: false })}
+          onConfirm={alertModal.onConfirm}
+          title={alertModal.title}
+          message={alertModal.message}
+          confirmText={alertModal.confirmText}
+          cancelText={alertModal.cancelText}
+          confirmButtonClass={alertModal.confirmButtonClass}
+        />
+      </>
+    );
+  }
+
+  // Mobile view (bottom sheet with glassmorphism)
   return (
     <>
       {/* Bottom Sheet Overlay */}
       <div 
-        className={`fixed inset-0 bg-black/50 z-40 transition-opacity duration-300 ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+        className={`fixed inset-0 bg-black/50 z-[1200] transition-opacity duration-300 ${isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
         onClick={onClose}
       />
 
-      {/* Bottom Sheet */}
+      {/* Bottom Sheet with Glassmorphism */}
       <div 
-        className={`fixed bottom-0 left-0 right-0 z-50 bg-[#1e1e32] rounded-t-[24px] shadow-[0_-8px_40px_rgba(0,0,0,0.6)] border-t border-white/8 transition-transform duration-300 ${isOpen ? 'translate-y-0' : 'translate-y-full'}`}
-        style={{ maxHeight: '85vh', overflowY: 'auto' }}
+        className={`fixed bottom-0 left-0 right-0 z-[1300] rounded-t-[24px] transition-transform duration-300 ${isOpen ? 'translate-y-0' : 'translate-y-full'}`}
+        style={{ 
+          maxHeight: '85vh', 
+          overflowY: 'auto',
+          background: 'rgba(30, 30, 50, 0.85)',
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          borderTop: '1px solid rgba(255, 255, 255, 0.1)',
+          boxShadow: '0 -8px 40px rgba(0, 0, 0, 0.6)'
+        }}
       >
         {/* Swipe Handle */}
         <div className="w-9 h-1 bg-white/20 rounded-full mx-auto mt-4 mb-3" />
@@ -171,7 +231,8 @@ function MarkerDetailCard({ marker, isOpen, onClose, onAction }) {
 }
 
 // Friend Content - Matches mockup design
-function FriendContent({ marker, onAction, loading }) {
+function FriendContent({ marker, onAction, onClose, loading }) {
+  const navigate = useNavigate();
   const { data } = marker;
   const avatar = getAvatarUrl(data.avatar);
 
@@ -187,11 +248,15 @@ function FriendContent({ marker, onAction, loading }) {
 
   const eta = getETA(data.distance);
 
+  const handleProfileClick = () => {
+    navigate(`/profile/${data._id}`);
+  };
+
   return (
     <div>
       {/* Header */}
       <div className="flex items-center gap-3 mb-3">
-        <div className="relative flex-shrink-0">
+        <div className="relative flex-shrink-0 cursor-pointer" onClick={handleProfileClick}>
           <img
             src={avatar}
             alt={data.displayName}
@@ -202,8 +267,11 @@ function FriendContent({ marker, onAction, loading }) {
           )}
         </div>
         <div className="flex-1 min-w-0">
-          <h3 className="text-base font-bold text-white truncate">
-            {data.displayName || data.username}
+          <h3 
+            className="text-base font-bold text-white truncate cursor-pointer hover:text-green-400 transition"
+            onClick={handleProfileClick}
+          >
+            {data.displayName || data.username || data.handle || data.name || 'Unknown User'}
           </h3>
           <div className="flex items-center gap-2 text-xs text-white/50 mt-0.5">
             {data.isOnline && <span className="text-green-400">🟢 Active now</span>}
@@ -216,8 +284,9 @@ function FriendContent({ marker, onAction, loading }) {
           )}
         </div>
         <button
-          onClick={() => onAction('close')}
+          onClick={onClose}
           className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/70 hover:bg-white/20 transition flex-shrink-0"
+          aria-label="Close"
         >
           <XMarkIcon className="w-4 h-4" />
         </button>
@@ -481,22 +550,49 @@ function BusinessContent({ marker, onAction, loading }) {
   );
 }
 
-// Dating Profile Content
-function DatingProfileContent({ marker, onAction, loading }) {
+// Dating Profile Content - Follows dating app logic
+function DatingProfileContent({ marker, onAction, onClose, loading }) {
+  const navigate = useNavigate();
   const { data } = marker;
-  const avatar = getAvatarUrl(data.avatar || data.mainProfile?.avatar);
+  const avatar = getAvatarUrl(data.avatar || data.mainProfile?.avatar || data.photos?.[0]);
+  
+  // Dating app logic: Can only message if matched
+  const isMatched = data.isMatched || data.matchStatus === 'matched';
+  const hasLiked = data.hasLiked || data.likeStatus === 'liked';
+
+  const handleProfileClick = () => {
+    navigate(`/dating/profile/${data._id}`);
+  };
+
+  const handleMessageClick = () => {
+    if (!isMatched) {
+      toast('You need to match first! Like their profile to connect.', { icon: '💕' });
+      return;
+    }
+    onAction('message');
+  };
 
   return (
     <div>
       {/* Header */}
       <div className="flex items-center gap-3 mb-3">
-        <img
-          src={avatar}
-          alt={data.displayName}
-          className="w-[52px] h-[52px] rounded-full object-cover border-2 border-pink-500 flex-shrink-0"
-        />
+        <div className="relative flex-shrink-0 cursor-pointer" onClick={handleProfileClick}>
+          <img
+            src={avatar}
+            alt={data.displayName}
+            className="w-[52px] h-[52px] rounded-full object-cover border-2 border-pink-500"
+          />
+          {isMatched && (
+            <div className="absolute -top-1 -right-1 w-5 h-5 bg-pink-500 rounded-full flex items-center justify-center text-xs">
+              💕
+            </div>
+          )}
+        </div>
         <div className="flex-1 min-w-0">
-          <h3 className="text-base font-bold text-white truncate">
+          <h3 
+            className="text-base font-bold text-white truncate cursor-pointer hover:text-pink-400 transition"
+            onClick={handleProfileClick}
+          >
             {data.displayName}, {data.age}
           </h3>
           <div className="flex items-center gap-2 text-xs text-white/50 mt-0.5">
@@ -505,10 +601,16 @@ function DatingProfileContent({ marker, onAction, loading }) {
               <span className="text-pink-400 font-semibold">{data.compatibilityScore}% match</span>
             )}
           </div>
+          {isMatched && (
+            <div className="text-xs text-pink-400 mt-0.5 font-semibold">
+              💕 It's a Match!
+            </div>
+          )}
         </div>
         <button
-          onClick={() => onAction('close')}
+          onClick={onClose}
           className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/70 hover:bg-white/20 transition flex-shrink-0"
+          aria-label="Close"
         >
           <XMarkIcon className="w-4 h-4" />
         </button>
@@ -538,33 +640,59 @@ function DatingProfileContent({ marker, onAction, loading }) {
         </div>
       )}
 
-      {/* Action Buttons */}
+      {/* Action Buttons - Dating App Logic */}
       <div className="flex gap-2">
-        <button
-          onClick={() => onAction('like')}
-          disabled={loading}
-          className="flex-1 py-2.5 px-2 rounded-[14px] bg-pink-500 text-white text-xs font-semibold text-center disabled:opacity-50 hover:bg-pink-600 transition"
-        >
-          <div className="text-lg mb-0.5">❤️</div>
-          Like
-        </button>
-        <button
-          onClick={() => onAction('pass')}
-          disabled={loading}
-          className="flex-1 py-2.5 px-2 rounded-[14px] bg-white/8 text-white/80 text-xs font-semibold text-center disabled:opacity-50 hover:bg-white/12 transition"
-        >
-          <div className="text-lg mb-0.5">✕</div>
-          Pass
-        </button>
-        <button
-          onClick={() => onAction('message')}
-          disabled={loading}
-          className="flex-1 py-2.5 px-2 rounded-[14px] bg-[#6366f1] text-white text-xs font-semibold text-center disabled:opacity-50 hover:bg-[#5558e3] transition"
-        >
-          <div className="text-lg mb-0.5">💬</div>
-          Message
-        </button>
+        {!isMatched ? (
+          <>
+            {/* Not matched yet - show Like/Pass */}
+            <button
+              onClick={() => onAction('like')}
+              disabled={loading || hasLiked}
+              className={`flex-1 py-2.5 px-2 rounded-[14px] text-white text-xs font-semibold text-center disabled:opacity-50 transition ${
+                hasLiked ? 'bg-pink-500/50' : 'bg-pink-500 hover:bg-pink-600'
+              }`}
+            >
+              <div className="text-lg mb-0.5">{hasLiked ? '💕' : '❤️'}</div>
+              {hasLiked ? 'Liked' : 'Like'}
+            </button>
+            <button
+              onClick={() => onAction('pass')}
+              disabled={loading}
+              className="flex-1 py-2.5 px-2 rounded-[14px] bg-white/8 text-white/80 text-xs font-semibold text-center disabled:opacity-50 hover:bg-white/12 transition"
+            >
+              <div className="text-lg mb-0.5">✕</div>
+              Pass
+            </button>
+          </>
+        ) : (
+          <>
+            {/* Matched - show Message and View Profile */}
+            <button
+              onClick={handleMessageClick}
+              disabled={loading}
+              className="flex-1 py-2.5 px-2 rounded-[14px] bg-pink-500 text-white text-xs font-semibold text-center disabled:opacity-50 hover:bg-pink-600 transition"
+            >
+              <div className="text-lg mb-0.5">💬</div>
+              Message
+            </button>
+            <button
+              onClick={handleProfileClick}
+              disabled={loading}
+              className="flex-1 py-2.5 px-2 rounded-[14px] bg-[#6366f1] text-white text-xs font-semibold text-center disabled:opacity-50 hover:bg-[#5558e3] transition"
+            >
+              <div className="text-lg mb-0.5">👤</div>
+              Profile
+            </button>
+          </>
+        )}
       </div>
+
+      {/* Match explanation */}
+      {!isMatched && (
+        <div className="mt-3 text-xs text-white/40 text-center">
+          Like each other to unlock messaging
+        </div>
+      )}
     </div>
   );
 }

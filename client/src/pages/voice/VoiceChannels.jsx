@@ -1,17 +1,14 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
-import { api } from '../../services';
-import { useSocketEvent } from '../../hooks/useSocket';
-import socketService from '../../services/socketService';
-import Button from '../../components/ui/Button';
-import Input from '../../components/ui/Input';
-import Modal from '../../components/ui/Modal';
+import api from '../../services/api';
+import GlassModal from '../../components/ui/GlassModal';
+import GlassCard from '../../components/ui/GlassCard';
 
 /**
  * VoiceChannels Component
- * Displays and manages voice channels with real-time updates
+ * Displays and manages voice channels
  */
 const VoiceChannels = () => {
   const navigate = useNavigate();
@@ -20,78 +17,36 @@ const VoiceChannels = () => {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterCategory, setFilterCategory] = useState('all');
-  const [filterRoomType, setFilterRoomType] = useState('all');
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [creating, setCreating] = useState(false);
-
+  
   // Create channel form state
   const [channelName, setChannelName] = useState('');
   const [channelDescription, setChannelDescription] = useState('');
   const [maxParticipants, setMaxParticipants] = useState(10);
   const [isPublic, setIsPublic] = useState(true);
-  const [category, setCategory] = useState('general');
-
-  // Join WebSocket room for real-time updates
-  useEffect(() => {
-    const socket = socketService.getSocket();
-    if (socket && socketService.isConnected()) {
-      console.log('[VoiceChannels] Joining voice-channels:list room');
-      socket.emit('voice-channels:join-list');
-      
-      return () => {
-        console.log('[VoiceChannels] Leaving voice-channels:list room');
-        socket.emit('voice-channels:leave-list');
-      };
-    }
-  }, []);
+  const [creating, setCreating] = useState(false);
 
   // Categories for filtering
   const categories = [
-    { id: 'all', label: 'All Channels', icon: 'grid_view' },
-    { id: 'general', label: 'General', icon: 'forum' },
-    { id: 'gaming', label: 'Gaming', icon: 'sports_esports' },
-    { id: 'study', label: 'Study', icon: 'school' },
-    { id: 'music', label: 'Music', icon: 'music_note' },
-    { id: 'work', label: 'Work', icon: 'work' },
-    { id: 'other', label: 'Other', icon: 'more_horiz' },
-  ];
-
-  // Room types for filtering
-  const roomTypes = [
-    { id: 'all', label: 'All Rooms', icon: 'apps' },
-    { id: 'meeting', label: 'Meetings', icon: 'videocam' },
-    { id: 'webinar', label: 'Webinars', icon: 'cast' },
-    { id: 'social', label: 'Social', icon: 'groups' },
-    { id: 'study', label: 'Study', icon: 'school' },
-    { id: 'gaming', label: 'Gaming', icon: 'sports_esports' },
-    { id: 'music', label: 'Music', icon: 'music_note' },
-    { id: 'podcast', label: 'Podcasts', icon: 'mic' },
-    { id: 'workshop', label: 'Workshops', icon: 'work' },
+    { id: 'all', label: 'All Categories', icon: 'category' },
+    { id: 'Gaming', label: 'Gaming', icon: 'sports_esports' },
+    { id: 'Study', label: 'Study', icon: 'school' },
+    { id: 'Music', label: 'Music', icon: 'music_note' },
+    { id: 'Social', label: 'Social', icon: 'groups' },
+    { id: 'Work', label: 'Work', icon: 'work' },
+    { id: 'Other', label: 'Other', icon: 'mic' },
   ];
 
   /**
-   * Load all voice channels from API
+   * Load voice channels
    */
-  const loadChannels = useCallback(async () => {
+  const loadChannels = async () => {
     try {
       setLoading(true);
-      
-      // Use new room discovery endpoint with filters
-      const params = new URLSearchParams();
-      if (filterRoomType !== 'all') params.append('roomType', filterRoomType);
-      if (filterCategory !== 'all') params.append('category', filterCategory);
-      if (searchQuery) params.append('search', searchQuery);
-      
-      const endpoint = filterRoomType !== 'all' || filterCategory !== 'all' || searchQuery
-        ? `/rooms/discover?${params.toString()}`
-        : '/voice-channels';
-      
-      const response = await api.get(endpoint);
+      const response = await api.get('/voice-channels');
       
       if (response.success) {
-        // Handle both response formats
-        const channelsList = response.rooms || response.channels || response.data?.channels || response.data?.rooms || [];
-        setChannels(channelsList);
+        setChannels(response.data?.channels || response.channels || []);
       } else {
         toast.error(response.message || 'Failed to load channels');
       }
@@ -100,67 +55,6 @@ const VoiceChannels = () => {
       toast.error('Failed to load voice channels');
     } finally {
       setLoading(false);
-    }
-  }, [filterRoomType, filterCategory, searchQuery]);
-
-  /**
-   * Join a voice channel
-   */
-  const handleJoinChannel = async (channelId) => {
-    // Navigate to pre-join screen instead of joining directly
-    navigate(`/voice/${channelId}/join`);
-  };
-
-  /**
-   * Leave a voice channel
-   */
-  const handleLeaveChannel = async (channelId) => {
-    try {
-      const response = await api.post(`/voice-channels/${channelId}/leave`, {
-        handle: user?.chatHandle || user?.username,
-      });
-
-      if (response.success) {
-        toast.success('Left voice channel');
-        // Update local state
-        const updatedChannel = response.data?.channel || response.channel;
-        if (updatedChannel) {
-          setChannels(prev => prev.map(c => c._id === channelId ? updatedChannel : c));
-        } else {
-          loadChannels();
-        }
-      } else {
-        toast.error(response.message || 'Failed to leave channel');
-      }
-    } catch (error) {
-      console.error('Error leaving channel:', error);
-      toast.error('Failed to leave channel');
-    }
-  };
-
-  /**
-   * Delete a voice channel (creator only)
-   */
-  const handleDeleteChannel = async (channelId) => {
-    if (!window.confirm('Are you sure you want to delete this voice channel? All participants will be disconnected.')) {
-      return;
-    }
-
-    try {
-      const response = await api.delete(`/voice-channels/${channelId}`, {
-        data: { handle: user?.chatHandle || user?.username },
-      });
-
-      if (response.success) {
-        toast.success('Voice channel deleted');
-        // Remove from local state
-        setChannels(prev => prev.filter(c => c._id !== channelId));
-      } else {
-        toast.error(response.message || 'Failed to delete channel');
-      }
-    } catch (error) {
-      console.error('Error deleting channel:', error);
-      toast.error('Failed to delete channel');
     }
   };
 
@@ -187,24 +81,14 @@ const VoiceChannels = () => {
         description: channelDescription.trim(),
         maxParticipants,
         isPublic,
-        category,
-        creator: user?.chatHandle || user?.username,
+        category: filterCategory === 'all' ? 'Other' : filterCategory,
       });
 
       if (response.success) {
         toast.success('Voice channel created!');
         setShowCreateModal(false);
         resetCreateForm();
-        
-        // Get the created channel from response
-        const createdChannel = response.data?.channel || response.channel;
-        
-        // Auto-join and navigate to the created channel
-        if (createdChannel?._id) {
-          navigate(`/voice-channels/${createdChannel._id}`);
-        } else {
-          loadChannels();
-        }
+        loadChannels();
       } else {
         toast.error(response.message || 'Failed to create channel');
       }
@@ -224,69 +108,22 @@ const VoiceChannels = () => {
     setChannelDescription('');
     setMaxParticipants(10);
     setIsPublic(true);
-    setCategory('general');
   };
 
   /**
    * Filter channels based on search and category
    */
   const filteredChannels = channels.filter((channel) => {
-    const matchesSearch = channel.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    const matchesSearch = channel.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       channel.description?.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = filterCategory === 'all' || channel.category === filterCategory;
     return matchesSearch && matchesCategory;
   });
 
-  /**
-   * Check if user is in a channel
-   */
-  const isUserInChannel = (channel) => {
-    const userHandle = user?.chatHandle || user?.username;
-    return channel.participants?.some((p) => p.handle === userHandle || p === userHandle);
-  };
-
-  /**
-   * Check if user is the creator
-   */
-  const isUserCreator = (channel) => {
-    const userHandle = user?.chatHandle || user?.username;
-    return channel.creator === userHandle;
-  };
-
-  // WebSocket real-time listeners
-  useSocketEvent('voice-channel:created', (channel) => {
-    console.log('[VoiceChannels] New channel created:', channel);
-    setChannels(prev => [channel, ...prev]);
-    toast.success(`New channel "${channel.name}" created!`);
-  });
-
-  useSocketEvent('voice-channel:updated', (channel) => {
-    console.log('[VoiceChannels] Channel updated:', channel);
-    setChannels(prev => prev.map(c => c._id === channel._id ? channel : c));
-  });
-
-  useSocketEvent('voice-channel:deleted', ({ channelId }) => {
-    console.log('[VoiceChannels] Channel deleted:', channelId);
-    setChannels(prev => prev.filter(c => c._id !== channelId));
-    toast.info('A voice channel was closed');
-  });
-
-  useSocketEvent('voice-channel:user-joined', ({ channel }) => {
-    console.log('[VoiceChannels] User joined channel:', channel);
-    setChannels(prev => prev.map(c => c._id === channel._id ? channel : c));
-  });
-
-  useSocketEvent('voice-channel:user-left', ({ channel }) => {
-    console.log('[VoiceChannels] User left channel:', channel);
-    if (channel) {
-      setChannels(prev => prev.map(c => c._id === channel._id ? channel : c));
-    }
-  });
-
   // Load channels on mount
   useEffect(() => {
     loadChannels();
-  }, [loadChannels]);
+  }, []);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-purple-600 via-purple-700 to-indigo-800 py-10 px-4">
@@ -304,54 +141,54 @@ const VoiceChannels = () => {
             <div>
               <h1 className="text-4xl font-bold text-white flex items-center gap-3">
                 <span className="material-symbols-outlined text-5xl">meeting_room</span>
-                Rooms
+                Voice Channels
               </h1>
-              <p className="text-white/80 mt-1">Discover and join rooms for meetings, social hangouts, study sessions & more</p>
+              <p className="text-white/80 mt-1">Join voice channels for casual hangouts, gaming, study sessions & more</p>
             </div>
           </div>
-          <Button
-            variant="success"
-            size="lg"
+          <button
             onClick={() => setShowCreateModal(true)}
-            leftIcon={() => <span className="material-symbols-outlined">add</span>}
-            className="bg-green-500 hover:bg-green-600 shadow-lg shadow-green-500/40"
+            className="flex items-center gap-2 px-6 py-3 bg-green-500 hover:bg-green-600 text-white font-semibold rounded-xl shadow-lg shadow-green-500/40 transition-all"
           >
+            <span className="material-symbols-outlined">add</span>
             Create Channel
-          </Button>
+          </button>
         </div>
 
         {/* Main Container */}
-        <div className="bg-white dark:bg-gray-900 rounded-3xl shadow-2xl p-6 sm:p-8">
+        <GlassCard className="p-6 sm:p-8">
           {/* Search and Filters */}
           <div className="mb-6">
             <div className="flex flex-col lg:flex-row gap-4 mb-4">
               {/* Search */}
               <div className="flex-1">
-                <Input
-                  type="text"
-                  placeholder="Search channels..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  prefixIcon={() => <span className="material-symbols-outlined">search</span>}
-                  className="w-full"
-                  aria-label="Search voice channels"
-                />
+                <div className="relative">
+                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+                    search
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="Search channels..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full pl-10 pr-4 py-3 bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-purple-500 dark:focus:border-purple-400 text-slate-900 dark:text-white placeholder-slate-400 transition-all"
+                  />
+                </div>
               </div>
 
               {/* Refresh Button */}
-              <Button
-                variant="secondary"
+              <button
                 onClick={loadChannels}
                 disabled={loading}
-                leftIcon={() => <span className="material-symbols-outlined">refresh</span>}
-                aria-label="Refresh channel list"
+                className="flex items-center gap-2 px-6 py-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium rounded-xl transition-all disabled:opacity-50"
               >
+                <span className="material-symbols-outlined">refresh</span>
                 Refresh
-              </Button>
+              </button>
             </div>
 
             {/* Category Filter */}
-            <div className="flex flex-wrap gap-2 mb-3">
+            <div className="flex flex-wrap gap-2">
               {categories.map((cat) => (
                 <button
                   key={cat.id}
@@ -360,36 +197,12 @@ const VoiceChannels = () => {
                     flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all
                     ${filterCategory === cat.id
                       ? 'bg-purple-600 text-white shadow-lg'
-                      : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                     }
                   `}
-                  aria-label={`Filter by ${cat.label} category`}
-                  role="button"
                 >
                   <span className="material-symbols-outlined text-sm">{cat.icon}</span>
                   <span className="text-sm">{cat.label}</span>
-                </button>
-              ))}
-            </div>
-
-            {/* Room Type Filter */}
-            <div className="flex flex-wrap gap-2">
-              {roomTypes.map((type) => (
-                <button
-                  key={type.id}
-                  onClick={() => setFilterRoomType(type.id)}
-                  className={`
-                    flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all
-                    ${filterRoomType === type.id
-                      ? 'bg-blue-600 text-white shadow-lg'
-                      : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
-                    }
-                  `}
-                  aria-label={`Filter by ${type.label} room type`}
-                  role="button"
-                >
-                  <span className="material-symbols-outlined text-sm">{type.icon}</span>
-                  <span className="text-sm">{type.label}</span>
                 </button>
               ))}
             </div>
@@ -398,20 +211,20 @@ const VoiceChannels = () => {
           {/* Channels List */}
           {loading ? (
             <div className="text-center py-20">
-              <span className="material-symbols-outlined text-6xl text-gray-400 dark:text-gray-600 animate-pulse">
+              <span className="material-symbols-outlined text-6xl text-slate-400 dark:text-slate-600 animate-pulse">
                 mic
               </span>
-              <p className="text-gray-600 dark:text-gray-400 mt-4 font-semibold">Loading voice channels...</p>
+              <p className="text-slate-600 dark:text-slate-400 mt-4 font-semibold">Loading voice channels...</p>
             </div>
           ) : filteredChannels.length === 0 ? (
             <div className="text-center py-20">
-              <span className="material-symbols-outlined text-6xl text-gray-400 dark:text-gray-600">
+              <span className="material-symbols-outlined text-6xl text-slate-400 dark:text-slate-600">
                 mic_off
               </span>
-              <p className="text-gray-700 dark:text-gray-300 mt-4 font-semibold text-lg">
+              <p className="text-slate-700 dark:text-slate-300 mt-4 font-semibold text-lg">
                 {searchQuery || filterCategory !== 'all' ? 'No channels found' : 'No active voice channels'}
               </p>
-              <p className="text-gray-500 dark:text-gray-500 mt-2">
+              <p className="text-slate-500 dark:text-slate-500 mt-2">
                 {searchQuery || filterCategory !== 'all'
                   ? 'Try adjusting your search or filters'
                   : 'Create one to get started!'
@@ -420,138 +233,68 @@ const VoiceChannels = () => {
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4">
-              {filteredChannels.map((channel) => {
-                const participantCount = channel.participants?.length || 0;
-                const isFull = participantCount >= channel.maxParticipants;
-                const isCreator = isUserCreator(channel);
-                const isInChannel = isUserInChannel(channel);
-
-                return (
-                  <div
-                    key={channel._id}
-                    className="relative overflow-hidden rounded-2xl p-6 shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-1 backdrop-blur-xl bg-white/70 dark:bg-gray-800/70 border border-white/20 dark:border-gray-700/30"
-                    style={{
-                      background: 'linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.05) 100%)',
-                      backdropFilter: 'blur(20px)',
-                    }}
-                  >
-                    {/* Glassmorphism overlay */}
-                    <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent dark:from-gray-700/10 pointer-events-none" />
-                    
-                    <div className="relative z-10 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-                      {/* Channel Info */}
-                      <div className="flex-1">
-                        <div className="flex items-center gap-3 mb-2 flex-wrap">
-                          <h3 className="text-2xl font-bold text-gray-900 dark:text-white drop-shadow-sm">
-                            {channel.name}
-                          </h3>
-                          <span
-                            className={`
-                              px-3 py-1 rounded-lg text-xs font-bold uppercase backdrop-blur-sm
-                              ${channel.isPublic
-                                ? 'bg-green-500/90 text-white shadow-lg shadow-green-500/30'
-                                : 'bg-orange-500/90 text-white shadow-lg shadow-orange-500/30'
-                              }
-                            `}
-                          >
-                            {channel.isPublic ? 'Public' : 'Private'}
+              {filteredChannels.map((channel) => (
+                <div
+                  key={channel._id}
+                  className="bg-white/70 dark:bg-slate-800/70 backdrop-blur-xl rounded-2xl p-6 shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-1 border border-white/20 dark:border-slate-700/30"
+                >
+                  <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+                    {/* Channel Info */}
+                    <div className="flex-1">
+                      <div className="flex items-center gap-3 mb-2 flex-wrap">
+                        <h3 className="text-2xl font-bold text-slate-900 dark:text-white">
+                          {channel.name}
+                        </h3>
+                        <span
+                          className={`px-3 py-1 rounded-lg text-xs font-bold uppercase ${
+                            channel.isPublic
+                              ? 'bg-green-500/90 text-white'
+                              : 'bg-orange-500/90 text-white'
+                          }`}
+                        >
+                          {channel.isPublic ? 'Public' : 'Private'}
+                        </span>
+                        {channel.category && (
+                          <span className="px-3 py-1 rounded-lg text-xs font-bold uppercase bg-purple-500/20 text-purple-700 dark:text-purple-300">
+                            {channel.category}
                           </span>
-                          {channel.category && channel.category !== 'general' && (
-                            <span className="px-3 py-1 rounded-lg text-xs font-bold uppercase bg-purple-500/20 dark:bg-purple-500/30 text-purple-700 dark:text-purple-300 backdrop-blur-sm border border-purple-500/30">
-                              {channel.category}
-                            </span>
-                          )}
-                          {isInChannel && (
-                            <span className="px-3 py-1 rounded-lg text-xs font-bold uppercase bg-blue-500/90 text-white animate-pulse shadow-lg shadow-blue-500/30">
-                              YOU'RE HERE
-                            </span>
-                          )}
-                        </div>
-
-                        {channel.description && (
-                          <p className="text-gray-700 dark:text-gray-300 mb-3 text-sm">
-                            {channel.description}
-                          </p>
                         )}
-
-                        <div className="flex items-center gap-4 text-gray-600 dark:text-gray-400 text-sm flex-wrap">
-                          <span className="flex items-center gap-1 bg-white/50 dark:bg-gray-700/50 px-2 py-1 rounded-lg backdrop-blur-sm">
-                            <span className="material-symbols-outlined text-base">group</span>
-                            <span className="font-semibold">
-                              {participantCount}/{channel.maxParticipants}
-                            </span>
-                          </span>
-                          <span className="flex items-center gap-1 bg-white/50 dark:bg-gray-700/50 px-2 py-1 rounded-lg backdrop-blur-sm">
-                            <span className="material-symbols-outlined text-base">person</span>
-                            <span>@{channel.creator?.handle || channel.creator}</span>
-                          </span>
-                          {channel.code && (
-                            <span className="flex items-center gap-1 bg-indigo-500/20 dark:bg-indigo-500/30 px-2 py-1 rounded-lg backdrop-blur-sm border border-indigo-500/30">
-                              <span className="material-symbols-outlined text-base text-indigo-600 dark:text-indigo-400">key</span>
-                              <span className="font-mono font-bold text-indigo-700 dark:text-indigo-300">{channel.code}</span>
-                            </span>
-                          )}
-                        </div>
                       </div>
 
-                      {/* Action Buttons */}
-                      <div className="flex gap-2 flex-wrap">
-                        {isInChannel ? (
-                          <>
-                            <Button
-                              variant="primary"
-                              onClick={() => navigate(`/voice/${channel._id}`)}
-                              leftIcon={() => <span className="material-symbols-outlined">login</span>}
-                              className="bg-purple-600/90 hover:bg-purple-700/90 backdrop-blur-sm shadow-lg shadow-purple-500/30"
-                            >
-                              Enter Room
-                            </Button>
-                            <Button
-                              variant="danger"
-                              onClick={() => handleLeaveChannel(channel._id)}
-                              leftIcon={() => <span className="material-symbols-outlined">logout</span>}
-                              className="backdrop-blur-sm"
-                            >
-                              Leave
-                            </Button>
-                          </>
-                        ) : (
-                          <Button
-                            variant="success"
-                            onClick={() => handleJoinChannel(channel._id)}
-                            disabled={isFull}
-                            leftIcon={() => (
-                              <span className="material-symbols-outlined">
-                                {isFull ? 'block' : 'login'}
-                              </span>
-                            )}
-                            className={`backdrop-blur-sm ${isFull ? 'opacity-50 cursor-not-allowed' : 'shadow-lg shadow-green-500/30'}`}
-                          >
-                            {isFull ? 'Full' : 'Join'}
-                          </Button>
-                        )}
-                        {isCreator && (
-                          <Button
-                            variant="danger"
-                            onClick={() => handleDeleteChannel(channel._id)}
-                            leftIcon={() => <span className="material-symbols-outlined">delete</span>}
-                            className="backdrop-blur-sm"
-                          >
-                            Delete
-                          </Button>
-                        )}
+                      {channel.description && (
+                        <p className="text-slate-700 dark:text-slate-300 mb-3 text-sm">
+                          {channel.description}
+                        </p>
+                      )}
+
+                      <div className="flex items-center gap-4 text-slate-600 dark:text-slate-400 text-sm flex-wrap">
+                        <span className="flex items-center gap-1">
+                          <span className="material-symbols-outlined text-base">group</span>
+                          <span className="font-semibold">
+                            {channel.participants?.length || 0}/{channel.maxParticipants}
+                          </span>
+                        </span>
                       </div>
                     </div>
+
+                    {/* Action Button */}
+                    <button
+                      onClick={() => navigate(`/voice/${channel._id}`)}
+                      className="px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-semibold rounded-xl shadow-lg shadow-blue-500/30 transition-all flex items-center gap-2"
+                    >
+                      <span className="material-symbols-outlined">login</span>
+                      Join Channel
+                    </button>
                   </div>
-                );
-              })}
+                </div>
+              ))}
             </div>
           )}
-        </div>
+        </GlassCard>
       </div>
 
       {/* Create Channel Modal */}
-      <Modal
+      <GlassModal
         isOpen={showCreateModal}
         onClose={() => {
           setShowCreateModal(false);
@@ -562,50 +305,39 @@ const VoiceChannels = () => {
       >
         <form onSubmit={handleCreateChannel} className="space-y-5">
           {/* Channel Name */}
-          <Input
-            label="Channel Name"
-            type="text"
-            placeholder="e.g., Study Group, Gaming Session"
-            value={channelName}
-            onChange={(e) => setChannelName(e.target.value)}
-            required
-            maxLength={50}
-            prefixIcon={() => <span className="material-symbols-outlined">forum</span>}
-          />
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
+              Channel Name
+            </label>
+            <input
+              type="text"
+              placeholder="e.g., Study Group, Gaming Session"
+              value={channelName}
+              onChange={(e) => setChannelName(e.target.value)}
+              required
+              maxLength={50}
+              className="w-full px-4 py-3 border-2 border-slate-300 dark:border-slate-600 rounded-lg focus:border-purple-500 dark:focus:border-purple-400 focus:outline-none transition-colors bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+            />
+          </div>
 
           {/* Description */}
-          <Input
-            label="Description (optional)"
-            type="textarea"
-            rows={3}
-            placeholder="What's this channel about?"
-            value={channelDescription}
-            onChange={(e) => setChannelDescription(e.target.value)}
-            maxLength={200}
-            prefixIcon={() => <span className="material-symbols-outlined">description</span>}
-          />
-
-          {/* Category */}
           <div>
-            <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-              Category
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
+              Description (optional)
             </label>
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="w-full px-4 py-3 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:border-purple-500 dark:focus:border-purple-400 focus:outline-none transition-colors bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
-            >
-              {categories.filter(cat => cat.id !== 'all').map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.label}
-                </option>
-              ))}
-            </select>
+            <textarea
+              rows={3}
+              placeholder="What's this channel about?"
+              value={channelDescription}
+              onChange={(e) => setChannelDescription(e.target.value)}
+              maxLength={200}
+              className="w-full px-4 py-3 border-2 border-slate-300 dark:border-slate-600 rounded-lg focus:border-purple-500 dark:focus:border-purple-400 focus:outline-none transition-colors bg-white dark:bg-slate-800 text-slate-900 dark:text-white resize-none"
+            />
           </div>
 
           {/* Max Participants */}
           <div>
-            <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
               Max Participants: <span className="text-purple-600 dark:text-purple-400">{maxParticipants}</span>
             </label>
             <input
@@ -614,56 +346,52 @@ const VoiceChannels = () => {
               max="50"
               value={maxParticipants}
               onChange={(e) => setMaxParticipants(parseInt(e.target.value))}
-              className="w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-purple-600"
+              className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-purple-600"
             />
-            <div className="flex justify-between text-xs text-gray-500 dark:text-gray-500 mt-1">
+            <div className="flex justify-between text-xs text-slate-500 dark:text-slate-500 mt-1">
               <span>2</span>
               <span>50</span>
             </div>
           </div>
 
           {/* Privacy Toggle */}
-          <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
+          <div className="flex items-center gap-3 p-4 bg-slate-50 dark:bg-slate-800 rounded-lg">
             <input
               type="checkbox"
               id="isPublic"
               checked={isPublic}
               onChange={(e) => setIsPublic(e.target.checked)}
-              className="w-5 h-5 text-purple-600 bg-gray-100 border-gray-300 rounded focus:ring-purple-500 dark:focus:ring-purple-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600 cursor-pointer"
+              className="w-5 h-5 text-purple-600 bg-slate-100 border-slate-300 rounded focus:ring-purple-500 cursor-pointer"
             />
-            <label htmlFor="isPublic" className="font-semibold text-gray-700 dark:text-gray-300 cursor-pointer">
+            <label htmlFor="isPublic" className="font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
               Public Channel (anyone can join)
             </label>
           </div>
 
           {/* Form Actions */}
           <div className="flex gap-3 pt-4">
-            <Button
+            <button
               type="submit"
-              variant="success"
-              fullWidth
-              loading={creating}
               disabled={creating}
-              leftIcon={() => <span className="material-symbols-outlined">add</span>}
-              className="bg-green-500 hover:bg-green-600"
+              className="flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-green-500 hover:bg-green-600 disabled:bg-slate-300 dark:disabled:bg-slate-600 text-white font-semibold rounded-xl transition-all disabled:cursor-not-allowed"
             >
+              <span className="material-symbols-outlined">add</span>
               {creating ? 'Creating...' : 'Create Channel'}
-            </Button>
-            <Button
+            </button>
+            <button
               type="button"
-              variant="secondary"
-              fullWidth
               onClick={() => {
                 setShowCreateModal(false);
                 resetCreateForm();
               }}
               disabled={creating}
+              className="flex-1 px-6 py-3 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 font-semibold rounded-xl transition-all disabled:cursor-not-allowed"
             >
               Cancel
-            </Button>
+            </button>
           </div>
         </form>
-      </Modal>
+      </GlassModal>
     </div>
   );
 };

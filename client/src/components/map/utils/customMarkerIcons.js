@@ -5,9 +5,17 @@ import L from 'leaflet';
  * Emoji-based markers with glow effects and proper styling
  */
 
-// Helper to create HTML for markers
-const createMarkerHTML = (emoji, type, options = {}) => {
-  const { isOnline, isLive, eta, promo, size = 44 } = options;
+// Helper to get avatar URL (matches backend structure)
+const getAvatarUrl = (avatar) => {
+  if (!avatar) return null;
+  if (avatar.startsWith('http')) return avatar;
+  if (avatar.startsWith('/uploads')) return avatar;
+  return `/uploads/avatars/${avatar}`;
+};
+
+// Helper to create HTML for markers with profile photos
+const createMarkerHTML = (content, type, options = {}) => {
+  const { isOnline, isLive, eta, promo, size = 44, avatarUrl } = options;
   
   const colors = {
     friend: { border: '#22c55e', bg: '#1a3a2a', tail: '#22c55e' },
@@ -18,6 +26,16 @@ const createMarkerHTML = (emoji, type, options = {}) => {
   };
 
   const color = colors[type] || colors.friend;
+
+  // If avatarUrl provided, show photo; otherwise show emoji/content
+  const innerContent = avatarUrl 
+    ? `<img src="${avatarUrl}" alt="Profile" style="
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: 50%;
+      " onerror="this.style.display='none'; this.parentElement.innerHTML='${content}';" />`
+    : content;
 
   return `
     <div class="custom-marker ${type}-marker ${isLive ? 'marker-live' : ''}" style="position: relative;">
@@ -35,7 +53,7 @@ const createMarkerHTML = (emoji, type, options = {}) => {
         justify-content: center;
         font-size: ${size * 0.45}px;
       ">
-        ${emoji}
+        ${innerContent}
         ${isOnline ? `
           <div style="
             position: absolute;
@@ -45,7 +63,9 @@ const createMarkerHTML = (emoji, type, options = {}) => {
             height: 10px;
             border-radius: 50%;
             background: #22c55e;
-            border: 2px solid ${color.bg};
+            border: 2px solid #fff;
+            box-shadow: 0 0 4px rgba(0,0,0,0.3);
+            z-index: 10;
           "></div>
         ` : ''}
       </div>
@@ -109,13 +129,14 @@ const createMarkerHTML = (emoji, type, options = {}) => {
 
 // Friend marker (avatar with green border)
 export const createFriendIcon = (friend, options = {}) => {
-  const emoji = friend.avatar || '👤';
+  const emoji = '👤';
+  const avatarUrl = getAvatarUrl(friend.avatar);
   const isOnline = friend.isOnline || false;
   const isLive = friend.isLiveSharing || false;
   const eta = options.eta || null;
 
   return L.divIcon({
-    html: createMarkerHTML(emoji, 'friend', { isOnline, isLive, eta }),
+    html: createMarkerHTML(emoji, 'friend', { isOnline, isLive, eta, avatarUrl }),
     className: 'custom-marker-icon',
     iconSize: [44, 60],
     iconAnchor: [22, 60],
@@ -125,10 +146,12 @@ export const createFriendIcon = (friend, options = {}) => {
 
 // Dating profile marker (avatar with pink border)
 export const createDatingIcon = (profile) => {
-  const emoji = profile.avatar || '💁';
+  const emoji = '💁';
+  const avatarUrl = getAvatarUrl(profile.avatar || profile.mainProfile?.avatar || profile.photos?.[0]);
+  const isOnline = profile.isOnline || profile.mainProfile?.isOnline || false;
   
   return L.divIcon({
-    html: createMarkerHTML(emoji, 'dating', {}),
+    html: createMarkerHTML(emoji, 'dating', { avatarUrl, isOnline }),
     className: 'custom-marker-icon',
     iconSize: [44, 60],
     iconAnchor: [22, 60],
@@ -236,10 +259,11 @@ export const createBusinessIcon = (business) => {
 
 // Group marker (avatar with purple border)
 export const createGroupIcon = (group) => {
-  const emoji = group.icon || '👥';
+  const emoji = '👥';
+  const avatarUrl = getAvatarUrl(group.coverImage || group.icon);
   
   return L.divIcon({
-    html: createMarkerHTML(emoji, 'group', {}),
+    html: createMarkerHTML(emoji, 'group', { avatarUrl }),
     className: 'custom-marker-icon',
     iconSize: [44, 60],
     iconAnchor: [22, 60],

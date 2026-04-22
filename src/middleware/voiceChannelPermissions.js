@@ -1,152 +1,187 @@
 /**
  * Voice Channel Permissions Middleware
  * 
- * Handles permission checks for voice channel moderation
+ * Handles permission checks for voice channel operations
  * 
  * @module middleware/voiceChannelPermissions
  */
 
-const { VoiceChannel } = require('../models');
+const VoiceChannel = require('../models/VoiceChannel');
 const { NotFoundError, ForbiddenError, ValidationError } = require('../utils/errors');
-const logger = require('../utils/logger');
-
-/**
- * Role hierarchy for permission checks
- */
-const ROLE_HIERARCHY = {
-  owner: 3,
-  moderator: 2,
-  member: 1
-};
-
-/**
- * Check if user has required role in channel
- * @param {String} requiredRole - Minimum required role (owner, moderator, member)
- * @returns {Function} Express middleware
- */
-const checkChannelPermission = (requiredRole) => {
-  return async (req, res, next) => {
-    try {
-      const { id: channelId } = req.params;
-      const userId = req.user.id;
-
-      // Find channel
-      const channel = await VoiceChannel.findById(channelId);
-      if (!channel) {
-        throw new NotFoundError('Voice channel not found');
-      }
-
-      // Find participant
-      const participant = channel.participants.find(
-        p => p.user.toString() === userId.toString()
-      );
-
-      if (!participant) {
-        throw new ForbiddenError('You are not a participant in this channel');
-      }
-
-      // Check role hierarchy
-      const userRoleLevel = ROLE_HIERARCHY[participant.role] || 0;
-      const requiredRoleLevel = ROLE_HIERARCHY[requiredRole] || 0;
-
-      if (userRoleLevel < requiredRoleLevel) {
-        throw new ForbiddenError(`Insufficient permissions. Required role: ${requiredRole}`);
-      }
-
-      // Attach channel and user role to request
-      req.channel = channel;
-      req.userRole = participant.role;
-
-      logger.info('Permission check passed', { 
-        channelId, 
-        userId, 
-        userRole: participant.role, 
-        requiredRole 
-      });
-
-      next();
-    } catch (error) {
-      next(error);
-    }
-  };
-};
 
 /**
  * Check if user is channel owner
- * @returns {Function} Express middleware
  */
-const checkIsOwner = () => {
-  return checkChannelPermission('owner');
-};
-
-/**
- * Check if user is moderator or owner
- * @returns {Function} Express middleware
- */
-const checkIsModerator = () => {
-  return checkChannelPermission('moderator');
-};
-
-/**
- * Check if user can moderate target user
- * Ensures moderators cannot moderate other moderators or owners
- * @returns {Function} Express middleware
- */
-const checkCanModerateTarget = () => {
-  return async (req, res, next) => {
-    try {
-      const { targetUserId } = req.body;
-      const channel = req.channel;
-      const userRole = req.userRole;
-
-      if (!targetUserId) {
-        throw new ValidationError('Target user ID is required');
-      }
-
-      // Find target participant
-      const targetParticipant = channel.participants.find(
-        p => p.user.toString() === targetUserId.toString()
-      );
-
-      if (!targetParticipant) {
-        throw new NotFoundError('Target user is not in this channel');
-      }
-
-      // Cannot moderate yourself
-      if (targetUserId === req.user.id) {
-        throw new ForbiddenError('You cannot moderate yourself');
-      }
-
-      // Check role hierarchy - can only moderate users with lower role
-      const userRoleLevel = ROLE_HIERARCHY[userRole] || 0;
-      const targetRoleLevel = ROLE_HIERARCHY[targetParticipant.role] || 0;
-
-      if (targetRoleLevel >= userRoleLevel) {
-        throw new ForbiddenError('You cannot moderate users with equal or higher role');
-      }
-
-      // Attach target participant to request
-      req.targetParticipant = targetParticipant;
-
-      logger.info('Target moderation check passed', {
-        channelId: channel._id,
-        moderatorId: req.user.id,
-        moderatorRole: userRole,
-        targetUserId,
-        targetRole: targetParticipant.role
-      });
-
-      next();
-    } catch (error) {
-      next(error);
+async function isChannelOwner(req, res, next) {
+  try {
+    const { id } = req.params;
+    const userId = req.user._id || req.user.id;
+    
+    const channel = await VoiceChannel.findById(id);
+    
+    if (!channel) {
+      throw new NotFoundError('Voice channel not found');
     }
-  };
-};
+    
+    if (!channel.isOwner(userId)) {
+      throw new ForbiddenError('Only channel owner can perform this action');
+    }
+    
+    req.channel = channel;
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Check if user is channel moderator or owner
+ */
+async function canModerate(req, res, next) {
+  try {
+    const { id } = req.params;
+    const userId = req.user._id || req.user.id;
+    
+    const channel = await VoiceChannel.findById(id);
+    
+    if (!channel) {
+      throw new NotFoundError('Voice channel not found');
+    }
+    
+    if (!channel.canModerate(userId)) {
+      throw new ForbiddenError('Only owner or moderators can perform this action');
+    }
+    
+    req.channel = channel;
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Check if user can join channel
+ */
+async function canJoinChannel(req, res, next) {
+  try {
+    const { id } = req.params;
+    const userId = req.user._id || req.user.id;
+    
+    const channel = await VoiceChannel.findById(id);
+    
+    if (!channel) {
+      throw new NotFoundError('Voice channel not found');
+    }
+    
+    if (!channel.active) {
+      throw new ForbiddenError('Voice channel is not active');
+    }
+    
+    if (channel.isBanned(userId)) {
+      throw new ForbiddenError('You are banned from this channel');
+    }
+    
+    if (channel.isFull && !channel.canModerate(userId)) {
+      throw new ForbiddenError('Voice channel is full');
+    }
+    
+    req.channel = channel;
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Validate channel creation data
+ */
+function validateChannelCreation(req, res, next) {
+  const { name, description, category, tags, maxParticipants } = req.body;
+  
+  const errors = [];
+  
+  if (!name || name.trim().length < 3) {
+    errors.push('Channel name must be at least 3 characters');
+  }
+  
+  if (name && name.length > 50) {
+    errors.push('Channel name must not exceed 50 characters');
+  }
+  
+  if (description && description.length > 500) {
+    errors.push('Description must not exceed 500 characters');
+  }
+  
+  if (category && !['Gaming', 'Study', 'Music', 'Social', 'Work', 'Other'].includes(category)) {
+    errors.push('Invalid category');
+  }
+  
+  if (tags && (!Array.isArray(tags) || tags.length > 5)) {
+    errors.push('Maximum 5 tags allowed');
+  }
+  
+  if (tags && tags.some(tag => tag.length < 2 || tag.length > 20)) {
+    errors.push('Tags must be between 2 and 20 characters');
+  }
+  
+  if (maxParticipants && (maxParticipants < 2 || maxParticipants > 50)) {
+    errors.push('Max participants must be between 2 and 50');
+  }
+  
+  if (errors.length > 0) {
+    return res.status(400).json({
+      success: false,
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: errors.join(', ')
+      }
+    });
+  }
+  
+  next();
+}
+
+/**
+ * Validate channel update data
+ */
+function validateChannelUpdate(req, res, next) {
+  const { name, description, tags, maxParticipants } = req.body;
+  
+  const errors = [];
+  
+  if (name !== undefined && (name.trim().length < 3 || name.length > 50)) {
+    errors.push('Channel name must be between 3 and 50 characters');
+  }
+  
+  if (description !== undefined && description.length > 500) {
+    errors.push('Description must not exceed 500 characters');
+  }
+  
+  if (tags !== undefined && (!Array.isArray(tags) || tags.length > 5)) {
+    errors.push('Maximum 5 tags allowed');
+  }
+  
+  if (maxParticipants !== undefined && (maxParticipants < 2 || maxParticipants > 50)) {
+    errors.push('Max participants must be between 2 and 50');
+  }
+  
+  if (errors.length > 0) {
+    return res.status(400).json({
+      success: false,
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: errors.join(', ')
+      }
+    });
+  }
+  
+  next();
+}
 
 module.exports = {
-  checkChannelPermission,
-  checkIsOwner,
-  checkIsModerator,
-  checkCanModerateTarget,
-  ROLE_HIERARCHY
+  isChannelOwner,
+  canModerate,
+  canJoinChannel,
+  validateChannelCreation,
+  validateChannelUpdate
 };
