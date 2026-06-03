@@ -95,8 +95,10 @@ module.exports = (io, socket) => {
                 logger.debug('Nearby events check failed', { error: eventError.message });
             }
 
-            // Broadcast location update to nearby users
-            realTimeService.broadcastLocationUpdate(userId, location);
+            // Broadcast location update to nearby users (skip if ghost mode)
+            if (!location.ghostMode) {
+                realTimeService.broadcastLocationUpdate(userId, location);
+            }
 
             logger.debug('Location updated', { userId, latitude, longitude });
         } catch (error) {

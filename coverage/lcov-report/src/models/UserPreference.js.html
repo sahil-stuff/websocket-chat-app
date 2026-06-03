@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">40.9% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/22</span>
+                <span class='fraction'>9/22</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">40.9% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/22</span>
+                <span class='fraction'>9/22</span>
             </div>
         
             
@@ -227,9 +227,9 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -336,19 +336,11 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -356,15 +348,6 @@
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -372,7 +355,24 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">/**
  * UserPreference Model
  * 
@@ -382,9 +382,9 @@
  * @requires mongoose
  */
 &nbsp;
-const mongoose = <span class="cstat-no" title="statement not covered" >require('mongoose');</span>
+const mongoose = require('mongoose');
 &nbsp;
-const userPreferenceSchema = <span class="cstat-no" title="statement not covered" >new mongoose.Schema({</span>
+const userPreferenceSchema = new mongoose.Schema({
   user: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
@@ -491,11 +491,11 @@ const userPreferenceSchema = <span class="cstat-no" title="statement not covered
 });
 &nbsp;
 // Indexes
-<span class="cstat-no" title="statement not covered" >userPreferenceSchema.index({ user: 1 });</span>
-<span class="cstat-no" title="statement not covered" >userPreferenceSchema.index({ discoveryEnabled: 1 });</span>
+userPreferenceSchema.index({ user: 1 });
+userPreferenceSchema.index({ discoveryEnabled: 1 });
 &nbsp;
 // Reset daily likes if needed
-<span class="cstat-no" title="statement not covered" >userPreferenceSchema.methods.checkAndResetDailyLikes = <span class="fstat-no" title="function not covered" >as</span>ync function() {</span>
+userPreferenceSchema.methods.checkAndResetDailyLikes = <span class="fstat-no" title="function not covered" >as</span>ync function() {
   const now = <span class="cstat-no" title="statement not covered" >new Date();</span>
   const lastReset = <span class="cstat-no" title="statement not covered" >new Date(this.lastLikeReset);</span>
   
@@ -512,22 +512,22 @@ const userPreferenceSchema = <span class="cstat-no" title="statement not covered
 };
 &nbsp;
 // Check if user can like
-<span class="cstat-no" title="statement not covered" >userPreferenceSchema.methods.canLike = <span class="fstat-no" title="function not covered" >as</span>ync function() {</span>
+userPreferenceSchema.methods.canLike = <span class="fstat-no" title="function not covered" >as</span>ync function() {
 <span class="cstat-no" title="statement not covered" >  await this.checkAndResetDailyLikes();</span>
 <span class="cstat-no" title="statement not covered" >  return this.likesUsedToday &lt; this.dailyLikeLimit;</span>
 };
 &nbsp;
 // Increment like count
-<span class="cstat-no" title="statement not covered" >userPreferenceSchema.methods.incrementLikes = <span class="fstat-no" title="function not covered" >as</span>ync function() {</span>
+userPreferenceSchema.methods.incrementLikes = <span class="fstat-no" title="function not covered" >as</span>ync function() {
 <span class="cstat-no" title="statement not covered" >  await this.checkAndResetDailyLikes();</span>
 <span class="cstat-no" title="statement not covered" >  this.likesUsedToday += 1;</span>
 <span class="cstat-no" title="statement not covered" >  await this.save();</span>
 <span class="cstat-no" title="statement not covered" >  return this;</span>
 };
 &nbsp;
-const UserPreference = <span class="cstat-no" title="statement not covered" >mongoose.model('UserPreference', userPreferenceSchema);</span>
+const UserPreference = mongoose.model('UserPreference', userPreferenceSchema);
 &nbsp;
-<span class="cstat-no" title="statement not covered" >module.exports = UserPreference;</span>
+module.exports = UserPreference;
 &nbsp;</pre></td></tr></table></pre>
 
                 <div class='push'></div><!-- for sticky footer -->
@@ -535,7 +535,7 @@ const UserPreference = <span class="cstat-no" title="statement not covered" >mon
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-03-25T19:06:44.747Z
+                at 2026-04-28T11:44:16.613Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

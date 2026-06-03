@@ -71,8 +71,16 @@ class EventService {
                 throw new NotFoundError('Event not found');
             }
 
-            // Track analytics
+            // Query user's RSVP status if authenticated
             if (userId) {
+                const rsvp = await EventRSVP.findOne({ 
+                    event: eventId, 
+                    user: userId 
+                }).lean();
+                
+                event.userRSVP = rsvp ? rsvp.status : null;
+                
+                // Track analytics
                 await LocationAnalytics.incrementMetric(userId, 'eventsViewed');
             }
 

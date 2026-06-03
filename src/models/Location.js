@@ -200,6 +200,23 @@ const locationSchema = new mongoose.Schema({
         min: 0 // total distance in meters
     },
     
+    // ===== LOCATION LOCK =====
+    isLocked: {
+        type: Boolean,
+        default: false,
+        index: true
+    },
+    
+    lockedAt: {
+        type: Date,
+        default: null
+    },
+    
+    lockedReason: {
+        type: String,
+        default: null
+    },
+    
     // ===== DISCOVERY (NEW FOR MAPS & LOCATION SERVICES) =====
     discoveryEnabled: {
         type: Boolean,
@@ -317,8 +334,20 @@ locationSchema.index({ isLive: 1, liveUntil: 1 });
 locationSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 locationSchema.index({ user: 1, discoveryEnabled: 1, lastSeenAt: -1 });
 locationSchema.index({ discoveryEnabled: 1, lastSeenAt: -1 });
-locationSchema.index({ user: 1, discoveryEnabled: 1, lastSeenAt: -1 });
-locationSchema.index({ discoveryEnabled: 1, lastSeenAt: -1 });
+
+// Unique index to ensure only one active static location per user
+locationSchema.index(
+  { user: 1, type: 1, isActive: 1, isDeleted: 1 }, 
+  { 
+    unique: true, 
+    partialFilterExpression: { 
+      type: 'static', 
+      isActive: true, 
+      isDeleted: false 
+    },
+    name: 'unique_user_static_location'
+  }
+);
 
 // ===== VIRTUALS =====
 locationSchema.virtual('isExpired').get(function() {

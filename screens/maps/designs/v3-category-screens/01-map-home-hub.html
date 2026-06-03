@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEXUS Map Hub</title>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --layout-header-height: 64px;
+      --layout-padding: 24px;
+      --layout-left-width: 360px;
+      --layout-right-width: 420px;
+      --mm-bg: #09080f;
+      --mm-surface: rgba(16, 12, 30, 0.88);
+      --mm-surface-2: rgba(22, 17, 44, 0.82);
+      --mm-violet: #7c3aed;
+      --mm-cyan: #22d3ee;
+      --mm-pink: #ec4899;
+      --mm-amber: #f59e0b;
+      --mm-emerald: #10b981;
+      --mm-text-primary: #f0eeff;
+      --mm-text-secondary: #9d97b8;
+      --mm-border: rgba(124, 58, 237, 0.24);
+      --mm-shadow: 0 10px 36px rgba(0, 0, 0, 0.55);
+      --mm-font: 'Outfit', sans-serif;
+      --mm-mono: 'JetBrains Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--mm-font); background: var(--mm-bg); color: var(--mm-text-primary); }
+
+    .glass {
+      background: var(--mm-surface);
+      backdrop-filter: blur(20px) saturate(1.8);
+      -webkit-backdrop-filter: blur(20px) saturate(1.8);
+      border: 1px solid var(--mm-border);
+      box-shadow: var(--mm-shadow);
+      border-radius: 14px;
+    }
+
+    .header {
+      position: fixed;
+      inset: 0 0 auto 0;
+      height: var(--layout-header-height);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 0 var(--layout-padding);
+    }
+
+    .logo { font-size: 24px; font-weight: 700; letter-spacing: -0.4px; background: linear-gradient(135deg, #7c3aed, #c4b5fd); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+    .search {
+      flex: 1;
+      max-width: 560px;
+      padding: 12px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--mm-border);
+      background: rgba(22, 17, 44, 0.72);
+      color: var(--mm-text-primary);
+      outline: none;
+    }
+
+    .header-actions { display: flex; gap: 10px; margin-left: auto; }
+    .header-btn {
+      padding: 9px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--mm-border);
+      background: rgba(22, 17, 44, 0.72);
+      color: var(--mm-text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    #map {
+      position: fixed;
+      top: var(--layout-header-height);
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 1;
+      background:
+        radial-gradient(circle at 18% 22%, rgba(124, 58, 237, 0.35), transparent 38%),
+        radial-gradient(circle at 78% 38%, rgba(34, 211, 238, 0.26), transparent 34%),
+        radial-gradient(circle at 56% 72%, rgba(236, 72, 153, 0.20), transparent 30%),
+        linear-gradient(180deg, #0f0b1f 0%, #07060d 100%);
+    }
+
+    .map-grid {
+      position: absolute;
+      inset: 0;
+      background-image: linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: radial-gradient(circle at 50% 40%, #000 45%, transparent 90%);
+    }
+
+    .panel-left {
+      position: fixed;
+      left: var(--layout-padding);
+      top: calc(var(--layout-header-height) + var(--layout-padding));
+      width: var(--layout-left-width);
+      max-height: calc(100vh - var(--layout-header-height) - 2 * var(--layout-padding));
+      overflow-y: auto;
+      z-index: 900;
+      padding: 18px;
+    }
+
+    .panel-right {
+      position: fixed;
+      right: var(--layout-padding);
+      top: calc(var(--layout-header-height) + var(--layout-padding));
+      width: var(--layout-right-width);
+      max-height: calc(100vh - var(--layout-header-height) - 2 * var(--layout-padding));
+      overflow-y: auto;
+      z-index: 900;
+      padding: 18px;
+    }
+
+    .section-title { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--mm-text-secondary); margin-bottom: 10px; }
+    .hub-title { font-size: 24px; font-weight: 700; margin-bottom: 6px; }
+    .hub-subtitle { font-size: 13px; color: var(--mm-text-secondary); margin-bottom: 18px; }
+
+    .category-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .cat-card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      border-radius: 12px;
+      padding: 14px;
+      background: rgba(124, 58, 237, 0.10);
+      border: 1px solid rgba(124, 58, 237, 0.25);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .cat-card:hover { transform: translateY(-2px); box-shadow: 0 0 22px rgba(124, 58, 237, 0.35); }
+
+    .cat-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .cat-icon { font-size: 20px; }
+    .cat-count { font-family: var(--mm-mono); font-size: 11px; color: var(--mm-cyan); }
+    .cat-name { font-weight: 600; font-size: 13px; }
+    .cat-desc { font-size: 11px; color: var(--mm-text-secondary); margin-top: 4px; }
+
+    .kpi-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi { padding: 12px; border-radius: 10px; background: rgba(22, 17, 44, 0.7); border: 1px solid var(--mm-border); }
+    .kpi-value { font-size: 22px; font-weight: 700; line-height: 1; }
+    .kpi-label { margin-top: 6px; font-size: 11px; color: var(--mm-text-secondary); }
+
+    .activity-item { padding: 11px 0; border-bottom: 1px solid rgba(124, 58, 237, 0.12); font-size: 13px; }
+    .activity-item:last-child { border-bottom: 0; }
+    .activity-meta { margin-top: 4px; color: var(--mm-text-secondary); font-size: 11px; }
+
+    .bottom-pills {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      z-index: 920;
+      display: flex;
+      gap: 8px;
+      padding: 10px;
+      border-radius: 999px;
+      background: rgba(16, 12, 30, 0.84);
+      border: 1px solid var(--mm-border);
+      backdrop-filter: blur(14px);
+    }
+
+    .pill { padding: 8px 12px; border-radius: 999px; border: 1px solid var(--mm-border); background: rgba(22, 17, 44, 0.75); font-size: 12px; }
+    .pill.active { background: rgba(124, 58, 237, 0.25); color: #fff; }
+
+    @media (max-width: 1180px) {
+      .panel-right { display: none; }
+      .panel-left { width: min(420px, calc(100vw - 48px)); }
+    }
+
+    @media (max-width: 768px) {
+      .header { padding: 0 12px; gap: 8px; }
+      .logo { font-size: 19px; }
+      .search { max-width: none; font-size: 13px; }
+      .header-actions { display: none; }
+      .panel-left {
+        left: 12px;
+        right: 12px;
+        width: auto;
+        top: auto;
+        bottom: 76px;
+        max-height: 46vh;
+      }
+      .category-grid { grid-template-columns: 1fr; }
+      .kpi-row { grid-template-columns: repeat(3, 1fr); }
+      .bottom-pills { left: 12px; right: 12px; transform: none; justify-content: space-between; overflow-x: auto; }
+    }
+  </style>
+</head>
+<body>
+  <header class="header glass">
+    <div class="logo">NEXUS MAP</div>
+    <input class="search" placeholder="Search people, places, events, routes..." />
+    <div class="header-actions">
+      <button class="header-btn">Live</button>
+      <button class="header-btn">Filters</button>
+      <button class="header-btn">Profile</button>
+    </div>
+  </header>
+
+  <main id="map">
+    <div class="map-grid"></div>
+  </main>
+
+  <section class="panel-left glass">
+    <div class="section-title">Map Home Hub</div>
+    <h1 class="hub-title">Explore by Category</h1>
+    <p class="hub-subtitle">A map-first hub that routes each workflow into a focused experience instead of one overloaded canvas.</p>
+
+    <div class="category-grid">
+      <a class="cat-card" href="02-social-dating.html"><div class="cat-head"><span class="cat-icon">💕</span><span class="cat-count">24</span></div><div class="cat-name">Social & Dating</div><div class="cat-desc">Friends, matches, groups</div></a>
+      <a class="cat-card" href="03-discovery-events.html"><div class="cat-head"><span class="cat-icon">🎉</span><span class="cat-count">12</span></div><div class="cat-name">Discovery & Events</div><div class="cat-desc">Happenings around you</div></a>
+      <a class="cat-card" href="04-business-services.html"><div class="cat-head"><span class="cat-icon">🏪</span><span class="cat-count">48</span></div><div class="cat-name">Business & Services</div><div class="cat-desc">Food, shops, providers</div></a>
+      <a class="cat-card" href="05-utilities-transport.html"><div class="cat-head"><span class="cat-icon">🚗</span><span class="cat-count">36</span></div><div class="cat-name">Utilities & Transport</div><div class="cat-desc">Transit, workspaces, voice</div></a>
+      <a class="cat-card" href="06-entertainment-culture.html"><div class="cat-head"><span class="cat-icon">🎭</span><span class="cat-count">18</span></div><div class="cat-name">Entertainment & Culture</div><div class="cat-desc">Shows, museums, live</div></a>
+      <a class="cat-card" href="07-marketplace-shopping.html"><div class="cat-head"><span class="cat-icon">🛍️</span><span class="cat-count">52</span></div><div class="cat-name">Marketplace & Shopping</div><div class="cat-desc">Local buy/sell feed</div></a>
+    </div>
+  </section>
+
+  <aside class="panel-right glass">
+    <div class="section-title">Realtime Overview</div>
+    <div class="kpi-row">
+      <div class="kpi"><div class="kpi-value">190</div><div class="kpi-label">Visible Pins</div></div>
+      <div class="kpi"><div class="kpi-value">64</div><div class="kpi-label">Active Now</div></div>
+      <div class="kpi"><div class="kpi-value">8m</div><div class="kpi-label">Avg ETA</div></div>
+    </div>
+
+    <div class="section-title">Recent Activity</div>
+    <div class="activity-item">New meetup created near Downtown<div class="activity-meta">2m ago • Discovery</div></div>
+    <div class="activity-item">3 friends joined a voice room<div class="activity-meta">4m ago • Social</div></div>
+    <div class="activity-item">Night market has 12 new deals<div class="activity-meta">7m ago • Marketplace</div></div>
+    <div class="activity-item">Traffic reroute suggested on Ring Road<div class="activity-meta">10m ago • Utilities</div></div>
+  </aside>
+
+  <nav class="bottom-pills">
+    <button class="pill active">Hub</button>
+    <button class="pill">Nearby</button>
+    <button class="pill">Saved</button>
+    <button class="pill">Heatmap</button>
+    <button class="pill">Route</button>
+  </nav>
+</body>
+</html>

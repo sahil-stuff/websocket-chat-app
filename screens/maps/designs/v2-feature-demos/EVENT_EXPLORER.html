@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXUS EVENTS - Event Explorer</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --layout-header-height: 64px;
+            --layout-sidebar-left-width: 320px;
+            --layout-sidebar-right-width: 400px;
+            --layout-bottom-panel-height: 200px;
+            --layout-padding: 24px;
+            --mm-bg: #09080f;
+            --mm-surface: rgba(16, 12, 30, 0.88);
+            --mm-surface-2: rgba(22, 17, 44, 0.82);
+            --mm-surface-3: rgba(28, 22, 52, 0.72);
+            --mm-violet: #7c3aed;
+            --mm-violet-light: #a78bfa;
+            --mm-neon: #c4b5fd;
+            --mm-cyan: #22d3ee;
+            --mm-rose: #f43f5e;
+            --mm-amber: #f59e0b;
+            --mm-emerald: #10b981;
+            --mm-purple: #a855f7;
+            --mm-pink: #ec4899;
+            --mm-blue: #3b82f6;
+            --mm-text-primary: #f0eeff;
+            --mm-text-secondary: #9d97b8;
+            --mm-text-tertiary: #504b6e;
+            --mm-border-primary: rgba(124, 58, 237, 0.24);
+            --mm-border-secondary: rgba(124, 58, 237, 0.12);
+            --mm-shadow-md: 0 8px 32px rgba(0, 0, 0, 0.55);
+            --mm-shadow-violet: 0 0 24px rgba(124, 58, 237, 0.5);
+            --mm-shadow-violet-sm: 0 0 14px rgba(124, 58, 237, 0.4);
+            --mm-font-primary: 'Outfit', -apple-system, sans-serif;
+            --mm-font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html, body {
+            width: 100%; height: 100%; overflow: hidden;
+            font-family: var(--mm-font-primary);
+            background: var(--mm-bg);
+            color: var(--mm-text-primary);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        @keyframes sonar {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6); }
+            70% { box-shadow: 0 0 0 20px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(0.95); }
+        }
+        @keyframes drop-in {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes slide-up {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes glow-pulse {
+            0%, 100% { box-shadow: 0 0 20px rgba(124, 58, 237, 0.3), var(--mm-shadow-md); }
+            50% { box-shadow: 0 0 40px rgba(124, 58, 237, 0.8), var(--mm-shadow-md); }
+        }
+
+        .glass-panel {
+            background: rgba(16, 12, 30, 0.88);
+            backdrop-filter: blur(20px) saturate(2.1);
+            -webkit-backdrop-filter: blur(20px) saturate(2.1);
+            border: 1px solid rgba(124, 58, 237, 0.24);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+            border-radius: 12px;
+        }
+
+        .hover-lift { transition: all 0.3s ease; }
+        .hover-lift:hover { transform: translateY(-4px); box-shadow: var(--mm-shadow-violet); }
+        .hover-scale { transition: all 0.3s ease; }
+        .hover-scale:hover { transform: scale(1.05); }
+
+        .header {
+            position: fixed; top: 0; left: 0; right: 0;
+            height: var(--layout-header-height); z-index: 1000;
+            display: flex; align-items: center;
+            padding: 0 var(--layout-padding); gap: 16px;
+            animation: drop-in 0.6s ease;
+        }
+        .logo {
+            font-size: 22px; font-weight: 700;
+            background: linear-gradient(135deg, var(--mm-violet), var(--mm-neon));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px; white-space: nowrap;
+        }
+        .header-filters {
+            display: flex; gap: 8px; margin-left: 24px; flex-wrap: nowrap; overflow-x: auto;
+        }
+        .header-filter-btn {
+            padding: 8px 16px; border-radius: 100px; border: 1px solid var(--mm-border-secondary);
+            background: var(--mm-surface-2); color: var(--mm-text-secondary);
+            font-size: 12px; font-weight: 500; cursor: pointer;
+            transition: all 0.3s ease; white-space: nowrap; font-family: var(--mm-font-primary);
+        }
+        .header-filter-btn:hover { border-color: var(--mm-violet); color: var(--mm-text-primary); transform: translateY(-2px); }
+        .header-filter-btn.active { background: rgba(124, 58, 237, 0.2); border-color: var(--mm-violet); color: var(--mm-neon); box-shadow: var(--mm-shadow-violet-sm); }
+        .header-stats { margin-left: auto; display: flex; gap: 16px; align-items: center; }
+        .header-stat { font-size: 12px; color: var(--mm-text-secondary); display: flex; align-items: center; gap: 6px; }
+        .header-stat .count { color: var(--mm-neon); font-weight: 600; font-family: var(--mm-font-mono); }
+
+        #map { position: fixed; top: var(--layout-header-height); left: 0; right: 0; bottom: 0; z-index: 1; }
+        .leaflet-container { background: var(--mm-bg) !important; font-family: var(--mm-font-primary) !important; }
+        .leaflet-control-zoom { display: none !important; }
+        .leaflet-control-attribution {
+            background: rgba(9, 8, 15, 0.8) !important; color: var(--mm-text-tertiary) !important;
+            font-family: var(--mm-font-mono) !important; font-size: 9px !important;
+            border: 1px solid var(--mm-border-secondary) !important; border-radius: 8px 0 0 0 !important; padding: 4px 8px !important;
+        }
+
+        .sidebar-left {
+            position: fixed; left: var(--layout-padding);
+            top: calc(var(--layout-header-height) + var(--layout-padding));
+            width: var(--layout-sidebar-left-width);
+            max-height: calc(100vh - var(--layout-header-height) - var(--layout-bottom-panel-height) - var(--layout-padding) * 3);
+            z-index: 900; padding: 20px; overflow-y: auto;
+            animation: slide-up 0.6s ease 0.2s both;
+        }
+        .sidebar-right {
+            position: fixed; right: var(--layout-padding);
+            top: calc(var(--layout-header-height) + var(--layout-padding));
+            width: var(--layout-sidebar-right-width);
+            max-height: calc(100vh - var(--layout-header-height) - var(--layout-padding) * 2);
+            z-index: 900; padding: 20px; overflow-y: auto;
+            animation: slide-up 0.6s ease 0.3s both;
+            display: none;
+        }
+        .sidebar-right.visible { display: block; }
+        .panel-bottom {
+            position: fixed; left: var(--layout-padding); right: var(--layout-padding);
+            bottom: var(--layout-padding); height: var(--layout-bottom-panel-height);
+            z-index: 900; padding: 16px 20px; overflow: hidden;
+            animation: slide-up 0.6s ease 0.4s both;
+        }
+
+        .panel-title { font-size: 16px; font-weight: 700; color: var(--mm-violet-light); margin-bottom: 14px; display: flex; align-items: center; gap: 10px; }
+        .section-title { font-size: 11px; font-weight: 600; color: var(--mm-text-secondary); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+
+        /* Calendar */
+        .calendar-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+        .calendar-month { font-size: 14px; font-weight: 600; color: var(--mm-text-primary); }
+        .calendar-nav { display: flex; gap: 6px; }
+        .calendar-nav-btn {
+            width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--mm-border-secondary);
+            background: var(--mm-surface-2); color: var(--mm-text-secondary); cursor: pointer;
+            display: flex; align-items: center; justify-content: center; font-size: 12px;
+            transition: all 0.3s ease; font-family: var(--mm-font-primary);
+        }
+        .calendar-nav-btn:hover { border-color: var(--mm-violet); color: var(--mm-text-primary); }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+        .calendar-day-label { font-size: 10px; color: var(--mm-text-tertiary); text-align: center; padding: 4px 0; font-weight: 500; }
+        .calendar-day {
+            aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            font-size: 12px; color: var(--mm-text-secondary); border-radius: 8px; cursor: pointer;
+            transition: all 0.2s ease; position: relative;
+        }
+        .calendar-day:hover { background: var(--mm-surface-3); color: var(--mm-text-primary); }
+        .calendar-day.today { background: rgba(124, 58, 237, 0.15); color: var(--mm-neon); font-weight: 600; }
+        .calendar-day.has-events::after {
+            content: ''; position: absolute; bottom: 3px; width: 4px; height: 4px;
+            border-radius: 50%; background: var(--mm-amber);
+        }
+        .calendar-day.has-events.multi::after { width: 12px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--mm-amber), var(--mm-rose)); }
+
+        /* Category Pills */
+        .category-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+        .category-pill {
+            padding: 6px 12px; border-radius: 100px; font-size: 11px; font-weight: 500;
+            cursor: pointer; transition: all 0.3s ease; border: 1px solid transparent;
+            font-family: var(--mm-font-primary);
+        }
+        .category-pill:hover { transform: scale(1.05); }
+        .category-pill.active { border-color: currentColor; }
+
+        /* Event Detail Panel */
+        .event-detail-close {
+            position: absolute; top: 16px; right: 16px; width: 32px; height: 32px;
+            border-radius: 50%; border: 1px solid var(--mm-border-secondary);
+            background: var(--mm-surface-2); color: var(--mm-text-secondary);
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            font-size: 16px; transition: all 0.3s ease; font-family: var(--mm-font-primary);
+        }
+        .event-detail-close:hover { border-color: var(--mm-rose); color: var(--mm-rose); }
+        .event-badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 100px; font-size: 11px; font-weight: 500; }
+        .event-meta { display: flex; flex-direction: column; gap: 10px; margin: 16px 0; }
+        .event-meta-row { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--mm-text-secondary); }
+        .event-meta-row .icon { font-size: 16px; width: 24px; text-align: center; }
+        .event-meta-row .value { color: var(--mm-text-primary); font-weight: 500; }
+        .event-description { font-size: 13px; color: var(--mm-text-secondary); line-height: 1.6; margin: 12px 0; padding: 12px; background: var(--mm-surface-3); border-radius: 8px; }
+        .event-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+        .event-tag { padding: 4px 10px; border-radius: 100px; font-size: 10px; background: var(--mm-surface-3); color: var(--mm-text-secondary); border: 1px solid var(--mm-border-secondary); }
+        .rsvp-buttons { display: flex; gap: 8px; margin-top: 16px; }
+        .rsvp-btn {
+            flex: 1; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--mm-border-secondary);
+            background: var(--mm-surface-2); color: var(--mm-text-secondary); font-size: 12px;
+            font-weight: 600; cursor: pointer; transition: all 0.3s ease; text-align: center;
+            font-family: var(--mm-font-primary);
+        }
+        .rsvp-btn:hover { transform: translateY(-2px); }
+        .rsvp-btn.going { border-color: var(--mm-emerald); color: var(--mm-emerald); }
+        .rsvp-btn.going.selected { background: rgba(16, 185, 129, 0.2); box-shadow: 0 0 12px rgba(16, 185, 129, 0.3); }
+        .rsvp-btn.interested { border-color: var(--mm-amber); color: var(--mm-amber); }
+        .rsvp-btn.interested.selected { background: rgba(245, 158, 11, 0.2); box-shadow: 0 0 12px rgba(245, 158, 11, 0.3); }
+        .rsvp-btn.not-going { border-color: var(--mm-rose); color: var(--mm-rose); }
+        .rsvp-btn.not-going.selected { background: rgba(244, 63, 94, 0.2); box-shadow: 0 0 12px rgba(244, 63, 94, 0.3); }
+        .capacity-bar { width: 100%; height: 6px; background: var(--mm-surface-3); border-radius: 3px; margin-top: 8px; overflow: hidden; }
+        .capacity-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+
+        /* Bottom Panel */
+        .bottom-scroll { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 8px; height: calc(100% - 36px); }
+        .event-card {
+            min-width: 240px; max-width: 240px; padding: 14px; border-radius: 10px;
+            background: var(--mm-surface-2); border: 1px solid var(--mm-border-secondary);
+            cursor: pointer; transition: all 0.3s ease; display: flex; flex-direction: column; gap: 8px;
+        }
+        .event-card:hover { transform: translateY(-4px); border-color: var(--mm-violet); box-shadow: var(--mm-shadow-violet-sm); }
+        .event-card-header { display: flex; align-items: center; gap: 8px; }
+        .event-card-emoji { font-size: 20px; }
+        .event-card-title { font-size: 13px; font-weight: 600; color: var(--mm-text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .event-card-date { font-size: 11px; color: var(--mm-text-secondary); font-family: var(--mm-font-mono); }
+        .event-card-meta { display: flex; align-items: center; gap: 12px; font-size: 11px; color: var(--mm-text-tertiary); }
+        .event-card-live { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 100px; background: rgba(244, 63, 94, 0.15); color: var(--mm-rose); font-size: 10px; font-weight: 600; }
+        .event-card-live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--mm-rose); animation: pulse 1.5s infinite; }
+
+        /* Map Markers */
+        .map-marker {
+            width: 44px; height: 44px; border-radius: 50%;
+            border: 2.5px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; cursor: pointer; transition: transform 0.2s ease; position: relative;
+        }
+        .map-marker:hover { transform: scale(1.15); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6), var(--mm-shadow-violet-sm); }
+        .live-badge {
+            position: absolute; top: -5px; right: -5px; width: 14px; height: 14px;
+            background: var(--mm-rose); border: 2px solid var(--mm-bg); border-radius: 50%;
+            animation: sonar 2s infinite;
+        }
+
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-thumb { background: var(--mm-border-primary); border-radius: 10px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+
+        @media (max-width: 1200px) {
+            :root { --layout-sidebar-left-width: 280px; --layout-sidebar-right-width: 360px; }
+        }
+        @media (max-width: 768px) {
+            .sidebar-left, .sidebar-right { display: none !important; }
+            .panel-bottom { max-height: 50vh; height: auto; }
+            .header-filters { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header glass-panel">
+        <div class="logo">NEXUS EVENTS</div>
+        <div class="header-filters" id="headerFilters"></div>
+        <div class="header-stats">
+            <div class="header-stat"><span class="count" id="liveCount">0</span> Live Now</div>
+            <div class="header-stat"><span class="count" id="totalCount">0</span> Events</div>
+        </div>
+    </div>
+
+    <div id="map"></div>
+
+    <div class="sidebar-left glass-panel" id="sidebarLeft">
+        <div class="panel-title">📅 Calendar</div>
+        <div class="calendar-header">
+            <span class="calendar-month" id="calendarMonth"></span>
+            <div class="calendar-nav">
+                <button class="calendar-nav-btn" id="calPrev">&#8249;</button>
+                <button class="calendar-nav-btn" id="calNext">&#8250;</button>
+            </div>
+        </div>
+        <div class="calendar-grid" id="calendarGrid"></div>
+        <div style="margin-top:18px;">
+            <div class="section-title">Categories</div>
+            <div class="category-pills" id="categoryPills"></div>
+        </div>
+    </div>
+
+    <div class="sidebar-right glass-panel" id="sidebarRight">
+        <button class="event-detail-close" id="closeDetail">&times;</button>
+        <div id="eventDetailContent"></div>
+    </div>
+
+    <div class="panel-bottom glass-panel">
+        <div class="panel-title">🔥 Upcoming Events</div>
+        <div class="bottom-scroll" id="bottomScroll"></div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+    (function() {
+        "use strict";
+
+        /* ═══════════════════════════════════════════════════════════════
+           SERVICE TYPES
+           ═══════════════════════════════════════════════════════════════ */
+        var SERVICE_TYPES = {
+            events:     { emoji: "🎉", color: "#f59e0b", gradient: "linear-gradient(135deg, #92400e, #f59e0b)", label: "Events" },
+            activities: { emoji: "🏃", color: "#06b6d4", gradient: "linear-gradient(135deg, #0e7490, #06b6d4)", label: "Activities" },
+            culture:    { emoji: "🎨", color: "#e879f9", gradient: "linear-gradient(135deg, #86198f, #e879f9)", label: "Culture" },
+            meetings:   { emoji: "🎤", color: "#6366f1", gradient: "linear-gradient(135deg, #4338ca, #6366f1)", label: "Meetings" }
+        };
+
+        var CATEGORIES = [
+            { id: "technology", label: "Technology", color: "#22d3ee", emoji: "💻" },
+            { id: "music", label: "Music", color: "#a855f7", emoji: "🎵" },
+            { id: "sports", label: "Sports", color: "#10b981", emoji: "⚽" },
+            { id: "social", label: "Social", color: "#f43f5e", emoji: "🥂" },
+            { id: "art", label: "Art", color: "#e879f9", emoji: "🖼️" },
+            { id: "fitness", label: "Fitness", color: "#f59e0b", emoji: "💪" }
+        ];
+
+        /* ═══════════════════════════════════════════════════════════════
+           SAMPLE DATA - 54 markers
+           ═══════════════════════════════════════════════════════════════ */
+        var eventNames = {
+            events: ["Delhi Tech Summit 2025", "Startup Pitch Night", "AI Workshop", "Blockchain Meetup", "Cloud Computing Conf", "DevOps Day", "React India", "Python Delhi", "Data Science Fair", "Hackathon Weekend", "IoT Expo", "Cybersecurity Talk", "UX Design Sprint"],
+            activities: ["Morning Yoga in Park", "Group Cycling Tour", "Rock Climbing Session", "Marathon Training", "CrossFit Challenge", "Swimming Relay", "Badminton Tournament", "Cricket Match", "Football League", "Tennis Open", "Skateboard Jam", "Parkour Workshop", "Dance Fitness"],
+            culture: ["Art Gallery Opening", "Classical Music Night", "Poetry Slam", "Film Festival", "Theatre Performance", "Photography Walk", "Pottery Workshop", "Calligraphy Class", "Heritage Walk", "Book Club Meet", "Stand-up Comedy", "Folk Dance Show", "Mural Painting"],
+            meetings: ["Product Managers Sync", "Founders Roundtable", "Marketing Brainstorm", "Engineering All-Hands", "Design Review", "Sales Strategy", "HR Town Hall", "Board Meeting", "Investor Pitch", "Team Retrospective", "Client Presentation", "Workshop Planning", "Quarterly Review", "Networking Mixer", "Mentorship Circle"]
+        };
+
+        var organizers = ["TechHub Delhi", "FitLife Community", "ArtSpace Collective", "StartupGrind NCR", "Delhi Runners Club", "Culture Vultures", "CodeCraft Academy", "Wellness Warriors", "Creative Minds", "Business Network India"];
+        var tagPool = ["networking", "hands-on", "beginner-friendly", "advanced", "free", "paid", "outdoor", "indoor", "virtual", "hybrid", "food-included", "limited-seats", "family-friendly", "18+", "workshop", "conference", "meetup", "competition"];
+
+        var CENTER_LAT = 28.4595;
+        var CENTER_LNG = 77.0266;
+
+        function randomTags() {
+            var count = 2 + Math.floor(Math.random() * 3);
+            var tags = [];
+            var pool = tagPool.slice();
+            for (var i = 0; i < count; i++) {
+                var idx = Math.floor(Math.random() * pool.length);
+                tags.push(pool.splice(idx, 1)[0]);
+            }
+            return tags;
+        }
+
+        function generateDate(offsetDays) {
+            var d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+            return months[d.getMonth()] + " " + d.getDate() + ", " + d.getFullYear();
+        }
+
+        function generateTime() {
+            var hours = [9,10,11,14,15,16,17,18,19,20];
+            var h = hours[Math.floor(Math.random() * hours.length)];
+            var m = Math.random() > 0.5 ? "00" : "30";
+            var suffix = h >= 12 ? "PM" : "AM";
+            var displayH = h > 12 ? h - 12 : h;
+            return displayH + ":" + m + " " + suffix;
+        }
+
+        var markers = [];
+        var id = 1;
+        var types = ["events", "activities", "culture", "meetings"];
+
+        types.forEach(function(type) {
+            var names = eventNames[type];
+            var count = type === "meetings" ? 15 : 13;
+            for (var i = 0; i < count; i++) {
+                var angle = (i / count) * 360 + Math.random() * 40;
+                var dist = 0.006 + Math.random() * 0.035;
+                var lat = CENTER_LAT + dist * Math.cos(angle * Math.PI / 180);
+                var lng = CENTER_LNG + dist * Math.sin(angle * Math.PI / 180);
+                var offsetDays = Math.floor(Math.random() * 30) - 5;
+                var capacity = [20, 30, 50, 75, 100, 150, 200, 300][Math.floor(Math.random() * 8)];
+                var attendees = Math.floor(Math.random() * capacity * 0.9) + 1;
+                var catIdx = Math.floor(Math.random() * CATEGORIES.length);
+                var isLive = offsetDays <= 0 && Math.random() > 0.6;
+                var prices = ["Free", "Free", "Free", "$5", "$10", "$15", "$25", "$50"];
+
+                markers.push({
+                    id: "evt_" + String(id).padStart(3, "0"),
+                    type: type,
+                    serviceType: SERVICE_TYPES[type].label,
+                    name: names[i % names.length],
+                    lat: lat,
+                    lng: lng,
+                    distance: parseFloat((dist * 111).toFixed(1)),
+                    rating: parseFloat((3.5 + Math.random() * 1.5).toFixed(1)),
+                    category: CATEGORIES[catIdx].id,
+                    date: generateDate(offsetDays),
+                    time: generateTime(),
+                    attendees: attendees,
+                    capacity: capacity,
+                    price: prices[Math.floor(Math.random() * prices.length)],
+                    live: isLive,
+                    description: "Join us for an exciting " + SERVICE_TYPES[type].label.toLowerCase() + " experience. Connect with like-minded people, learn new skills, and have a great time in the heart of Delhi.",
+                    organizer: organizers[Math.floor(Math.random() * organizers.length)],
+                    tags: randomTags()
+                });
+                id++;
+            }
+        });
+
+        /* ═══════════════════════════════════════════════════════════════
+           MAP INITIALIZATION
+           ═══════════════════════════════════════════════════════════════ */
+        var map = L.map("map", { center: [CENTER_LAT, CENTER_LNG], zoom: 13, zoomControl: false, minZoom: 3, maxZoom: 18 });
+        L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { attribution: "&copy; CARTO", maxZoom: 20 }).addTo(map);
+
+        var leafletMarkers = [];
+        var activeFilters = { categories: [], types: [] };
+        var selectedEvent = null;
+        var rsvpStates = {};
+
+        function createMapMarker(evt) {
+            var svc = SERVICE_TYPES[evt.type];
+            var html = '<div class="map-marker" style="background:' + svc.gradient + ';">' + svc.emoji + (evt.live ? '<div class="live-badge"></div>' : '') + '</div>';
+            var icon = L.divIcon({ html: html, className: "", iconSize: [44, 44], iconAnchor: [22, 22] });
+            var marker = L.marker([evt.lat, evt.lng], { icon: icon });
+            marker.eventData = evt;
+            marker.on("click", function() { showEventDetail(evt); });
+            return marker;
+        }
+
+        function renderMarkers() {
+            leafletMarkers.forEach(function(m) { map.removeLayer(m); });
+            leafletMarkers = [];
+            var filtered = getFilteredEvents();
+            filtered.forEach(function(evt) {
+                var m = createMapMarker(evt);
+                m.addTo(map);
+                leafletMarkers.push(m);
+            });
+            document.getElementById("totalCount").textContent = filtered.length;
+            document.getElementById("liveCount").textContent = filtered.filter(function(e) { return e.live; }).length;
+            renderBottomPanel(filtered);
+        }
+
+        function getFilteredEvents() {
+            return markers.filter(function(evt) {
+                if (activeFilters.categories.length > 0 && activeFilters.categories.indexOf(evt.category) === -1) return false;
+                if (activeFilters.types.length > 0 && activeFilters.types.indexOf(evt.type) === -1) return false;
+                return true;
+            });
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           HEADER FILTERS
+           ═══════════════════════════════════════════════════════════════ */
+        var headerFiltersEl = document.getElementById("headerFilters");
+        types.forEach(function(type) {
+            var btn = document.createElement("button");
+            btn.className = "header-filter-btn";
+            btn.textContent = SERVICE_TYPES[type].emoji + " " + SERVICE_TYPES[type].label;
+            btn.setAttribute("data-type", type);
+            btn.addEventListener("click", function() {
+                var idx = activeFilters.types.indexOf(type);
+                if (idx > -1) { activeFilters.types.splice(idx, 1); btn.classList.remove("active"); }
+                else { activeFilters.types.push(type); btn.classList.add("active"); }
+                renderMarkers();
+            });
+            headerFiltersEl.appendChild(btn);
+        });
+
+        /* ═══════════════════════════════════════════════════════════════
+           CALENDAR
+           ═══════════════════════════════════════════════════════════════ */
+        var calendarDate = new Date();
+        var calMonthEl = document.getElementById("calendarMonth");
+        var calGridEl = document.getElementById("calendarGrid");
+
+        function getEventDaysInMonth(year, month) {
+            var days = {};
+            markers.forEach(function(evt) {
+                var parts = evt.date.split(" ");
+                var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+                var m = months.indexOf(parts[0]);
+                var d = parseInt(parts[1]);
+                var y = parseInt(parts[2]);
+                if (y === year && m === month) {
+                    if (!days[d]) days[d] = 0;
+                    days[d]++;
+                }
+            });
+            return days;
+        }
+
+        function renderCalendar() {
+            var year = calendarDate.getFullYear();
+            var month = calendarDate.getMonth();
+            var months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+            calMonthEl.textContent = months[month] + " " + year;
+
+            var firstDay = new Date(year, month, 1).getDay();
+            var daysInMonth = new Date(year, month + 1, 0).getDate();
+            var today = new Date();
+            var eventDays = getEventDaysInMonth(year, month);
+
+            var html = "";
+            var dayLabels = ["Su","Mo","Tu","We","Th","Fr","Sa"];
+            dayLabels.forEach(function(l) { html += '<div class="calendar-day-label">' + l + '</div>'; });
+
+            for (var i = 0; i < firstDay; i++) { html += '<div class="calendar-day"></div>'; }
+            for (var d = 1; d <= daysInMonth; d++) {
+                var isToday = (d === today.getDate() && month === today.getMonth() && year === today.getFullYear());
+                var hasEvents = eventDays[d] || 0;
+                var cls = "calendar-day";
+                if (isToday) cls += " today";
+                if (hasEvents > 0) cls += " has-events";
+                if (hasEvents > 2) cls += " multi";
+                html += '<div class="' + cls + '">' + d + '</div>';
+            }
+            calGridEl.innerHTML = html;
+        }
+
+        document.getElementById("calPrev").addEventListener("click", function() {
+            calendarDate.setMonth(calendarDate.getMonth() - 1);
+            renderCalendar();
+        });
+        document.getElementById("calNext").addEventListener("click", function() {
+            calendarDate.setMonth(calendarDate.getMonth() + 1);
+            renderCalendar();
+        });
+        renderCalendar();
+
+        /* ═══════════════════════════════════════════════════════════════
+           CATEGORY PILLS
+           ═══════════════════════════════════════════════════════════════ */
+        var pillsEl = document.getElementById("categoryPills");
+        CATEGORIES.forEach(function(cat) {
+            var pill = document.createElement("span");
+            pill.className = "category-pill";
+            pill.style.background = cat.color + "22";
+            pill.style.color = cat.color;
+            pill.textContent = cat.emoji + " " + cat.label;
+            pill.setAttribute("data-cat", cat.id);
+            pill.addEventListener("click", function() {
+                var idx = activeFilters.categories.indexOf(cat.id);
+                if (idx > -1) { activeFilters.categories.splice(idx, 1); pill.classList.remove("active"); }
+                else { activeFilters.categories.push(cat.id); pill.classList.add("active"); }
+                renderMarkers();
+            });
+            pillsEl.appendChild(pill);
+        });
+
+        /* ═══════════════════════════════════════════════════════════════
+           EVENT DETAIL PANEL
+           ═══════════════════════════════════════════════════════════════ */
+        var sidebarRight = document.getElementById("sidebarRight");
+        var detailContent = document.getElementById("eventDetailContent");
+
+        document.getElementById("closeDetail").addEventListener("click", function() {
+            sidebarRight.classList.remove("visible");
+            selectedEvent = null;
+        });
+
+        function showEventDetail(evt) {
+            selectedEvent = evt;
+            var svc = SERVICE_TYPES[evt.type];
+            var cat = CATEGORIES.find(function(c) { return c.id === evt.category; });
+            var capacityPct = Math.round((evt.attendees / evt.capacity) * 100);
+            var capacityColor = capacityPct > 80 ? "#f43f5e" : capacityPct > 50 ? "#f59e0b" : "#10b981";
+            var rsvp = rsvpStates[evt.id] || null;
+
+            var html = '';
+            html += '<div style="margin-bottom:12px;">';
+            html += '<span class="event-badge" style="background:' + svc.color + '22;color:' + svc.color + ';">' + svc.emoji + ' ' + svc.label + '</span>';
+            if (evt.live) html += ' <span class="event-badge" style="background:rgba(244,63,94,0.15);color:#f43f5e;">● LIVE</span>';
+            html += '</div>';
+            html += '<h2 style="font-size:20px;font-weight:700;margin-bottom:4px;">' + evt.name + '</h2>';
+            html += '<div style="font-size:12px;color:var(--mm-text-secondary);margin-bottom:4px;">by ' + evt.organizer + '</div>';
+            html += '<div class="event-meta">';
+            html += '<div class="event-meta-row"><span class="icon">📅</span><span class="value">' + evt.date + '</span></div>';
+            html += '<div class="event-meta-row"><span class="icon">🕐</span><span class="value">' + evt.time + '</span></div>';
+            html += '<div class="event-meta-row"><span class="icon">👥</span><span class="value">' + evt.attendees + ' / ' + evt.capacity + ' attending</span></div>';
+            html += '<div class="event-meta-row"><span class="icon">💰</span><span class="value">' + evt.price + '</span></div>';
+            html += '<div class="event-meta-row"><span class="icon">📍</span><span class="value">' + evt.distance + ' km away</span></div>';
+            html += '<div class="event-meta-row"><span class="icon">⭐</span><span class="value">' + evt.rating + '</span></div>';
+            if (cat) html += '<div class="event-meta-row"><span class="icon">' + cat.emoji + '</span><span class="value">' + cat.label + '</span></div>';
+            html += '</div>';
+            html += '<div class="capacity-bar"><div class="capacity-fill" style="width:' + capacityPct + '%;background:' + capacityColor + ';"></div></div>';
+            html += '<div style="font-size:10px;color:var(--mm-text-tertiary);margin-top:4px;">' + capacityPct + '% capacity filled</div>';
+            html += '<div class="event-description">' + evt.description + '</div>';
+            html += '<div class="event-tags">';
+            evt.tags.forEach(function(t) { html += '<span class="event-tag">#' + t + '</span>'; });
+            html += '</div>';
+            html += '<div class="section-title" style="margin-top:16px;">RSVP</div>';
+            html += '<div class="rsvp-buttons">';
+            html += '<button class="rsvp-btn going' + (rsvp === "going" ? " selected" : "") + '" data-rsvp="going" data-evt="' + evt.id + '">✓ Going</button>';
+            html += '<button class="rsvp-btn interested' + (rsvp === "interested" ? " selected" : "") + '" data-rsvp="interested" data-evt="' + evt.id + '">★ Interested</button>';
+            html += '<button class="rsvp-btn not-going' + (rsvp === "not-going" ? " selected" : "") + '" data-rsvp="not-going" data-evt="' + evt.id + '">✕ Not Going</button>';
+            html += '</div>';
+
+            detailContent.innerHTML = html;
+            sidebarRight.classList.add("visible");
+
+            var rsvpBtns = detailContent.querySelectorAll(".rsvp-btn");
+            rsvpBtns.forEach(function(btn) {
+                btn.addEventListener("click", function() {
+                    var evtId = btn.getAttribute("data-evt");
+                    var rsvpVal = btn.getAttribute("data-rsvp");
+                    if (rsvpStates[evtId] === rsvpVal) {
+                        delete rsvpStates[evtId];
+                    } else {
+                        rsvpStates[evtId] = rsvpVal;
+                    }
+                    showEventDetail(evt);
+                });
+            });
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           BOTTOM PANEL
+           ═══════════════════════════════════════════════════════════════ */
+        function renderBottomPanel(events) {
+            var sorted = events.slice().sort(function(a, b) {
+                return new Date(a.date) - new Date(b.date);
+            });
+            var scrollEl = document.getElementById("bottomScroll");
+            var html = "";
+            sorted.forEach(function(evt) {
+                var svc = SERVICE_TYPES[evt.type];
+                html += '<div class="event-card hover-lift" data-id="' + evt.id + '">';
+                html += '<div class="event-card-header">';
+                html += '<span class="event-card-emoji">' + svc.emoji + '</span>';
+                html += '<span class="event-card-title">' + evt.name + '</span>';
+                html += '</div>';
+                html += '<div class="event-card-date">' + evt.date + ' • ' + evt.time + '</div>';
+                html += '<div class="event-card-meta">';
+                html += '<span>👥 ' + evt.attendees + '/' + evt.capacity + '</span>';
+                html += '<span>💰 ' + evt.price + '</span>';
+                if (evt.live) html += '<span class="event-card-live">LIVE</span>';
+                html += '</div>';
+                html += '</div>';
+            });
+            scrollEl.innerHTML = html;
+
+            scrollEl.querySelectorAll(".event-card").forEach(function(card) {
+                card.addEventListener("click", function() {
+                    var evtId = card.getAttribute("data-id");
+                    var evt = markers.find(function(m) { return m.id === evtId; });
+                    if (evt) {
+                        showEventDetail(evt);
+                        map.flyTo([evt.lat, evt.lng], 15, { duration: 0.8 });
+                    }
+                });
+            });
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           INITIAL RENDER
+           ═══════════════════════════════════════════════════════════════ */
+        renderMarkers();
+
+    })();
+    </script>
+</body>
+</html>
+
+</html>

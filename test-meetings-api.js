@@ -38,11 +38,13 @@ async function testMeetingsAPI() {
     
     console.log('\n📈 Summary:');
     console.log('Success:', meetingsResponse.data.success);
-    console.log('Channels count:', meetingsResponse.data.data?.channels?.length || 0);
     
-    if (meetingsResponse.data.data?.channels?.length > 0) {
+    const meetingsList = meetingsResponse.data.data?.meetings || meetingsResponse.data.data?.channels || [];
+    console.log('Meetings count:', meetingsList.length);
+    
+    if (meetingsList.length > 0) {
       console.log('\n🎯 First meeting:');
-      const firstMeeting = meetingsResponse.data.data.channels[0];
+      const firstMeeting = meetingsList[0];
       console.log('- ID:', firstMeeting._id);
       console.log('- Name:', firstMeeting.name);
       console.log('- Description:', firstMeeting.description);

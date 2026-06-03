@@ -1,4 +1,5 @@
-import InteractiveMapEnhanced from '../components/map/InteractiveMapEnhanced';
+// import InteractiveMapEnhanced from '../components/map/InteractiveMapEnhanced';
+import AdvancedMapV2 from '../components/map/v2/AdvancedMapV2';
 
 /**
  * Map Page - Full-screen interactive map view
@@ -7,12 +8,7 @@ import InteractiveMapEnhanced from '../components/map/InteractiveMapEnhanced';
 function Map() {
   return (
     <div className="h-screen w-full">
-      <InteractiveMapEnhanced
-        context="all"
-        fullScreen={true}
-        showControls={true}
-        enableRealTime={true}
-      />
+      <AdvancedMapV2 fullScreen={true} />
     </div>
   );
 }

@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import MainLayout from '../../components/layouts/MainLayout';
-import BookmarkCard from '../../components/maps/BookmarkCard';
+import BookmarkCard from '../../components/map/v2/BookmarkCard';
 import GlassModal from '../../components/ui/GlassModal';
-import LeafletMapContainer from '../../components/maps/LeafletMapContainer';
-import { createMarkerData, MarkerTypes, MarkerColors } from '../../components/maps/MapMarker';
+import LeafletMapContainer from '../../components/map/v2/SimpleMapContainer';
+import { createMarkerData, MarkerTypes, MarkerColors } from '../../components/map/v2/MapMarker';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
 

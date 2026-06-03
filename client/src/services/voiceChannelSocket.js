@@ -1,4 +1,4 @@
-import { io } from 'socket.io-client';
+import socketService from './socketService';
 import store from '../store';
 import {
   channelCreated,
@@ -10,32 +10,28 @@ import {
 } from '../store/slices/voiceChannelSlice';
 
 let socket = null;
+let listenersRegistered = false;
 
 /**
  * Initialize voice channel WebSocket connection
+ * Uses the existing socket from socketService instead of creating a new one
  */
-export const initializeVoiceChannelSocket = (token) => {
-  if (socket) return socket;
+export const initializeVoiceChannelSocket = () => {
+  // Get the existing socket from socketService
+  socket = socketService.getSocket();
   
-  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+  if (!socket) {
+    console.error('[VoiceChannel Socket] Main socket not available');
+    return null;
+  }
   
-  socket = io(API_URL, {
-    auth: { token },
-    transports: ['websocket', 'polling']
-  });
+  // Only register listeners once
+  if (listenersRegistered) {
+    console.log('[VoiceChannel Socket] Listeners already registered');
+    return socket;
+  }
   
-  // Connection events
-  socket.on('connect', () => {
-    console.log('[VoiceChannel Socket] Connected');
-  });
-  
-  socket.on('disconnect', () => {
-    console.log('[VoiceChannel Socket] Disconnected');
-  });
-  
-  socket.on('connect_error', (error) => {
-    console.error('[VoiceChannel Socket] Connection error:', error);
-  });
+  console.log('[VoiceChannel Socket] Registering event listeners on main socket');
   
   // Channel lifecycle events
   socket.on('voice-channel:created', (channel) => {
@@ -79,6 +75,9 @@ export const initializeVoiceChannelSocket = (token) => {
   socket.on('voice:screen-share-status', ({ userId, isSharing }) => {
     store.dispatch(updateParticipant({ userId, updates: { isScreenSharing: isSharing } }));
   });
+  
+  listenersRegistered = true;
+  console.log('[VoiceChannel Socket] Event listeners registered successfully');
   
   return socket;
 };
@@ -153,12 +152,25 @@ export const updateScreenShareStatus = (channelId, isSharing) => {
 
 /**
  * Disconnect socket
+ * Note: This doesn't actually disconnect the main socket, just clears the reference
  */
 export const disconnectVoiceChannelSocket = () => {
-  if (socket) {
-    socket.disconnect();
-    socket = null;
+  if (socket && listenersRegistered) {
+    // Remove voice channel event listeners
+    socket.off('voice-channel:created');
+    socket.off('voice-channel:updated');
+    socket.off('voice-channel:deleted');
+    socket.off('voice-channel:user-joined');
+    socket.off('voice-channel:user-left');
+    socket.off('voice:speaking-status');
+    socket.off('voice:user-muted');
+    socket.off('voice:video-status');
+    socket.off('voice:screen-share-status');
+    
+    listenersRegistered = false;
+    console.log('[VoiceChannel Socket] Event listeners removed');
   }
+  socket = null;
 };
 
 export default {

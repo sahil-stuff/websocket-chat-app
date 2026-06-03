@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, lazy, Suspense } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import MainLayout from '../components/layouts/MainLayout'
@@ -8,7 +8,7 @@ import PostCard from '../components/posts/PostCard'
 import OnlineUsersModal from '../components/users/OnlineUsersModal'
 import StoryRing from '../components/stories/StoryRing'
 import StoryViewer from '../components/stories/StoryViewer'
-import EnhancedStoryCreator from '../components/stories/EnhancedStoryCreator'
+const EnhancedStoryCreator = lazy(() => import('../components/stories/EnhancedStoryCreator'))
 import api from '../services/api'
 import { storyService } from '../services'
 import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils'
@@ -954,10 +954,12 @@ export default function Home() {
 
       {/* Story Creator Modal */}
       {storyCreatorOpen && (
-        <EnhancedStoryCreator
-          onClose={() => setStoryCreatorOpen(false)}
-          onCreate={handleCreateStory}
-        />
+        <Suspense fallback={null}>
+          <EnhancedStoryCreator
+            onClose={() => setStoryCreatorOpen(false)}
+            onCreate={handleCreateStory}
+          />
+        </Suspense>
       )}
     </MainLayout>
   )

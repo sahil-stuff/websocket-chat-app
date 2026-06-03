@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEXUS Entertainment & Culture</title>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root { --header:64px; --pad:24px; --left:380px; --right:420px; --bg:#09080f; --surface:rgba(16,12,30,.88); --violet:#7c3aed; --cyan:#22d3ee; --teal:#22d3ee; --text:#f0eeff; --muted:#9d97b8; --border:rgba(124,58,237,.24); --font:'Outfit',sans-serif; --mono:'JetBrains Mono',monospace; }
+    *{margin:0;padding:0;box-sizing:border-box;} html,body{height:100%;overflow:hidden;background:var(--bg);font-family:var(--font);color:var(--text);} .glass{background:var(--surface);backdrop-filter:blur(20px) saturate(1.8);-webkit-backdrop-filter:blur(20px) saturate(1.8);border:1px solid var(--border);box-shadow:0 10px 36px rgba(0,0,0,.55);border-radius:14px;}
+    .header{position:fixed;inset:0 0 auto 0;height:var(--header);display:flex;align-items:center;gap:12px;padding:0 var(--pad);z-index:1000;} .back{display:inline-flex;text-decoration:none;color:var(--text);font-size:13px;padding:8px 12px;border-radius:999px;border:1px solid var(--border);background:rgba(22,17,44,.7);} .title{font-size:20px;font-weight:700;} .subtitle{font-size:11px;color:var(--muted);font-family:var(--mono);} .search{margin-left:auto;max-width:420px;width:40%;padding:11px 14px;border-radius:999px;border:1px solid var(--border);background:rgba(22,17,44,.75);color:var(--text);} 
+    #map{position:fixed;top:var(--header);left:0;right:0;bottom:0;background:radial-gradient(circle at 23% 20%, rgba(34,211,238,.28), transparent 36%),radial-gradient(circle at 75% 35%, rgba(124,58,237,.24), transparent 32%),linear-gradient(180deg,#0f0b1f,#07060d);z-index:1;} .map-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);background-size:42px 42px;mask-image:radial-gradient(circle at 52% 42%,#000 46%,transparent 92%);} 
+    .left{position:fixed;left:var(--pad);top:calc(var(--header) + var(--pad));width:var(--left);max-height:calc(100vh - var(--header) - 2*var(--pad));overflow-y:auto;z-index:900;padding:16px;} .right{position:fixed;right:var(--pad);top:calc(var(--header) + var(--pad));width:var(--right);max-height:calc(100vh - var(--header) - 2*var(--pad));overflow-y:auto;z-index:900;padding:16px;} .label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px;} .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;} .tab{font-size:12px;padding:7px 11px;border:1px solid var(--border);border-radius:999px;background:rgba(22,17,44,.7);} .tab.active{background:rgba(34,211,238,.24);border-color:rgba(34,211,238,.46);} 
+    .item{display:grid;grid-template-columns:54px 1fr auto;gap:10px;align-items:center;padding:10px;border-radius:10px;border:1px solid rgba(124,58,237,.14);background:rgba(124,58,237,.07);margin-bottom:8px;} .icon{width:54px;height:54px;border-radius:12px;background:linear-gradient(135deg,#0e7490,#22d3ee);display:grid;place-items:center;font-size:22px;} .name{font-size:13px;font-weight:600;} .meta{font-size:11px;color:var(--muted);} .rate{font-family:var(--mono);font-size:11px;color:var(--cyan);} 
+    .hero{padding:14px;border-radius:12px;background:rgba(34,211,238,.10);border:1px solid rgba(34,211,238,.32);margin-bottom:12px;} .hero-title{font-size:18px;font-weight:700;} .hero-meta{font-size:12px;color:var(--muted);margin-top:6px;} .facts{display:grid;gap:8px;margin:12px 0;} .fact{padding:10px;border-radius:10px;background:rgba(22,17,44,.74);border:1px solid var(--border);font-size:12px;color:var(--muted);} .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;} .btn{padding:10px;border-radius:10px;border:1px solid var(--border);background:rgba(22,17,44,.76);color:var(--text);font-size:12px;font-weight:600;} .btn.primary{background:linear-gradient(135deg,#22d3ee,#7c3aed);border-color:transparent;}
+    .bottom{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:920;display:flex;gap:8px;padding:10px;border-radius:999px;background:rgba(16,12,30,.84);border:1px solid var(--border);} .pill{padding:8px 12px;border-radius:999px;border:1px solid var(--border);background:rgba(22,17,44,.75);font-size:12px;} .pill.active{background:rgba(34,211,238,.26);} 
+    @media (max-width:1180px){.right{display:none}.left{width:min(460px,calc(100vw - 48px));}} @media (max-width:768px){.header{padding:0 12px}.search{display:none}.left{left:12px;right:12px;width:auto;top:auto;bottom:76px;max-height:50vh}.bottom{left:12px;right:12px;transform:none;overflow-x:auto;justify-content:space-between}}
+  </style>
+</head>
+<body>
+  <header class="header glass"><a class="back" href="01-map-home-hub.html">← Hub</a><div><div class="title">Entertainment & Culture</div><div class="subtitle">18 active venues nearby</div></div><input class="search" placeholder="Search movies, shows, galleries..." /></header>
+  <main id="map"><div class="map-grid"></div></main>
+  <section class="left glass">
+    <div class="label">Genre Filters</div><div class="tabs"><button class="tab active">All</button><button class="tab">Movies</button><button class="tab">Theater</button><button class="tab">Museums</button><button class="tab">Live</button></div>
+    <div class="label">Nearby Venues</div>
+    <div class="item"><div class="icon">🎬</div><div><div class="name">Cinema Metropolis</div><div class="meta">0.4 km • Now playing</div></div><div class="rate">5 halls</div></div>
+    <div class="item"><div class="icon">🎭</div><div><div class="name">Grand Theatre</div><div class="meta">0.7 km • Show at 8PM</div></div><div class="rate">Live</div></div>
+    <div class="item"><div class="icon">🖼️</div><div><div class="name">City Art Museum</div><div class="meta">0.9 km • Open till 6PM</div></div><div class="rate">Open</div></div>
+    <div class="item"><div class="icon">🎸</div><div><div class="name">Pulse Music Hall</div><div class="meta">1.1 km • Concert 9PM</div></div><div class="rate">Hot</div></div>
+  </section>
+  <aside class="right glass">
+    <div class="label">Selected Venue</div><div class="hero"><div class="hero-title">Grand Theatre</div><div class="hero-meta">Live performance • 0.7 km • 128 seats left</div></div>
+    <div class="label">Tonight Program</div><div class="facts"><div class="fact">19:30 doors open</div><div class="fact">20:00 main performance starts</div><div class="fact">22:15 post-show lounge</div></div>
+    <div class="actions"><button class="btn primary">Book Tickets</button><button class="btn">Navigate</button><button class="btn">Share</button><button class="btn">Save</button></div>
+  </aside>
+  <nav class="bottom"><button class="pill active">Culture</button><button class="pill">Tonight</button><button class="pill">Trending</button><button class="pill">Saved</button></nav>
+</body>
+</html>

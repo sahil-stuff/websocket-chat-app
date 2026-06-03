@@ -15,6 +15,13 @@ const { authenticate } = require('../middleware/auth')
 router.use(authenticate)
 
 /**
+ * @route   GET /api/location/current
+ * @desc    Get user's current location
+ * @access  Private
+ */
+router.get('/current', locationController.getCurrentLocation)
+
+/**
  * @route   POST /api/location/update
  * @desc    Update user's current location
  * @access  Private
@@ -78,6 +85,13 @@ router.delete('/history', locationController.clearLocationHistory)
 router.get('/settings', locationController.getLocationSettings)
 
 /**
+ * @route   GET /api/location/status
+ * @desc    Get location lock status
+ * @access  Private
+ */
+router.get('/status', locationController.getLocationStatus)
+
+/**
  * @route   GET /api/location/reverse
  * @desc    Reverse geocoding - Convert coordinates to address
  * @access  Private
@@ -90,5 +104,19 @@ router.get('/reverse', locationController.reverseGeocode)
  * @access  Private
  */
 router.get('/search', locationController.searchLocations)
+
+/**
+ * @route   POST /api/location/lock
+ * @desc    Lock user's location (prevent updates)
+ * @access  Private
+ */
+router.post('/lock', locationController.lockLocation)
+
+/**
+ * @route   POST /api/location/unlock
+ * @desc    Unlock user's location (allow updates)
+ * @access  Private
+ */
+router.post('/unlock', locationController.unlockLocation)
 
 module.exports = router

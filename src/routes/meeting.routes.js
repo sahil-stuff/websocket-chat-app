@@ -12,6 +12,7 @@ const router = express.Router();
 const meetingController = require('../controllers/meetingController');
 const { authenticate } = require('../middleware');
 const { checkIsMeetingHost, checkIsMeetingModerator } = require('../middleware/meetingPermissions');
+const { verifyMeetingCode } = require('../middleware/meetingCodeVerification');
 
 // All routes require authentication
 router.use(authenticate);
@@ -24,8 +25,9 @@ router.put('/:id', checkIsMeetingHost, meetingController.updateMeeting);
 router.delete('/:id', checkIsMeetingHost, meetingController.deleteMeeting);
 
 // Participant Management
-router.post('/:id/join', meetingController.joinMeeting);
+router.post('/:id/join', verifyMeetingCode, meetingController.joinMeeting);
 router.post('/:id/leave', meetingController.leaveMeeting);
+router.post('/:id/end', checkIsMeetingHost, meetingController.endMeeting);
 router.get('/:id/participants', meetingController.getParticipants);
 
 // Invitations

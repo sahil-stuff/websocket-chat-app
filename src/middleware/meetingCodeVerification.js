@@ -1,0 +1,67 @@
+/**
+ * Meeting Code Verification Middleware
+ * 
+ * Verifies meeting code for private meetings before allowing join
+ * 
+ * @module middleware/meetingCodeVerification
+ */
+
+const VoiceChannel = require('../models/VoiceChannel');
+const { NotFoundError, ValidationError, ForbiddenError } = require('../utils/errors');
+const logger = require('../utils/logger');
+
+/**
+ * Verify meeting code for private meetings
+ * Public meetings bypass this check
+ */
+async function verifyMeetingCode(req, res, next) {
+  try {
+    const { id: meetingId } = req.params;
+    const { code } = req.body;
+
+    logger.info('Verifying meeting code', { meetingId, hasCode: !!code });
+
+    // Get meeting
+    const meeting = await VoiceChannel.findOne({
+      _id: meetingId,
+      roomType: 'meeting'
+    });
+
+    if (!meeting) {
+      throw new NotFoundError('Meeting not found');
+    }
+
+    // If public meeting, no code needed
+    if (meeting.isPublic) {
+      logger.info('Public meeting, skipping code verification', { meetingId });
+      return next();
+    }
+
+    // Private meeting - code required
+    if (!code) {
+      logger.warn('Code required but not provided', { meetingId });
+      throw new ValidationError('Meeting code is required for private meetings');
+    }
+
+    // Verify code (case-insensitive)
+    const providedCode = code.toString().toUpperCase().trim();
+    const meetingCode = meeting.uniqueCode.toUpperCase().trim();
+
+    if (providedCode !== meetingCode) {
+      logger.warn('Invalid meeting code provided', { 
+        meetingId, 
+        providedLength: providedCode.length,
+        expectedLength: meetingCode.length
+      });
+      throw new ForbiddenError('Invalid meeting code');
+    }
+
+    // Code verified
+    logger.info('Meeting code verified successfully', { meetingId });
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = { verifyMeetingCode };

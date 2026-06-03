@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import HistoryTimeline from '../../components/privacy/HistoryTimeline';
-import LeafletMapContainer from '../../components/maps/LeafletMapContainer';
-import MapMarker from '../../components/maps/MapMarker';
+import LeafletMapContainer from '../../components/map/v2/SimpleMapContainer';
+import MapMarker from '../../components/map/v2/MapMarker';
 
 export default function LocationHistory() {
   const navigate = useNavigate();

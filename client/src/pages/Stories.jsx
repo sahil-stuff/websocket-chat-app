@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, lazy, Suspense } from 'react'
 import { useSelector } from 'react-redux'
 import StoryViewer from '../components/stories/StoryViewer'
-import EnhancedStoryCreator from '../components/stories/EnhancedStoryCreator'
+const EnhancedStoryCreator = lazy(() => import('../components/stories/EnhancedStoryCreator'))
 import StoryRing from '../components/stories/StoryRing'
 import { storyService } from '../services'
 import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils'
@@ -228,10 +228,12 @@ export default function Stories() {
 
       {/* Story Creator Modal */}
       {creatorOpen && (
-        <EnhancedStoryCreator
-          onClose={() => setCreatorOpen(false)}
-          onCreate={handleCreateStory}
-        />
+        <Suspense fallback={null}>
+          <EnhancedStoryCreator
+            onClose={() => setCreatorOpen(false)}
+            onCreate={handleCreateStory}
+          />
+        </Suspense>
       )}
     </>
   )

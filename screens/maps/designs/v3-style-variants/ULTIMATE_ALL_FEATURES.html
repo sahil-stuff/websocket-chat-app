@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXUS Map — Ultimate All Features Demo</title>
+    <!-- CDN Dependencies -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        /* ══════════════════════════════════════
+           CSS VARIABLES / DESIGN TOKENS
+           ══════════════════════════════════════ */
+        :root {
+            --layout-header-height: 64px;
+            --layout-sidebar-left-width: 320px;
+            --layout-sidebar-right-width: 400px;
+            --layout-bottom-panel-height: 200px;
+            --layout-padding: 24px;
+            --layout-top-offset: 88px;
+
+            --bg: #09080f;
+            --surface: rgba(16, 12, 30, 0.88);
+            --surface-2: rgba(22, 17, 44, 0.82);
+            --surface-3: rgba(28, 22, 52, 0.72);
+
+            --glass-blur: blur(20px) saturate(2.1);
+            --glass-border: 1px solid rgba(124, 58, 237, 0.24);
+            --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+            --glass-radius: 12px;
+
+            --violet: #7c3aed;
+            --violet-light: #a78bfa;
+            --neon: #c4b5fd;
+            --cyan: #22d3ee;
+            --rose: #f43f5e;
+            --amber: #f59e0b;
+            --emerald: #10b981;
+            --purple: #a855f7;
+            --pink: #ec4899;
+            --blue: #3b82f6;
+            --indigo: #6366f1;
+            --teal: #14b8a6;
+            --fuchsia: #e879f9;
+            --orange: #fb923c;
+            --green: #22c55e;
+            --slate: #64748b;
+
+            --text-primary: #f0eeff;
+            --text-secondary: #9d97b8;
+            --text-tertiary: #504b6e;
+
+            --border-primary: rgba(124, 58, 237, 0.24);
+            --border-secondary: rgba(124, 58, 237, 0.12);
+
+            --shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.4);
+            --shadow-md: 0 8px 32px rgba(0, 0, 0, 0.55);
+            --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.6);
+            --shadow-violet: 0 0 24px rgba(124, 58, 237, 0.5);
+            --shadow-violet-sm: 0 0 14px rgba(124, 58, 237, 0.4);
+
+            --font-primary: 'Outfit', -apple-system, sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        /* ══════════════════════════════════════
+           RESET & BASE
+           ══════════════════════════════════════ */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body {
+            width: 100%; height: 100%; overflow: hidden;
+            font-family: var(--font-primary);
+            background: var(--bg);
+            color: var(--text-primary);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ══════════════════════════════════════
+           MANDATORY ANIMATIONS
+           ══════════════════════════════════════ */
+        @keyframes sonar {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6); }
+            70% { box-shadow: 0 0 0 18px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(0.95); }
+        }
+        @keyframes drop-in {
+            from { opacity: 0; transform: translateY(-12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes slide-up {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes glow-pulse {
+            0%, 100% { box-shadow: 0 0 20px rgba(124, 58, 237, 0.3), 0 8px 32px rgba(0,0,0,0.55); }
+            50% { box-shadow: 0 0 40px rgba(124, 58, 237, 0.8), 0 8px 32px rgba(0,0,0,0.55); }
+        }
+        @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+
+        /* ══════════════════════════════════════
+           GLASSMORPHISM PANEL
+           ══════════════════════════════════════ */
+        .glass-panel {
+            background: rgba(16, 12, 30, 0.88);
+            backdrop-filter: blur(20px) saturate(2.1);
+            -webkit-backdrop-filter: blur(20px) saturate(2.1);
+            border: 1px solid rgba(124, 58, 237, 0.24);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+            border-radius: 12px;
+        }
+
+        /* ══════════════════════════════════════
+           LAYOUT: HEADER
+           ══════════════════════════════════════ */
+        .header {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            height: 64px;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            padding: 0 24px;
+            gap: 16px;
+            animation: drop-in 0.5s ease;
+        }
+        .logo {
+            font-size: 22px; font-weight: 700;
+            background: linear-gradient(135deg, var(--violet), var(--neon));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+            flex-shrink: 0;
+        }
+        .search-box {
+            flex: 1; max-width: 360px;
+            position: relative;
+        }
+        .search-box input {
+            width: 100%; padding: 10px 18px 10px 40px;
+            background: var(--surface-2);
+            border: 1px solid var(--border-secondary);
+            border-radius: 100px;
+            color: var(--text-primary);
+            font-size: 13px; font-family: var(--font-primary);
+            outline: none; transition: all 0.3s ease;
+        }
+        .search-box input:focus {
+            border-color: var(--violet);
+            box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1), var(--shadow-violet-sm);
+        }
+        .search-box input::placeholder { color: var(--text-tertiary); }
+        .search-icon {
+            position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+            font-size: 14px; opacity: 0.5;
+        }
+        .header-actions {
+            display: flex; gap: 10px; margin-left: auto; flex-shrink: 0;
+        }
+        .header-btn {
+            padding: 9px 18px;
+            background: var(--surface-2);
+            border: 1px solid var(--border-secondary);
+            border-radius: 100px;
+            color: var(--text-primary);
+            font-size: 12px; font-weight: 500;
+            cursor: pointer; transition: all 0.3s ease;
+            display: flex; align-items: center; gap: 7px;
+            font-family: var(--font-primary);
+            white-space: nowrap;
+        }
+        .header-btn:hover {
+            background: var(--surface);
+            border-color: var(--violet);
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-violet-sm);
+        }
+        .header-btn.active {
+            background: rgba(124, 58, 237, 0.2);
+            border-color: var(--violet);
+            box-shadow: var(--shadow-violet-sm);
+        }
+
+        /* ══════════════════════════════════════
+           LAYOUT: MAP
+           ══════════════════════════════════════ */
+        #map {
+            position: fixed;
+            top: 64px; left: 0; right: 0; bottom: 0;
+            z-index: 1;
+        }
+        .leaflet-container { background: var(--bg) !important; font-family: var(--font-primary) !important; }
+        .leaflet-control-zoom { display: none !important; }
+        .leaflet-control-attribution {
+            background: rgba(9, 8, 15, 0.8) !important;
+            color: var(--text-tertiary) !important;
+            font-family: var(--font-mono) !important;
+            font-size: 9px !important;
+            border-radius: 8px 0 0 0 !important;
+            padding: 3px 8px !important;
+        }
+
+        /* ══════════════════════════════════════
+           LAYOUT: LEFT SIDEBAR
+           ══════════════════════════════════════ */
+        .sidebar-left {
+            position: fixed;
+            left: 24px; top: 88px;
+            width: 320px;
+            max-height: calc(100vh - 88px - 248px);
+            z-index: 900;
+            padding: 18px;
+            overflow-y: auto;
+            animation: slide-up 0.5s ease 0.15s both;
+        }
+
+        /* ══════════════════════════════════════
+           LAYOUT: RIGHT SIDEBAR
+           ══════════════════════════════════════ */
+        .sidebar-right {
+            position: fixed;
+            right: 24px; top: 88px;
+            width: 400px;
+            max-height: calc(100vh - 88px - 248px);
+            z-index: 900;
+            padding: 20px;
+            overflow-y: auto;
+            animation: slide-up 0.5s ease 0.25s both;
+            display: none;
+        }
+        .sidebar-right.visible { display: block; }
+
+        /* ══════════════════════════════════════
+           LAYOUT: BOTTOM PANEL
+           ══════════════════════════════════════ */
+        .panel-bottom {
+            position: fixed;
+            left: 24px; right: 24px; bottom: 24px;
+            height: 200px;
+            z-index: 900;
+            padding: 20px;
+            overflow-y: auto;
+            animation: slide-up 0.5s ease 0.35s both;
+        }
+
+        /* ══════════════════════════════════════
+           PANEL TITLES & SECTIONS
+           ══════════════════════════════════════ */
+        .panel-title {
+            font-size: 15px; font-weight: 700;
+            color: var(--violet-light);
+            margin-bottom: 14px;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .section-label {
+            font-size: 11px; font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            margin-bottom: 8px; margin-top: 14px;
+        }
+
+        /* ══════════════════════════════════════
+           FILTER PILLS
+           ══════════════════════════════════════ */
+        .filter-grid {
+            display: flex; flex-wrap: wrap; gap: 6px;
+        }
+        .filter-pill {
+            padding: 6px 12px;
+            background: var(--surface-2);
+            border: 1px solid var(--border-secondary);
+            border-radius: 100px;
+            font-size: 11px; font-weight: 500;
+            cursor: pointer; transition: all 0.3s ease;
+            display: flex; align-items: center; gap: 5px;
+            color: var(--text-secondary);
+            user-select: none;
+        }
+        .filter-pill:hover { transform: scale(1.05); border-color: var(--violet); }
+        .filter-pill.active {
+            background: rgba(124, 58, 237, 0.18);
+            border-color: var(--violet);
+            color: var(--text-primary);
+            box-shadow: 0 0 12px rgba(124, 58, 237, 0.3);
+        }
+        .filter-pill .pill-emoji { font-size: 13px; }
+        .filter-pill .pill-count {
+            font-family: var(--font-mono);
+            font-size: 10px; opacity: 0.7;
+        }
+
+        /* ══════════════════════════════════════
+           CLUSTER SLIDER
+           ══════════════════════════════════════ */
+        .slider-container { margin-top: 6px; }
+        .slider-container input[type="range"] {
+            width: 100%; height: 4px;
+            -webkit-appearance: none; appearance: none;
+            background: linear-gradient(90deg, var(--violet), var(--cyan));
+            border-radius: 4px; outline: none;
+            cursor: pointer;
+        }
+        .slider-container input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; appearance: none;
+            width: 16px; height: 16px;
+            background: var(--violet);
+            border: 2px solid var(--text-primary);
+            border-radius: 50%; cursor: pointer;
+            box-shadow: 0 0 8px rgba(124, 58, 237, 0.5);
+        }
+        .slider-value {
+            font-family: var(--font-mono);
+            font-size: 12px; color: var(--cyan);
+            text-align: right; margin-top: 4px;
+        }
+
+        /* ══════════════════════════════════════
+           STATS PANEL (BOTTOM)
+           ══════════════════════════════════════ */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 16px;
+        }
+        .stat-card {
+            background: var(--surface-2);
+            border: 1px solid var(--border-secondary);
+            border-radius: 10px;
+            padding: 16px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+        .stat-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-violet-sm); border-color: var(--violet); }
+        .stat-value {
+            font-size: 28px; font-weight: 700;
+            font-family: var(--font-mono);
+            line-height: 1;
+        }
+        .stat-value.violet { color: var(--violet-light); }
+        .stat-value.cyan { color: var(--cyan); }
+        .stat-value.emerald { color: var(--emerald); }
+        .stat-value.rose { color: var(--rose); }
+        .stat-value.amber { color: var(--amber); }
+        .stat-label {
+            font-size: 11px; color: var(--text-secondary);
+            text-transform: uppercase; letter-spacing: 0.5px;
+            margin-top: 6px;
+        }
+
+        /* ══════════════════════════════════════
+           DETAIL PANEL (RIGHT SIDEBAR)
+           ══════════════════════════════════════ */
+        .detail-header {
+            display: flex; align-items: center; gap: 14px;
+            margin-bottom: 18px;
+        }
+        .detail-avatar {
+            width: 56px; height: 56px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 26px;
+            border: 2px solid rgba(255,255,255,0.2);
+            flex-shrink: 0;
+        }
+        .detail-name {
+            font-size: 18px; font-weight: 700;
+            color: var(--text-primary);
+        }
+        .detail-badge {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 4px 10px;
+            background: rgba(124, 58, 237, 0.15);
+            border: 1px solid var(--border-primary);
+            border-radius: 100px;
+            font-size: 11px; color: var(--violet-light);
+            margin-top: 4px;
+        }
+        .detail-meta {
+            display: grid; grid-template-columns: 1fr 1fr;
+            gap: 12px; margin-bottom: 18px;
+        }
+        .meta-item {
+            background: var(--surface-2);
+            border-radius: 8px; padding: 10px;
+            text-align: center;
+        }
+        .meta-value {
+            font-family: var(--font-mono);
+            font-size: 16px; font-weight: 600;
+            color: var(--text-primary);
+        }
+        .meta-label {
+            font-size: 10px; color: var(--text-secondary);
+            text-transform: uppercase; margin-top: 2px;
+        }
+        .detail-actions {
+            display: grid; grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .action-btn {
+            padding: 10px 14px;
+            background: var(--surface-2);
+            border: 1px solid var(--border-secondary);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 12px; font-weight: 500;
+            cursor: pointer; transition: all 0.3s ease;
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+            font-family: var(--font-primary);
+        }
+        .action-btn:hover {
+            transform: translateY(-4px);
+            border-color: var(--violet);
+            box-shadow: var(--shadow-violet-sm);
+        }
+        .action-btn.primary {
+            background: linear-gradient(135deg, var(--violet), #9333ea);
+            border-color: transparent;
+        }
+        .action-btn.primary:hover { box-shadow: var(--shadow-violet); }
+        .close-detail {
+            position: absolute; top: 14px; right: 14px;
+            width: 28px; height: 28px;
+            background: var(--surface-3);
+            border: 1px solid var(--border-secondary);
+            border-radius: 50%;
+            color: var(--text-secondary);
+            font-size: 14px;
+            cursor: pointer; transition: all 0.2s ease;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .close-detail:hover { background: var(--rose); color: white; transform: scale(1.1); }
+
+        /* ══════════════════════════════════════
+           MAP MARKERS
+           ══════════════════════════════════════ */
+        .map-marker {
+            width: 42px; height: 42px;
+            border-radius: 50%;
+            border: 2.5px solid rgba(255, 255, 255, 0.25);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 18px; cursor: pointer;
+            transition: transform 0.2s ease;
+            position: relative;
+        }
+        .map-marker:hover {
+            transform: scale(1.2);
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6), var(--shadow-violet-sm);
+        }
+        .live-badge {
+            position: absolute; top: -4px; right: -4px;
+            width: 12px; height: 12px;
+            background: var(--emerald);
+            border: 2px solid var(--bg);
+            border-radius: 50%;
+            animation: sonar 2s infinite;
+        }
+
+        /* ══════════════════════════════════════
+           CLUSTER ICONS
+           ══════════════════════════════════════ */
+        .cluster-icon {
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-family: var(--font-mono);
+            font-weight: 700; font-size: 13px;
+            color: white;
+            border: 2px solid rgba(255,255,255,0.3);
+            animation: glow-pulse 3s infinite;
+        }
+        .cluster-small {
+            width: 36px; height: 36px;
+            background: linear-gradient(135deg, #065f46, var(--emerald));
+        }
+        .cluster-medium {
+            width: 44px; height: 44px;
+            background: linear-gradient(135deg, #92400e, var(--amber));
+            font-size: 14px;
+        }
+        .cluster-large {
+            width: 52px; height: 52px;
+            background: linear-gradient(135deg, #9f1239, var(--rose));
+            font-size: 15px;
+        }
+
+        /* ══════════════════════════════════════
+           SCROLLBAR
+           ══════════════════════════════════════ */
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-thumb { background: var(--border-primary); border-radius: 10px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+
+        /* ══════════════════════════════════════
+           RESPONSIVE
+           ══════════════════════════════════════ */
+        @media (max-width: 1200px) {
+            .sidebar-left { width: 280px; }
+            .sidebar-right { width: 340px; }
+            .header-actions .btn-label { display: none; }
+        }
+        @media (max-width: 768px) {
+            .sidebar-left, .sidebar-right { display: none !important; }
+            .panel-bottom { height: auto; max-height: 180px; }
+            .search-box { max-width: 200px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- HEADER -->
+    <header class="header glass-panel" id="header">
+        <div class="logo">NEXUS</div>
+        <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="searchInput" placeholder="Search places, people, events..." autocomplete="off" />
+        </div>
+        <div class="header-actions">
+            <button class="header-btn active" id="btnClusters" onclick="toggleView('clusters')">
+                <span>🔵</span><span class="btn-label">Clusters</span>
+            </button>
+            <button class="header-btn" id="btnHeatmap" onclick="toggleView('heatmap')">
+                <span>🔥</span><span class="btn-label">Heatmap</span>
+            </button>
+            <button class="header-btn" id="btnReset" onclick="resetFilters()">
+                <span>↺</span><span class="btn-label">Reset</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- MAP CONTAINER -->
+    <div id="map"></div>
+
+    <!-- LEFT SIDEBAR — Filters & Controls -->
+    <aside class="sidebar-left glass-panel" id="sidebarLeft">
+        <div class="panel-title">⚡ Service Filters</div>
+        <div class="filter-grid" id="filterGrid"></div>
+
+        <div class="section-label" style="margin-top:18px;">Cluster Radius</div>
+        <div class="slider-container">
+            <input type="range" id="clusterSlider" min="20" max="120" value="60" oninput="updateClusterRadius(this.value)" />
+            <div class="slider-value" id="sliderValue">60px</div>
+        </div>
+
+        <div class="section-label">View Mode</div>
+        <div style="display:flex;gap:8px;">
+            <button class="filter-pill active" id="modeCluster" onclick="toggleView('clusters')" style="flex:1;justify-content:center;">🔵 Clusters</button>
+            <button class="filter-pill" id="modeHeat" onclick="toggleView('heatmap')" style="flex:1;justify-content:center;">🔥 Heatmap</button>
+        </div>
+
+        <div class="section-label">Quick Stats</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="meta-item">
+                <div class="meta-value" id="quickVisible">0</div>
+                <div class="meta-label">Visible</div>
+            </div>
+            <div class="meta-item">
+                <div class="meta-value" id="quickLive">0</div>
+                <div class="meta-label">Live Now</div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- RIGHT SIDEBAR — Detail Panel -->
+    <aside class="sidebar-right glass-panel" id="sidebarRight" style="position:relative;">
+        <button class="close-detail" onclick="closeDetail()">✕</button>
+        <div id="detailContent">
+            <div class="detail-header">
+                <div class="detail-avatar" id="detailAvatar">📍</div>
+                <div>
+                    <div class="detail-name" id="detailName">Select a marker</div>
+                    <div class="detail-badge" id="detailBadge">—</div>
+                </div>
+            </div>
+            <div class="detail-meta">
+                <div class="meta-item">
+                    <div class="meta-value" id="detailRating">—</div>
+                    <div class="meta-label">Rating</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-value" id="detailDistance">—</div>
+                    <div class="meta-label">Distance</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-value" id="detailStatus">—</div>
+                    <div class="meta-label">Status</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-value" id="detailId">—</div>
+                    <div class="meta-label">ID</div>
+                </div>
+            </div>
+            <div class="detail-actions">
+                <button class="action-btn primary">❤️ Like</button>
+                <button class="action-btn">💬 Message</button>
+                <button class="action-btn">🧭 Navigate</button>
+                <button class="action-btn">⭐ Save</button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- BOTTOM PANEL — Stats Dashboard -->
+    <section class="panel-bottom glass-panel" id="panelBottom">
+        <div class="panel-title">📊 Live Dashboard</div>
+        <div class="stats-grid" id="statsGrid">
+            <div class="stat-card">
+                <div class="stat-value violet" id="statTotal">0</div>
+                <div class="stat-label">Total Markers</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value cyan" id="statNearby">0</div>
+                <div class="stat-label">Nearby (&lt;2km)</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value emerald" id="statLive">0</div>
+                <div class="stat-label">Live Events</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value amber" id="statFriends">0</div>
+                <div class="stat-label">Friends Online</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value rose" id="statServices">16</div>
+                <div class="stat-label">Service Types</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value violet" id="statClusters">0</div>
+                <div class="stat-label">Clusters</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SCRIPTS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+    <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+    <script>
+    /* ══════════════════════════════════════
+           CONFIGURATION
+           ══════════════════════════════════════ */
+    const DEBUG = false;
+    const MAP_CENTER = [28.4595, 77.0266];
+    const MAP_ZOOM = 13;
+
+    /* ══════════════════════════════════════
+           SERVICE TYPES (all 16)
+           ══════════════════════════════════════ */
+    const SERVICE_TYPES = {
+        dating:        { emoji: '💕', color: '#ec4899', gradient: 'linear-gradient(135deg, #831843, #ec4899)', label: 'Dating' },
+        events:        { emoji: '🎉', color: '#f59e0b', gradient: 'linear-gradient(135deg, #92400e, #f59e0b)', label: 'Events' },
+        business:      { emoji: '🏪', color: '#3b82f6', gradient: 'linear-gradient(135deg, #1e3a8a, #3b82f6)', label: 'Business' },
+        friends:       { emoji: '🤝', color: '#10b981', gradient: 'linear-gradient(135deg, #065f46, #10b981)', label: 'Friends' },
+        groups:        { emoji: '👥', color: '#8b5cf6', gradient: 'linear-gradient(135deg, #581c87, #8b5cf6)', label: 'Groups' },
+        activities:    { emoji: '🏃', color: '#06b6d4', gradient: 'linear-gradient(135deg, #0e7490, #06b6d4)', label: 'Activities' },
+        meetings:      { emoji: '🎤', color: '#6366f1', gradient: 'linear-gradient(135deg, #4338ca, #6366f1)', label: 'Meetings' },
+        voice:         { emoji: '🎙️', color: '#a855f7', gradient: 'linear-gradient(135deg, #7e22ce, #a855f7)', label: 'Voice' },
+        marketplace:   { emoji: '🛍️', color: '#f43f5e', gradient: 'linear-gradient(135deg, #9f1239, #f43f5e)', label: 'Marketplace' },
+        workspaces:    { emoji: '💼', color: '#14b8a6', gradient: 'linear-gradient(135deg, #115e59, #14b8a6)', label: 'Workspaces' },
+        health:        { emoji: '💊', color: '#22c55e', gradient: 'linear-gradient(135deg, #166534, #22c55e)', label: 'Health' },
+        culture:       { emoji: '🎨', color: '#e879f9', gradient: 'linear-gradient(135deg, #86198f, #e879f9)', label: 'Culture' },
+        transport:     { emoji: '🚗', color: '#64748b', gradient: 'linear-gradient(135deg, #1e293b, #64748b)', label: 'Transport' },
+        food:          { emoji: '🍕', color: '#fb923c', gradient: 'linear-gradient(135deg, #c2410c, #fb923c)', label: 'Food' },
+        entertainment: { emoji: '🎭', color: '#c084fc', gradient: 'linear-gradient(135deg, #7e22ce, #c084fc)', label: 'Entertainment' },
+        user_location: { emoji: '📍', color: '#22d3ee', gradient: 'linear-gradient(135deg, #0891b2, #22d3ee)', label: 'You' }
+    };
+
+    /* ══════════════════════════════════════
+           SAMPLE NAMES PER TYPE
+           ══════════════════════════════════════ */
+    const NAMES = {
+        dating: ['Priya S.', 'Arjun M.', 'Neha K.', 'Rohan P.', 'Ananya D.', 'Vikram R.', 'Meera T.'],
+        events: ['Diwali Fest', 'Tech Meetup', 'Art Walk', 'Music Night', 'Food Carnival', 'Startup Demo', 'Yoga Sunrise'],
+        business: ['Cafe Mocha', 'TechHub Co', 'Green Mart', 'BookNest', 'FitZone Gym', 'Pixel Studio', 'Cloud Nine'],
+        friends: ['Rahul Online', 'Sneha Active', 'Amit Nearby', 'Kavya Here', 'Dev Walking', 'Pooja Cafe', 'Nikhil Park'],
+        groups: ['Runners Club', 'Book Lovers', 'Foodies Delhi', 'Coders Hub', 'Art Circle', 'Music Jam', 'Travel Tribe'],
+        activities: ['Morning Run', 'Cycling Tour', 'Yoga Class', 'Swimming', 'Rock Climbing', 'Dance Class', 'Martial Arts'],
+        meetings: ['Standup Call', 'Design Review', 'Sprint Plan', 'Retro Meet', 'Client Sync', 'Team Lunch', 'Workshop'],
+        voice: ['Chill Lounge', 'Study Room', 'Gaming Chat', 'Music Share', 'Debate Club', 'Podcast Rec', 'Night Owls'],
+        marketplace: ['iPhone 14', 'Vintage Desk', 'Plant Set', 'Camera Lens', 'Bike Helmet', 'Art Print', 'Sneakers'],
+        workspaces: ['WeWork Hub', 'Indie Desk', 'CoLab Space', 'Quiet Zone', 'Maker Lab', 'Focus Room', 'Open Floor'],
+        health: ['Apollo Clinic', 'MedPlus', 'Yoga Center', 'Physio Hub', 'Mental Health', 'Dental Care', 'Eye Clinic'],
+        culture: ['Art Gallery', 'Museum Tour', 'Dance Show', 'Poetry Slam', 'Film Screen', 'Craft Fair', 'Heritage Walk'],
+        transport: ['Metro Stn', 'Bus Stop 42', 'Auto Stand', 'Bike Share', 'EV Charge', 'Cab Point', 'Parking Lot'],
+        food: ['Pizza Palace', 'Biryani Box', 'Sushi Bar', 'Chai Point', 'Burger Joint', 'Dosa Corner', 'Ice Cream'],
+        entertainment: ['PVR Cinema', 'Comedy Club', 'Game Zone', 'Karaoke Bar', 'Escape Room', 'VR Arena', 'Bowling'],
+        user_location: ['You', 'My Location', 'Home', 'Office', 'Gym', 'Fav Spot', 'Saved Place']
+    };
+
+    /* ══════════════════════════════════════
+           GENERATE 112 SAMPLE ENTITIES (7 per type × 16 types)
+           ══════════════════════════════════════ */
+    function generateEntities() {
+        const entities = [];
+        const types = Object.keys(SERVICE_TYPES);
+        const seedRandom = (function() {
+            let s = 42;
+            return function() { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+        })();
+
+        types.forEach(function(type) {
+            const names = NAMES[type];
+            const count = 7;
+            for (let i = 0; i < count; i++) {
+                const angle = ((i / count) * 360 + seedRandom() * 40) * (Math.PI / 180);
+                const dist = 0.008 + seedRandom() * 0.035;
+                const lat = MAP_CENTER[0] + dist * Math.cos(angle);
+                const lng = MAP_CENTER[1] + dist * Math.sin(angle);
+                entities.push({
+                    id: type + '_' + String(i + 1).padStart(3, '0'),
+                    type: type,
+                    name: names[i % names.length],
+                    lat: parseFloat(lat.toFixed(6)),
+                    lng: parseFloat(lng.toFixed(6)),
+                    distance: parseFloat((dist * 111).toFixed(1)),
+                    rating: parseFloat((3.5 + seedRandom() * 1.5).toFixed(1)),
+                    live: seedRandom() > 0.72,
+                    online: seedRandom() > 0.55
+                });
+            }
+        });
+        return entities;
+    }
+
+    const ALL_ENTITIES = generateEntities();
+
+    /* ══════════════════════════════════════
+           STATE
+           ══════════════════════════════════════ */
+    let map = null;
+    let clusterGroup = null;
+    let heatLayer = null;
+    let allMarkers = [];
+    let activeFilters = new Set(Object.keys(SERVICE_TYPES));
+    let currentView = 'clusters';
+    let clusterRadius = 60;
+    let searchQuery = '';
+
+    /* ══════════════════════════════════════
+           INIT MAP
+           ══════════════════════════════════════ */
+    function initMap() {
+        map = L.map('map', {
+            center: MAP_CENTER,
+            zoom: MAP_ZOOM,
+            zoomControl: false,
+            minZoom: 3,
+            maxZoom: 18
+        });
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; <a href="https://carto.com/">CARTO</a>',
+            maxZoom: 20,
+            subdomains: 'abcd'
+        }).addTo(map);
+        if (DEBUG) console.log('[NEXUS] Map initialized');
+    }
+
+    /* ══════════════════════════════════════
+           CREATE CLUSTER GROUP
+           ══════════════════════════════════════ */
+    function createClusterGroup(radius) {
+        return L.markerClusterGroup({
+            maxClusterRadius: radius,
+            spiderfyOnMaxZoom: true,
+            showCoverageOnHover: false,
+            zoomToBoundsOnClick: true,
+            animate: true,
+            animateAddingMarkers: true,
+            iconCreateFunction: function(cluster) {
+                const count = cluster.getChildCount();
+                let cls = 'cluster-small';
+                let size = [36, 36];
+                if (count >= 20) { cls = 'cluster-large'; size = [52, 52]; }
+                else if (count >= 10) { cls = 'cluster-medium'; size = [44, 44]; }
+                return L.divIcon({
+                    html: '<div class="cluster-icon ' + cls + '">' + count + '</div>',
+                    className: '',
+                    iconSize: size,
+                    iconAnchor: [size[0]/2, size[1]/2]
+                });
+            }
+        });
+    }
+
+    /* ══════════════════════════════════════
+           CREATE MARKER
+           ══════════════════════════════════════ */
+    function createMarkerElement(entity) {
+        const svc = SERVICE_TYPES[entity.type];
+        const isLive = entity.live || false;
+        const html = '<div class="map-marker" style="background:' + svc.gradient + ';">' +
+            svc.emoji +
+            (isLive ? '<div class="live-badge"></div>' : '') +
+            '</div>';
+        const icon = L.divIcon({
+            html: html,
+            className: '',
+            iconSize: [42, 42],
+            iconAnchor: [21, 21]
+        });
+        const marker = L.marker([entity.lat, entity.lng], { icon: icon });
+        marker.entityData = entity;
+        marker.on('click', function() { showDetail(entity); });
+        return marker;
+    }
+
+    /* ══════════════════════════════════════
+           RENDER MARKERS
+           ══════════════════════════════════════ */
+    function renderMarkers() {
+        if (clusterGroup) { map.removeLayer(clusterGroup); }
+        if (heatLayer) { map.removeLayer(heatLayer); }
+
+        clusterGroup = createClusterGroup(clusterRadius);
+        allMarkers = [];
+
+        const filtered = getFilteredEntities();
+
+        filtered.forEach(function(entity) {
+            const marker = createMarkerElement(entity);
+            allMarkers.push(marker);
+            clusterGroup.addLayer(marker);
+        });
+
+        if (currentView === 'clusters') {
+            map.addLayer(clusterGroup);
+        } else {
+            const heatData = filtered.map(function(e) {
+                return [e.lat, e.lng, e.live ? 1.0 : 0.6];
+            });
+            heatLayer = L.heatLayer(heatData, {
+                radius: 30,
+                blur: 20,
+                maxZoom: 17,
+                gradient: { 0.2: '#10b981', 0.5: '#f59e0b', 0.8: '#f43f5e', 1.0: '#ff0040' }
+            });
+            map.addLayer(heatLayer);
+        }
+
+        updateStats(filtered);
+    }
+
+    /* ══════════════════════════════════════
+           FILTER ENTITIES
+           ══════════════════════════════════════ */
+    function getFilteredEntities() {
+        return ALL_ENTITIES.filter(function(e) {
+            if (!activeFilters.has(e.type)) return false;
+            if (searchQuery) {
+                const q = searchQuery.toLowerCase();
+                return e.name.toLowerCase().indexOf(q) !== -1 ||
+                       e.type.toLowerCase().indexOf(q) !== -1 ||
+                       SERVICE_TYPES[e.type].label.toLowerCase().indexOf(q) !== -1;
+            }
+            return true;
+        });
+    }
+
+    /* ══════════════════════════════════════
+           TOGGLE VIEW (Clusters / Heatmap)
+           ══════════════════════════════════════ */
+    function toggleView(mode) {
+        currentView = mode;
+        document.getElementById('btnClusters').classList.toggle('active', mode === 'clusters');
+        document.getElementById('btnHeatmap').classList.toggle('active', mode === 'heatmap');
+        document.getElementById('modeCluster').classList.toggle('active', mode === 'clusters');
+        document.getElementById('modeHeat').classList.toggle('active', mode === 'heatmap');
+        renderMarkers();
+    }
+
+    /* ══════════════════════════════════════
+           UPDATE CLUSTER RADIUS
+           ══════════════════════════════════════ */
+    function updateClusterRadius(val) {
+        clusterRadius = parseInt(val, 10);
+        document.getElementById('sliderValue').textContent = val + 'px';
+        renderMarkers();
+    }
+
+    /* ══════════════════════════════════════
+           FILTER PILLS
+           ══════════════════════════════════════ */
+    function buildFilterPills() {
+        const grid = document.getElementById('filterGrid');
+        const types = Object.keys(SERVICE_TYPES);
+        grid.innerHTML = '';
+        types.forEach(function(type) {
+            const svc = SERVICE_TYPES[type];
+            const count = ALL_ENTITIES.filter(function(e) { return e.type === type; }).length;
+            const pill = document.createElement('div');
+            pill.className = 'filter-pill active';
+            pill.dataset.type = type;
+            pill.innerHTML = '<span class="pill-emoji">' + svc.emoji + '</span>' +
+                '<span>' + svc.label + '</span>' +
+                '<span class="pill-count">' + count + '</span>';
+            pill.addEventListener('click', function() { toggleFilter(type, pill); });
+            grid.appendChild(pill);
+        });
+    }
+
+    function toggleFilter(type, pill) {
+        if (activeFilters.has(type)) {
+            activeFilters.delete(type);
+            pill.classList.remove('active');
+        } else {
+            activeFilters.add(type);
+            pill.classList.add('active');
+        }
+        renderMarkers();
+    }
+
+    function resetFilters() {
+        activeFilters = new Set(Object.keys(SERVICE_TYPES));
+        searchQuery = '';
+        document.getElementById('searchInput').value = '';
+        document.querySelectorAll('.filter-pill').forEach(function(p) { p.classList.add('active'); });
+        renderMarkers();
+    }
+
+    /* ══════════════════════════════════════
+           SEARCH
+           ══════════════════════════════════════ */
+    document.getElementById('searchInput').addEventListener('input', function(e) {
+        searchQuery = e.target.value.trim();
+        renderMarkers();
+    });
+
+    /* ══════════════════════════════════════
+           DETAIL PANEL
+           ══════════════════════════════════════ */
+    function showDetail(entity) {
+        const svc = SERVICE_TYPES[entity.type];
+        document.getElementById('detailAvatar').style.background = svc.gradient;
+        document.getElementById('detailAvatar').textContent = svc.emoji;
+        document.getElementById('detailName').textContent = entity.name;
+        document.getElementById('detailBadge').innerHTML = svc.emoji + ' ' + svc.label;
+        document.getElementById('detailRating').textContent = entity.rating + ' ★';
+        document.getElementById('detailDistance').textContent = entity.distance + ' km';
+        document.getElementById('detailStatus').textContent = entity.live ? '🟢 Live' : '⚪ Idle';
+        document.getElementById('detailId').textContent = entity.id;
+        document.getElementById('sidebarRight').classList.add('visible');
+    }
+
+    function closeDetail() {
+        document.getElementById('sidebarRight').classList.remove('visible');
+    }
+
+    /* ══════════════════════════════════════
+           UPDATE STATS
+           ══════════════════════════════════════ */
+    function updateStats(filtered) {
+        var total = filtered.length;
+        var nearby = filtered.filter(function(e) { return e.distance < 2; }).length;
+        var live = filtered.filter(function(e) { return e.live; }).length;
+        var friends = ALL_ENTITIES.filter(function(e) { return e.type === 'friends' && e.online; }).length;
+
+        document.getElementById('statTotal').textContent = total;
+        document.getElementById('statNearby').textContent = nearby;
+        document.getElementById('statLive').textContent = live;
+        document.getElementById('statFriends').textContent = friends;
+        document.getElementById('quickVisible').textContent = total;
+        document.getElementById('quickLive').textContent = live;
+
+        // Count clusters
+        var clusterCount = 0;
+        if (clusterGroup && currentView === 'clusters') {
+            clusterGroup.eachLayer(function() { clusterCount++; });
+            // Approximate cluster count from visible clusters
+            var visibleClusters = document.querySelectorAll('.cluster-icon');
+            document.getElementById('statClusters').textContent = visibleClusters.length || Math.ceil(total / clusterRadius * 3);
+        } else {
+            document.getElementById('statClusters').textContent = '—';
+        }
+    }
+
+    /* ══════════════════════════════════════
+           BOOTSTRAP
+           ══════════════════════════════════════ */
+    initMap();
+    buildFilterPills();
+    renderMarkers();
+
+    if (DEBUG) console.log('[NEXUS] All features initialized. Entities:', ALL_ENTITIES.length);
+    </script>
+</body>
+</html>

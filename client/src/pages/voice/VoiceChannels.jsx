@@ -25,6 +25,13 @@ const VoiceChannels = () => {
   const [maxParticipants, setMaxParticipants] = useState(10);
   const [isPublic, setIsPublic] = useState(true);
   const [creating, setCreating] = useState(false);
+  
+  // Location and map settings
+  const [showOnMap, setShowOnMap] = useState(false);
+  const [mapVisibility, setMapVisibility] = useState('public');
+  const [latitude, setLatitude] = useState('');
+  const [longitude, setLongitude] = useState('');
+  const [address, setAddress] = useState('');
 
   // Categories for filtering
   const categories = [
@@ -74,15 +81,35 @@ const VoiceChannels = () => {
       return;
     }
 
+    // Validate location if showing on map
+    if (showOnMap && (!latitude || !longitude)) {
+      toast.error('Please set location coordinates to show on map');
+      return;
+    }
+
     try {
       setCreating(true);
-      const response = await api.post('/voice-channels', {
+      
+      const channelData = {
         name: channelName.trim(),
         description: channelDescription.trim(),
         maxParticipants,
         isPublic,
         category: filterCategory === 'all' ? 'Other' : filterCategory,
-      });
+        showOnMap,
+      };
+
+      // Add location data if showing on map
+      if (showOnMap && latitude && longitude) {
+        channelData.location = {
+          type: 'Point',
+          coordinates: [parseFloat(longitude), parseFloat(latitude)]
+        };
+        channelData.address = address.trim();
+        channelData.mapVisibility = mapVisibility;
+      }
+
+      const response = await api.post('/voice-channels', channelData);
 
       if (response.success) {
         toast.success('Voice channel created!');
@@ -108,6 +135,11 @@ const VoiceChannels = () => {
     setChannelDescription('');
     setMaxParticipants(10);
     setIsPublic(true);
+    setShowOnMap(false);
+    setMapVisibility('public');
+    setLatitude('');
+    setLongitude('');
+    setAddress('');
   };
 
   /**
@@ -366,6 +398,124 @@ const VoiceChannels = () => {
             <label htmlFor="isPublic" className="font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
               Public Channel (anyone can join)
             </label>
+          </div>
+
+          {/* Map Settings */}
+          <div className="border-t border-slate-200 dark:border-slate-700 pt-5">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
+              <span className="material-symbols-outlined">map</span>
+              Map Settings
+            </h3>
+
+            {/* Show on Map Toggle */}
+            <div className="flex items-center gap-3 p-4 bg-slate-50 dark:bg-slate-800 rounded-lg mb-4">
+              <input
+                type="checkbox"
+                id="showOnMap"
+                checked={showOnMap}
+                onChange={(e) => setShowOnMap(e.target.checked)}
+                className="w-5 h-5 text-purple-600 bg-slate-100 border-slate-300 rounded focus:ring-purple-500 cursor-pointer"
+              />
+              <label htmlFor="showOnMap" className="font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                Show this channel on the map
+              </label>
+            </div>
+
+            {/* Location Fields (shown when showOnMap is true) */}
+            {showOnMap && (
+              <div className="space-y-4 pl-4 border-l-4 border-purple-500">
+                {/* Map Visibility */}
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
+                    Map Visibility
+                  </label>
+                  <select
+                    value={mapVisibility}
+                    onChange={(e) => setMapVisibility(e.target.value)}
+                    className="w-full px-4 py-3 border-2 border-slate-300 dark:border-slate-600 rounded-lg focus:border-purple-500 dark:focus:border-purple-400 focus:outline-none transition-colors bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  >
+                    <option value="public">Public - Everyone can see on map</option>
+                    <option value="private">Private - Only members can see</option>
+                  </select>
+                </div>
+
+                {/* Address */}
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
+                    Address (optional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g., 123 Main St, New York, NY"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    className="w-full px-4 py-3 border-2 border-slate-300 dark:border-slate-600 rounded-lg focus:border-purple-500 dark:focus:border-purple-400 focus:outline-none transition-colors bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+
+                {/* Coordinates */}
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
+                    Location Coordinates *
+                  </label>
+                  <div className="grid grid-cols-2 gap-4 mb-3">
+                    <div>
+                      <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
+                        Latitude
+                      </label>
+                      <input
+                        type="number"
+                        value={latitude}
+                        onChange={(e) => setLatitude(e.target.value)}
+                        placeholder="e.g., 40.7128"
+                        step="any"
+                        className="w-full px-4 py-2 border-2 border-slate-300 dark:border-slate-600 rounded-lg focus:border-purple-500 dark:focus:border-purple-400 focus:outline-none transition-colors bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
+                        Longitude
+                      </label>
+                      <input
+                        type="number"
+                        value={longitude}
+                        onChange={(e) => setLongitude(e.target.value)}
+                        placeholder="e.g., -74.0060"
+                        step="any"
+                        className="w-full px-4 py-2 border-2 border-slate-300 dark:border-slate-600 rounded-lg focus:border-purple-500 dark:focus:border-purple-400 focus:outline-none transition-colors bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (navigator.geolocation) {
+                        navigator.geolocation.getCurrentPosition(
+                          (position) => {
+                            setLatitude(position.coords.latitude.toFixed(6));
+                            setLongitude(position.coords.longitude.toFixed(6));
+                            toast.success('Location set to your current position');
+                          },
+                          (error) => {
+                            console.error('Geolocation error:', error);
+                            toast.error('Failed to get your location');
+                          }
+                        );
+                      } else {
+                        toast.error('Geolocation is not supported by your browser');
+                      }
+                    }}
+                    className="w-full px-4 py-2 bg-purple-500/10 hover:bg-purple-500/20 text-purple-600 dark:text-purple-400 rounded-lg font-semibold transition-colors flex items-center justify-center gap-2"
+                  >
+                    <span className="material-symbols-outlined">my_location</span>
+                    Use My Current Location
+                  </button>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
+                    Click the button above to use your current location, or enter coordinates manually.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Form Actions */}

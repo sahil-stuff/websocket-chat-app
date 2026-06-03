@@ -40,8 +40,8 @@ export default function EventsDiscover() {
             
             const response = await api.get('/events/nearby', {
               params: {
-                latitude,
-                longitude,
+                lat: latitude,
+                lng: longitude,
                 radius: filters.distance * 1000 // Convert km to meters
               }
             });

@@ -72,9 +72,9 @@ export default function EventCard({ event, onClick }) {
       <div className="flex flex-col md:flex-row">
         {/* Event Image */}
         <div className="relative md:w-64 h-48 md:h-auto bg-gradient-to-br from-slate-200 to-slate-300 dark:from-slate-700 dark:to-slate-800 flex-shrink-0">
-          {event.image ? (
+          {event.coverImage ? (
             <img
-              src={event.image}
+              src={event.coverImage}
               alt={event.title}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             />
@@ -121,10 +121,10 @@ export default function EventCard({ event, onClick }) {
               </h3>
               
               {/* Host */}
-              {event.host && (
+              {event.organizer && (
                 <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400 mb-2">
                   <span className="material-symbols-outlined text-sm">person</span>
-                  <span>Hosted by {event.host.name}</span>
+                  <span>Hosted by {event.organizer.name}</span>
                 </div>
               )}
             </div>
@@ -155,7 +155,7 @@ export default function EventCard({ event, onClick }) {
               <span className="material-symbols-outlined text-slate-400 text-lg">location_on</span>
               <div>
                 <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                  {event.location?.name || 'Location TBD'}
+                  {event.venue || 'Location TBD'}
                 </p>
                 {event.distance && (
                   <p className="text-xs text-slate-600 dark:text-slate-400">
@@ -189,10 +189,10 @@ export default function EventCard({ event, onClick }) {
             </div>
 
             {/* Price */}
-            {event.price !== undefined && (
+            {event.ticketPrice !== undefined && (
               <div className="text-right">
                 <p className="text-lg font-bold text-[#0d59f2]">
-                  {event.price === 0 ? 'Free' : `$${event.price}`}
+                  {event.isFree ? 'Free' : `$${event.ticketPrice}`}
                 </p>
               </div>
             )}

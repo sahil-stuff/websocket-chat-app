@@ -16,6 +16,15 @@ const groupSchema = new mongoose.Schema({
         maxlength: [500, 'Description cannot exceed 500 characters']
     },
     
+    uniqueCode: {
+        type: String,
+        required: true,
+        unique: true,
+        uppercase: true,
+        length: 8,
+        index: true
+    },
+    
     avatar: {
         type: String,
         default: null
@@ -69,6 +78,58 @@ const groupSchema = new mongoose.Schema({
         enum: ['general', 'work', 'education', 'hobbies', 'gaming', 'technology', 'health', 'entertainment', 'other'],
         default: 'general',
         index: true
+    },
+    
+    // ===== LOCATION & MAP VISIBILITY =====
+    location: {
+        type: {
+            type: String,
+            enum: ['Point'],
+            default: 'Point'
+        },
+        coordinates: {
+            type: [Number], // [longitude, latitude]
+            required: false
+        }
+    },
+    
+    address: {
+        street: String,
+        city: String,
+        state: String,
+        country: String,
+        postalCode: String,
+        formatted: String
+    },
+    
+    showOnMap: {
+        type: Boolean,
+        default: false,
+        description: 'Whether group appears on the map'
+    },
+    
+    mapVisibility: {
+        type: String,
+        enum: ['public', 'members_only', 'hidden'],
+        default: 'hidden',
+        description: 'Who can see this group on the map'
+    },
+    
+    mapSettings: {
+        icon: {
+            type: String,
+            default: '👥'
+        },
+        color: {
+            type: String,
+            default: '#9B59B6'
+        },
+        priority: {
+            type: Number,
+            default: 5,
+            min: 1,
+            max: 10
+        }
     },
     
     // ===== MEMBER STATISTICS =====
@@ -198,6 +259,8 @@ groupSchema.index({ lastActivity: -1 });
 groupSchema.index({ type: 1, isDiscoverable: 1, isActive: 1 }); // For public group discovery
 groupSchema.index({ category: 1, type: 1 }); // For category filtering
 groupSchema.index({ tags: 1 }); // For tag filtering
+groupSchema.index({ 'location.coordinates': '2dsphere' }); // For geospatial queries
+groupSchema.index({ showOnMap: 1, mapVisibility: 1, isActive: 1 }); // For map visibility
 
 // ===== VIRTUALS =====
 groupSchema.virtual('isPrivate').get(function() {
@@ -241,6 +304,16 @@ groupSchema.methods.unarchive = async function() {
     this.archivedAt = null;
     await this.save();
     return this;
+};
+
+// Check if group should appear on map for a user
+groupSchema.methods.canViewOnMap = function(userId) {
+    if (!this.showOnMap) return false;
+    if (this.mapVisibility === 'public') return true;
+    if (this.mapVisibility === 'hidden') return false;
+    
+    // members_only - check if user is member (would need to query GroupMember collection)
+    return false; // Implement member check in service layer
 };
 
 const Group = mongoose.model('Group', groupSchema);

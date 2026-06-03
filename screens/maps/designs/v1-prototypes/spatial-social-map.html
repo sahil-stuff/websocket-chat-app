@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nexus · Magical Maps</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#09080f; --sb:#0d0b19; --sb2:#110e20;
+  --sf:rgba(16,12,30,0.88); --sf2:rgba(22,17,44,0.82); --sf3:rgba(28,22,52,0.72);
+  --gl:blur(20px) saturate(2.1); --glsm:blur(12px) saturate(1.8);
+  --b1:rgba(124,58,237,0.24); --b2:rgba(124,58,237,0.12); --b3:rgba(255,255,255,0.05);
+  --v:#7c3aed; --vl:#a78bfa; --vd:rgba(124,58,237,0.18); --neon:#c4b5fd;
+  --cy:#22d3ee; --cyd:rgba(34,211,238,0.15);
+  --ro:#f43f5e; --rod:rgba(244,63,94,0.15);
+  --am:#f59e0b; --amd:rgba(245,158,11,0.15);
+  --em:#10b981; --emd:rgba(16,185,129,0.15);
+  --pu:#a855f7; --pud:rgba(168,85,247,0.15);
+  --pk:#ec4899; --pkd:rgba(236,72,153,0.15);
+  --bl:#3b82f6; --bld:rgba(59,130,246,0.15);
+  --t1:#f0eeff; --t2:#9d97b8; --t3:#504b6e;
+  --r:12px; --rsm:8px; --rxs:6px;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:'Outfit',sans-serif;color:var(--t1);}
+
+/* ── SHELL ── */
+.shell{display:flex;flex-direction:column;width:100vw;height:100vh;}
+
+/* ── HEADER ── */
+.hdr{
+  height:54px;flex-shrink:0;display:flex;align-items:center;gap:0;
+  background:rgba(9,8,15,0.95);backdrop-filter:var(--gl);-webkit-backdrop-filter:var(--gl);
+  border-bottom:1px solid var(--b2);z-index:100;position:relative;
+}
+.hbrand{width:200px;flex-shrink:0;display:flex;align-items:center;gap:10px;padding:0 14px;border-right:1px solid var(--b2);}
+.hlogo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#7c3aed,#a78bfa);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;box-shadow:0 0 14px rgba(124,58,237,0.4);cursor:pointer;flex-shrink:0;}
+.htitle{font-size:14px;font-weight:700;letter-spacing:-0.02em;}
+.hsub{font-size:10px;color:var(--vl);font-family:'JetBrains Mono',monospace;}
+.huser{display:flex;align-items:center;gap:9px;padding:0 14px;border-right:1px solid var(--b2);flex-shrink:0;cursor:pointer;}
+.huav{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#a78bfa);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;position:relative;border:2px solid rgba(124,58,237,0.4);flex-shrink:0;}
+.huav-dot{position:absolute;bottom:0;right:0;width:8px;height:8px;border-radius:50%;background:var(--em);border:2px solid var(--bg);}
+.huname{font-size:12px;font-weight:600;}
+.hustatus{font-size:10px;color:var(--em);font-family:'JetBrains Mono',monospace;}
+
+/* Search */
+.hsearch{flex:1;position:relative;margin:0 10px;}
+.hsearch-bar{
+  width:100%;height:34px;
+  background:var(--sf2);border:1px solid var(--b2);border-radius:100px;
+  display:flex;align-items:center;gap:8px;padding:0 14px;
+  transition:border-color .2s;
+}
+.hsearch-bar:focus-within{border-color:var(--b1);box-shadow:0 0 0 3px rgba(124,58,237,0.08);}
+.hsearch-bar svg{color:var(--t3);flex-shrink:0;}
+.hsearch-bar input{flex:1;background:transparent;border:none;outline:none;font-family:'Outfit',sans-serif;font-size:13px;color:var(--t1);}
+.hsearch-bar input::placeholder{color:var(--t3);}
+.hsearchkbd{font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--t3);background:var(--sf3);padding:2px 6px;border-radius:4px;border:1px solid var(--b2);white-space:nowrap;}
+/* Dropdown */
+.sdrop{
+  position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:200;
+  background:rgba(10,8,20,0.97);backdrop-filter:var(--gl);-webkit-backdrop-filter:var(--gl);
+  border:1px solid var(--b1);border-radius:var(--r);
+  overflow:hidden;
+  box-shadow:0 16px 48px rgba(0,0,0,0.6);
+  max-height:320px;overflow-y:auto;
+  display:none;
+}
+.sdrop.show{display:block;animation:dropIn .18s ease;}
+@keyframes dropIn{from{opacity:0;transform:translateY(-6px);}to{opacity:1;transform:translateY(0);}}
+.sdrop::-webkit-scrollbar{width:2px;}
+.sdrop::-webkit-scrollbar-thumb{background:var(--b1);border-radius:10px;}
+.sdrop-sec{padding:8px 14px 4px;font-size:10px;color:var(--t3);text-transform:uppercase;letter-spacing:.1em;font-family:'JetBrains Mono',monospace;}
+.sdrop-item{display:flex;align-items:center;gap:10px;padding:8px 14px;cursor:pointer;transition:background .12s;}
+.sdrop-item:hover{background:var(--vd);}
+.sdrop-icon{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;}
+.sdrop-name{font-size:13px;font-weight:500;}
+.sdrop-meta{font-size:11px;color:var(--t3);font-family:'JetBrains Mono',monospace;}
+.sdrop-dist{margin-left:auto;font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--vl);}
+.sdrop-empty{padding:16px 14px;text-align:center;color:var(--t3);font-size:13px;}
+
+/* Header right */
+.hright{display:flex;align-items:center;gap:6px;padding:0 12px;flex-shrink:0;}
+.honline{display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:100px;background:var(--sf2);border:1px solid var(--b2);font-size:12px;cursor:default;}
+.honline-dot{width:6px;height:6px;border-radius:50%;background:var(--em);animation:sonar 2s infinite;}
+@keyframes sonar{0%{box-shadow:0 0 0 0 rgba(16,185,129,0.6);}70%{box-shadow:0 0 0 6px rgba(16,185,129,0);}100%{box-shadow:0 0 0 0 rgba(16,185,129,0);}}
+.ghost-toggle{
+  display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:100px;
+  background:var(--sf2);border:1px solid var(--b2);font-size:12px;cursor:pointer;
+  transition:all .2s;font-weight:500;
+}
+.ghost-toggle:hover{border-color:var(--b1);}
+.ghost-toggle.active{background:rgba(244,63,94,0.15);border-color:rgba(244,63,94,0.3);color:var(--ro);}
+.hicn{width:32px;height:32px;border-radius:50%;background:var(--sf2);border:1px solid var(--b2);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--t2);transition:all .15s;position:relative;}
+.hicn:hover{background:var(--vd);color:var(--neon);}
+.hicn .rng{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--ro);border:1.5px solid var(--bg);}
+
+/* ── BODY ── */
+.body{display:flex;flex:1;overflow:hidden;}
+
+/* ── SIDEBAR ── */
+.sidebar{
+  width:220px;flex-shrink:0;background:var(--sb);border-right:1px solid var(--b2);
+  display:flex;flex-direction:column;
+  transition:width .32s cubic-bezier(.16,1,.3,1);overflow:hidden;position:relative;
+}
+.sidebar.col{width:56px;}
+.sidebar.col .nl,.sidebar.col .nsec,.sidebar.col .nbadge{display:none;}
+.sidebar.col .ni{justify-content:center;padding:9px 0;margin:1px 8px;}
+.sidebar.col .sfoot button{justify-content:center;padding:9px 0;width:auto;margin:1px 8px;}
+
+.stgl{position:absolute;right:-11px;top:20px;width:22px;height:22px;border-radius:50%;background:var(--sb);border:1px solid var(--b1);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:80;color:var(--t3);transition:all .2s;}
+.stgl:hover{background:var(--vd);color:var(--neon);}
+.stgl svg{transition:transform .3s;}
+.sidebar.col .stgl svg{transform:rotate(180deg);}
+
+.navwrap{flex:1;overflow-y:auto;padding:8px 0;}
+.navwrap::-webkit-scrollbar{width:0;}
+.nsec{font-size:10px;color:var(--t3);letter-spacing:.1em;text-transform:uppercase;font-family:'JetBrains Mono',monospace;padding:12px 14px 5px;}
+.ni{display:flex;align-items:center;gap:9px;padding:8px 12px;margin:1px 8px;border-radius:var(--rxs);cursor:pointer;transition:all .14s;color:var(--t2);font-size:13px;font-weight:500;border:1px solid transparent;user-select:none;}
+.ni:hover{background:var(--sf3);color:var(--t1);}
+.ni.act{background:var(--vd);color:var(--vl);border-color:var(--b1);}
+.nic{width:16px;height:16px;flex-shrink:0;opacity:.7;}
+.ni.act .nic,.ni:hover .nic{opacity:1;}
+.nl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.nbadge{font-size:10px;font-family:'JetBrains Mono',monospace;padding:2px 6px;border-radius:100px;font-weight:600;white-space:nowrap;}
+.nbadge.r{background:rgba(244,63,94,.18);color:var(--ro);}
+.nbadge.g{background:var(--emd);color:var(--em);}
+.nbadge.v{background:var(--vd);color:var(--vl);}
+.sfoot{border-top:1px solid var(--b2);padding:8px 0;flex-shrink:0;}
+.sfoot button{display:flex;align-items:center;gap:9px;padding:8px 12px;margin:1px 8px;border-radius:var(--rxs);cursor:pointer;color:var(--ro);font-size:13px;font-weight:500;transition:all .14s;border:none;background:transparent;width:calc(100% - 16px);font-family:'Outfit',sans-serif;}
+.sfoot button:hover{background:var(--rod);}
+
+/* ── MAP AREA ── */
+.maparea{flex:1;position:relative;overflow:hidden;}
+#map{position:absolute;inset:0;z-index:1;}
+.leaflet-container{background:#09080f!important;}
+
+/* ── HOVER TOOLTIP ── */
+.htip{
+  position:absolute;z-index:50;pointer-events:none;
+  background:rgba(9,8,18,0.95);backdrop-filter:var(--glsm);-webkit-backdrop-filter:var(--glsm);
+  border:1px solid var(--b1);border-radius:var(--r);
+  padding:11px 14px;min-width:200px;
+  box-shadow:0 8px 32px rgba(0,0,0,.6);
+  opacity:0;transition:opacity .15s;
+  transform:translateX(-50%);
+}
+.htip.show{opacity:1;}
+.htip-name{font-size:13px;font-weight:700;margin-bottom:3px;display:flex;align-items:center;gap:7px;}
+.htip-type{font-size:10px;font-weight:600;padding:2px 8px;border-radius:100px;margin-left:auto;}
+.htip-rows{display:flex;flex-direction:column;gap:4px;margin-top:6px;}
+.htip-row{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--t2);font-family:'JetBrains Mono',monospace;}
+.htip-row svg{flex-shrink:0;color:var(--t3);}
+.htip-divider{height:1px;background:var(--b2);margin:6px 0;}
+.htip-travel{display:flex;gap:10px;}
+.htip-mode{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--t3);font-family:'JetBrains Mono',monospace;}
+.htip-mode span{color:var(--t2);}
+
+/* ── RIGHT CONTROLS ── */
+.rctrl{position:absolute;right:14px;top:50%;transform:translateY(-50%);z-index:20;display:flex;flex-direction:column;gap:5px;transition:right .36s cubic-bezier(.16,1,.3,1);}
+.rc{width:36px;height:36px;border-radius:var(--rsm);background:var(--sf);backdrop-filter:var(--glsm);-webkit-backdrop-filter:var(--glsm);border:1px solid var(--b1);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--t2);transition:all .14s;position:relative;}
+.rc:hover{background:var(--vd);color:var(--neon);}
+.rc.on{background:var(--vd);color:var(--vl);border-color:var(--b1);}
+.rcdiv{height:1px;background:var(--b2);margin:2px 0;}
+
+/* ── NEARBY PILL ── */
+.npill{position:absolute;bottom:148px;left:50%;transform:translateX(-50%);z-index:20;background:rgba(9,8,16,0.9);backdrop-filter:var(--glsm);-webkit-backdrop-filter:var(--glsm);border:1px solid var(--b1);border-radius:100px;display:flex;align-items:center;gap:8px;padding:7px 16px;font-size:12px;font-family:'JetBrains Mono',monospace;color:var(--t2);cursor:pointer;transition:all .2s;box-shadow:0 4px 16px rgba(0,0,0,.4);}
+.npill:hover{border-color:rgba(124,58,237,.5);color:var(--vl);}
+.npdot{width:7px;height:7px;border-radius:50%;background:var(--em);animation:sonar 2s infinite;flex-shrink:0;}
+
+/* ── FILTER BAR ── */
+.fbar{position:absolute;bottom:66px;left:50%;transform:translateX(-50%);z-index:20;display:flex;gap:5px;align-items:center;background:rgba(9,8,16,0.85);backdrop-filter:var(--gl);-webkit-backdrop-filter:var(--gl);border:1px solid var(--b1);border-radius:100px;padding:5px 8px;box-shadow:0 8px 32px rgba(0,0,0,.55);white-space:nowrap;}
+.fp{display:flex;align-items:center;gap:5px;padding:6px 13px;border-radius:100px;font-size:12px;font-weight:600;cursor:pointer;transition:all .17s;border:1px solid transparent;user-select:none;}
+.fp span.ei{font-size:13px;}
+.fp .fc{font-family:'JetBrains Mono',monospace;font-size:10px;background:rgba(255,255,255,.1);padding:1px 5px;border-radius:100px;margin-left:1px;}
+.fp:hover{transform:translateY(-1px);filter:brightness(1.2);}
+.fp.fa{background:var(--vd);color:var(--vl);border-color:var(--b1);}
+.fp.ff{background:var(--cyd);color:var(--cy);border-color:rgba(34,211,238,.2);}
+.fp.fd{background:var(--pkd);color:var(--pk);border-color:rgba(236,72,153,.2);}
+.fp.fe{background:var(--amd);color:var(--am);border-color:rgba(245,158,11,.2);}
+.fp.fb{background:var(--bld);color:var(--bl);border-color:rgba(59,130,246,.2);}
+.fp.fg{background:var(--pud);color:var(--pu);border-color:rgba(168,85,247,.2);}
+
+/* ── ACTION BAR ── */
+.abar{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:20;display:flex;gap:6px;align-items:center;}
+.ab{display:flex;align-items:center;gap:7px;padding:9px 17px;border-radius:100px;font-size:13px;font-weight:600;font-family:'Outfit',sans-serif;cursor:pointer;transition:all .17s;border:1px solid var(--b1);background:var(--sf);backdrop-filter:var(--glsm);-webkit-backdrop-filter:var(--glsm);color:var(--t2);white-space:nowrap;}
+.ab:hover{background:var(--vd);color:var(--neon);}
+.ab.pri{background:linear-gradient(135deg,#7c3aed,#9333ea);color:#fff;border-color:transparent;box-shadow:0 0 20px rgba(124,58,237,.4);}
+.ab.pri:hover{box-shadow:0 0 30px rgba(124,58,237,.65);transform:translateY(-1px);}
+.aib{width:40px;height:40px;border-radius:50%;flex-shrink:0;background:var(--sf);backdrop-filter:var(--glsm);-webkit-backdrop-filter:var(--glsm);border:1px solid var(--b1);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--t2);transition:all .14s;position:relative;}
+.aib:hover{background:var(--vd);color:var(--neon);}
+.aib .bd{position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--ro);border:1.5px solid var(--bg);}
+
+/* ── FAB ── */
+.fab{position:absolute;bottom:80px;right:16px;z-index:40;display:flex;flex-direction:column;align-items:flex-end;gap:8px;}
+.fab-main{width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#9333ea);display:flex;align-items:center;justify-content:center;cursor:pointer;color:#fff;font-size:22px;font-weight:300;box-shadow:0 0 24px rgba(124,58,237,.5),0 4px 16px rgba(0,0,0,.4);transition:all .2s;border:none;line-height:1;}
+.fab-main:hover{box-shadow:0 0 36px rgba(124,58,237,.7);transform:scale(1.05);}
+.fab-main.open{transform:rotate(45deg);}
+.fab-items{display:flex;flex-direction:column;align-items:flex-end;gap:7px;overflow:hidden;max-height:0;transition:max-height .4s cubic-bezier(.16,1,.3,1),opacity .25s;opacity:0;}
+.fab-items.open{max-height:300px;opacity:1;}
+.fab-item{display:flex;align-items:center;gap:9px;cursor:pointer;transition:all .15s;}
+.fab-item:hover .fi-btn{background:var(--vd);color:var(--neon);}
+.fi-label{font-size:12px;font-weight:600;background:rgba(9,8,18,0.9);backdrop-filter:var(--glsm);-webkit-backdrop-filter:var(--glsm);border:1px solid var(--b1);border-radius:100px;padding:5px 12px;white-space:nowrap;color:var(--t1);}
+.fi-btn{width:38px;height:38px;border-radius:50%;background:var(--sf2);border:1px solid var(--b1);display:flex;align-items:center;justify-content:center;font-size:16px;transition:all .15s;}
+
+/* ── GHOST OVERLAY ── */
+.ghost-bar{
+  position:absolute;bottom:0;left:0;right:0;height:3px;z-index:60;
+  background:linear-gradient(90deg,transparent,rgba(244,63,94,.6),transparent);
+  display:none;animation:ghostscan 3s linear infinite;
+}
+@keyframes ghostscan{0%{background-position:-100% 0;}100%{background-position:200% 0;}}
+.ghost-banner{
+  position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:60;
+  background:rgba(244,63,94,.15);backdrop-filter:var(--glsm);-webkit-backdrop-filter:var(--glsm);
+  border:1px solid rgba(244,63,94,.35);border-radius:100px;
+  padding:6px 16px;font-size:12px;font-family:'JetBrains Mono',monospace;color:var(--ro);
+  display:none;animation:fadeSlide .3s ease;
+}
+@keyframes fadeSlide{from{opacity:0;transform:translateX(-50%) translateY(-6px);}to{opacity:1;transform:translateX(-50%) translateY(0);}}
+
+/* ── INFO PANEL ── */
+.ipanel{position:absolute;top:0;right:0;bottom:0;width:308px;z-index:30;display:flex;flex-direction:column;background:rgba(8,7,18,0.96);backdrop-filter:var(--gl);-webkit-backdrop-filter:var(--gl);border-left:1px solid var(--b1);transform:translateX(100%);transition:transform .38s cubic-bezier(.16,1,.3,1);}
+.ipanel.open{transform:translateX(0);}
+
+.iph{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border-bottom:1px solid var(--b2);flex-shrink:0;}
+.iptabs{display:flex;gap:2px;}
+.iptab{padding:5px 11px;border-radius:100px;font-size:11px;font-weight:600;font-family:'JetBrains Mono',monospace;cursor:pointer;color:var(--t3);transition:all .14s;border:none;background:transparent;}
+.iptab.on{background:var(--vd);color:var(--vl);}
+.ipcls{width:26px;height:26px;border-radius:50%;background:var(--sf2);border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--t3);transition:all .14s;}
+.ipcls:hover{background:var(--rod);color:var(--ro);}
+
+.ip-banner{height:70px;flex-shrink:0;position:relative;overflow:hidden;}
+.ip-banner-grad{position:absolute;inset:0;}
+.ip-banner-noise{position:absolute;inset:0;opacity:.04;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+.ip-avwrap{position:absolute;bottom:-24px;left:14px;}
+.ip-avring{position:absolute;inset:-4px;border-radius:50%;background:conic-gradient(from 0deg,#7c3aed,#22d3ee,#a78bfa,#7c3aed);animation:spin 4s linear infinite;z-index:0;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.ip-av{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;border:3px solid rgba(8,7,18,.9);position:relative;z-index:1;}
+.ip-oring{position:absolute;bottom:3px;right:3px;width:12px;height:12px;border-radius:50%;background:var(--em);border:2.5px solid rgba(8,7,18,.9);z-index:2;}
+
+.ip-info{padding:32px 14px 14px;border-bottom:1px solid var(--b2);flex-shrink:0;}
+.ip-name{font-size:17px;font-weight:700;letter-spacing:-.015em;margin-bottom:2px;}
+.ip-handle{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--t3);margin-bottom:9px;}
+.ip-badges{display:flex;gap:5px;flex-wrap:wrap;}
+.ip-badge{padding:3px 10px;border-radius:100px;font-size:11px;font-weight:600;}
+
+.ip-stats{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--b2);flex-shrink:0;}
+.ipst{padding:12px 8px;text-align:center;position:relative;}
+.ipst+.ipst::before{content:'';position:absolute;left:0;top:20%;height:60%;width:1px;background:var(--b2);}
+.ipsv{font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:500;margin-bottom:3px;}
+.ipsl{font-size:10px;color:var(--t3);text-transform:uppercase;letter-spacing:.08em;}
+
+.ipbody{flex:1;overflow-y:auto;padding:12px 14px;}
+.ipbody::-webkit-scrollbar{width:2px;}
+.ipbody::-webkit-scrollbar-thumb{background:var(--b1);border-radius:10px;}
+.ipstl{font-size:10px;color:var(--t3);text-transform:uppercase;letter-spacing:.1em;font-family:'JetBrains Mono',monospace;margin:14px 0 7px;}
+.ipstl:first-child{margin-top:0;}
+.nrow{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:var(--rsm);background:var(--sf2);margin-bottom:5px;cursor:pointer;border:1px solid transparent;transition:all .14s;}
+.nrow:hover{border-color:var(--b1);background:var(--vd);}
+.nrav{width:30px;height:30px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;}
+.nrinf{flex:1;min-width:0;}
+.nrn{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.nrd{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--t3);}
+.nrst{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.sigcard{padding:11px 12px;border-radius:var(--rsm);background:var(--sf2);border:1px solid var(--b2);}
+.sigtxt{font-size:12px;color:var(--t2);line-height:1.65;font-style:italic;}
+.sigmeta{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:10px;color:var(--t3);font-family:'JetBrains Mono',monospace;}
+.evcard{padding:10px 12px;border-radius:var(--rsm);background:var(--sf2);border-left:3px solid;margin-bottom:5px;cursor:pointer;transition:all .14s;}
+.evcard:hover{background:var(--sf3);}
+.evname{font-size:12px;font-weight:600;margin-bottom:2px;}
+.evmeta{font-size:11px;color:var(--t3);font-family:'JetBrains Mono',monospace;}
+.bizcard{padding:10px 12px;border-radius:var(--rsm);background:var(--sf2);margin-bottom:5px;cursor:pointer;transition:all .14s;border:1px solid transparent;}
+.bizcard:hover{border-color:var(--b1);}
+.bizcard-row{display:flex;align-items:center;gap:8px;margin-bottom:3px;}
+.bizicon{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;}
+.bizname{font-size:12px;font-weight:600;}
+.bizmeta{font-size:11px;color:var(--t3);font-family:'JetBrains Mono',monospace;}
+.stars{color:var(--am);font-size:11px;}
+
+.ipacts{padding:11px 14px;border-top:1px solid var(--b2);display:flex;gap:7px;flex-shrink:0;}
+.ipa{flex:1;padding:9px;border-radius:var(--rsm);font-family:'Outfit',sans-serif;font-size:13px;font-weight:600;cursor:pointer;transition:all .14s;border:none;display:flex;align-items:center;justify-content:center;gap:6px;}
+.ipa.pr{background:var(--v);color:#fff;box-shadow:0 0 14px rgba(124,58,237,.4);}
+.ipa.pr:hover{box-shadow:0 0 22px rgba(124,58,237,.6);}
+.ipa.sc{background:var(--sf2);color:var(--t2);border:1px solid var(--b1);}
+.ipa.sc:hover{background:var(--vd);color:var(--neon);}
+.ipa.em{background:var(--emd);color:var(--em);border:1px solid rgba(16,185,129,.2);}
+.ipa.em:hover{background:rgba(16,185,129,.22);}
+
+/* ── CUSTOM MARKERS ── */
+.mk{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;cursor:pointer;position:relative;border:2.5px solid rgba(255,255,255,.15);box-shadow:0 4px 16px rgba(0,0,0,.5);transition:transform .15s;}
+.mk:hover{transform:scale(1.12);}
+.mk.me{background:linear-gradient(135deg,#7c3aed,#a78bfa);animation:meRing 2.5s ease-out infinite;}
+@keyframes meRing{0%{box-shadow:0 0 0 0 rgba(124,58,237,.65),0 4px 16px rgba(0,0,0,.5);}70%{box-shadow:0 0 0 18px rgba(124,58,237,0),0 4px 16px rgba(0,0,0,.5);}100%{box-shadow:0 0 0 0 rgba(124,58,237,0),0 4px 16px rgba(0,0,0,.5);}}
+.mk.fr{background:linear-gradient(135deg,#0e7490,#22d3ee);}
+.mk.dt{background:linear-gradient(135deg,#831843,#ec4899);}
+.mk.ev{background:linear-gradient(135deg,#92400e,#f59e0b);}
+.mk.bz{background:linear-gradient(135deg,#1e3a8a,#3b82f6);}
+.mk.gp{background:linear-gradient(135deg,#581c87,#a855f7);}
+.mk.lv{background:linear-gradient(135deg,#9f1239,#f43f5e);animation:lvPulse 1.1s ease-in-out infinite;}
+@keyframes lvPulse{0%,100%{box-shadow:0 0 0 0 rgba(244,63,94,.7),0 4px 16px rgba(0,0,0,.5);}50%{box-shadow:0 0 0 12px rgba(244,63,94,0),0 4px 16px rgba(0,0,0,.5);}}
+.mk .lvb{position:absolute;top:-6px;right:-6px;background:var(--ro);color:#fff;font-size:7px;font-weight:700;padding:2px 5px;border-radius:4px;letter-spacing:.04em;border:1.5px solid var(--bg);}
+.mk .mkdot{position:absolute;bottom:1px;right:1px;width:11px;height:11px;border-radius:50%;border:2px solid var(--bg);}
+.mk .mkrate{position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);background:rgba(9,8,15,.9);border:1px solid var(--b1);border-radius:100px;padding:2px 7px;font-size:9px;font-family:'JetBrains Mono',monospace;white-space:nowrap;font-weight:500;}
+
+/* ── RIPPLE ── */
+.ripple{position:absolute;border-radius:50%;pointer-events:none;z-index:15;animation:rippleAnim .55s ease-out forwards;}
+@keyframes rippleAnim{0%{transform:scale(1);opacity:.7;}100%{transform:scale(3.5);opacity:0;}}
+
+/* ── TOAST ── */
+.toast{position:absolute;top:10px;left:50%;transform:translateX(-50%) translateY(-6px);z-index:200;background:var(--sf);backdrop-filter:var(--glsm);-webkit-backdrop-filter:var(--glsm);border:1px solid var(--b1);border-radius:100px;padding:8px 18px;font-size:12px;font-family:'JetBrains Mono',monospace;color:var(--neon);opacity:0;pointer-events:none;transition:all .27s;white-space:nowrap;display:flex;align-items:center;gap:7px;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* Leaflet overrides */
+.leaflet-control-zoom{display:none!important;}
+.leaflet-control-attribution{background:rgba(9,8,15,.8)!important;color:var(--t3)!important;font-family:'JetBrains Mono',monospace!important;font-size:9px!important;border:1px solid var(--b2)!important;border-bottom:none!important;border-right:none!important;border-radius:8px 0 0 0!important;padding:4px 8px!important;}
+.leaflet-control-attribution a{color:var(--vl)!important;}
+.leaflet-popup-content-wrapper{background:rgba(10,8,20,.97)!important;color:var(--t1)!important;border:1px solid var(--b1)!important;border-radius:12px!important;font-family:'Outfit',sans-serif!important;backdrop-filter:blur(20px)!important;box-shadow:0 12px 40px rgba(0,0,0,.7)!important;padding:0!important;overflow:hidden!important;}
+.leaflet-popup-content{margin:0!important;}
+.leaflet-popup-tip{background:rgba(10,8,20,.97)!important;}
+.leaflet-popup-close-button{color:var(--t3)!important;font-size:16px!important;top:8px!important;right:10px!important;z-index:10;}
+.lpop{padding:14px;}
+.lpop-name{font-size:14px;font-weight:700;margin-bottom:2px;}
+.lpop-meta{font-size:11px;color:var(--t3);font-family:'JetBrains Mono',monospace;margin-bottom:10px;}
+.lpop-btns{display:flex;gap:6px;}
+.lpop-btns button{flex:1;padding:7px;border-radius:6px;font-size:12px;font-weight:600;font-family:'Outfit',sans-serif;cursor:pointer;border:none;transition:all .14s;}
+.lpop-btns .lbp{background:var(--v);color:#fff;}
+.lpop-btns .lbs{background:var(--sf2);color:var(--t2);border:1px solid var(--b1);}
+
+svg{display:block;}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- ── HEADER ── -->
+<header class="hdr">
+  <div class="hbrand">
+    <div class="hlogo">N</div>
+    <div><div class="htitle">Nexus</div><div class="hsub">Social Map</div></div>
+  </div>
+
+  <div class="huser" onclick="T('Profile settings','👤')">
+    <div class="huav">JB<div class="huav-dot"></div></div>
+    <div><div class="huname">James Beka</div><div class="hustatus">● Online</div></div>
+  </div>
+
+  <div class="hsearch" id="hsearch">
+    <div class="hsearch-bar">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" placeholder="Search people, events, businesses…" id="sinput" oninput="doSearch(this.value)" onfocus="showDrop()" onblur="setTimeout(hideDrop,200)" autocomplete="off">
+      <span class="hsearchkbd">⌘K</span>
+    </div>
+    <div class="sdrop" id="sdrop"></div>
+  </div>
+
+  <div class="hright">
+    <div class="honline">
+      <div class="honline-dot"></div>
+      <span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:500;">2,847</span>
+      <span style="color:var(--t3);font-size:12px;">online</span>
+    </div>
+    <div class="ghost-toggle" id="ghostBtn" onclick="toggleGhost()">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 10h.01M15 10h.01M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z"/></svg>
+      Ghost
+    </div>
+    <div class="hicn" onclick="T('Notifications','🔔')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      <div class="rng"></div>
+    </div>
+    <div class="hicn" onclick="T('Settings','⚙️')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </div>
+  </div>
+</header>
+
+<!-- ── BODY ── -->
+<div class="body">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sb">
+    <div class="stgl" onclick="toggleSB()">
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+    </div>
+    <nav class="navwrap">
+      <div class="nsec">Main</div>
+      <div class="ni" onclick="NC(this,'Home')"><svg class="nic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span class="nl">Home</span></div>
+      <div class="ni" onclick="NC(this,'Chats')"><svg class="nic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="nl">Chats</span><span class="nbadge r">3</span></div>
+      <div class="ni" onclick="NC(this,'Meetings')"><svg class="nic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="15" rx="2"/><path d="M16 3v4M8 3v4M2 11h20"/></svg><span class="nl">Meetings</span></div>
+      <div class="ni" onclick="NC(this,'Voice Channels')"><svg class="nic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg><span class="nl">Voice Channels</span><span class="nbadge g">Live</span></div>
+      <div class="ni" onclick="NC(this,'Stories')"><svg class="nic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/></svg><span class="nl">Stories</span></div>
+      <div class="ni" onclick="NC(this,'Vlogging')"><svg class="nic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg><span class="nl">Vlogging</span></div>
+      <div class="nsec">Discover</div>
+      <div class="ni" onclick="NC(this,'Communities')"><svg class="nic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="nl">Communities</span></div>
+      <div class="ni" onclick="NC(this,'Groups')"><svg class="nic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 3H8a2 2 0 0 0-2 2v2h12V5a2 2 0 0 0-2-2z"/></svg><span class="nl">Groups</span><span class="nbadge v">5</span></div>
+      <div class="ni act" onclick="NC(this,'Location')"><svg class="nic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span class="nl">Location</span></div>
+      <div class="ni" onclick="NC(this,'Friends')"><svg class="nic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span class="nl">Friends</span></div>
+      <div class="ni" onclick="NC(this,'Profile')"><svg class="nic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span class="nl">Profile</span></div>
+      <div class="ni" onclick="NC(this,'Settings')"><svg class="nic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="nl">Settings</span></div>
+    </nav>
+    <div class="sfoot"><button onclick="T('Logging out…','🚪')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg><span class="nl" style="font-size:13px;font-weight:500;">Logout</span></button></div>
+  </aside>
+
+  <!-- MAP AREA -->
+  <div class="maparea" id="ma">
+    <div id="map"></div>
+
+    <!-- Hover tooltip -->
+    <div class="htip" id="htip"></div>
+
+    <!-- Ghost overlays -->
+    <div class="ghost-bar" id="ghostBar"></div>
+    <div class="ghost-banner" id="ghostBanner">👻 Ghost Mode Active — You're invisible</div>
+
+    <!-- Right controls -->
+    <div class="rctrl" id="rctrl">
+      <div class="rc" onclick="map.zoomIn()" title="Zoom in"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></div>
+      <div class="rc" onclick="map.zoomOut()" title="Zoom out"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg></div>
+      <div class="rcdiv"></div>
+      <div class="rc" onclick="centerMap()" title="My location"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg></div>
+      <div class="rc" id="rcLayers" onclick="T('Layer controls','🗺️')" title="Layers"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></div>
+      <div class="rc" id="rcHeat" onclick="toggleHeatmap()" title="Heatmap">🔥</div>
+      <div class="rc" id="rcNear" onclick="T('3 friends nearby 📍','📡')" title="Nearby"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+    </div>
+
+    <!-- Nearby pill -->
+    <div class="npill" id="npill" onclick="T('Showing nearby friends','📍')">
+      <div class="npdot"></div>
+      <span id="nptxt">3 friends nearby</span>
+    </div>
+
+    <!-- Filter bar -->
+    <div class="fbar">
+      <div class="fp fa" onclick="doFilter('all',this)"><span class="ei">🗺️</span><span>All</span><span class="fc" id="fc-all">22</span></div>
+      <div class="fp ff" onclick="doFilter('friends',this)"><span class="ei">👥</span><span>Friends</span><span class="fc" id="fc-fr">4</span></div>
+      <div class="fp fd" onclick="doFilter('dating',this)"><span class="ei">💘</span><span>Dating</span><span class="fc" id="fc-dt">3</span></div>
+      <div class="fp fe" onclick="doFilter('events',this)"><span class="ei">🎉</span><span>Events</span><span class="fc" id="fc-ev">5</span></div>
+      <div class="fp fb" onclick="doFilter('business',this)"><span class="ei">🏪</span><span>Business</span><span class="fc" id="fc-bz">6</span></div>
+      <div class="fp fg" onclick="doFilter('groups',this)"><span class="ei">🏠</span><span>Groups</span><span class="fc" id="fc-gp">4</span></div>
+    </div>
+
+    <!-- Action bar -->
+    <div class="abar">
+      <button class="ab pri" onclick="T('Sharing your location…','📍')">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        Share Location
+      </button>
+      <button class="ab" onclick="T('Finding friends near you…','👥')">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Find Friends
+      </button>
+      <button class="ab" onclick="T('Loading nearby events…','🎉')">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        Nearby Events
+      </button>
+      <button class="ab" onclick="T('Opening event builder…','✨')">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Create Event
+      </button>
+      <div class="aib" style="position:relative" onclick="T('Notifications','🔔')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <div class="bd"></div>
+      </div>
+      <div class="aib" onclick="T('More options','⋯')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
+      </div>
+    </div>
+
+    <!-- FAB -->
+    <div class="fab" id="fab">
+      <div class="fab-items" id="fabItems">
+        <div class="fab-item" onclick="T('Location shared!','📍');closeFAB()"><span class="fi-label">Share Location</span><div class="fi-btn">📍</div></div>
+        <div class="fab-item" onclick="T('Opening event builder','🎉');closeFAB()"><span class="fi-label">Create Event</span><div class="fi-btn">🎉</div></div>
+        <div class="fab-item" onclick="T('Finding friends nearby','👥');closeFAB()"><span class="fi-label">Find Friends</span><div class="fi-btn">👥</div></div>
+        <div class="fab-item" onclick="T('Opening business form','🏪');closeFAB()"><span class="fi-label">Add Business</span><div class="fi-btn">🏪</div></div>
+        <div class="fab-item" onclick="toggleGhost();closeFAB()"><span class="fi-label">Ghost Mode</span><div class="fi-btn">👻</div></div>
+      </div>
+      <button class="fab-main" id="fabBtn" onclick="toggleFAB()">+</button>
+    </div>
+
+    <!-- Info Panel -->
+    <div class="ipanel" id="ip">
+      <div class="iph">
+        <div class="iptabs">
+          <button class="iptab on" onclick="setTab(this,'profile')">Profile</button>
+          <button class="iptab" onclick="setTab(this,'events')">Events</button>
+          <button class="iptab" onclick="setTab(this,'mutual')">Mutual</button>
+        </div>
+        <button class="ipcls" onclick="closePanel()">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="ip-banner"><div class="ip-banner-grad" id="ipgrad"></div><div class="ip-banner-noise"></div><div class="ip-avwrap"><div style="position:relative;width:52px;height:52px;"><div class="ip-avring"></div><div class="ip-av" id="ipav">JB</div><div class="ip-oring" id="iporing"></div></div></div></div>
+      <div class="ip-info"><div class="ip-name" id="ipname">—</div><div class="ip-handle" id="iphandle">—</div><div class="ip-badges" id="ipbadges"></div></div>
+      <div class="ip-stats"><div class="ipst"><div class="ipsv" id="ips1">—</div><div class="ipsl" id="ipsl1">Links</div></div><div class="ipst"><div class="ipsv" id="ips2">—</div><div class="ipsl" id="ipsl2">Events</div></div><div class="ipst"><div class="ipsv" id="ips3">—</div><div class="ipsl" id="ipsl3">Mutual</div></div></div>
+      <div class="ipbody" id="ipbody"></div>
+      <div class="ipacts" id="ipacts"></div>
+    </div>
+
+    <div class="toast" id="tst"></div>
+  </div>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.2.0/leaflet-heat.js"></script>
+<script>
+// ── DATA ──
+const ME = [28.4595, 77.0266];
+
+const FRIENDS = [
+  {id:'f1',cat:'friends',name:'Zara Reeves',init:'ZR',handle:'@zara.rx',age:null,lat:28.4642,lng:77.0308,gr:'linear-gradient(135deg,#7c3aed,#a78bfa)',bgc:'rgba(124,58,237,.3)',links:847,evs:34,mut:12,sig:'"Heading to Night Market on Crescent St tonight 🌙"',stm:'18 min ago',online:true,lastSeen:'now'},
+  {id:'f2',cat:'friends',name:'Marcus Chen',init:'MC',handle:'@m.chen',age:null,lat:28.4528,lng:77.0198,gr:'linear-gradient(135deg,#0e7490,#22d3ee)',bgc:'rgba(34,211,238,.2)',links:312,evs:21,mut:8,sig:'"Just dropped a new track 🎵 vibes only"',stm:'5 min ago',online:true,lastSeen:'now'},
+  {id:'f3',cat:'friends',name:'Priya Nair',init:'PN',handle:'@priya.n',age:null,lat:28.4708,lng:77.0378,gr:'linear-gradient(135deg,#065f46,#10b981)',bgc:'rgba(16,185,129,.2)',links:1204,evs:67,mut:22,sig:'"Open rooftop session tonight — everyone welcome 🌿"',stm:'32 min ago',online:true,lastSeen:'2 min ago'},
+  {id:'f4',cat:'friends',name:'Rohan Das',init:'RD',handle:'@rohan.d',age:null,lat:28.4492,lng:77.0162,gr:'linear-gradient(135deg,#1e3a8a,#3b82f6)',bgc:'rgba(59,130,246,.2)',links:228,evs:9,mut:4,sig:'"Coffee run at Blue Tokai? 🍵 anyone?"',stm:'2 hrs ago',online:false,lastSeen:'2 hrs ago'},
+];
+
+const DATING = [
+  {id:'d1',cat:'dating',name:'Aisha Bloom',init:'AB',handle:'@a.bloom',age:26,lat:28.4618,lng:77.0228,gr:'linear-gradient(135deg,#831843,#ec4899)',bgc:'rgba(236,72,153,.25)',links:567,evs:44,mut:17,sig:'"Love hiking, coffee and late night drives ✨"',stm:'just now',online:true},
+  {id:'d2',cat:'dating',name:'Felix Torres',init:'FT',handle:'@felixT',age:29,lat:28.4458,lng:77.0482,gr:'linear-gradient(135deg,#7c2d12,#f97316)',bgc:'rgba(249,115,22,.2)',links:93,evs:12,mut:5,sig:'"Architect by day, musician by night 🎸"',stm:'1 hr ago',online:false},
+  {id:'d3',cat:'dating',name:'Nadia Patel',init:'NP',handle:'@nadia.p',age:24,lat:28.4735,lng:77.0185,gr:'linear-gradient(135deg,#4c1d95,#a78bfa)',bgc:'rgba(167,139,250,.2)',links:445,evs:28,mut:9,sig:'"Startup founder, dog mom, bookworm 📚"',stm:'3 min ago',online:true},
+];
+
+const EVENTS = [
+  {id:'e1',cat:'events',name:'Night Market',sub:'Crescent St · Tonight 8 PM',init:'🌙',lat:28.4672,lng:77.0282,type:'event',brd:'#f59e0b',attending:124,online:true,sig:'Street food, live music and art installations. Free entry.',stm:'Starts in 3 hrs'},
+  {id:'e2',cat:'events',name:'Volt Club LIVE',sub:'Downtown · Now · 2 hrs left',init:'🎵',lat:28.4558,lng:77.0415,type:'live',brd:'#f43f5e',attending:340,online:true,sig:'DJ Aarya is killing it right now 🔥 come through!',stm:'Happening NOW'},
+  {id:'e3',cat:'events',name:'Lodhi Gallery Walk',sub:'Arts District · Tomorrow 6 PM',init:'🎨',lat:28.4495,lng:77.0365,type:'event',brd:'#a78bfa',attending:56,online:false,sig:'Guided tour of Lodhi Art District murals and galleries.',stm:'Tomorrow'},
+  {id:'e4',cat:'events',name:'Rooftop Jam',sub:'Block 22 · Tonight 9 PM',init:'🎸',lat:28.4722,lng:77.0422,type:'event',brd:'#10b981',attending:32,online:false,sig:'Acoustic sets, stargazing, good vibes. BYOB.',stm:'Starts in 5 hrs'},
+  {id:'e5',cat:'events',name:'Tech Meetup',sub:'Co-Create Hub · Fri 7 PM',init:'💻',lat:28.4555,lng:77.0250,type:'event',brd:'#22d3ee',attending:89,online:false,sig:'AI, Web3, and building the future. Free pizza.',stm:'Friday'},
+];
+
+const BUSINESSES = [
+  {id:'b1',cat:'business',name:'Blue Tokai Coffee',sub:'Roastery & Café · Open now',init:'☕',lat:28.4618,lng:77.0188,rating:4.7,reviews:1240,type:'Café',open:true,sig:'Best single-origin pour-over in south Delhi.',brd:'#3b82f6'},
+  {id:'b2',cat:'business',name:'Smoke House Deli',sub:'Restaurant · Open until 11 PM',init:'🍽️',lat:28.4572,lng:77.0312,rating:4.5,reviews:3400,type:'Restaurant',open:true,sig:'Modern European kitchen, great cocktails.',brd:'#f59e0b'},
+  {id:'b3',cat:'business',name:'Khan Chacha',sub:'Street Food · Open now',init:'🍢',lat:28.4655,lng:77.0380,rating:4.8,reviews:8900,type:'Street Food',open:true,sig:'Legendary kebab rolls since 1972. Cash only.',brd:'#10b981'},
+  {id:'b4',cat:'business',name:'BookCafe Culture',sub:'Bookstore & Café · Open',init:'📚',lat:28.4510,lng:77.0225,rating:4.6,reviews:820,type:'Bookstore',open:true,sig:'Curated titles, reading nooks, good espresso.',brd:'#a855f7'},
+  {id:'b5',cat:'business',name:'FitZone Gym',sub:'Fitness · Open 6AM–10PM',init:'💪',lat:28.4590,lng:77.0445,rating:4.3,reviews:560,type:'Gym',open:true,sig:'Full equipment, personal trainers available.',brd:'#f43f5e'},
+  {id:'b6',cat:'business',name:'Lodhi Hotel Bar',sub:'Rooftop Bar · Opens 6 PM',init:'🍹',lat:28.4480,lng:77.0290,rating:4.9,reviews:2100,type:'Bar',open:false,sig:'Best sunset views in Delhi. Reservations recommended.',brd:'#ec4899'},
+];
+
+const GROUPS = [
+  {id:'g1',cat:'groups',name:'Delhi Cyclists',sub:'Sports Group · 342 members',init:'🚴',lat:28.4700,lng:77.0350,members:342,brd:'#22d3ee',sig:'Weekly rides every Sunday 6AM from Lodhi Gardens.'},
+  {id:'g2',cat:'groups',name:'NCR Foodies',sub:'Food Group · 1.2k members',init:'🍜',lat:28.4540,lng:77.0180,members:1200,brd:'#f59e0b',sig:'Restaurant reviews, food events, and culinary adventures.'},
+  {id:'g3',cat:'groups',name:'Startup Circle',sub:'Tech Group · 680 members',init:'🚀',lat:28.4480,lng:77.0420,members:680,brd:'#7c3aed',sig:'Founders, builders, investors. Monthly meetups.'},
+  {id:'g4',cat:'groups',name:'Weekend Hikers',sub:'Adventure Group · 215 members',init:'🏔️',lat:28.4760,lng:77.0260,members:215,brd:'#10b981',sig:'Day treks to Aravalli range every other weekend.'},
+];
+
+const ALL_ITEMS = [...FRIENDS,...DATING,...EVENTS,...BUSINESSES,...GROUPS];
+window._byId = {};
+ALL_ITEMS.forEach(x=>window._byId[x.id]=x);
+
+// ── MAP INIT ──
+const map = L.map('map',{center:ME,zoom:14,zoomControl:false,attributionControl:true});
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{
+  attribution:'© <a href="https://carto.com/">CARTO</a>',subdomains:'abcd',maxZoom:20
+}).addTo(map);
+
+L.circle(ME,{radius:280,color:'#7c3aed',fillColor:'#7c3aed',fillOpacity:.06,weight:1,opacity:.2}).addTo(map);
+
+// ── HAVERSINE ──
+function haversine(lat1,lon1,lat2,lon2){
+  const R=6371,d2r=Math.PI/180;
+  const dLat=(lat2-lat1)*d2r,dLon=(lon2-lon1)*d2r;
+  const a=Math.sin(dLat/2)**2+Math.cos(lat1*d2r)*Math.cos(lat2*d2r)*Math.sin(dLon/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+function formatDist(d){return d<1?(d*1000).toFixed(0)+' m':(d).toFixed(1)+' km';}
+function walkTime(d){const m=Math.round(d/1.4/60);return m<1?'< 1':m+' min';}
+function driveTime(d){const m=Math.round(d/8.33/60);return m<1?'< 1':m+' min';}
+
+// ── HOVER TOOLTIP ──
+const htip=document.getElementById('htip');
+const mapEl=document.getElementById('ma');
+function showTip(item,screenX,screenY){
+  const dist=haversine(ME[0],ME[1],item.lat||item.lat,item.lng||item.lng);
+  const colorMap={friends:'var(--cy)',dating:'var(--pk)',events:'var(--am)',business:'var(--bl)',groups:'var(--pu)'};
+  const iconMap={friends:'👥',dating:'💘',events:'🎉',business:'🏪',groups:'🏠'};
+  const col=colorMap[item.cat]||'var(--vl)';
+  const ic=iconMap[item.cat]||'📍';
+
+  let extraRow='';
+  if(item.cat==='events') extraRow=`<div class="htip-row"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>${item.attending||0} attending</div>`;
+  if(item.cat==='business') extraRow=`<div class="htip-row"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>⭐ ${item.rating} · ${item.reviews?.toLocaleString()} reviews</div>`;
+  if(item.cat==='friends'||item.cat==='dating') extraRow=`<div class="htip-row"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>${item.online?'<span style="color:var(--em)">Online now</span>':'Last seen '+item.lastSeen}</div>`;
+  if(item.cat==='groups') extraRow=`<div class="htip-row"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>${item.members?.toLocaleString()||0} members</div>`;
+
+  htip.innerHTML=`
+    <div class="htip-name">
+      ${ic} ${item.name}
+      <span class="htip-type" style="background:${col}22;color:${col};">${item.type||item.cat}</span>
+    </div>
+    <div class="htip-divider"></div>
+    <div class="htip-rows">
+      <div class="htip-row">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        ${formatDist(dist)} away
+      </div>
+      ${extraRow}
+    </div>
+    <div class="htip-divider"></div>
+    <div class="htip-travel">
+      <div class="htip-mode">🚶 <span>${walkTime(dist)}</span></div>
+      <div class="htip-mode">🚗 <span>${driveTime(dist)}</span></div>
+      <div class="htip-mode">🚲 <span>${Math.round(dist/4.5/60*60)} min</span></div>
+    </div>
+  `;
+  const rect=mapEl.getBoundingClientRect();
+  const tx=screenX-rect.left;
+  const ty=screenY-rect.top;
+  htip.style.left=tx+'px';
+  htip.style.top=(ty-130)+'px';
+  htip.classList.add('show');
+}
+function hideTip(){htip.classList.remove('show');}
+
+// ── RIPPLE ──
+function rippleAt(latlng,color){
+  const pt=map.latLngToContainerPoint(latlng);
+  const rect=mapEl.getBoundingClientRect();
+  const el=document.createElement('div');
+  el.className='ripple';
+  el.style.cssText=`left:${pt.x-22}px;top:${pt.y-22}px;width:44px;height:44px;background:${color||'rgba(124,58,237,.5)'};`;
+  mapEl.appendChild(el);
+  setTimeout(()=>el.remove(),600);
+}
+
+// ── MARKER FACTORY ──
+function mkIcon(cls,html,hasDot,dotColor,hasBadge,rateLabel){
+  const dotHtml=hasDot?`<div class="mkdot" style="background:${dotColor};box-shadow:0 0 5px ${dotColor};"></div>`:'';
+  const badgeHtml=hasBadge?`<div class="lvb">LIVE</div>`:'';
+  const rateHtml=rateLabel?`<div class="mkrate">${rateLabel}</div>`:'';
+  return L.divIcon({
+    html:`<div class="mk ${cls}">${html}${dotHtml}${badgeHtml}${rateHtml}</div>`,
+    className:'',iconSize:[44,44],iconAnchor:[22,22]
+  });
+}
+
+// Marker groups for filtering
+const mkGroups={friends:[],dating:[],events:[],business:[],groups:[]};
+
+// Me marker
+L.marker(ME,{icon:mkIcon('me','JB',false,'',false,''),zIndexOffset:1000}).addTo(map).on('click',()=>{T('This is you 📍','🟣');rippleAt(ME,'rgba(124,58,237,.5)');});
+
+// Add markers
+FRIENDS.forEach(p=>{
+  const m=L.marker([p.lat,p.lng],{icon:mkIcon('fr',p.init,true,p.online?'#10b981':'#4e4869',false,'')}).addTo(map);
+  m.on('click',()=>{rippleAt([p.lat,p.lng],'rgba(34,211,238,.5)');openPanel(p);});
+  m.on('mouseover',e=>showTip(p,e.originalEvent.clientX,e.originalEvent.clientY));
+  m.on('mouseout',hideTip);
+  mkGroups.friends.push(m);
+});
+DATING.forEach(p=>{
+  const m=L.marker([p.lat,p.lng],{icon:mkIcon('dt',p.init,true,p.online?'#10b981':'#4e4869',false,p.age+'y')}).addTo(map);
+  m.on('click',()=>{rippleAt([p.lat,p.lng],'rgba(236,72,153,.5)');openPanel(p);});
+  m.on('mouseover',e=>showTip(p,e.originalEvent.clientX,e.originalEvent.clientY));
+  m.on('mouseout',hideTip);
+  mkGroups.dating.push(m);
+});
+EVENTS.forEach(e=>{
+  const isLive=e.type==='live';
+  const m=L.marker([e.lat,e.lng],{icon:mkIcon(isLive?'lv':'ev',e.init,false,'',isLive,'')}).addTo(map);
+  m.on('click',()=>{rippleAt([e.lat,e.lng],'rgba(245,158,11,.5)');openPanel(e);});
+  m.on('mouseover',ev=>showTip({...e,lat:e.lat,lng:e.lng},ev.originalEvent.clientX,ev.originalEvent.clientY));
+  m.on('mouseout',hideTip);
+  mkGroups.events.push(m);
+});
+BUSINESSES.forEach(b=>{
+  const m=L.marker([b.lat,b.lng],{icon:mkIcon('bz',b.init,true,b.open?'#10b981':'#4e4869',false,'⭐'+b.rating)}).addTo(map);
+  m.on('click',()=>{rippleAt([b.lat,b.lng],'rgba(59,130,246,.5)');openPanel(b);});
+  m.on('mouseover',e=>showTip(b,e.originalEvent.clientX,e.originalEvent.clientY));
+  m.on('mouseout',hideTip);
+  mkGroups.business.push(m);
+});
+GROUPS.forEach(g=>{
+  const m=L.marker([g.lat,g.lng],{icon:mkIcon('gp',g.init,false,'',false,'')}).addTo(map);
+  m.on('click',()=>{rippleAt([g.lat,g.lng],'rgba(168,85,247,.5)');openPanel(g);});
+  m.on('mouseover',e=>showTip(g,e.originalEvent.clientX,e.originalEvent.clientY));
+  m.on('mouseout',hideTip);
+  mkGroups.groups.push(m);
+});
+
+// ── HEATMAP ──
+const heatData=[
+  ...FRIENDS.map(p=>[p.lat,p.lng,0.7]),
+  ...DATING.map(p=>[p.lat,p.lng,0.5]),
+  ...EVENTS.map(e=>[e.lat,e.lng,1.0]),
+  ...BUSINESSES.map(b=>[b.lat,b.lng,0.8]),
+  ...GROUPS.map(g=>[g.lat,g.lng,0.4]),
+  [28.4595,77.0266,1.0],[28.4620,77.0295,0.9],[28.4580,77.0310,0.8],
+  [28.4560,77.0280,0.7],[28.4640,77.0260,0.6],
+];
+let heatLayer=null;
+let heatOn=false;
+function toggleHeatmap(){
+  const btn=document.getElementById('rcHeat');
+  if(heatOn){
+    if(heatLayer){map.removeLayer(heatLayer);heatLayer=null;}
+    btn.classList.remove('on');
+    heatOn=false;
+    T('Heatmap off','🗺️');
+  } else {
+    heatLayer=L.heatLayer(heatData,{radius:35,blur:25,maxZoom:17,gradient:{0.3:'#3b82f6',0.6:'#f59e0b',1.0:'#f43f5e'}}).addTo(map);
+    btn.classList.add('on');
+    heatOn=true;
+    T('Heatmap on — showing activity density 🔥','🔥');
+  }
+}
+
+// ── INFO PANEL ──
+let curItem=null;
+function openPanel(item){
+  curItem=item;
+  const ip=document.getElementById('ip');
+  document.getElementById('ipgrad').style.background=`linear-gradient(135deg,${item.bgc||'rgba(124,58,237,.3)'},rgba(0,0,0,.2))`;
+  document.getElementById('ipav').style.background=item.gr||'#7c3aed';
+  document.getElementById('ipav').textContent=item.init;
+  document.getElementById('ipname').textContent=item.name;
+
+  const dist=haversine(ME[0],ME[1],item.lat,item.lng);
+  document.getElementById('iphandle').textContent=(item.handle||item.sub||item.type||'')+ ' · '+formatDist(dist)+' away';
+  document.getElementById('iporing').style.background=item.online?'var(--em)':'var(--t3)';
+
+  // badges
+  const bc=document.getElementById('ipbadges');
+  const catLabel=item.cat==='friends'?'Friend':item.cat==='dating'?'Dating':item.cat==='events'?'Event':item.cat==='business'?'Business':'Group';
+  const catColor={friends:'var(--cyd);color:var(--cy)',dating:'var(--pkd);color:var(--pk)',events:'var(--amd);color:var(--am)',business:'var(--bld);color:var(--bl)',groups:'var(--pud);color:var(--pu)'}[item.cat]||'var(--vd);color:var(--vl)';
+  const onlineBadge=item.online!==undefined?`<span class="ip-badge" style="background:${item.online?'var(--emd)':'rgba(80,75,110,.3)'};color:${item.online?'var(--em)':'var(--t3)'};">${item.online?'Online':'Offline'}</span>`:'';
+  bc.innerHTML=`<span class="ip-badge" style="background:${catColor};">${catLabel}</span>${onlineBadge}`;
+
+  // stats
+  if(item.cat==='friends'||item.cat==='dating'){
+    document.getElementById('ips1').textContent=item.links;document.getElementById('ipsl1').textContent='Links';
+    document.getElementById('ips2').textContent=item.evs;document.getElementById('ipsl2').textContent='Events';
+    document.getElementById('ips3').textContent=item.mut;document.getElementById('ipsl3').textContent='Mutual';
+  } else if(item.cat==='events'){
+    document.getElementById('ips1').textContent=item.attending;document.getElementById('ipsl1').textContent='Going';
+    document.getElementById('ips2').textContent=Math.floor(item.attending*.3);document.getElementById('ipsl2').textContent='Interested';
+    document.getElementById('ips3').textContent=Math.floor(item.attending*.1);document.getElementById('ipsl3').textContent='Mutual';
+  } else if(item.cat==='business'){
+    document.getElementById('ips1').textContent=item.rating;document.getElementById('ipsl1').textContent='Rating';
+    document.getElementById('ips2').textContent=item.reviews?.toLocaleString();document.getElementById('ipsl2').textContent='Reviews';
+    document.getElementById('ips3').textContent=item.open?'Open':'Closed';document.getElementById('ipsl3').textContent='Status';
+  } else if(item.cat==='groups'){
+    document.getElementById('ips1').textContent=item.members?.toLocaleString();document.getElementById('ipsl1').textContent='Members';
+    document.getElementById('ips2').textContent=Math.floor(Math.random()*20+5);document.getElementById('ipsl2').textContent='Events';
+    document.getElementById('ips3').textContent=Math.floor(Math.random()*15+2);document.getElementById('ipsl3').textContent='Mutual';
+  }
+
+  renderProfileBody(item);
+  renderActions(item);
+
+  ip.classList.add('open');
+  document.getElementById('rctrl').style.right='322px';
+}
+
+function renderProfileBody(item){
+  const body=document.getElementById('ipbody');
+  let html='';
+
+  // Signal
+  if(item.sig){
+    html+=`<div class="ipstl">Recent Signal</div>
+    <div class="sigcard"><div class="sigtxt">"${item.sig}"</div>
+    <div class="sigmeta"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> ${item.stm||item.sub||''}</div></div>`;
+  }
+
+  // Nearby people (for friends/dating/events)
+  if(item.cat==='friends'||item.cat==='dating'||item.cat==='events'){
+    const others=[...FRIENDS,...DATING].filter(x=>x.id!==item.id).slice(0,4);
+    html+=`<div class="ipstl">Nearby People</div>`;
+    others.forEach(p=>{
+      html+=`<div class="nrow" onclick="openPanel(window._byId['${p.id}'])">
+        <div class="nrav" style="background:${p.gr};">${p.init}</div>
+        <div class="nrinf"><div class="nrn">${p.name}</div><div class="nrd">${p.handle} · ${formatDist(haversine(ME[0],ME[1],p.lat,p.lng))}</div></div>
+        <div class="nrst" style="background:${p.online?'var(--em)':'var(--t3)'};${p.online?'box-shadow:0 0 5px var(--em)':''}"></div>
+      </div>`;
+    });
+  }
+
+  // Businesses nearby
+  if(item.cat==='friends'||item.cat==='events'){
+    html+=`<div class="ipstl">Nearby Businesses</div>`;
+    BUSINESSES.slice(0,3).forEach(b=>{
+      html+=`<div class="bizcard" onclick="openPanel(window._byId['${b.id}'])">
+        <div class="bizcard-row"><div class="bizicon" style="background:var(--bld);">${b.init}</div>
+        <div><div class="bizname">${b.name}</div><div class="bizmeta">${b.type} · ⭐${b.rating} · ${b.open?'<span style="color:var(--em)">Open</span>':'<span style="color:var(--t3)">Closed</span>'}</div></div></div>
+      </div>`;
+    });
+  }
+
+  // Events for groups/business
+  if(item.cat==='business'||item.cat==='groups'){
+    html+=`<div class="ipstl">Nearby Events</div>`;
+    EVENTS.slice(0,3).forEach(e=>{
+      html+=`<div class="evcard" style="border-left-color:${e.brd};" onclick="openPanel(window._byId['${e.id}'])">
+        <div class="evname">${e.init} ${e.name}</div><div class="evmeta">${e.sub}</div>
+      </div>`;
+    });
+  }
+
+  body.innerHTML=html;
+}
+
+function renderActions(item){
+  const acts=document.getElementById('ipacts');
+  const map2={
+    friends:`<button class="ipa pr" onclick="T('Signal sent!','📡')"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg> Signal</button><button class="ipa sc" onclick="T('Wave sent! 👋','👋')">👋 Wave</button><button class="ipa em" onclick="T('Chat opened','💬')">💬</button>`,
+    dating:`<button class="ipa pr" onclick="T('Liked! 💕','💕')" style="background:var(--pk);">💕 Like</button><button class="ipa sc" onclick="T('Passed','👋')">👋 Pass</button><button class="ipa em" onclick="T('Superliked! ⭐','⭐')">⭐</button>`,
+    events:`<button class="ipa pr" onclick="T('You\'re going! 🎉','🎉')">🎉 Going</button><button class="ipa sc" onclick="T('Saved to calendar','📅')">📅 Save</button><button class="ipa em" onclick="T('Shared!','↗️')">↗️</button>`,
+    business:`<button class="ipa pr" onclick="T('Checked in! 📍','📍')">📍 Check In</button><button class="ipa sc" onclick="T('Opening review form','⭐')">⭐ Review</button><button class="ipa em" onclick="T('Shared!','↗️')">↗️</button>`,
+    groups:`<button class="ipa pr" onclick="T('Joined group! 🏠','🏠')">🏠 Join</button><button class="ipa sc" onclick="T('Saved group','📌')">📌 Save</button><button class="ipa em" onclick="T('Shared!','↗️')">↗️</button>`,
+  };
+  acts.innerHTML=map2[item.cat]||map2.friends;
+}
+
+function closePanel(){
+  document.getElementById('ip').classList.remove('open');
+  document.getElementById('rctrl').style.right='14px';
+}
+
+function setTab(btn,tab){
+  document.querySelectorAll('.iptab').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  if(curItem) renderProfileBody(curItem);
+  T('Tab: '+tab,'📋');
+}
+
+// ── FILTER ──
+let activeFilter='all';
+function doFilter(type,el){
+  activeFilter=type;
+  document.querySelectorAll('.fp').forEach(p=>{p.style.opacity='0.5';p.style.transform='';});
+  el.style.opacity='1';el.style.transform='scale(1.04)';
+  setTimeout(()=>{el.style.transform='';document.querySelectorAll('.fp').forEach(p=>p.style.opacity='1');},1200);
+
+  const vis={all:{friends:1,dating:1,events:1,business:1,groups:1},
+    friends:{friends:1,dating:0,events:0,business:0,groups:0},
+    dating:{friends:0,dating:1,events:0,business:0,groups:0},
+    events:{friends:0,dating:0,events:1,business:0,groups:0},
+    business:{friends:0,dating:0,events:0,business:1,groups:0},
+    groups:{friends:0,dating:0,events:0,business:0,groups:1},
+  }[type];
+
+  Object.entries(vis).forEach(([cat,show])=>{
+    mkGroups[cat].forEach(m=>{
+      if(show) m.addTo(map); else {try{map.removeLayer(m);}catch(e){}}
+    });
+  });
+
+  const counts={all:'22',friends:'4',dating:'3',events:'5',business:'6',groups:'4'};
+  const names={all:'all items',friends:'friends',dating:'dating profiles',events:'events',business:'businesses',groups:'groups'};
+  document.getElementById('nptxt').textContent=`${counts[type]} ${names[type]} nearby`;
+  T(`Showing ${names[type]} (${counts[type]})`,{all:'🗺️',friends:'👥',dating:'💘',events:'🎉',business:'🏪',groups:'🏠'}[type]);
+}
+
+// ── SEARCH ──
+function doSearch(val){
+  const drop=document.getElementById('sdrop');
+  if(!val.trim()){drop.classList.remove('show');return;}
+  const q=val.toLowerCase();
+  const res=ALL_ITEMS.filter(i=>i.name.toLowerCase().includes(q)||(i.handle||'').includes(q)||(i.sub||'').toLowerCase().includes(q));
+  if(!res.length){drop.innerHTML='<div class="sdrop-empty">No results for "'+val+'"</div>';drop.classList.add('show');return;}
+  const byCat={};
+  res.forEach(i=>{if(!byCat[i.cat])byCat[i.cat]=[];byCat[i.cat].push(i);});
+  const catNames={friends:'People',dating:'Dating',events:'Events',business:'Businesses',groups:'Groups'};
+  const catIcons={friends:'👥',dating:'💘',events:'🎉',business:'🏪',groups:'🏠'};
+  const catColors={friends:'var(--cyd);color:var(--cy)',dating:'var(--pkd);color:var(--pk)',events:'var(--amd);color:var(--am)',business:'var(--bld);color:var(--bl)',groups:'var(--pud);color:var(--pu)'};
+  let html='';
+  Object.entries(byCat).slice(0,4).forEach(([cat,items])=>{
+    html+=`<div class="sdrop-sec">${catNames[cat]||cat}</div>`;
+    items.slice(0,3).forEach(i=>{
+      const d=haversine(ME[0],ME[1],i.lat,i.lng);
+      html+=`<div class="sdrop-item" onclick="flyTo('${i.id}')">
+        <div class="sdrop-icon" style="background:${catColors[cat]||'var(--vd)'}">${catIcons[cat]||'📍'}</div>
+        <div><div class="sdrop-name">${i.name}</div><div class="sdrop-meta">${i.handle||i.sub||i.type||''}</div></div>
+        <span class="sdrop-dist">${formatDist(d)}</span>
+      </div>`;
+    });
+  });
+  drop.innerHTML=html;
+  drop.classList.add('show');
+}
+
+function flyTo(id){
+  const item=window._byId[id];
+  if(!item)return;
+  map.flyTo([item.lat,item.lng],16,{duration:.8});
+  setTimeout(()=>openPanel(item),900);
+  hideDrop();
+  document.getElementById('sinput').value='';
+}
+function showDrop(){if(document.getElementById('sinput').value.trim())document.getElementById('sdrop').classList.add('show');}
+function hideDrop(){document.getElementById('sdrop').classList.remove('show');}
+
+// ── FAB ──
+let fabOpen=false;
+function toggleFAB(){
+  fabOpen=!fabOpen;
+  document.getElementById('fabBtn').classList.toggle('open',fabOpen);
+  document.getElementById('fabItems').classList.toggle('open',fabOpen);
+}
+function closeFAB(){fabOpen=false;document.getElementById('fabBtn').classList.remove('open');document.getElementById('fabItems').classList.remove('open');}
+
+// ── GHOST MODE ──
+let ghostOn=false;
+function toggleGhost(){
+  ghostOn=!ghostOn;
+  document.getElementById('ghostBtn').classList.toggle('active',ghostOn);
+  document.getElementById('ghostBar').style.display=ghostOn?'block':'none';
+  document.getElementById('ghostBanner').style.display=ghostOn?'flex':'none';
+  T(ghostOn?'You\'re now invisible 👻':'Ghost mode off — you\'re visible 👋',ghostOn?'👻':'👤');
+}
+
+// ── SIDEBAR ──
+let sbOpen=true;
+function toggleSB(){sbOpen=!sbOpen;document.getElementById('sb').classList.toggle('col');}
+function NC(el,lbl){document.querySelectorAll('.ni').forEach(i=>i.classList.remove('act'));el.classList.add('act');T(lbl,'📌');}
+
+// ── OTHER ──
+function centerMap(){map.flyTo(ME,14,{duration:.6});T('Centered on your location','📍');}
+
+let tstTmr;
+function T(msg,icon=''){
+  const el=document.getElementById('tst');
+  el.innerHTML=icon?`<span>${icon}</span>${msg}`:msg;
+  el.classList.add('show');
+  clearTimeout(tstTmr);
+  tstTmr=setTimeout(()=>el.classList.remove('show'),2400);
+}
+
+// Close FAB on map click
+map.on('click',()=>{if(fabOpen)closeFAB();});
+
+// Auto open on load
+setTimeout(()=>openPanel(FRIENDS[0]),900);
+</script>
+</body>
+</html>

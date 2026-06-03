@@ -3,6 +3,7 @@ const router = express.Router();
 const voiceChannelController = require('../controllers/voiceChannelController');
 const { authenticate } = require('../middleware/auth');
 const { createRateLimiter } = require('../middleware/rateLimiter');
+const { verifyChannelCode } = require('../middleware/voiceChannelCodeVerification');
 const {
   isChannelOwner,
   canModerate,
@@ -30,8 +31,9 @@ router.put('/:id', authenticate, canModerate, validateChannelUpdate, voiceChanne
 router.delete('/:id', authenticate, isChannelOwner, voiceChannelController.deleteChannel);
 
 // Participation Routes
-router.post('/:id/join', authenticate, canJoinChannel, voiceChannelController.joinChannel);
+router.post('/:id/join', authenticate, verifyChannelCode, canJoinChannel, voiceChannelController.joinChannel);
 router.post('/:id/leave', authenticate, voiceChannelController.leaveChannel);
+router.post('/:id/end', authenticate, isChannelOwner, voiceChannelController.endChannel);
 router.post('/join-by-code', authenticate, voiceChannelController.joinByCode);
 
 // Invitation Routes

@@ -586,6 +586,7 @@ const useVoiceRoom = (channelId) => {
     socketService.socket.on('voice:video-status', handleVideoStatus);
     socketService.socket.on('webrtc:screen-share-started', handleScreenShareStarted);
     socketService.socket.on('webrtc:screen-share-stopped', handleScreenShareStopped);
+    socketService.socket.on('webrtc:admin-force-stop-screenshare', handleAdminForceStopScreenShare);
   };
 
   /**
@@ -605,6 +606,7 @@ const useVoiceRoom = (channelId) => {
     socketService.socket.off('voice:video-status', handleVideoStatus);
     socketService.socket.off('webrtc:screen-share-started', handleScreenShareStarted);
     socketService.socket.off('webrtc:screen-share-stopped', handleScreenShareStopped);
+    socketService.socket.off('webrtc:admin-force-stop-screenshare', handleAdminForceStopScreenShare);
   };
 
   /**
@@ -1402,8 +1404,6 @@ const useVoiceRoom = (channelId) => {
   };
 
   /**
-   * Handle screen share stopped by another user
-   */
   const handleScreenShareStopped = ({ userId }) => {
     console.log('[useVoiceRoom] 🖥️ Screen share stopped by:', userId);
     if (screenShareUserId === userId) {
@@ -1428,6 +1428,12 @@ const useVoiceRoom = (channelId) => {
       toast('Screen sharing stopped', { icon: '🖥️' });
     }
   };
+
+  const handleAdminForceStopScreenShare = useCallback(({ adminId }) => {
+    console.log('[useVoiceRoom] 🛑 Admin force stopped screen share');
+    // If I am the one sharing, stop my local stream gracefully
+    stopScreenShare();
+  }, []);
 
   /**
    * Start screen sharing

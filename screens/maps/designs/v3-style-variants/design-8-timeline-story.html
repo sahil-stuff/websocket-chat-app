@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Design 8: Timeline Story Mode</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Quicksand', sans-serif; overflow: hidden; background: #f5f3ff; }
+
+/* Layout */
+.container { display: flex; height: 100vh; }
+
+/* Timeline Sidebar */
+.timeline-sidebar { width: 380px; background: white; box-shadow: 2px 0 16px rgba(0, 0, 0, 0.08); display: flex; flex-direction: column; z-index: 1000; }
+.timeline-header { padding: 24px; border-bottom: 1px solid #e9d5ff; }
+.timeline-title { font-size: 24px; font-weight: 700; background: linear-gradient(135deg, #8b5cf6, #ec4899); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 4px; }
+.timeline-subtitle { font-size: 14px; color: #9ca3af; }
+.timeline-date { padding: 16px 24px; background: #faf5ff; border-bottom: 1px solid #e9d5ff; display: flex; align-items: center; justify-content: space-between; }
+.date-display { font-size: 16px; font-weight: 600; color: #7c3aed; }
+.date-nav { display: flex; gap: 8px; }
+.date-btn { width: 32px; height: 32px; border-radius: 8px; background: white; border: 1px solid #e9d5ff; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; }
+.date-btn:hover { background: #faf5ff; border-color: #c084fc; }
+
+/* Timeline */
+.timeline { flex: 1; overflow-y: auto; padding: 24px; position: relative; }
+.timeline::-webkit-scrollbar { width: 6px; }
+.timeline::-webkit-scrollbar-thumb { background: #e9d5ff; border-radius: 10px; }
+.timeline::before { content: ''; position: absolute; left: 44px; top: 0; bottom: 0; width: 2px; background: linear-gradient(180deg, #8b5cf6, #ec4899); }
+.timeline-item { position: relative; padding-left: 48px; margin-bottom: 32px; cursor: pointer; }
+.timeline-item:last-child { margin-bottom: 0; }
+.timeline-dot { position: absolute; left: 32px; top: 8px; width: 24px; height: 24px; border-radius: 50%; background: white; border: 3px solid #8b5cf6; box-shadow: 0 0 0 4px #faf5ff; z-index: 1; }
+.timeline-item.active .timeline-dot { background: #8b5cf6; box-shadow: 0 0 0 4px #faf5ff, 0 0 20px rgba(139, 92, 246, 0.4); }
+.timeline-time { font-size: 12px; font-weight: 600; color: #8b5cf6; margin-bottom: 8px; }
+.timeline-card { background: #faf5ff; border: 1px solid #e9d5ff; border-radius: 12px; padding: 16px; transition: all 0.2s; }
+.timeline-item:hover .timeline-card { background: white; box-shadow: 0 4px 12px rgba(139, 92, 246, 0.1); }
+.timeline-item.active .timeline-card { background: white; border-color: #8b5cf6; box-shadow: 0 4px 16px rgba(139, 92, 246, 0.2); }
+.card-header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.card-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+.card-info { flex: 1; }
+.card-name { font-size: 15px; font-weight: 600; margin-bottom: 2px; }
+.card-type { font-size: 13px; color: #9ca3af; }
+.card-description { font-size: 13px; color: #6b7280; line-height: 1.5; }
+
+/* Map */
+.map-container { flex: 1; position: relative; }
+#map { width: 100%; height: 100%; }
+
+/* Route Line */
+.route-info { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); z-index: 500; background: white; border-radius: 16px; padding: 16px 24px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1); display: flex; align-items: center; gap: 16px; }
+.route-stat { text-align: center; }
+.route-value { font-size: 20px; font-weight: 700; color: #8b5cf6; }
+.route-label { font-size: 11px; color: #9ca3af; text-transform: uppercase; letter-spacing: 0.5px; }
+.route-divider { width: 1px; height: 32px; background: #e9d5ff; }
+
+/* Map Controls */
+.map-controls { position: absolute; bottom: 24px; right: 24px; z-index: 500; display: flex; gap: 12px; }
+.control-btn { padding: 12px 20px; background: white; border-radius: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; border: 1px solid #e9d5ff; display: flex; align-items: center; gap: 8px; }
+.control-btn:hover { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15); transform: translateY(-2px); }
+.control-btn.primary { background: linear-gradient(135deg, #8b5cf6, #ec4899); color: white; border: none; }
+
+/* Leaflet overrides */
+.leaflet-container { background: #f5f3ff !important; }
+.leaflet-control-zoom { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Timeline Sidebar -->
+  <div class="timeline-sidebar">
+    <div class="timeline-header">
+      <div class="timeline-title">Your Journey</div>
+      <div class="timeline-subtitle">Today's story on the map</div>
+    </div>
+
+    <div class="timeline-date">
+      <div class="date-display">May 21, 2026</div>
+      <div class="date-nav">
+        <button class="date-btn">←</button>
+        <button class="date-btn">→</button>
+      </div>
+    </div>
+
+    <div class="timeline">
+      <div class="timeline-item active">
+        <div class="timeline-dot"></div>
+        <div class="timeline-time">8:30 AM</div>
+        <div class="timeline-card">
+          <div class="card-header">
+            <div class="card-icon" style="background: linear-gradient(135deg, #3b82f6, #60a5fa);">☕</div>
+            <div class="card-info">
+              <div class="card-name">Morning Coffee</div>
+              <div class="card-type">Coffee House · 15 min</div>
+            </div>
+          </div>
+          <div class="card-description">Started your day with a latte at your favorite spot</div>
+        </div>
+      </div>
+
+      <div class="timeline-item">
+        <div class="timeline-dot"></div>
+        <div class="timeline-time">10:00 AM</div>
+        <div class="timeline-card">
+          <div class="card-header">
+            <div class="card-icon" style="background: linear-gradient(135deg, #22d3ee, #67e8f9);">👤</div>
+            <div class="card-info">
+              <div class="card-name">Met Sarah</div>
+              <div class="card-type">Friend · Central Park</div>
+            </div>
+          </div>
+          <div class="card-description">Caught up with Sarah for a morning walk</div>
+        </div>
+      </div>
+
+      <div class="timeline-item">
+        <div class="timeline-dot"></div>
+        <div class="timeline-time">12:30 PM</div>
+        <div class="timeline-card">
+          <div class="card-header">
+            <div class="card-icon" style="background: linear-gradient(135deg, #f59e0b, #fbbf24);">🍕</div>
+            <div class="card-info">
+              <div class="card-name">Lunch Break</div>
+              <div class="card-type">Pizza Place · 45 min</div>
+            </div>
+          </div>
+          <div class="card-description">Enjoyed a slice at the new Italian restaurant</div>
+        </div>
+      </div>
+
+      <div class="timeline-item">
+        <div class="timeline-dot"></div>
+        <div class="timeline-time">3:00 PM</div>
+        <div class="timeline-card">
+          <div class="card-header">
+            <div class="card-icon" style="background: linear-gradient(135deg, #ec4899, #f472b6);">💘</div>
+            <div class="card-info">
+              <div class="card-name">Coffee Date</div>
+              <div class="card-type">Dating · Café Mocha</div>
+            </div>
+          </div>
+          <div class="card-description">First date with Emma - went great!</div>
+        </div>
+      </div>
+
+      <div class="timeline-item">
+        <div class="timeline-dot"></div>
+        <div class="timeline-time">6:00 PM</div>
+        <div class="timeline-card">
+          <div class="card-header">
+            <div class="card-icon" style="background: linear-gradient(135deg, #a855f7, #c084fc);">🎉</div>
+            <div class="card-info">
+              <div class="card-name">Tech Meetup</div>
+              <div class="card-type">Event · Tech Hub</div>
+            </div>
+          </div>
+          <div class="card-description">Attended the monthly developer meetup</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Map Container -->
+  <div class="map-container">
+    <div id="map"></div>
+
+    <!-- Route Info -->
+    <div class="route-info">
+      <div class="route-stat">
+        <div class="route-value">12.4 km</div>
+        <div class="route-label">Distance</div>
+      </div>
+      <div class="route-divider"></div>
+      <div class="route-stat">
+        <div class="route-value">5</div>
+        <div class="route-label">Stops</div>
+      </div>
+      <div class="route-divider"></div>
+      <div class="route-stat">
+        <div class="route-value">8h 30m</div>
+        <div class="route-label">Duration</div>
+      </div>
+    </div>
+
+    <!-- Map Controls -->
+    <div class="map-controls">
+      <button class="control-btn">📊 Stats</button>
+      <button class="control-btn">📸 Memories</button>
+      <button class="control-btn primary">📤 Share Story</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// Initialize map
+const map = L.map('map', { zoomControl: false }).setView([28.4595, 77.0266], 13);
+
+// Light tiles
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap contributors',
+  maxZoom: 20
+}).addTo(map);
+
+// Timeline locations
+const locations = [
+  { lat: 28.4595, lng: 77.0266, name: 'Coffee House', color: '#3b82f6', time: '8:30 AM' },
+  { lat: 28.4642, lng: 77.0308, name: 'Central Park', color: '#22d3ee', time: '10:00 AM' },
+  { lat: 28.4528, lng: 77.0198, name: 'Pizza Place', color: '#f59e0b', time: '12:30 PM' },
+  { lat: 28.4708, lng: 77.0378, name: 'Café Mocha', color: '#ec4899', time: '3:00 PM' },
+  { lat: 28.4618, lng: 77.0228, name: 'Tech Hub', color: '#a855f7', time: '6:00 PM' }
+];
+
+// Draw route line
+const routeCoords = locations.map(l => [l.lat, l.lng]);
+L.polyline(routeCoords, {
+  color: '#8b5cf6',
+  weight: 4,
+  opacity: 0.7,
+  dashArray: '10, 10',
+  lineJoin: 'round'
+}).addTo(map);
+
+// Add markers
+locations.forEach((loc, index) => {
+  const icon = L.divIcon({
+    html: `<div style="width:48px;height:48px;background:${loc.color};border-radius:50%;border:4px solid white;box-shadow:0 4px 16px rgba(0,0,0,0.2);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:white;">${index + 1}</div>`,
+    className: '',
+    iconSize: [48, 48],
+    iconAnchor: [24, 24]
+  });
+  L.marker([loc.lat, loc.lng], { icon }).addTo(map).bindPopup(`<div style="font-weight:600;">${loc.time}<br>${loc.name}</div>`);
+});
+
+// Click timeline items to focus on map
+document.querySelectorAll('.timeline-item').forEach((item, index) => {
+  item.addEventListener('click', () => {
+    document.querySelectorAll('.timeline-item').forEach(i => i.classList.remove('active'));
+    item.classList.add('active');
+    if (locations[index]) {
+      map.flyTo([locations[index].lat, locations[index].lng], 15, { duration: 0.5 });
+    }
+  });
+});
+</script>
+
+</body>
+</html>

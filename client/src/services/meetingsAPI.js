@@ -19,10 +19,13 @@ const meetingsAPI = {
   scheduleMeeting: (data) => api.post('/meetings/schedule', data),
 
   // Join a meeting
-  joinMeeting: (meetingId) => api.post(`/meetings/${meetingId}/join`),
+  joinMeeting: (meetingId, data = {}) => api.post(`/meetings/${meetingId}/join`, data),
 
   // Leave a meeting
   leaveMeeting: (meetingId) => api.post(`/meetings/${meetingId}/leave`),
+
+  // End meeting for all (host only)
+  endMeeting: (meetingId) => api.post(`/meetings/${meetingId}/end`),
 
   // Update meeting settings
   updateMeeting: (meetingId, data) => api.put(`/meetings/${meetingId}`, data),

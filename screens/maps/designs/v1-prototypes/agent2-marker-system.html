@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agent 2: Marker System</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: #09080f;
+            color: #ffffff;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        #map {
+            width: 100%;
+            height: 100vh;
+            z-index: 1;
+        }
+
+        /* Glassmorphism */
+        .glass-panel {
+            background: rgba(15, 13, 25, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(124, 58, 237, 0.2);
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        /* Custom Markers */
+        .custom-marker {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 2.5px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            cursor: pointer;
+            transition: transform 0.15s ease;
+            position: relative;
+        }
+
+        .custom-marker:hover {
+            transform: scale(1.12);
+            z-index: 1000;
+        }
+
+        /* Marker Gradients */
+        .marker-dating { background: linear-gradient(135deg, #831843, #ec4899); }
+        .marker-events { background: linear-gradient(135deg, #92400e, #f59e0b); }
+        .marker-business { background: linear-gradient(135deg, #1e3a8a, #3b82f6); }
+        .marker-friends { background: linear-gradient(135deg, #0e7490, #22d3ee); }
+        .marker-groups { background: linear-gradient(135deg, #581c87, #a855f7); }
+        .marker-activities { background: linear-gradient(135deg, #065f46, #10b981); }
+        .marker-meetings { background: linear-gradient(135deg, #115e59, #14b8a6); }
+        .marker-voice { background: linear-gradient(135deg, #4338ca, #6366f1); }
+        .marker-marketplace { background: linear-gradient(135deg, #92400e, #f59e0b); }
+        .marker-workspaces { background: linear-gradient(135deg, #374151, #6b7280); }
+        .marker-health { background: linear-gradient(135deg, #065f46, #14b8a6); }
+        .marker-culture { background: linear-gradient(135deg, #991b1b, #ef4444); }
+        .marker-transport { background: linear-gradient(135deg, #1e3a8a, #3b82f6); }
+        .marker-food { background: linear-gradient(135deg, #c2410c, #f97316); }
+        .marker-entertainment { background: linear-gradient(135deg, #86198f, #d946ef); }
+        
+        .marker-user {
+            background: linear-gradient(135deg, #7c3aed, #a78bfa);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.7), 0 4px 16px rgba(0, 0, 0, 0.5); }
+            50% { box-shadow: 0 0 0 15px rgba(124, 58, 237, 0), 0 4px 16px rgba(0, 0, 0, 0.5); }
+        }
+
+        /* LIVE Badge */
+        .live-badge {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background: #ef4444;
+            color: white;
+            font-size: 8px;
+            font-weight: 700;
+            padding: 2px 5px;
+            border-radius: 4px;
+            letter-spacing: 0.5px;
+            border: 1.5px solid #09080f;
+            animation: livePulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes livePulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        /* Rating Badge */
+        .rating-badge {
+            position: absolute;
+            bottom: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(9, 8, 15, 0.9);
+            border: 1px solid rgba(124, 58, 237, 0.3);
+            border-radius: 100px;
+            padding: 2px 7px;
+            font-size: 9px;
+            font-family: 'JetBrains Mono', monospace;
+            white-space: nowrap;
+            color: #f59e0b;
+        }
+
+        /* Online Status Dot */
+        .online-dot {
+            position: absolute;
+            bottom: 2px;
+            right: 2px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #10b981;
+            border: 2px solid #09080f;
+            animation: onlinePulse 2s ease-in-out infinite;
+        }
+
+        @keyframes onlinePulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6); }
+            50% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+        }
+
+        /* Ripple Animation */
+        .ripple {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(124, 58, 237, 0.4);
+            pointer-events: none;
+            animation: rippleAnim 0.6s ease-out;
+        }
+
+        @keyframes rippleAnim {
+            0% { transform: scale(1); opacity: 0.7; }
+            100% { transform: scale(3.5); opacity: 0; }
+        }
+
+        /* Custom Cluster */
+        .marker-cluster {
+            background: rgba(124, 58, 237, 0.6);
+            border: 3px solid rgba(124, 58, 237, 0.8);
+            border-radius: 50%;
+            color: white;
+            font-weight: 700;
+            text-align: center;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .marker-cluster-small {
+            background: rgba(59, 130, 246, 0.6);
+            border-color: rgba(59, 130, 246, 0.8);
+        }
+
+        .marker-cluster-medium {
+            background: rgba(245, 158, 11, 0.6);
+            border-color: rgba(245, 158, 11, 0.8);
+        }
+
+        .marker-cluster-large {
+            background: rgba(239, 68, 68, 0.6);
+            border-color: rgba(239, 68, 68, 0.8);
+        }
+
+        /* Legend Panel */
+        .legend-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            padding: 16px 20px;
+            max-width: 300px;
+        }
+
+        .legend-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #7c3aed;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 0;
+            font-size: 13px;
+        }
+
+        .legend-marker {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+        }
+
+        .legend-label {
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .legend-count {
+            margin-left: auto;
+            font-family: 'JetBrains Mono', monospace;
+            color: #7c3aed;
+            font-weight: 600;
+        }
+
+        /* Info Card */
+        .info-card {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 1000;
+            padding: 16px 20px;
+            min-width: 280px;
+            display: none;
+        }
+
+        .info-card.show {
+            display: block;
+            animation: slideUp 0.3s ease;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .info-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .info-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+
+        .info-title {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .info-type {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .info-details {
+            font-size: 13px;
+            line-height: 1.6;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        /* Controls */
+        .controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .control-btn {
+            width: 44px;
+            height: 44px;
+            background: rgba(15, 13, 25, 0.85);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(124, 58, 237, 0.3);
+            border-radius: 12px;
+            color: #7c3aed;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .control-btn:hover {
+            background: rgba(124, 58, 237, 0.2);
+            border-color: #7c3aed;
+            transform: translateY(-2px);
+        }
+
+        /* Leaflet overrides */
+        .leaflet-control-zoom { display: none; }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+
+    <!-- Legend Panel -->
+    <div class="legend-panel glass-panel">
+        <div class="legend-title">Marker Types (16)</div>
+        <div id="legendContent"></div>
+    </div>
+
+    <!-- Info Card -->
+    <div class="info-card glass-panel" id="infoCard">
+        <div class="info-header">
+            <div class="info-icon" id="infoIcon"></div>
+            <div>
+                <div class="info-title" id="infoTitle">Select a marker</div>
+                <div class="info-type" id="infoType"></div>
+            </div>
+        </div>
+        <div class="info-details" id="infoDetails"></div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+        <button class="control-btn" onclick="toggleClustering()" title="Toggle Clustering">
+            🔗
+        </button>
+        <button class="control-btn" onclick="showAllMarkers()" title="Show All">
+            👁️
+        </button>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+
+    <script>
+        // ============================================
+        // MARKER TYPES CONFIGURATION (16 types)
+        // ============================================
+        
+        const markerTypes = {
+            dating: { icon: '💕', color: 'marker-dating', label: 'Dating', hasLive: false, hasRating: false, hasOnline: false },
+            events: { icon: '🎉', color: 'marker-events', label: 'Events', hasLive: true, hasRating: false, hasOnline: false },
+            business: { icon: '🏪', color: 'marker-business', label: 'Business', hasLive: false, hasRating: true, hasOnline: false },
+            friends: { icon: '🤝', color: 'marker-friends', label: 'Friends', hasLive: false, hasRating: false, hasOnline: true },
+            groups: { icon: '👥', color: 'marker-groups', label: 'Groups', hasLive: false, hasRating: false, hasOnline: false },
+            activities: { icon: '🏃', color: 'marker-activities', label: 'Activities', hasLive: false, hasRating: false, hasOnline: false },
+            meetings: { icon: '🎤', color: 'marker-meetings', label: 'Meetings', hasLive: true, hasRating: false, hasOnline: false },
+            voice: { icon: '🎙️', color: 'marker-voice', label: 'Voice', hasLive: true, hasRating: false, hasOnline: false },
+            marketplace: { icon: '🛍️', color: 'marker-marketplace', label: 'Marketplace', hasLive: false, hasRating: false, hasOnline: false },
+            workspaces: { icon: '💼', color: 'marker-workspaces', label: 'Workspaces', hasLive: false, hasRating: true, hasOnline: false },
+            health: { icon: '💊', color: 'marker-health', label: 'Health', hasLive: false, hasRating: true, hasOnline: false },
+            culture: { icon: '🎨', color: 'marker-culture', label: 'Culture', hasLive: false, hasRating: false, hasOnline: false },
+            transport: { icon: '🚗', color: 'marker-transport', label: 'Transport', hasLive: false, hasRating: false, hasOnline: false },
+            food: { icon: '🍕', color: 'marker-food', label: 'Food', hasLive: false, hasRating: true, hasOnline: false },
+            entertainment: { icon: '🎭', color: 'marker-entertainment', label: 'Entertainment', hasLive: true, hasRating: true, hasOnline: false },
+            user: { icon: '📍', color: 'marker-user', label: 'You', hasLive: false, hasRating: false, hasOnline: false }
+        };
+
+        // ============================================
+        // MAP INITIALIZATION
+        // ============================================
+        
+        const map = L.map('map', {
+            center: [28.4595, 77.0266],
+            zoom: 13,
+            zoomControl: false,
+            preferCanvas: true
+        });
+
+        // CARTO Dark tiles
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '© CARTO',
+            subdomains: 'abcd',
+            maxZoom: 20
+        }).addTo(map);
+
+        // ============================================
+        // MARKER CREATION FUNCTIONS
+        // ============================================
+        
+        function createCustomMarker(type, isLive = false, rating = null, isOnline = false) {
+            const config = markerTypes[type];
+            
+            let html = `<div class="custom-marker ${config.color}">
+                ${config.icon}`;
+            
+            if (isLive && config.hasLive) {
+                html += '<div class="live-badge">LIVE</div>';
+            }
+            
+            if (rating && config.hasRating) {
+                html += `<div class="rating-badge">★ ${rating}</div>`;
+            }
+            
+            if (isOnline && config.hasOnline) {
+                html += '<div class="online-dot"></div>';
+            }
+            
+            html += '</div>';
+            
+            return L.divIcon({
+                html: html,
+                className: '',
+                iconSize: [44, 44],
+                iconAnchor: [22, 22]
+            });
+        }
+
+        // ============================================
+        // SAMPLE MARKERS (All 16 types)
+        // ============================================
+        
+        const sampleMarkers = [
+            // User location
+            { lat: 28.4595, lng: 77.0266, type: 'user', name: 'You', description: 'Your current location' },
+            
+            // Dating
+            { lat: 28.4642, lng: 77.0308, type: 'dating', name: 'Sarah, 28', description: '2.5 km away • Coffee enthusiast' },
+            { lat: 28.4528, lng: 77.0198, type: 'dating', name: 'Emma, 26', description: '1.8 km away • Loves hiking' },
+            
+            // Events
+            { lat: 28.4708, lng: 77.0378, type: 'events', name: 'Tech Meetup', description: 'Tomorrow 6 PM • 47 attending', isLive: true },
+            { lat: 28.4458, lng: 77.0482, type: 'events', name: 'Music Festival', description: 'This weekend • 200+ attending' },
+            
+            // Business
+            { lat: 28.4618, lng: 77.0228, type: 'business', name: 'Coffee House', description: 'Open now • 0.5 km', rating: 4.8 },
+            { lat: 28.4680, lng: 77.0150, type: 'business', name: 'Book Store', description: 'Open now • 1.2 km', rating: 4.5 },
+            
+            // Friends
+            { lat: 28.4550, lng: 77.0350, type: 'friends', name: 'John Smith', description: 'Online • Last seen 2m ago', isOnline: true },
+            { lat: 28.4720, lng: 77.0290, type: 'friends', name: 'Mike Johnson', description: 'Online • Active now', isOnline: true },
+            
+            // Groups
+            { lat: 28.4490, lng: 77.0420, type: 'groups', name: 'Developers Group', description: '234 members • 12 nearby' },
+            { lat: 28.4650, lng: 77.0180, type: 'groups', name: 'Fitness Club', description: '156 members • 8 nearby' },
+            
+            // Activities
+            { lat: 28.4580, lng: 77.0320, type: 'activities', name: 'Morning Run', description: 'Tomorrow 6 AM • 5 km route' },
+            { lat: 28.4690, lng: 77.0240, type: 'activities', name: 'Yoga Session', description: 'Today 7 PM • Beginner friendly' },
+            
+            // Meetings
+            { lat: 28.4520, lng: 77.0380, type: 'meetings', name: 'Team Standup', description: 'Now • 12 participants', isLive: true },
+            { lat: 28.4670, lng: 77.0210, type: 'meetings', name: 'Client Call', description: 'In 30 min • Virtual' },
+            
+            // Voice
+            { lat: 28.4540, lng: 77.0290, type: 'voice', name: 'Music Lounge', description: '24 listening • Chill vibes', isLive: true },
+            { lat: 28.4700, lng: 77.0330, type: 'voice', name: 'Gaming Chat', description: '8 talking • Open to all' },
+            
+            // Marketplace
+            { lat: 28.4510, lng: 77.0340, type: 'marketplace', name: 'iPhone 13', description: '$500 • Like new condition' },
+            { lat: 28.4640, lng: 77.0270, type: 'marketplace', name: 'Bike for Sale', description: '$200 • Good condition' },
+            
+            // Workspaces
+            { lat: 28.4570, lng: 77.0250, type: 'workspaces', name: 'CoWork Hub', description: 'Open 24/7 • $20/day', rating: 4.7 },
+            { lat: 28.4710, lng: 77.0360, type: 'workspaces', name: 'Quiet Library', description: 'Open now • Free' },
+            
+            // Health
+            { lat: 28.4480, lng: 77.0390, type: 'health', name: 'City Hospital', description: 'Open 24/7 • Emergency', rating: 4.6 },
+            { lat: 28.4660, lng: 77.0190, type: 'health', name: 'Wellness Spa', description: 'Open now • Book online', rating: 4.9 },
+            
+            // Culture
+            { lat: 28.4530, lng: 77.0310, type: 'culture', name: 'Art Gallery', description: 'New exhibition • Free entry' },
+            { lat: 28.4690, lng: 77.0250, type: 'culture', name: 'Museum', description: 'Open 10 AM - 6 PM' },
+            
+            // Transport
+            { lat: 28.4560, lng: 77.0280, type: 'transport', name: 'Parking Lot', description: '24 spots available • $2/hr' },
+            { lat: 28.4680, lng: 77.0320, type: 'transport', name: 'EV Charging', description: '4 chargers • 2 available' },
+            
+            // Food
+            { lat: 28.4500, lng: 77.0360, type: 'food', name: 'Pizza Place', description: 'Open now • Delivery available', rating: 4.7 },
+            { lat: 28.4670, lng: 77.0230, type: 'food', name: 'Sushi Bar', description: 'Open now • Reservations', rating: 4.8 },
+            
+            // Entertainment
+            { lat: 28.4540, lng: 77.0330, type: 'entertainment', name: 'Cinema', description: 'Now showing • 3 movies', rating: 4.5, isLive: true },
+            { lat: 28.4700, lng: 77.0280, type: 'entertainment', name: 'Theater', description: 'Tonight 8 PM • Tickets available', rating: 4.6 }
+        ];
+
+        // ============================================
+        // CLUSTERING SETUP
+        // ============================================
+        
+        let clusteringEnabled = true;
+        let markerClusterGroup = L.markerClusterGroup({
+            maxClusterRadius: 60,
+            spiderfyOnMaxZoom: true,
+            showCoverageOnHover: true,
+            zoomToBoundsOnClick: true,
+            iconCreateFunction: function(cluster) {
+                const count = cluster.getChildCount();
+                let className = 'marker-cluster ';
+                
+                if (count < 10) {
+                    className += 'marker-cluster-small';
+                } else if (count < 50) {
+                    className += 'marker-cluster-medium';
+                } else {
+                    className += 'marker-cluster-large';
+                }
+                
+                return L.divIcon({
+                    html: `<div><span>${count}</span></div>`,
+                    className: className,
+                    iconSize: L.point(40, 40)
+                });
+            }
+        });
+
+        // ============================================
+        // ADD MARKERS TO MAP
+        // ============================================
+        
+        const markers = [];
+        const markerCounts = {};
+
+        sampleMarkers.forEach(data => {
+            const icon = createCustomMarker(
+                data.type,
+                data.isLive || false,
+                data.rating || null,
+                data.isOnline || false
+            );
+            
+            const marker = L.marker([data.lat, data.lng], { icon: icon });
+            
+            // Click handler with ripple
+            marker.on('click', function(e) {
+                createRipple(e.latlng);
+                showInfo(data);
+            });
+            
+            // Hover tooltip
+            marker.bindTooltip(data.name, {
+                direction: 'top',
+                offset: [0, -22],
+                opacity: 0.9,
+                className: 'custom-tooltip'
+            });
+            
+            markers.push(marker);
+            markerClusterGroup.addLayer(marker);
+            
+            // Count markers by type
+            markerCounts[data.type] = (markerCounts[data.type] || 0) + 1;
+        });
+
+        map.addLayer(markerClusterGroup);
+
+        // ============================================
+        // RIPPLE ANIMATION
+        // ============================================
+        
+        function createRipple(latlng) {
+            const point = map.latLngToContainerPoint(latlng);
+            const ripple = document.createElement('div');
+            ripple.className = 'ripple';
+            ripple.style.left = point.x + 'px';
+            ripple.style.top = point.y + 'px';
+            ripple.style.width = '44px';
+            ripple.style.height = '44px';
+            document.body.appendChild(ripple);
+            
+            setTimeout(() => ripple.remove(), 600);
+        }
+
+        // ============================================
+        // INFO CARD
+        // ============================================
+        
+        function showInfo(data) {
+            const config = markerTypes[data.type];
+            const card = document.getElementById('infoCard');
+            const icon = document.getElementById('infoIcon');
+            const title = document.getElementById('infoTitle');
+            const type = document.getElementById('infoType');
+            const details = document.getElementById('infoDetails');
+            
+            icon.className = `info-icon ${config.color}`;
+            icon.textContent = config.icon;
+            title.textContent = data.name;
+            type.textContent = config.label;
+            details.textContent = data.description;
+            
+            card.classList.add('show');
+            
+            setTimeout(() => card.classList.remove('show'), 5000);
+        }
+
+        // ============================================
+        // LEGEND
+        // ============================================
+        
+        function updateLegend() {
+            const content = document.getElementById('legendContent');
+            content.innerHTML = '';
+            
+            Object.entries(markerTypes).forEach(([key, config]) => {
+                const count = markerCounts[key] || 0;
+                const item = document.createElement('div');
+                item.className = 'legend-item';
+                item.innerHTML = `
+                    <div class="legend-marker ${config.color}">${config.icon}</div>
+                    <div class="legend-label">${config.label}</div>
+                    <div class="legend-count">${count}</div>
+                `;
+                content.appendChild(item);
+            });
+        }
+
+        updateLegend();
+
+        // ============================================
+        // CONTROLS
+        // ============================================
+        
+        function toggleClustering() {
+            if (clusteringEnabled) {
+                map.removeLayer(markerClusterGroup);
+                markers.forEach(m => m.addTo(map));
+                clusteringEnabled = false;
+            } else {
+                markers.forEach(m => map.removeLayer(m));
+                map.addLayer(markerClusterGroup);
+                clusteringEnabled = true;
+            }
+        }
+
+        function showAllMarkers() {
+            const group = new L.featureGroup(markers);
+            map.fitBounds(group.getBounds().pad(0.1));
+        }
+
+        // ============================================
+        // INITIALIZATION LOG
+        // ============================================
+        
+        console.log('%c🎯 Agent 2: Marker System Initialized', 'color: #7c3aed; font-weight: bold; font-size: 14px;');
+        console.log('%c✅ All 25 marker features active', 'color: #10b981; font-weight: bold;');
+        console.log('%c📍 16 marker types created', 'color: #3b82f6;');
+        console.log('%c🔗 Smart clustering enabled', 'color: #f59e0b;');
+        console.log(`%c📊 Total markers: ${markers.length}`, 'color: #8b5cf6;');
+    </script>
+</body>
+</html>

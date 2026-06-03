@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXUS Map - Business Discovery</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --layout-header-height: 64px;
+            --layout-sidebar-left-width: 320px;
+            --layout-sidebar-right-width: 400px;
+            --layout-padding: 24px;
+            --mm-bg: #09080f;
+            --mm-surface: rgba(16, 12, 30, 0.88);
+            --mm-surface-2: rgba(22, 17, 44, 0.82);
+            --mm-surface-3: rgba(28, 22, 52, 0.72);
+            --mm-violet: #7c3aed;
+            --mm-violet-light: #a78bfa;
+            --mm-neon: #c4b5fd;
+            --mm-cyan: #22d3ee;
+            --mm-rose: #f43f5e;
+            --mm-amber: #f59e0b;
+            --mm-emerald: #10b981;
+            --mm-blue: #3b82f6;
+            --mm-teal: #14b8a6;
+            --mm-orange: #fb923c;
+            --mm-text-primary: #f0eeff;
+            --mm-text-secondary: #9d97b8;
+            --mm-text-tertiary: #504b6e;
+            --mm-border-primary: rgba(124, 58, 237, 0.24);
+            --mm-border-secondary: rgba(124, 58, 237, 0.12);
+            --mm-shadow-md: 0 8px 32px rgba(0, 0, 0, 0.55);
+            --mm-shadow-violet: 0 0 24px rgba(124, 58, 237, 0.5);
+            --mm-shadow-violet-sm: 0 0 14px rgba(124, 58, 237, 0.4);
+            --mm-font-primary: 'Outfit', -apple-system, sans-serif;
+            --mm-font-mono: 'JetBrains Mono', monospace;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--mm-font-primary); background: var(--mm-bg); color: var(--mm-text-primary); -webkit-font-smoothing: antialiased; }
+
+        @keyframes sonar { 0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.6); } 70% { box-shadow: 0 0 0 14px rgba(245, 158, 11, 0); } 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); } }
+        @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.7; transform: scale(0.95); } }
+        @keyframes drop-in { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes slide-up { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes glow-pulse { 0%, 100% { box-shadow: 0 0 20px rgba(124, 58, 237, 0.3), 0 8px 32px rgba(0,0,0,0.55); } 50% { box-shadow: 0 0 40px rgba(124, 58, 237, 0.8), 0 8px 32px rgba(0,0,0,0.55); } }
+
+        .glass-panel { background: rgba(16, 12, 30, 0.88); backdrop-filter: blur(20px) saturate(2.1); -webkit-backdrop-filter: blur(20px) saturate(2.1); border: 1px solid rgba(124, 58, 237, 0.24); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55); border-radius: 12px; }
+
+        .header { position: fixed; top: 0; left: 0; right: 0; height: 64px; z-index: 1000; display: flex; align-items: center; padding: 0 var(--layout-padding); gap: 16px; animation: drop-in 0.6s ease; }
+        .logo { font-size: 22px; font-weight: 700; background: linear-gradient(135deg, var(--mm-violet), var(--mm-neon)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; letter-spacing: -0.5px; flex-shrink: 0; }
+        .search-wrapper { position: relative; flex: 1; max-width: 480px; margin: 0 auto; }
+        .search-input { width: 100%; padding: 10px 18px 10px 42px; background: var(--mm-surface-2); border: 1px solid var(--mm-border-secondary); border-radius: 100px; color: var(--mm-text-primary); font-size: 14px; font-family: var(--mm-font-primary); outline: none; transition: all 0.3s ease; }
+        .search-input:focus { border-color: var(--mm-violet); box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1), var(--mm-shadow-violet-sm); }
+        .search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 16px; opacity: 0.6; }
+        .autocomplete-dropdown { position: absolute; top: calc(100% + 8px); left: 0; right: 0; max-height: 380px; overflow-y: auto; display: none; padding: 8px; z-index: 1100; }
+        .autocomplete-dropdown.visible { display: block; animation: slide-up 0.2s ease; }
+        .autocomplete-group-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; color: var(--mm-text-tertiary); padding: 8px 12px 4px; display: flex; align-items: center; gap: 6px; }
+        .autocomplete-item { padding: 10px 14px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: all 0.15s ease; font-size: 13px; }
+        .autocomplete-item:hover { background: rgba(124, 58, 237, 0.12); transform: translateX(4px); }
+        .autocomplete-item-emoji { width: 28px; height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+        .autocomplete-item-name { color: var(--mm-text-primary); font-weight: 500; }
+        .autocomplete-item-cat { color: var(--mm-text-secondary); font-size: 11px; margin-left: auto; }
+        .header-stats { display: flex; gap: 12px; margin-left: auto; flex-shrink: 0; }
+        .header-stat { font-family: var(--mm-font-mono); font-size: 12px; color: var(--mm-text-secondary); display: flex; align-items: center; gap: 4px; }
+        .header-stat-value { color: var(--mm-violet-light); font-weight: 600; }
+
+        #map { position: fixed; top: 64px; left: 0; right: 0; bottom: 0; z-index: 1; }
+        .leaflet-container { background: var(--mm-bg) !important; font-family: var(--mm-font-primary) !important; }
+        .leaflet-control-zoom { display: none !important; }
+        .leaflet-control-attribution { background: rgba(9, 8, 15, 0.8) !important; color: var(--mm-text-tertiary) !important; font-family: var(--mm-font-mono) !important; font-size: 9px !important; border: 1px solid var(--mm-border-secondary) !important; border-radius: 8px 0 0 0 !important; padding: 4px 8px !important; }
+
+        .sidebar-left { position: fixed; left: 24px; top: 88px; width: 320px; z-index: 900; max-height: calc(100vh - 112px); padding: 20px; overflow-y: auto; animation: slide-up 0.6s ease 0.2s both; }
+        .panel-title { font-size: 16px; font-weight: 700; color: var(--mm-violet-light); margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+        .filter-section { margin-bottom: 18px; }
+        .filter-label { font-size: 11px; font-weight: 600; color: var(--mm-text-secondary); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; }
+        .filter-value { font-family: var(--mm-font-mono); font-size: 11px; color: var(--mm-violet-light); font-weight: 500; }
+        input[type="range"] { -webkit-appearance: none; width: 100%; height: 6px; background: linear-gradient(to right, var(--mm-violet) 0%, var(--mm-violet) var(--val, 50%), rgba(124,58,237,0.15) var(--val, 50%)); border-radius: 3px; outline: none; cursor: pointer; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--mm-violet); border: 3px solid var(--mm-bg); cursor: pointer; box-shadow: 0 0 8px rgba(124, 58, 237, 0.6); transition: transform 0.15s ease; }
+        input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+        input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--mm-violet); border: 3px solid var(--mm-bg); cursor: pointer; box-shadow: 0 0 8px rgba(124, 58, 237, 0.6); }
+        .checkbox-group { display: flex; flex-wrap: wrap; gap: 6px; }
+        .price-chip { padding: 5px 10px; border-radius: 6px; font-size: 11px; font-family: var(--mm-font-mono); cursor: pointer; background: var(--mm-surface-3); border: 1px solid var(--mm-border-secondary); color: var(--mm-text-secondary); transition: all 0.2s ease; user-select: none; }
+        .price-chip.active { background: rgba(124, 58, 237, 0.2); border-color: var(--mm-violet); color: var(--mm-violet-light); }
+        .price-chip:hover { border-color: var(--mm-violet); transform: translateY(-1px); }
+        .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; }
+        .toggle-label { font-size: 13px; color: var(--mm-text-primary); }
+        .toggle-switch { width: 38px; height: 20px; border-radius: 10px; background: var(--mm-surface-3); border: 1px solid var(--mm-border-secondary); cursor: pointer; position: relative; transition: all 0.3s ease; }
+        .toggle-switch.active { background: rgba(124, 58, 237, 0.4); border-color: var(--mm-violet); }
+        .toggle-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--mm-text-secondary); transition: all 0.3s ease; }
+        .toggle-switch.active::after { left: 20px; background: var(--mm-violet-light); }
+        .results-summary { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--mm-border-secondary); font-size: 12px; color: var(--mm-text-secondary); display: flex; align-items: center; gap: 6px; }
+        .results-count { font-family: var(--mm-font-mono); color: var(--mm-violet-light); font-weight: 600; }
+        .category-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+        .category-pill { padding: 5px 10px; border-radius: 6px; font-size: 11px; font-weight: 500; cursor: pointer; border: 1px solid var(--mm-border-secondary); background: var(--mm-surface-3); color: var(--mm-text-secondary); transition: all 0.2s ease; display: flex; align-items: center; gap: 4px; }
+        .category-pill.active { border-color: var(--mm-violet); color: var(--mm-violet-light); background: rgba(124, 58, 237, 0.15); }
+        .category-pill:hover { border-color: var(--mm-violet); transform: translateY(-1px); }
+
+        .sidebar-right { position: fixed; right: 24px; top: 88px; width: 400px; z-index: 900; max-height: calc(100vh - 112px); padding: 0; overflow-y: auto; animation: slide-up 0.6s ease 0.3s both; display: none; }
+        .sidebar-right.visible { display: block; }
+        .detail-header { padding: 20px 20px 0; position: relative; }
+        .detail-close { position: absolute; top: 14px; right: 14px; width: 28px; height: 28px; border-radius: 50%; background: var(--mm-surface-3); border: 1px solid var(--mm-border-secondary); color: var(--mm-text-secondary); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 14px; transition: all 0.2s ease; }
+        .detail-close:hover { background: rgba(244, 63, 94, 0.2); border-color: var(--mm-rose); color: var(--mm-rose); }
+        .detail-name { font-size: 20px; font-weight: 700; color: var(--mm-text-primary); margin-bottom: 8px; padding-right: 36px; }
+        .detail-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+        .detail-badge { padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+        .detail-rating { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--mm-amber); }
+        .detail-rating-count { font-size: 11px; color: var(--mm-text-secondary); margin-left: 2px; }
+        .detail-price { font-family: var(--mm-font-mono); font-size: 12px; color: var(--mm-emerald); font-weight: 600; }
+        .detail-body { padding: 16px 20px; }
+        .detail-info-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 13px; color: var(--mm-text-secondary); }
+        .detail-info-icon { font-size: 15px; width: 20px; text-align: center; }
+        .detail-info-text { flex: 1; }
+        .detail-info-link { color: var(--mm-violet-light); text-decoration: none; transition: color 0.2s ease; }
+        .detail-info-link:hover { color: var(--mm-violet); }
+        .detail-promo { margin-top: 12px; padding: 12px; border-radius: 8px; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.2); }
+        .detail-promo-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--mm-amber); margin-bottom: 6px; display: flex; align-items: center; gap: 4px; }
+        .detail-promo-item { font-size: 12px; color: var(--mm-text-primary); padding: 3px 0; }
+        .detail-actions { padding: 16px 20px; display: flex; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--mm-border-secondary); }
+        .detail-action-btn { padding: 8px 14px; border-radius: 8px; font-size: 12px; font-weight: 500; cursor: pointer; border: 1px solid var(--mm-border-secondary); background: var(--mm-surface-3); color: var(--mm-text-primary); transition: all 0.2s ease; display: flex; align-items: center; gap: 5px; font-family: var(--mm-font-primary); }
+        .detail-action-btn:hover { border-color: var(--mm-violet); transform: translateY(-2px); box-shadow: var(--mm-shadow-violet-sm); }
+        .detail-action-btn.primary { background: rgba(124, 58, 237, 0.2); border-color: var(--mm-violet); color: var(--mm-violet-light); }
+
+        .biz-marker { width: 40px; height: 40px; border-radius: 50%; border: 2.5px solid rgba(255, 255, 255, 0.25); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); display: flex; align-items: center; justify-content: center; font-size: 18px; cursor: pointer; transition: transform 0.2s ease, box-shadow 0.2s ease; position: relative; }
+        .biz-marker:hover { transform: scale(1.15); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6), 0 0 16px var(--glow-color, rgba(124,58,237,0.5)); }
+        .promo-badge { position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--mm-amber); border: 2px solid var(--mm-bg); animation: sonar 2s infinite; }
+        .verified-badge { position: absolute; bottom: -2px; right: -2px; width: 12px; height: 12px; border-radius: 50%; background: var(--mm-emerald); border: 2px solid var(--mm-bg); display: flex; align-items: center; justify-content: center; font-size: 7px; color: white; }
+
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-thumb { background: var(--mm-border-primary); border-radius: 10px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+
+        @media (max-width: 768px) { .sidebar-left, .sidebar-right { display: none !important; } .header-stats { display: none; } }
+    </style>
+</head>
+<body>
+    <div class="header glass-panel" id="app-header">
+        <div class="logo">NEXUS</div>
+        <div class="search-wrapper">
+            <span class="search-icon">&#128269;</span>
+            <input type="text" class="search-input" id="search-input" placeholder="Search businesses, restaurants, venues..." autocomplete="off">
+            <div class="autocomplete-dropdown glass-panel" id="autocomplete-dropdown"></div>
+        </div>
+        <div class="header-stats">
+            <div class="header-stat"><span class="header-stat-value" id="stat-showing">0</span><span>visible</span></div>
+        </div>
+    </div>
+    <div id="map"></div>
+    <div class="sidebar-left glass-panel" id="filter-panel">
+        <div class="panel-title">&#127919; Discover</div>
+        <div class="category-pills" id="category-pills"></div>
+        <div class="filter-section">
+            <div class="filter-label"><span>Distance Radius</span><span class="filter-value" id="distance-value">25 km</span></div>
+            <input type="range" id="distance-slider" min="1" max="50" value="25" style="--val:50%">
+        </div>
+        <div class="filter-section">
+            <div class="filter-label"><span>Minimum Rating</span><span class="filter-value" id="rating-value">0 &#9733;</span></div>
+            <input type="range" id="rating-slider" min="0" max="10" value="0" step="1" style="--val:0%">
+        </div>
+        <div class="filter-section">
+            <div class="filter-label"><span>Price Range</span></div>
+            <div class="checkbox-group" id="price-group">
+                <div class="price-chip active" data-price="Free">Free</div>
+                <div class="price-chip active" data-price="$">$</div>
+                <div class="price-chip active" data-price="$$">$$</div>
+                <div class="price-chip active" data-price="$$$">$$$</div>
+                <div class="price-chip active" data-price="$$$$">$$$$</div>
+            </div>
+        </div>
+        <div class="filter-section">
+            <div class="toggle-row"><span class="toggle-label">Open Now</span><div class="toggle-switch" id="toggle-open"></div></div>
+            <div class="toggle-row"><span class="toggle-label">Has Promotion</span><div class="toggle-switch" id="toggle-promo"></div></div>
+        </div>
+        <div class="results-summary">Showing <span class="results-count" id="results-showing">0</span> of <span class="results-count" id="results-total">0</span> results</div>
+    </div>
+    <div class="sidebar-right glass-panel" id="detail-panel"></div>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+    (function(){
+    "use strict";
+
+    var SERVICE_TYPES = {
+        business: { emoji: "\uD83C\uDFEA", color: "#3b82f6", gradient: "linear-gradient(135deg, #1e3a8a, #3b82f6)", label: "Business" },
+        food: { emoji: "\uD83C\uDF55", color: "#fb923c", gradient: "linear-gradient(135deg, #c2410c, #fb923c)", label: "Food" },
+        entertainment: { emoji: "\uD83C\uDFAD", color: "#a78bfa", gradient: "linear-gradient(135deg, #5b21b6, #a78bfa)", label: "Entertainment" },
+        marketplace: { emoji: "\uD83D\uDECD\uFE0F", color: "#f43f5e", gradient: "linear-gradient(135deg, #9f1239, #f43f5e)", label: "Marketplace" },
+        workspaces: { emoji: "\uD83D\uDCBC", color: "#14b8a6", gradient: "linear-gradient(135deg, #115e59, #14b8a6)", label: "Workspaces" }
+    };
+
+    var BUSINESS_NAMES = {
+        business: ["Cafe Mocha","Urban Threads","TechHub Store","Green Leaf Pharmacy","Crystal Clear Optics","Metro Print Shop","Golden Key Realty","Swift Courier","Bright Smile Dental","Nova Electronics","Sunrise Bakery","Elite Fitness"],
+        food: ["Spice Garden","Pizza Planet","Sushi Wave","Burger Barn","Noodle House","Taco Fiesta","The Grill Room","Pasta Palace","Dim Sum Delight","Curry Corner","Wok Express","Biryani Blues"],
+        entertainment: ["Starlight Cinema","Rhythm Lounge","Pixel Arcade","Comedy Club","Escape Room HQ","Bowling Alley Pro","Karaoke King","Art Gallery X","Live Wire Pub","Dance Floor","VR Zone","Jazz Corner"],
+        marketplace: ["Vintage Vault","Craft Corner","Book Nook","Plant Paradise","Gadget Galaxy","Fashion Forward","Home Harmony","Pet Palace","Sports Arena","Toy Town","Gift Gallery","Jewel Box"],
+        workspaces: ["CoWork Central","The Hive","Desk & Co","Innovation Lab","Startup Garage","Focus Room","Creative Loft","Digital Den","The Boardroom","Flex Space","Think Tank","Cloud Office"]
+    };
+
+    var CATEGORIES = {
+        business: ["Cafe","Retail","Tech","Pharmacy","Optics","Print","Realty","Courier","Dental","Electronics","Bakery","Fitness"],
+        food: ["Indian","Pizza","Japanese","Burgers","Chinese","Mexican","Grill","Italian","Dim Sum","Curry","Wok","Biryani"],
+        entertainment: ["Cinema","Lounge","Arcade","Comedy","Escape Room","Bowling","Karaoke","Gallery","Pub","Dance","VR","Jazz"],
+        marketplace: ["Vintage","Crafts","Books","Plants","Gadgets","Fashion","Home","Pets","Sports","Toys","Gifts","Jewelry"],
+        workspaces: ["Coworking","Shared","Hot Desk","Lab","Garage","Private","Loft","Digital","Meeting","Flex","Think Tank","Cloud"]
+    };
+
+    var PROMOTIONS_POOL = [
+        "20% off today","Buy 1 Get 1 Free","Happy Hour 4-7 PM","Free delivery","10% student discount",
+        "Loyalty card: 5th visit free","Weekend special 30% off","Free WiFi + coffee","First visit 50% off","Refer a friend bonus"
+    ];
+
+    var HOURS_POOL = ["6:00 AM - 10:00 PM","7:00 AM - 11:00 PM","8:00 AM - 9:00 PM","9:00 AM - 8:00 PM","10:00 AM - 12:00 AM","24 Hours","11:00 AM - 11:00 PM","7:30 AM - 6:00 PM"];
+    var PRICES = ["Free","$","$$","$$$","$$$$"];
+
+    var CENTER_LAT = 28.4595, CENTER_LNG = 77.0266;
+
+    function generateBusinessData() {
+        var data = [];
+        var types = Object.keys(SERVICE_TYPES);
+        var id = 1;
+        types.forEach(function(type) {
+            var names = BUSINESS_NAMES[type];
+            var cats = CATEGORIES[type];
+            for (var i = 0; i < names.length; i++) {
+                var angle = (i / names.length) * 360 + (Math.random() * 25 - 12);
+                var dist = 0.008 + Math.random() * 0.035;
+                var lat = CENTER_LAT + dist * Math.cos(angle * Math.PI / 180);
+                var lng = CENTER_LNG + dist * Math.sin(angle * Math.PI / 180);
+                var hasPromo = Math.random() > 0.6;
+                var promos = [];
+                if (hasPromo) {
+                    var numPromos = 1 + Math.floor(Math.random() * 2);
+                    for (var p = 0; p < numPromos; p++) {
+                        promos.push(PROMOTIONS_POOL[Math.floor(Math.random() * PROMOTIONS_POOL.length)]);
+                    }
+                }
+                data.push({
+                    id: type + "_" + String(id).padStart(3, "0"),
+                    type: type,
+                    serviceType: SERVICE_TYPES[type].label,
+                    name: names[i],
+                    lat: lat,
+                    lng: lng,
+                    distance: parseFloat((dist * 111).toFixed(1)),
+                    rating: parseFloat((3.2 + Math.random() * 1.8).toFixed(1)),
+                    category: cats[i],
+                    priceRange: PRICES[Math.floor(Math.random() * PRICES.length)],
+                    hours: HOURS_POOL[Math.floor(Math.random() * HOURS_POOL.length)],
+                    openNow: Math.random() > 0.25,
+                    hasPromotion: hasPromo,
+                    promotions: promos,
+                    phone: "+91-98" + String(Math.floor(10000000 + Math.random() * 89999999)),
+                    website: "https://" + names[i].toLowerCase().replace(/[^a-z0-9]/g, "") + ".com",
+                    reviews: Math.floor(20 + Math.random() * 300),
+                    verified: Math.random() > 0.3
+                });
+                id++;
+            }
+        });
+        return data;
+    }
+
+    var businesses = generateBusinessData();
+    var markers = {};
+    var activeFilters = { distance: 25, rating: 0, prices: ["Free","$","$$","$$$","$$$$"], openNow: false, hasPromo: false, categories: [] };
+    var selectedBusiness = null;
+
+    var map = L.map("map", { center: [CENTER_LAT, CENTER_LNG], zoom: 13, zoomControl: false, minZoom: 3, maxZoom: 18 });
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { attribution: "\u00a9 CARTO", maxZoom: 20 }).addTo(map);
+
+    function createMarkerIcon(biz) {
+        var svc = SERVICE_TYPES[biz.type];
+        var promoHtml = biz.hasPromotion ? '<div class="promo-badge"></div>' : '';
+        var verifiedHtml = biz.verified ? '<div class="verified-badge">\u2713</div>' : '';
+        var html = '<div class="biz-marker" style="background:' + svc.gradient + ';--glow-color:' + svc.color + '40;">' + svc.emoji + promoHtml + verifiedHtml + '</div>';
+        return L.divIcon({ html: html, className: '', iconSize: [40, 40], iconAnchor: [20, 20] });
+    }
+
+    function addMarkers() {
+        businesses.forEach(function(biz) {
+            var marker = L.marker([biz.lat, biz.lng], { icon: createMarkerIcon(biz) });
+            marker.bizData = biz;
+            marker.on("click", function() { showDetail(biz); });
+            marker.addTo(map);
+            markers[biz.id] = marker;
+        });
+    }
+
+    function passesFilter(biz) {
+        if (biz.distance > activeFilters.distance) return false;
+        if (biz.rating < activeFilters.rating) return false;
+        if (activeFilters.prices.indexOf(biz.priceRange) === -1) return false;
+        if (activeFilters.openNow && !biz.openNow) return false;
+        if (activeFilters.hasPromo && !biz.hasPromotion) return false;
+        if (activeFilters.categories.length > 0 && activeFilters.categories.indexOf(biz.type) === -1) return false;
+        return true;
+    }
+
+    function applyFilters() {
+        var showing = 0;
+        businesses.forEach(function(biz) {
+            var marker = markers[biz.id];
+            if (!marker) return;
+            if (passesFilter(biz)) {
+                if (!map.hasLayer(marker)) marker.addTo(map);
+                showing++;
+            } else {
+                if (map.hasLayer(marker)) map.removeLayer(marker);
+            }
+        });
+        document.getElementById("results-showing").textContent = showing;
+        document.getElementById("results-total").textContent = businesses.length;
+        document.getElementById("stat-showing").textContent = showing;
+    }
+
+    function renderStars(rating) {
+        var full = Math.floor(rating);
+        var half = rating - full >= 0.5;
+        var html = '';
+        for (var i = 0; i < 5; i++) {
+            if (i < full) html += '<span class="star">\u2605</span>';
+            else if (i === full && half) html += '<span class="star">\u2605</span>';
+            else html += '<span class="star empty">\u2605</span>';
+        }
+        return html;
+    }
+
+    function showDetail(biz) {
+        selectedBusiness = biz;
+        var svc = SERVICE_TYPES[biz.type];
+        var panel = document.getElementById("detail-panel");
+        var promoSection = '';
+        if (biz.hasPromotion && biz.promotions.length > 0) {
+            promoSection = '<div class="detail-promo"><div class="detail-promo-title">\uD83C\uDF81 Active Promotions</div>';
+            biz.promotions.forEach(function(p) { promoSection += '<div class="detail-promo-item">\u2022 ' + p + '</div>'; });
+            promoSection += '</div>';
+        }
+        var openBadge = biz.openNow ? '<span style="color:#10b981;font-size:11px;font-weight:600;">\u25CF Open</span>' : '<span style="color:#f43f5e;font-size:11px;font-weight:600;">\u25CF Closed</span>';
+        panel.innerHTML = '<div class="detail-header">' +
+            '<div class="detail-close" id="detail-close-btn">\u2715</div>' +
+            '<div class="detail-name">' + biz.name + '</div>' +
+            '<div class="detail-meta">' +
+                '<div class="detail-badge" style="background:' + svc.color + '22;color:' + svc.color + ';">' + svc.emoji + ' ' + biz.category + '</div>' +
+                '<div class="detail-rating">' + renderStars(biz.rating) + ' <span style="font-weight:600;">' + biz.rating + '</span><span class="detail-rating-count">(' + biz.reviews + ')</span></div>' +
+                '<div class="detail-price">' + biz.priceRange + '</div>' +
+                openBadge +
+            '</div></div>' +
+            '<div class="detail-body">' +
+                '<div class="detail-info-row"><span class="detail-info-icon">\uD83D\uDD52</span><span class="detail-info-text">' + biz.hours + '</span></div>' +
+                '<div class="detail-info-row"><span class="detail-info-icon">\uD83D\uDCDE</span><span class="detail-info-text">' + biz.phone + '</span></div>' +
+                '<div class="detail-info-row"><span class="detail-info-icon">\uD83C\uDF10</span><span class="detail-info-text"><a class="detail-info-link" href="' + biz.website + '" target="_blank" rel="noopener">' + biz.website.replace('https://','') + '</a></span></div>' +
+                '<div class="detail-info-row"><span class="detail-info-icon">\uD83D\uDCCD</span><span class="detail-info-text">' + biz.distance + ' km away</span></div>' +
+                (biz.verified ? '<div class="detail-info-row"><span class="detail-info-icon">\u2705</span><span class="detail-info-text" style="color:#10b981;">Verified Business</span></div>' : '') +
+                promoSection +
+            '</div>' +
+            '<div class="detail-actions">' +
+                '<button class="detail-action-btn primary">\uD83D\uDCDE Call</button>' +
+                '<button class="detail-action-btn">\uD83D\uDDFA\uFE0F Navigate</button>' +
+                '<button class="detail-action-btn">\u2B50 Review</button>' +
+                '<button class="detail-action-btn">\uD83D\uDCBE Save</button>' +
+                '<button class="detail-action-btn">\uD83D\uDD17 Share</button>' +
+            '</div>';
+        panel.classList.add("visible");
+        document.getElementById("detail-close-btn").addEventListener("click", closeDetail);
+        map.flyTo([biz.lat, biz.lng], 15, { duration: 0.8 });
+    }
+
+    function closeDetail() {
+        document.getElementById("detail-panel").classList.remove("visible");
+        selectedBusiness = null;
+    }
+
+    // Category pills
+    function renderCategoryPills() {
+        var container = document.getElementById("category-pills");
+        var html = '<div class="category-pill active" data-type="all">\u2728 All</div>';
+        Object.keys(SERVICE_TYPES).forEach(function(type) {
+            var svc = SERVICE_TYPES[type];
+            html += '<div class="category-pill" data-type="' + type + '">' + svc.emoji + ' ' + svc.label + '</div>';
+        });
+        container.innerHTML = html;
+        container.addEventListener("click", function(e) {
+            var pill = e.target.closest(".category-pill");
+            if (!pill) return;
+            var type = pill.getAttribute("data-type");
+            if (type === "all") {
+                activeFilters.categories = [];
+                container.querySelectorAll(".category-pill").forEach(function(p) { p.classList.remove("active"); });
+                pill.classList.add("active");
+            } else {
+                container.querySelector('[data-type="all"]').classList.remove("active");
+                pill.classList.toggle("active");
+                var activePills = container.querySelectorAll('.category-pill.active:not([data-type="all"])');
+                activeFilters.categories = [];
+                activePills.forEach(function(p) { activeFilters.categories.push(p.getAttribute("data-type")); });
+                if (activeFilters.categories.length === 0) {
+                    container.querySelector('[data-type="all"]').classList.add("active");
+                }
+            }
+            applyFilters();
+        });
+    }
+
+    // Distance slider
+    var distSlider = document.getElementById("distance-slider");
+    distSlider.addEventListener("input", function() {
+        var val = parseInt(this.value);
+        activeFilters.distance = val;
+        this.style.setProperty("--val", ((val - 1) / 49 * 100) + "%");
+        document.getElementById("distance-value").textContent = val + " km";
+        applyFilters();
+    });
+
+    // Rating slider
+    var ratingSlider = document.getElementById("rating-slider");
+    ratingSlider.addEventListener("input", function() {
+        var val = parseInt(this.value) * 0.5;
+        activeFilters.rating = val;
+        this.style.setProperty("--val", (parseInt(this.value) / 10 * 100) + "%");
+        document.getElementById("rating-value").textContent = val.toFixed(1) + " \u2605";
+        applyFilters();
+    });
+
+    // Price chips
+    document.getElementById("price-group").addEventListener("click", function(e) {
+        var chip = e.target.closest(".price-chip");
+        if (!chip) return;
+        chip.classList.toggle("active");
+        activeFilters.prices = [];
+        document.querySelectorAll(".price-chip.active").forEach(function(c) {
+            activeFilters.prices.push(c.getAttribute("data-price"));
+        });
+        applyFilters();
+    });
+
+    // Toggles
+    document.getElementById("toggle-open").addEventListener("click", function() {
+        this.classList.toggle("active");
+        activeFilters.openNow = this.classList.contains("active");
+        applyFilters();
+    });
+    document.getElementById("toggle-promo").addEventListener("click", function() {
+        this.classList.toggle("active");
+        activeFilters.hasPromo = this.classList.contains("active");
+        applyFilters();
+    });
+
+    // Search + Autocomplete
+    var searchInput = document.getElementById("search-input");
+    var dropdown = document.getElementById("autocomplete-dropdown");
+    var searchTimeout = null;
+
+    searchInput.addEventListener("input", function() {
+        var query = this.value.trim().toLowerCase();
+        if (searchTimeout) clearTimeout(searchTimeout);
+        if (query.length < 1) { dropdown.classList.remove("visible"); return; }
+        searchTimeout = setTimeout(function() { showAutocomplete(query); }, 60);
+    });
+
+    searchInput.addEventListener("blur", function() {
+        setTimeout(function() { dropdown.classList.remove("visible"); }, 200);
+    });
+
+    function showAutocomplete(query) {
+        var matches = businesses.filter(function(b) { return b.name.toLowerCase().indexOf(query) !== -1; });
+        if (matches.length === 0) { dropdown.classList.remove("visible"); return; }
+        var grouped = {};
+        matches.slice(0, 8).forEach(function(b) {
+            if (!grouped[b.type]) grouped[b.type] = [];
+            grouped[b.type].push(b);
+        });
+        var html = '';
+        Object.keys(grouped).forEach(function(type) {
+            var svc = SERVICE_TYPES[type];
+            html += '<div class="autocomplete-group-label">' + svc.emoji + ' ' + svc.label + '</div>';
+            grouped[type].forEach(function(b) {
+                html += '<div class="autocomplete-item" data-id="' + b.id + '">' +
+                    '<div class="autocomplete-item-emoji" style="background:' + svc.color + '22;">' + svc.emoji + '</div>' +
+                    '<span class="autocomplete-item-name">' + b.name + '</span>' +
+                    '<span class="autocomplete-item-cat">' + b.category + '</span></div>';
+            });
+        });
+        dropdown.innerHTML = html;
+        dropdown.classList.add("visible");
+        dropdown.querySelectorAll(".autocomplete-item").forEach(function(item) {
+            item.addEventListener("mousedown", function(e) {
+                e.preventDefault();
+                var bizId = this.getAttribute("data-id");
+                var biz = businesses.find(function(b) { return b.id === bizId; });
+                if (biz) {
+                    searchInput.value = biz.name;
+                    dropdown.classList.remove("visible");
+                    showDetail(biz);
+                }
+            });
+        });
+    }
+
+    // Init
+    renderCategoryPills();
+    addMarkers();
+    applyFilters();
+
+    })();
+    </script>
+</body>
+</html>

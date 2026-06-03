@@ -1,0 +1,25 @@
+# Generated reports
+reports/*.html
+reports/*.json
+reports/screenshots/*.png
+reports/videos/*.mp4
+
+# Logs
+logs/*.log
+
+# Temporary files
+temp/*
+
+# Keep directory structure
+!reports/.gitkeep
+!reports/screenshots/.gitkeep
+!logs/.gitkeep
+!temp/.gitkeep
+!fixtures/.gitkeep
+
+# Node modules (if any)
+node_modules/
+
+# OS files
+.DS_Store
+Thumbs.db

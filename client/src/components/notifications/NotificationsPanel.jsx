@@ -3,6 +3,7 @@ import { useSelector, useDispatch } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import { fetchNotifications, markAsRead, markAllAsRead } from '../../store/slices/notificationSlice'
 import { formatDistanceToNow } from 'date-fns'
+import NotificationItem from './NotificationItem'
 
 export default function NotificationsPanel({ isOpen, onClose }) {
   const dispatch = useDispatch()
@@ -185,45 +186,13 @@ export default function NotificationsPanel({ isOpen, onClose }) {
             </div>
           ) : (
             <div className="divide-y divide-slate-200 dark:divide-white/10">
-              {filteredNotifications.map((notification) => {
-                const icon = getNotificationIcon(notification.type)
-                const color = getNotificationColor(notification.type)
-
-                return (
-                  <div
-                    key={notification._id}
-                    onClick={() => handleNotificationClick(notification)}
-                    className={`p-4 cursor-pointer transition-colors hover:bg-slate-100 dark:hover:bg-white/5 ${
-                      !notification.read ? 'bg-[#0d59f2]/10' : ''
-                    }`}
-                  >
-                    <div className="flex gap-4">
-                      <div className={`w-12 h-12 rounded-full bg-${color}-500/20 flex items-center justify-center flex-shrink-0`}>
-                        {notification.sender?.avatar ? (
-                          <img
-                            src={notification.sender.avatar}
-                            alt={notification.sender.fullName}
-                            className="w-full h-full rounded-full object-cover"
-                          />
-                        ) : (
-                          <span className={`material-symbols-outlined text-${color}-500`}>{icon}</span>
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-slate-900 dark:text-white text-sm mb-1">
-                          {notification.message}
-                        </p>
-                        <p className="text-xs text-slate-600 dark:text-slate-400">
-                          {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
-                        </p>
-                      </div>
-                      {!notification.read && (
-                        <div className="w-2 h-2 rounded-full bg-[#0d59f2] flex-shrink-0 mt-2" />
-                      )}
-                    </div>
-                  </div>
-                )
-              })}
+              {filteredNotifications.map((notification) => (
+                <NotificationItem 
+                  key={notification._id} 
+                  notification={notification} 
+                  onClose={onClose} 
+                />
+              ))}
             </div>
           )}
         </div>

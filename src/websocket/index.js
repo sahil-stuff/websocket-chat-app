@@ -29,6 +29,7 @@ const discoveryHandlers = require('./discoveryHandlers');
 const businessHandlers = require('./businessHandlers');
 const eventHandlers = require('./eventHandlers');
 const geofenceHandlers = require('./geofenceHandlers');
+const mapMarkerHandlers = require('./mapMarkerHandlers');
 
 // Dating System handlers
 const datingHandlers = require('./datingHandlers');
@@ -189,6 +190,7 @@ function initializeWebSocket(server) {
         businessHandlers(io, socket);
         eventHandlers(io, socket);
         geofenceHandlers(io, socket);
+        mapMarkerHandlers(io, socket);
         
         // Dating System handlers - initialize once
         if (!io.datingHandlersInitialized) {

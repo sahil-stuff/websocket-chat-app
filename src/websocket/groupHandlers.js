@@ -427,4 +427,32 @@ module.exports = (io, socket) => {
             });
         }
     });
+
+    /**
+     * Group ended by owner
+     */
+    socket.on('group:end', async (data) => {
+        try {
+            const { groupId } = data;
+
+            // End group
+            const groupService = require('../services/groupService');
+            const result = await groupService.endGroupForAll(groupId, userId);
+
+            // Notify all members in the group room
+            io.to(`group:${groupId}`).emit('group:ended', {
+                groupId,
+                endedBy: userId,
+                message: 'The owner has ended the group'
+            });
+
+            // Broadcast to discovery pages (all connected clients)
+            io.emit('group:ended', { groupId });
+
+            logger.info('Group ended via WebSocket', { groupId, userId, memberCount: result.memberIds?.length || 0 });
+        } catch (error) {
+            logger.error('Error ending group:', error);
+            socket.emit('error', { message: error.message });
+        }
+    });
 };

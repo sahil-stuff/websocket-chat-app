@@ -1,0 +1,1620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEXUS Map — Premium V3 Design</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ══════════════════════════════════════════════════════════
+   NEXUS PREMIUM V3 — Design Token System
+   ══════════════════════════════════════════════════════════ */
+:root {
+  /* Backgrounds */
+  --bg-base: #06050d;
+  --bg-surface: rgba(12, 10, 22, 0.92);
+  --bg-surface-2: rgba(18, 14, 34, 0.88);
+  --bg-surface-3: rgba(24, 20, 46, 0.76);
+
+  /* Glass */
+  --glass-blur: blur(22px) saturate(2.2);
+  --glass-blur-sm: blur(14px) saturate(1.8);
+  --glass-border: 1px solid rgba(139, 92, 246, 0.28);
+  --glass-border-subtle: 1px solid rgba(139, 92, 246, 0.14);
+
+  /* Brand */
+  --violet: #7c3aed;
+  --violet-light: #a78bfa;
+  --neon: #c4b5fd;
+  --cyan: #22d3ee;
+  --rose: #f43f5e;
+  --amber: #f59e0b;
+  --emerald: #10b981;
+  --pink: #ec4899;
+  --blue: #3b82f6;
+  --purple: #a855f7;
+  --teal: #14b8a6;
+  --orange: #fb923c;
+  --green: #22c55e;
+
+  /* Text */
+  --text-primary: #f0eeff;
+  --text-secondary: #9d97c4;
+  --text-tertiary: #4e4870;
+
+  /* Shadows — layered depth system */
+  --shadow-sm: 0 2px 8px rgba(0,0,0,0.4), 0 1px 2px rgba(0,0,0,0.2);
+  --shadow-md: 0 8px 24px rgba(0,0,0,0.55), 0 2px 6px rgba(0,0,0,0.3);
+  --shadow-lg: 0 16px 48px rgba(0,0,0,0.6), 0 4px 16px rgba(0,0,0,0.4);
+  --shadow-xl: 0 32px 64px rgba(0,0,0,0.7), 0 8px 24px rgba(0,0,0,0.5);
+  --shadow-glow-violet: 0 0 0 1px rgba(124,58,237,0.3), 0 0 24px rgba(124,58,237,0.4), 0 8px 32px rgba(0,0,0,0.6);
+  --shadow-glow-cyan: 0 0 0 1px rgba(34,211,238,0.3), 0 0 20px rgba(34,211,238,0.35);
+  --shadow-glow-rose: 0 0 0 1px rgba(244,63,94,0.3), 0 0 20px rgba(244,63,94,0.35);
+  --shadow-glow-emerald: 0 0 0 1px rgba(16,185,129,0.3), 0 0 20px rgba(16,185,129,0.35);
+
+  --font: 'Outfit', -apple-system, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
+}
+
+/* ══════════════════════════════════════════════════════════
+   RESET
+   ══════════════════════════════════════════════════════════ */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  font-family: var(--font);
+  background: var(--bg-base);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+button { font-family: var(--font); cursor: pointer; }
+
+/* ══════════════════════════════════════════════════════════
+   KEYFRAME ANIMATIONS
+   ══════════════════════════════════════════════════════════ */
+
+/* Marker entrance */
+@keyframes marker-drop {
+  0% { opacity: 0; transform: translateY(-20px) scale(0.5); filter: blur(4px); }
+  60% { transform: translateY(3px) scale(1.08); filter: blur(0); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* User location sonar ping */
+@keyframes sonar {
+  0% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.7); }
+  60% { box-shadow: 0 0 0 22px rgba(34, 211, 238, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0); }
+}
+@keyframes sonar-ring {
+  0% { transform: scale(1); opacity: 0.7; }
+  100% { transform: scale(2.8); opacity: 0; }
+}
+
+/* Particle orbit */
+@keyframes orbit {
+  0%   { transform: rotate(0deg) translateX(28px) rotate(0deg); }
+  100% { transform: rotate(360deg) translateX(28px) rotate(-360deg); }
+}
+@keyframes orbit-rev {
+  0%   { transform: rotate(0deg) translateX(20px) rotate(0deg); }
+  100% { transform: rotate(-360deg) translateX(20px) rotate(360deg); }
+}
+@keyframes particle-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.8; }
+  50% { transform: scale(1.5); opacity: 1; }
+}
+
+/* Glow animation for active markers */
+@keyframes glow-cycle {
+  0%, 100% { box-shadow: var(--shadow-glow-violet); }
+  33%  { box-shadow: var(--shadow-glow-cyan); }
+  66%  { box-shadow: var(--shadow-glow-rose); }
+}
+
+/* Panel slide */
+@keyframes slide-up-enter {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes slide-in-right {
+  from { opacity: 0; transform: translateX(32px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes drop-in {
+  from { opacity: 0; transform: translateY(-14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade-in {
+  from { opacity: 0; } to { opacity: 1; }
+}
+
+/* Category transition */
+@keyframes category-dissolve {
+  0%   { opacity: 1; transform: scale(1); }
+  40%  { opacity: 0; transform: scale(0.88) translateY(-4px); }
+  100% { opacity: 0; transform: scale(0.88); }
+}
+@keyframes category-emerge {
+  0%   { opacity: 0; transform: scale(0.88) translateY(6px); }
+  60%  { transform: scale(1.03) translateY(-1px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* Cluster explosion */
+@keyframes cluster-pop {
+  0%   { transform: scale(1); box-shadow: 0 0 0 0 rgba(124,58,237,0.6); }
+  40%  { transform: scale(1.3); box-shadow: 0 0 0 16px rgba(124,58,237,0.2); }
+  100% { transform: scale(1); box-shadow: 0 0 0 28px rgba(124,58,237,0); }
+}
+@keyframes cluster-orbit-out {
+  0%  { transform: scale(0) rotate(0deg) translateX(0); opacity: 0; }
+  40% { opacity: 1; }
+  100%{ transform: scale(1) rotate(var(--angle)) translateX(52px); opacity: 1; }
+}
+
+/* Trail movement */
+@keyframes trail-flow {
+  0%   { stroke-dashoffset: 200; opacity: 0.9; }
+  100% { stroke-dashoffset: 0; opacity: 0.3; }
+}
+
+/* HUD number roll */
+@keyframes num-roll {
+  from { transform: translateY(8px); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+
+/* Shimmer loading state */
+@keyframes shimmer {
+  0%   { background-position: -400% 0; }
+  100% { background-position: 400% 0; }
+}
+
+/* Live badge pulse */
+@keyframes live-pulse {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(244,63,94,0.7); }
+  50% { opacity: 0.85; box-shadow: 0 0 0 5px rgba(244,63,94,0); }
+}
+
+/* Bg gradient shift */
+@keyframes bg-shift {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* ══════════════════════════════════════════════════════════
+   DYNAMIC BACKGROUND CANVAS
+   ══════════════════════════════════════════════════════════ */
+#bg-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* ══════════════════════════════════════════════════════════
+   MAP
+   ══════════════════════════════════════════════════════════ */
+#map {
+  position: fixed;
+  top: 64px; left: 0; right: 0; bottom: 0;
+  z-index: 1;
+}
+.leaflet-container {
+  background: var(--bg-base) !important;
+  font-family: var(--font) !important;
+}
+.leaflet-control-zoom { display: none !important; }
+.leaflet-control-attribution {
+  background: rgba(6,5,13,0.85) !important;
+  color: var(--text-tertiary) !important;
+  border: var(--glass-border-subtle) !important;
+  border-radius: 8px !important;
+  padding: 2px 8px !important;
+}
+
+/* ══════════════════════════════════════════════════════════
+   GLASSMORPHIC COMPONENT BASE (layered depth)
+   ══════════════════════════════════════════════════════════ */
+.glass {
+  background: var(--bg-surface);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: var(--glass-border);
+  box-shadow: var(--shadow-md);
+}
+.glass-deep {
+  background: var(--bg-surface-2);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: var(--glass-border);
+  box-shadow: var(--shadow-lg);
+}
+.glass-ultra {
+  background: var(--bg-base);
+  backdrop-filter: blur(32px) saturate(2.4);
+  -webkit-backdrop-filter: blur(32px) saturate(2.4);
+  border: var(--glass-border);
+  box-shadow: var(--shadow-xl);
+}
+.glass-subtle {
+  background: var(--bg-surface-3);
+  backdrop-filter: var(--glass-blur-sm);
+  -webkit-backdrop-filter: var(--glass-blur-sm);
+  border: var(--glass-border-subtle);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ══════════════════════════════════════════════════════════
+   HEADER — z: 1000, depth: ultra glass
+   ══════════════════════════════════════════════════════════ */
+.header {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 64px;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  gap: 14px;
+  animation: drop-in 0.5s ease both;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.logo-mark {
+  width: 34px; height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--violet), var(--neon));
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+  box-shadow: var(--shadow-glow-violet);
+}
+.logo-text {
+  font-size: 20px; font-weight: 800;
+  background: linear-gradient(135deg, var(--violet-light), var(--neon));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  letter-spacing: -0.5px;
+}
+
+/* Search */
+.search-wrap {
+  flex: 1; max-width: 460px;
+  position: relative;
+}
+.search-input {
+  width: 100%; padding: 11px 44px 11px 42px;
+  background: var(--bg-surface-2);
+  border: var(--glass-border-subtle);
+  border-radius: 100px;
+  color: var(--text-primary);
+  font-size: 14px; font-family: var(--font);
+  outline: none;
+  transition: border-color 0.25s, box-shadow 0.25s, background 0.25s;
+}
+.search-input:focus {
+  border-color: var(--violet);
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 3px rgba(124,58,237,0.15), var(--shadow-glow-violet);
+}
+.search-input::placeholder { color: var(--text-tertiary); }
+.search-icon-left {
+  position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+  font-size: 14px; opacity: 0.5; pointer-events: none;
+}
+.search-voice {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--violet), var(--pink));
+  border: none;
+  color: #fff; font-size: 12px;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.search-voice:hover { transform: translateY(-50%) scale(1.12); box-shadow: var(--shadow-glow-violet); }
+
+/* Header actions */
+.header-actions {
+  display: flex; gap: 8px; margin-left: auto; flex-shrink: 0;
+}
+.hdr-btn {
+  height: 36px; padding: 0 14px;
+  background: var(--bg-surface-2);
+  border: var(--glass-border-subtle);
+  border-radius: 100px;
+  color: var(--text-primary);
+  font-size: 12px; font-weight: 500;
+  display: flex; align-items: center; gap: 6px;
+  transition: all 0.25s;
+  white-space: nowrap;
+}
+.hdr-btn:hover {
+  border-color: var(--violet);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-glow-violet);
+  transform: translateY(-1px);
+}
+.hdr-btn.active {
+  background: rgba(124,58,237,0.25);
+  border-color: var(--violet);
+  box-shadow: var(--shadow-glow-violet);
+}
+.hdr-btn .dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--emerald);
+  box-shadow: 0 0 6px var(--emerald);
+  animation: live-pulse 2s infinite;
+}
+
+/* ══════════════════════════════════════════════════════════
+   STATS HUD — z: 900, depth: glass
+   ══════════════════════════════════════════════════════════ */
+.stats-hud {
+  position: fixed;
+  top: 80px; left: 20px;
+  display: flex; gap: 10px;
+  z-index: 900;
+  animation: slide-up-enter 0.6s ease 0.15s both;
+}
+.stat-card {
+  padding: 12px 18px;
+  border-radius: 14px;
+  min-width: 88px;
+  cursor: default;
+  transition: transform 0.25s, box-shadow 0.25s;
+  position: relative;
+  overflow: hidden;
+}
+.stat-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(124,58,237,0.06) 0%, transparent 100%);
+  pointer-events: none;
+}
+.stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-glow-violet);
+}
+.stat-value {
+  font-size: 26px; font-weight: 700;
+  background: linear-gradient(135deg, var(--violet-light), var(--cyan));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-family: var(--mono);
+  line-height: 1;
+  animation: num-roll 0.4s ease both;
+}
+.stat-label {
+  font-size: 10px; font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  margin-top: 5px;
+}
+.stat-trend {
+  font-size: 10px;
+  color: var(--emerald);
+  margin-top: 2px;
+  font-family: var(--mono);
+}
+
+/* ══════════════════════════════════════════════════════════
+   3D MARKER SYSTEM
+   ══════════════════════════════════════════════════════════ */
+.marker-3d-wrap {
+  position: relative;
+  width: 56px; height: 64px;
+  animation: marker-drop 0.5s cubic-bezier(0.34,1.56,0.64,1) both;
+}
+.marker-3d {
+  width: 52px; height: 52px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px;
+  position: relative;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.2s;
+  /* 3D effect via inner shadow layers */
+  border: 2.5px solid rgba(255,255,255,0.18);
+}
+/* Inner highlight top-left for 3D illusion */
+.marker-3d::before {
+  content: '';
+  position: absolute;
+  top: 4px; left: 4px;
+  width: 40%; height: 40%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.5), transparent 70%);
+  pointer-events: none;
+}
+/* Bottom shadow for 3D grounding */
+.marker-3d::after {
+  content: '';
+  position: absolute;
+  bottom: -10px; left: 50%; transform: translateX(-50%);
+  width: 70%; height: 8px;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.4);
+  filter: blur(4px);
+  pointer-events: none;
+}
+/* Pin tail */
+.marker-pin {
+  width: 0; height: 0;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-top: 12px solid var(--pin-color, var(--violet));
+  margin: 0 auto;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4));
+}
+.marker-3d:hover {
+  transform: scale(1.15) translateY(-2px);
+  box-shadow: 0 16px 32px rgba(0,0,0,0.5), var(--marker-glow, var(--shadow-glow-violet));
+}
+.marker-3d.selected {
+  transform: scale(1.22) translateY(-3px);
+  box-shadow: 0 0 0 3px rgba(255,255,255,0.3), 0 16px 32px rgba(0,0,0,0.5), var(--marker-glow, var(--shadow-glow-violet));
+  animation: glow-cycle 3s ease infinite;
+}
+
+/* Per-type gradients */
+.m-dating { background: linear-gradient(145deg,#881337,#ec4899); --pin-color: #ec4899; --marker-glow: var(--shadow-glow-rose); }
+.m-events  { background: linear-gradient(145deg,#78350f,#f59e0b); --pin-color: #f59e0b; --marker-glow: 0 0 20px rgba(245,158,11,0.5); }
+.m-business{ background: linear-gradient(145deg,#1e3a8a,#3b82f6); --pin-color: #3b82f6; --marker-glow: 0 0 20px rgba(59,130,246,0.5); }
+.m-friends { background: linear-gradient(145deg,#0c4a6e,#22d3ee); --pin-color: #22d3ee; --marker-glow: var(--shadow-glow-cyan); }
+.m-groups  { background: linear-gradient(145deg,#4c1d95,#a855f7); --pin-color: #a855f7; --marker-glow: 0 0 20px rgba(168,85,247,0.5); }
+.m-food    { background: linear-gradient(145deg,#9a3412,#fb923c); --pin-color: #fb923c; --marker-glow: 0 0 20px rgba(251,146,60,0.5); }
+.m-user    {
+  background: linear-gradient(145deg, #0e7490, #22d3ee);
+  --pin-color: #22d3ee;
+  --marker-glow: var(--shadow-glow-cyan);
+  animation: sonar 2s infinite, marker-drop 0.5s ease both;
+}
+
+/* ══════════════════════════════════════════════════════════
+   PARTICLE HALO SYSTEM
+   ══════════════════════════════════════════════════════════ */
+.particle-halo {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 52px; height: 52px;
+  pointer-events: none;
+}
+.particle {
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  margin: -3px 0 0 -3px;
+  animation: orbit var(--dur, 3s) linear infinite;
+  animation-delay: var(--delay, 0s);
+}
+.particle::after {
+  content: '';
+  display: block;
+  width: 100%; height: 100%;
+  border-radius: 50%;
+  background: var(--p-color, var(--cyan));
+  box-shadow: 0 0 6px var(--p-color, var(--cyan));
+  animation: particle-pulse 2s ease-in-out infinite var(--delay);
+}
+.particle.rev { animation-name: orbit-rev; }
+.particle.sm { width: 4px; height: 4px; margin: -2px 0 0 -2px; }
+
+/* Sonar rings for user location */
+.sonar-ring {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 52px; height: 52px;
+  border-radius: 50%;
+  border: 2px solid rgba(34,211,238,0.5);
+  animation: sonar-ring 2.5s ease-out infinite;
+  pointer-events: none;
+}
+.sonar-ring:nth-child(2) { animation-delay: 0.8s; }
+.sonar-ring:nth-child(3) { animation-delay: 1.6s; }
+
+/* ══════════════════════════════════════════════════════════
+   LIVE BADGE
+   ══════════════════════════════════════════════════════════ */
+.live-badge {
+  position: absolute;
+  top: -5px; right: -5px;
+  background: var(--rose);
+  color: #fff;
+  font-size: 8px; font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 6px;
+  letter-spacing: 0.5px;
+  border: 2px solid var(--bg-base);
+  animation: live-pulse 1.5s ease-in-out infinite;
+  z-index: 2;
+}
+.count-badge {
+  position: absolute;
+  top: -5px; right: -5px;
+  min-width: 20px; height: 20px;
+  background: linear-gradient(135deg, var(--violet), var(--pink));
+  color: #fff;
+  font-size: 9px; font-weight: 800;
+  padding: 0 5px;
+  border-radius: 10px;
+  border: 2px solid var(--bg-base);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 2;
+}
+
+/* ══════════════════════════════════════════════════════════
+   CATEGORY FILTER PILLS — z: 950
+   ══════════════════════════════════════════════════════════ */
+.category-bar {
+  position: fixed;
+  bottom: 96px;
+  left: 50%; transform: translateX(-50%);
+  z-index: 950;
+  display: flex; gap: 7px; align-items: center;
+  padding: 8px 12px;
+  border-radius: 100px;
+  max-width: 95vw;
+  overflow-x: auto;
+  scrollbar-width: none;
+  animation: slide-up-enter 0.6s ease 0.4s both;
+  /* depth layer 2 */
+  background: rgba(6,5,13,0.88);
+  backdrop-filter: blur(28px) saturate(2.5);
+  -webkit-backdrop-filter: blur(28px) saturate(2.5);
+  border: 1px solid rgba(139,92,246,0.32);
+  box-shadow: 0 -2px 16px rgba(0,0,0,0.4), var(--shadow-lg), inset 0 1px 0 rgba(255,255,255,0.05);
+}
+.category-bar::-webkit-scrollbar { display: none; }
+
+.cat-pill {
+  display: flex; align-items: center; gap: 7px;
+  padding: 9px 16px;
+  border-radius: 100px;
+  border: 1px solid transparent;
+  background: rgba(255,255,255,0.06);
+  color: var(--text-secondary);
+  font-size: 13px; font-weight: 600;
+  white-space: nowrap;
+  transition: all 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  position: relative;
+  overflow: hidden;
+}
+.cat-pill::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.08), transparent);
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+.cat-pill:hover {
+  color: var(--text-primary);
+  border-color: rgba(139,92,246,0.4);
+  background: rgba(139,92,246,0.15);
+  transform: translateY(-2px) scale(1.04);
+  box-shadow: 0 6px 20px rgba(124,58,237,0.25);
+}
+.cat-pill:hover::after { opacity: 1; }
+.cat-pill.active {
+  color: var(--text-primary);
+  border-color: var(--violet);
+  background: rgba(124,58,237,0.28);
+  box-shadow: 0 0 0 1px rgba(124,58,237,0.5), 0 6px 24px rgba(124,58,237,0.35);
+  transform: translateY(-2px);
+  animation: none;
+}
+/* Animated underline on active */
+.cat-pill.active::before {
+  content: '';
+  position: absolute;
+  bottom: 4px; left: 50%; transform: translateX(-50%);
+  width: 20px; height: 2px;
+  border-radius: 2px;
+  background: var(--neon);
+  box-shadow: 0 0 6px var(--neon);
+}
+.pill-icon { font-size: 15px; }
+.pill-count {
+  padding: 2px 7px;
+  background: rgba(124,58,237,0.35);
+  border-radius: 100px;
+  font-size: 10px; font-weight: 700;
+  font-family: var(--mono);
+  letter-spacing: 0;
+}
+
+/* Category switching animation class */
+.markers-dissolve { animation: category-dissolve 0.3s ease forwards; }
+.markers-emerge   { animation: category-emerge   0.4s cubic-bezier(0.34,1.56,0.64,1) both; }
+
+/* ══════════════════════════════════════════════════════════
+   ACTION BAR — z: 940
+   ══════════════════════════════════════════════════════════ */
+.action-bar {
+  position: fixed;
+  bottom: 24px;
+  left: 50%; transform: translateX(-50%);
+  z-index: 940;
+  display: flex; gap: 10px;
+  animation: slide-up-enter 0.6s ease 0.55s both;
+}
+.act-btn {
+  height: 46px; padding: 0 20px;
+  border-radius: 100px;
+  border: var(--glass-border-subtle);
+  background: var(--bg-surface-2);
+  color: var(--text-primary);
+  font-size: 14px; font-weight: 600;
+  display: flex; align-items: center; gap: 8px;
+  transition: all 0.25s cubic-bezier(0.34,1.56,0.64,1);
+  box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255,255,255,0.06);
+}
+.act-btn:hover {
+  transform: translateY(-3px) scale(1.03);
+  box-shadow: var(--shadow-lg), var(--shadow-glow-violet);
+  border-color: var(--violet);
+  background: var(--bg-surface);
+}
+.act-btn.primary {
+  background: linear-gradient(135deg, var(--violet), var(--purple));
+  border-color: transparent;
+  box-shadow: var(--shadow-glow-violet), var(--shadow-md);
+}
+.act-btn.primary:hover {
+  filter: brightness(1.15);
+  box-shadow: 0 0 40px rgba(124,58,237,0.65), var(--shadow-lg);
+}
+.act-btn.danger {
+  background: rgba(244,63,94,0.2);
+  border-color: rgba(244,63,94,0.4);
+}
+.act-btn.danger:hover {
+  background: rgba(244,63,94,0.32);
+  box-shadow: var(--shadow-glow-rose), var(--shadow-md);
+}
+
+/* ══════════════════════════════════════════════════════════
+   FLOATING CONTROLS — z: 920
+   ══════════════════════════════════════════════════════════ */
+.float-controls {
+  position: fixed;
+  right: 20px; top: 50%; transform: translateY(-50%);
+  z-index: 920;
+  display: flex; flex-direction: column; gap: 8px;
+  animation: slide-in-right 0.5s ease 0.3s both;
+}
+.ctrl-btn {
+  width: 44px; height: 44px;
+  border-radius: 14px;
+  border: var(--glass-border-subtle);
+  background: var(--bg-surface-2);
+  color: var(--text-primary);
+  font-size: 17px;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.22s;
+  box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255,255,255,0.07);
+  position: relative;
+}
+.ctrl-btn::before {
+  content: attr(data-tip);
+  position: absolute;
+  right: calc(100% + 10px);
+  top: 50%; transform: translateY(-50%);
+  background: var(--bg-surface);
+  border: var(--glass-border-subtle);
+  color: var(--text-primary);
+  font-size: 11px; font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 8px;
+  white-space: nowrap;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.15s;
+}
+.ctrl-btn:hover::before { opacity: 1; }
+.ctrl-btn:hover {
+  transform: scale(1.1);
+  border-color: var(--violet);
+  box-shadow: var(--shadow-glow-violet), var(--shadow-md);
+  background: var(--bg-surface);
+}
+.ctrl-btn.active {
+  background: rgba(124,58,237,0.28);
+  border-color: var(--violet);
+  box-shadow: var(--shadow-glow-violet);
+  color: var(--neon);
+}
+.ctrl-divider {
+  width: 44px; height: 1px;
+  background: rgba(124,58,237,0.24);
+  margin: 4px 0;
+}
+
+/* ══════════════════════════════════════════════════════════
+   DETAIL PANEL — z: 960, depth: deep glass
+   ══════════════════════════════════════════════════════════ */
+.detail-panel {
+  position: fixed;
+  right: 0; top: 64px; bottom: 0;
+  width: 400px;
+  z-index: 960;
+  transform: translateX(105%);
+  transition: transform 0.42s cubic-bezier(0.16,1,0.3,1);
+  border-radius: 24px 0 0 24px;
+  overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.detail-panel.open { transform: translateX(0); }
+
+/* Depth inner shadow on left edge */
+.detail-panel::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 1px; height: 100%;
+  background: linear-gradient(to bottom,
+    rgba(124,58,237,0.5) 0%,
+    rgba(124,58,237,0.2) 40%,
+    rgba(124,58,237,0.1) 100%);
+  z-index: 1;
+}
+
+.detail-header {
+  padding: 20px 20px 16px;
+  border-bottom: var(--glass-border-subtle);
+  display: flex; align-items: flex-start; gap: 14px;
+  flex-shrink: 0;
+}
+.detail-avatar {
+  width: 60px; height: 60px;
+  border-radius: 18px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 28px;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-md);
+  position: relative;
+  border: 2px solid rgba(255,255,255,0.15);
+}
+.detail-info { flex: 1; min-width: 0; }
+.detail-name {
+  font-size: 19px; font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.detail-type {
+  font-size: 12px; color: var(--text-secondary);
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 3px;
+}
+.detail-rating {
+  display: flex; align-items: center; gap: 4px;
+  margin-top: 4px;
+  font-size: 13px; font-weight: 600;
+  color: var(--amber);
+}
+.detail-close {
+  width: 34px; height: 34px;
+  border-radius: 10px;
+  border: var(--glass-border-subtle);
+  background: var(--bg-surface-3);
+  color: var(--text-secondary);
+  font-size: 18px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.2s;
+}
+.detail-close:hover {
+  background: rgba(244,63,94,0.2);
+  border-color: var(--rose);
+  color: var(--rose);
+  transform: rotate(90deg);
+}
+
+.detail-body {
+  flex: 1; overflow-y: auto;
+  padding: 16px 20px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(124,58,237,0.4) transparent;
+}
+
+/* Detail action grid */
+.detail-actions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.detail-action {
+  padding: 12px;
+  border-radius: 14px;
+  border: var(--glass-border-subtle);
+  background: rgba(255,255,255,0.06);
+  color: var(--text-primary);
+  font-size: 13px; font-weight: 600;
+  display: flex; align-items: center;
+  justify-content: center; gap: 7px;
+  transition: all 0.22s;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+}
+.detail-action:hover {
+  transform: translateY(-2px);
+  background: rgba(124,58,237,0.2);
+  border-color: var(--violet);
+  box-shadow: var(--shadow-glow-violet), var(--shadow-sm);
+}
+.detail-action.primary-act {
+  background: linear-gradient(135deg, var(--violet), var(--purple));
+  border-color: transparent;
+  grid-column: span 2;
+  box-shadow: var(--shadow-glow-violet);
+}
+.detail-action.primary-act:hover {
+  filter: brightness(1.1);
+  transform: translateY(-2px);
+  box-shadow: 0 0 36px rgba(124,58,237,0.6), var(--shadow-md);
+}
+
+/* Nearby in panel */
+.nearby-section { margin-top: 8px; }
+.section-title {
+  font-size: 11px; font-weight: 700;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-bottom: 10px;
+}
+.nearby-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(255,255,255,0.04);
+  border: var(--glass-border-subtle);
+  margin-bottom: 7px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.nearby-item:hover {
+  background: rgba(124,58,237,0.12);
+  border-color: rgba(124,58,237,0.3);
+  transform: translateX(2px);
+}
+.nearby-icon {
+  width: 40px; height: 40px;
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+.nearby-info { flex: 1; min-width: 0; }
+.nearby-name {
+  font-size: 13px; font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.nearby-meta { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+.nearby-dist {
+  font-size: 11px; font-weight: 700;
+  color: var(--violet-light);
+  font-family: var(--mono);
+  flex-shrink: 0;
+}
+
+/* ══════════════════════════════════════════════════════════
+   CLUSTER BUBBLE — animated explosion
+   ══════════════════════════════════════════════════════════ */
+.cluster-bubble {
+  width: 54px; height: 54px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 800;
+  font-family: var(--mono);
+  cursor: pointer;
+  border: 3px solid rgba(255,255,255,0.22);
+  box-shadow: var(--shadow-glow-violet), 0 8px 24px rgba(0,0,0,0.5);
+  transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1);
+  animation: marker-drop 0.5s cubic-bezier(0.34,1.56,0.64,1) both;
+  position: relative;
+}
+.cluster-bubble:hover {
+  transform: scale(1.18);
+  animation: cluster-pop 0.5s ease forwards;
+}
+.cluster-ring {
+  position: absolute; inset: -8px;
+  border-radius: 50%;
+  border: 2px solid rgba(124,58,237,0.35);
+  animation: sonar-ring 2.5s ease-out infinite;
+}
+.cluster-ring:nth-child(2) { animation-delay: 0.8s; inset: -14px; border-color: rgba(124,58,237,0.2); }
+
+/* ══════════════════════════════════════════════════════════
+   TRAIL SVG LAYER (movement arrows)
+   ══════════════════════════════════════════════════════════ */
+#trail-canvas {
+  position: fixed;
+  top: 64px; left: 0; right: 0; bottom: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.trail-path {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-dasharray: 8 6;
+  stroke-linecap: round;
+  animation: trail-flow 2s linear infinite;
+}
+
+/* ══════════════════════════════════════════════════════════
+   HEATMAP WEBGL OVERLAY (canvas)
+   ══════════════════════════════════════════════════════════ */
+#heatmap-canvas {
+  position: fixed;
+  top: 64px; left: 0; right: 0; bottom: 0;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+#heatmap-canvas.visible { opacity: 1; }
+
+/* ══════════════════════════════════════════════════════════
+   TOAST — z: 1100
+   ══════════════════════════════════════════════════════════ */
+.toast {
+  position: fixed;
+  top: 80px; right: 20px;
+  z-index: 1100;
+  min-width: 280px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  display: flex; align-items: center; gap: 10px;
+  animation: drop-in 0.3s ease both;
+  border-left: 4px solid var(--toast-accent, var(--violet));
+  box-shadow: var(--shadow-lg), var(--shadow-glow-violet);
+  transform: translateX(120%);
+  transition: transform 0.35s cubic-bezier(0.16,1,0.3,1);
+}
+.toast.show { transform: translateX(0); }
+.toast-icon { font-size: 18px; flex-shrink: 0; }
+.toast-text { font-size: 13px; font-weight: 500; }
+
+/* ══════════════════════════════════════════════════════════
+   SCROLLBAR SYSTEM-WIDE
+   ══════════════════════════════════════════════════════════ */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-thumb { background: rgba(124,58,237,0.4); border-radius: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* ══════════════════════════════════════════════════════════
+   RESPONSIVE
+   ══════════════════════════════════════════════════════════ */
+@media (max-width: 768px) {
+  .stats-hud { display: none; }
+  .detail-panel { width: 100%; border-radius: 24px 24px 0 0; top: auto; bottom: 0; height: 72vh;
+    transform: translateY(110%); }
+  .detail-panel.open { transform: translateY(0); }
+  .float-controls { display: none; }
+  .header-actions .hdr-btn:not(.must-show) { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- Dynamic background canvas -->
+<canvas id="bg-canvas"></canvas>
+
+<!-- Heatmap WebGL canvas -->
+<canvas id="heatmap-canvas"></canvas>
+
+<!-- Trail SVG -->
+<svg id="trail-canvas" xmlns="http://www.w3.org/2000/svg"></svg>
+
+<!-- ─── HEADER ─────────────────────────────────────────── -->
+<header class="header glass-ultra">
+  <div class="logo">
+    <div class="logo-mark">🗺️</div>
+    <span class="logo-text">NEXUS</span>
+  </div>
+
+  <div class="search-wrap">
+    <span class="search-icon-left">🔍</span>
+    <input type="text" class="search-input" placeholder="Search anywhere…" id="searchInput">
+    <button class="search-voice" title="Voice search">🎤</button>
+  </div>
+
+  <div class="header-actions">
+    <button class="hdr-btn must-show" id="onlineBtn">
+      <span class="dot"></span>
+      <span id="onlineCount">2,847</span>
+      <span style="color:var(--text-secondary)">online</span>
+    </button>
+    <button class="hdr-btn" id="ghostBtn">👻 Ghost</button>
+    <button class="hdr-btn" id="heatmapBtn">🌡️ Heat</button>
+    <button class="hdr-btn" id="shareBtn">📤 Share</button>
+  </div>
+</header>
+
+<!-- ─── MAP ────────────────────────────────────────────── -->
+<div id="map"></div>
+
+<!-- ─── STATS HUD ─────────────────────────────────────── -->
+<div class="stats-hud">
+  <div class="stat-card glass">
+    <div class="stat-value" id="nearbyVal">24</div>
+    <div class="stat-label">Nearby</div>
+    <div class="stat-trend">↑ +3</div>
+  </div>
+  <div class="stat-card glass">
+    <div class="stat-value" id="friendsVal">5</div>
+    <div class="stat-label">Friends</div>
+    <div class="stat-trend" style="color:var(--cyan)">● online</div>
+  </div>
+  <div class="stat-card glass">
+    <div class="stat-value" id="eventsVal">8</div>
+    <div class="stat-label">Events</div>
+    <div class="stat-trend" style="color:var(--rose)">2 live</div>
+  </div>
+</div>
+
+<!-- ─── CATEGORY PILLS ────────────────────────────────── -->
+<nav class="category-bar" id="categoryBar" aria-label="Map categories">
+  <button class="cat-pill active" data-cat="all">
+    <span class="pill-icon">🌐</span>
+    <span>All</span>
+    <span class="pill-count" id="cnt-all">24</span>
+  </button>
+  <button class="cat-pill" data-cat="social">
+    <span class="pill-icon">💕</span>
+    <span>Social</span>
+    <span class="pill-count" id="cnt-social">6</span>
+  </button>
+  <button class="cat-pill" data-cat="events">
+    <span class="pill-icon">🎉</span>
+    <span>Events</span>
+    <span class="pill-count" id="cnt-events">8</span>
+  </button>
+  <button class="cat-pill" data-cat="business">
+    <span class="pill-icon">🏪</span>
+    <span>Business</span>
+    <span class="pill-count" id="cnt-business">5</span>
+  </button>
+  <button class="cat-pill" data-cat="food">
+    <span class="pill-icon">🍕</span>
+    <span>Food</span>
+    <span class="pill-count" id="cnt-food">4</span>
+  </button>
+  <button class="cat-pill" data-cat="groups">
+    <span class="pill-icon">👥</span>
+    <span>Groups</span>
+    <span class="pill-count" id="cnt-groups">3</span>
+  </button>
+</nav>
+
+<!-- ─── ACTION BAR ────────────────────────────────────── -->
+<div class="action-bar">
+  <button class="act-btn" id="createBtn">✨ Create</button>
+  <button class="act-btn primary" id="nearbyBtn">🔍 Find Nearby</button>
+  <button class="act-btn" id="routeBtn">🧭 Route</button>
+</div>
+
+<!-- ─── FLOATING CONTROLS ─────────────────────────────── -->
+<div class="float-controls">
+  <button class="ctrl-btn" data-tip="Zoom In" id="zoomIn">＋</button>
+  <button class="ctrl-btn" data-tip="Zoom Out" id="zoomOut">−</button>
+  <div class="ctrl-divider"></div>
+  <button class="ctrl-btn" data-tip="My Location" id="myLoc">◎</button>
+  <button class="ctrl-btn" data-tip="Layers" id="layersBtn">⊞</button>
+  <div class="ctrl-divider"></div>
+  <button class="ctrl-btn" data-tip="Compass" id="compass">🧭</button>
+  <button class="ctrl-btn" data-tip="3D View" id="view3d">⬡</button>
+</div>
+
+<!-- ─── DETAIL PANEL ──────────────────────────────────── -->
+<div class="detail-panel glass-deep" id="detailPanel">
+  <div class="detail-header">
+    <div class="detail-avatar" id="detailAvatar">📍</div>
+    <div class="detail-info">
+      <div class="detail-name" id="detailName">Select a marker</div>
+      <div class="detail-type" id="detailType">
+        <span>—</span>
+        <span id="detailDist"></span>
+      </div>
+      <div class="detail-rating" id="detailRating"></div>
+    </div>
+    <button class="detail-close" id="detailClose">✕</button>
+  </div>
+  <div class="detail-body" id="detailBody">
+    <p style="color:var(--text-tertiary);font-size:13px;text-align:center;padding:24px 0">
+      Tap any marker on the map to see details
+    </p>
+  </div>
+</div>
+
+<!-- ─── TOAST ─────────────────────────────────────────── -->
+<div class="toast glass-deep" id="toast">
+  <span class="toast-icon" id="toastIcon">✅</span>
+  <span class="toast-text" id="toastText"></span>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* ═══════════════════════════════════════════════════════
+   DATA
+   ═══════════════════════════════════════════════════════ */
+const DATA = [
+  { id:'u1', cat:'user',     lat:28.4595, lng:77.0266, name:'You',        icon:'📍', type:'My Location', color:'#22d3ee' },
+  { id:'d1', cat:'social',   lat:28.4662, lng:77.0308, name:'Sarah, 28',  icon:'💕', type:'Dating',      color:'#ec4899', dist:2.5,  bio:'Coffee enthusiast ☕', rating:4.7 },
+  { id:'d2', cat:'social',   lat:28.4530, lng:77.0390, name:'Alex, 25',   icon:'💕', type:'Dating',      color:'#ec4899', dist:3.2,  bio:'Hiker & traveler ⛰️' },
+  { id:'e1', cat:'events',   lat:28.4708, lng:77.0378, name:'Tech Meetup',icon:'🎉', type:'Event',       color:'#f59e0b', attendees:47, live:true, dist:1.8 },
+  { id:'e2', cat:'events',   lat:28.4480, lng:77.0230, name:'Music Fest', icon:'🎵', type:'Event',       color:'#f59e0b', attendees:182,live:true, dist:4.1 },
+  { id:'b1', cat:'business', lat:28.4618, lng:77.0228, name:'Coffee House',icon:'☕',type:'Café',        color:'#3b82f6', rating:4.8, dist:2.1 },
+  { id:'b2', cat:'business', lat:28.4555, lng:77.0450, name:'FitZone Gym', icon:'💪',type:'Gym',         color:'#3b82f6', rating:4.6, dist:3.7 },
+  { id:'f1', cat:'food',     lat:28.4680, lng:77.0185, name:'Spice Garden',icon:'🌶️',type:'Restaurant', color:'#fb923c', rating:4.5, dist:2.9 },
+  { id:'f2', cat:'food',     lat:28.4500, lng:77.0330, name:'Sushi Bar',   icon:'🍣',type:'Restaurant', color:'#fb923c', rating:4.9, dist:2.3 },
+  { id:'g1', cat:'groups',   lat:28.4490, lng:77.0420, name:'Dev Guild',   icon:'👨‍💻',type:'Group',       color:'#a855f7', members:234, dist:3.4 },
+  { id:'fr1',cat:'social',   lat:28.4550, lng:77.0350, name:'John Smith',  icon:'🤝', type:'Friend',     color:'#22d3ee', online:true, dist:1.2 },
+];
+
+const CAT_MAP = {
+  all:      DATA,
+  social:   DATA.filter(d => d.cat === 'social'),
+  events:   DATA.filter(d => d.cat === 'events'),
+  business: DATA.filter(d => d.cat === 'business'),
+  food:     DATA.filter(d => d.cat === 'food'),
+  groups:   DATA.filter(d => d.cat === 'groups'),
+};
+
+/* ═══════════════════════════════════════════════════════
+   STATE
+   ═══════════════════════════════════════════════════════ */
+const S = {
+  map: null,
+  leafletMarkers: {},
+  activeCat: 'all',
+  selectedId: null,
+  heatmapOn: false,
+  trails: [],
+};
+
+/* ═══════════════════════════════════════════════════════
+   MAP INIT
+   ═══════════════════════════════════════════════════════ */
+function initMap() {
+  S.map = L.map('map', {
+    center: [28.4595, 77.0266],
+    zoom: 13,
+    zoomControl: false,
+    preferCanvas: true,
+  });
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '© CARTO', maxZoom: 20,
+  }).addTo(S.map);
+
+  placeMarkers(DATA);
+  drawTrails();
+}
+
+/* ═══════════════════════════════════════════════════════
+   MARKER BUILDER — 3D + Particles
+   ═══════════════════════════════════════════════════════ */
+function buildMarkerHTML(d, delay = 0) {
+  const isUser = d.cat === 'user';
+  const cls = `m-${d.cat === 'user' ? 'user' : d.cat === 'social' ? (d.type==='Friend'?'friends':'dating') : d.cat}`;
+
+  // Particles
+  const particles = isUser ? `
+    <div class="particle-halo">
+      <div class="sonar-ring"></div>
+      <div class="sonar-ring"></div>
+      <div class="sonar-ring"></div>
+    </div>
+  ` : `
+    <div class="particle-halo">
+      <div class="particle" style="--dur:3s;--delay:0s;--p-color:${d.color}"></div>
+      <div class="particle rev sm" style="--dur:2.2s;--delay:0.4s;--p-color:rgba(255,255,255,0.7)"></div>
+      <div class="particle" style="--dur:4s;--delay:0.9s;--p-color:${d.color}88"></div>
+    </div>
+  `;
+
+  // Badge
+  const badge = d.live ? '<div class="live-badge">LIVE</div>' :
+    d.attendees ? `<div class="count-badge">${d.attendees}</div>` :
+    d.members ? `<div class="count-badge">${d.members}</div>` : '';
+
+  return `
+    <div class="marker-3d-wrap" style="animation-delay:${delay}ms">
+      ${particles}
+      <div class="marker-3d ${cls}" style="animation-delay:${delay}ms">
+        ${d.icon}
+        ${badge}
+      </div>
+      <div class="marker-pin" style="--pin-color:${d.color}"></div>
+    </div>`;
+}
+
+function placeMarkers(items, emerge = false) {
+  // Remove existing
+  Object.values(S.leafletMarkers).forEach(m => S.map.removeLayer(m));
+  S.leafletMarkers = {};
+
+  items.forEach((d, i) => {
+    if (!d.lat || !d.lng) return;
+    const html = buildMarkerHTML(d, emerge ? i * 60 : i * 40);
+    const icon = L.divIcon({
+      html,
+      className: emerge ? 'markers-emerge' : '',
+      iconSize: [56, 76],
+      iconAnchor: [28, 70],
+    });
+    const marker = L.marker([d.lat, d.lng], { icon, zIndexOffset: d.cat === 'user' ? 2000 : i * 10 });
+    marker.on('click', () => selectMarker(d));
+    marker.addTo(S.map);
+    S.leafletMarkers[d.id] = marker;
+  });
+}
+
+/* ═══════════════════════════════════════════════════════
+   CATEGORY SWITCH — dissolve + emerge
+   ═══════════════════════════════════════════════════════ */
+function switchCategory(cat) {
+  if (cat === S.activeCat) return;
+
+  // Update pills
+  document.querySelectorAll('.cat-pill').forEach(p => {
+    p.classList.toggle('active', p.dataset.cat === cat);
+  });
+
+  S.activeCat = cat;
+
+  // Dissolve current markers via CSS
+  const mapEl = document.getElementById('map');
+  mapEl.style.filter = 'blur(2px) brightness(0.85)';
+  mapEl.style.transition = 'filter 0.25s ease';
+
+  setTimeout(() => {
+    const items = cat === 'all' ? DATA : [...DATA.filter(d=>d.cat==='user'), ...CAT_MAP[cat]];
+    placeMarkers(items, true);
+
+    // Update trail for moved focus
+    if (cat !== 'all') updateDynamicBg(cat);
+
+    setTimeout(() => {
+      mapEl.style.filter = 'none';
+    }, 350);
+  }, 220);
+
+  showToast(`🗺️ Showing ${cat === 'all' ? 'all markers' : cat}`, 'var(--violet)');
+}
+
+/* ═══════════════════════════════════════════════════════
+   DETAIL PANEL
+   ═══════════════════════════════════════════════════════ */
+function selectMarker(d) {
+  S.selectedId = d.id;
+
+  // Update marker selected state
+  document.querySelectorAll('.marker-3d').forEach(el => el.classList.remove('selected'));
+
+  document.getElementById('detailAvatar').style.background =
+    `linear-gradient(145deg, ${d.color}44, ${d.color}22)`;
+  document.getElementById('detailAvatar').textContent = d.icon;
+  document.getElementById('detailName').textContent = d.name;
+  document.getElementById('detailType').innerHTML =
+    `<span style="color:${d.color}">${d.type}</span>${d.dist ? `<span>· ${d.dist} km away</span>` : ''}`;
+
+  const ratingEl = document.getElementById('detailRating');
+  ratingEl.innerHTML = d.rating ? `⭐ ${d.rating}` : d.online ? `<span style="color:var(--emerald)">● Online now</span>` : '';
+
+  const body = document.getElementById('detailBody');
+  body.innerHTML = buildDetailBody(d);
+
+  document.getElementById('detailPanel').classList.add('open');
+}
+
+function buildDetailBody(d) {
+  const actions = {
+    social:   [['❤️','Like','primary-act'],['💬','Message',''],['🧭','Navigate',''],['⭐','Save','']],
+    events:   [['✅','RSVP','primary-act'],['💬','Chat',''],['🧭','Navigate',''],['📤','Share','']],
+    business: [['🧭','Navigate','primary-act'],['📞','Call',''],['🌐','Website',''],['⭐','Review','']],
+    food:     [['🧭','Navigate','primary-act'],['📞','Call',''],['🍽️','Menu',''],['⭐','Review','']],
+    groups:   [['👥','Join','primary-act'],['👁️','View',''],['💬','Chat',''],['📤','Share','']],
+    user:     [['💬','Message','primary-act'],['🧭','Route',''],['👤','Profile',''],['📤','Share','']],
+  };
+
+  const acts = actions[d.cat] || actions.business;
+  const actionsHTML = acts.map(([ico,lbl,cls]) =>
+    `<button class="detail-action ${cls}">${ico} ${lbl}</button>`
+  ).join('');
+
+  const meta = d.bio ? `<p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px">${d.bio}</p>` :
+    d.attendees ? `<p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px">👥 ${d.attendees} attending${d.live ? ' · <span style="color:var(--rose)">● LIVE</span>' : ''}</p>` :
+    d.members ? `<p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px">👥 ${d.members} members</p>` : '';
+
+  const nearby = DATA.filter(x => x.id !== d.id && x.cat !== 'user').slice(0,3);
+  const nearbyHTML = nearby.map(n => `
+    <div class="nearby-item">
+      <div class="nearby-icon" style="background:${n.color}22">${n.icon}</div>
+      <div class="nearby-info">
+        <div class="nearby-name">${n.name}</div>
+        <div class="nearby-meta">${n.type}</div>
+      </div>
+      <div class="nearby-dist">${n.dist || '—'} km</div>
+    </div>`).join('');
+
+  return `
+    ${meta}
+    <div class="detail-actions">${actionsHTML}</div>
+    <div class="nearby-section">
+      <div class="section-title">Also Nearby</div>
+      ${nearbyHTML}
+    </div>`;
+}
+
+/* ═══════════════════════════════════════════════════════
+   WEBGL HEATMAP
+   ═══════════════════════════════════════════════════════ */
+function buildHeatmap() {
+  const canvas = document.getElementById('heatmap-canvas');
+  const W = canvas.width  = window.innerWidth;
+  const H = canvas.height = window.innerHeight - 64;
+  const gl = canvas.getContext('webgl', { premultipliedAlpha: false });
+  if (!gl) return;
+
+  const vsSource = `
+    attribute vec2 a_pos;
+    void main() { gl_Position = vec4(a_pos,0,1); gl_PointSize = 120.0; }`;
+  const fsSource = `
+    precision mediump float;
+    uniform vec4 u_color;
+    void main() {
+      float d = length(gl_PointCoord - vec2(0.5));
+      float a = smoothstep(0.5, 0.0, d);
+      gl_FragColor = vec4(u_color.rgb, u_color.a * a * a);
+    }`;
+
+  function compile(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s); return s;
+  }
+  const prog = gl.createProgram();
+  gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSource));
+  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSource));
+  gl.linkProgram(prog); gl.useProgram(prog);
+
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+
+  const aPos = gl.getAttribLocation(prog, 'a_pos');
+  const uColor = gl.getUniformLocation(prog, 'u_color');
+
+  const POINTS = DATA.filter(d=>d.lat).map(d => {
+    const p = S.map.latLngToContainerPoint([d.lat, d.lng]);
+    return [(p.x/W)*2-1, -((p.y/H)*2-1)];
+  });
+
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(POINTS.flat()), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(aPos);
+  gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+  gl.clearColor(0,0,0,0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+
+  const colors = [
+    [0.49,0.23,0.93,0.3],  // violet
+    [0.96,0.25,0.37,0.25], // rose
+    [0.13,0.83,0.93,0.2],  // cyan
+  ];
+  colors.forEach((c,i) => {
+    if (!POINTS[i]) return;
+    gl.uniform4fv(uColor, c);
+    gl.drawArrays(gl.POINTS, i, 1);
+  });
+}
+
+function toggleHeatmap() {
+  S.heatmapOn = !S.heatmapOn;
+  const c = document.getElementById('heatmap-canvas');
+  const btn = document.getElementById('heatmapBtn');
+  if (S.heatmapOn) {
+    buildHeatmap();
+    c.classList.add('visible');
+    btn.classList.add('active');
+    showToast('🌡️ Heatmap enabled', 'var(--rose)');
+  } else {
+    c.classList.remove('visible');
+    btn.classList.remove('active');
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   TRAIL / FLOW ARROWS
+   ═══════════════════════════════════════════════════════ */
+const TRAIL_COLORS = {
+  social:'#ec4899', events:'#f59e0b', business:'#3b82f6', food:'#fb923c', groups:'#a855f7'
+};
+
+function drawTrails() {
+  const svg = document.getElementById('trail-canvas');
+  svg.innerHTML = '';
+  const pairs = [
+    [DATA[0], DATA[1]], [DATA[0], DATA[4]],
+    [DATA[1], DATA[5]], [DATA[3], DATA[6]],
+  ];
+  pairs.forEach(([a, b]) => {
+    if (!S.map) return;
+    const pA = S.map.latLngToContainerPoint([a.lat, a.lng]);
+    const pB = S.map.latLngToContainerPoint([b.lat, b.lng]);
+    const color = TRAIL_COLORS[b.cat] || '#7c3aed';
+    const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+    const cx = (pA.x + pB.x)/2;
+    const cy = Math.min(pA.y, pB.y) - 30;
+    path.setAttribute('d', `M ${pA.x} ${pA.y} Q ${cx} ${cy} ${pB.x} ${pB.y}`);
+    path.setAttribute('class', 'trail-path');
+    path.setAttribute('stroke', color);
+    path.setAttribute('stroke-dasharray', '8 5');
+    path.setAttribute('stroke-opacity', '0.55');
+    svg.appendChild(path);
+  });
+}
+
+/* ═══════════════════════════════════════════════════════
+   DYNAMIC BACKGROUND GRADIENT
+   ═══════════════════════════════════════════════════════ */
+const BG_PALETTES = {
+  all:      ['#1a0533','#0a1a33','#001a22'],
+  social:   ['#330a1e','#1a0033','#0d0020'],
+  events:   ['#331800','#0d1a00','#1a0d00'],
+  business: ['#001033','#00051a','#010a20'],
+  food:     ['#331500','#1a0800','#0d0500'],
+  groups:   ['#1a0033','#0d0020','#06001a'],
+};
+
+function updateDynamicBg(cat) {
+  const cols = BG_PALETTES[cat] || BG_PALETTES.all;
+  const canvas = document.getElementById('bg-canvas');
+  canvas.style.width  = window.innerWidth + 'px';
+  canvas.style.height = window.innerHeight + 'px';
+  canvas.width  = 2;
+  canvas.height = window.innerHeight;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, window.innerHeight);
+  grad.addColorStop(0,   cols[0]);
+  grad.addColorStop(0.5, cols[1]);
+  grad.addColorStop(1,   cols[2]);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 2, window.innerHeight);
+  // stretch via CSS
+  canvas.style.transform = `scaleX(${window.innerWidth / 2})`;
+  canvas.style.transformOrigin = '0 0';
+}
+
+/* ═══════════════════════════════════════════════════════
+   TOAST
+   ═══════════════════════════════════════════════════════ */
+let toastTimer;
+function showToast(msg, accent = 'var(--violet)') {
+  const t = document.getElementById('toast');
+  t.style.setProperty('--toast-accent', accent);
+  document.getElementById('toastText').textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+/* ═══════════════════════════════════════════════════════
+   EVENTS
+   ═══════════════════════════════════════════════════════ */
+function bindEvents() {
+  // Category pills
+  document.querySelectorAll('.cat-pill').forEach(btn => {
+    btn.addEventListener('click', () => switchCategory(btn.dataset.cat));
+  });
+
+  // Detail close
+  document.getElementById('detailClose').addEventListener('click', () => {
+    document.getElementById('detailPanel').classList.remove('open');
+    S.selectedId = null;
+  });
+
+  // Heatmap
+  document.getElementById('heatmapBtn').addEventListener('click', toggleHeatmap);
+
+  // Zoom
+  document.getElementById('zoomIn').addEventListener('click', () => S.map.zoomIn());
+  document.getElementById('zoomOut').addEventListener('click', () => S.map.zoomOut());
+
+  // My location
+  document.getElementById('myLoc').addEventListener('click', () => {
+    S.map.flyTo([28.4595, 77.0266], 14, { duration: 1.5 });
+    showToast('📍 Centered on your location', 'var(--cyan)');
+  });
+
+  // Find nearby
+  document.getElementById('nearbyBtn').addEventListener('click', () => {
+    S.map.flyTo([28.4595, 77.0266], 14, { duration: 1 });
+    showToast('🔍 Showing markers near you', 'var(--violet)');
+  });
+
+  // Create
+  document.getElementById('createBtn').addEventListener('click', () => {
+    showToast('✨ Drop a pin to create an event', 'var(--amber)');
+  });
+
+  // Ghost mode
+  document.getElementById('ghostBtn').addEventListener('click', (e) => {
+    e.currentTarget.classList.toggle('active');
+    const on = e.currentTarget.classList.contains('active');
+    showToast(on ? '👻 Ghost mode ON — you\'re invisible' : '👻 Ghost mode OFF', 'var(--purple)');
+  });
+
+  // Redraw trails on map move
+  S.map.on('moveend', () => {
+    drawTrails();
+    if (S.heatmapOn) buildHeatmap();
+  });
+
+  // Number roll animation on stats
+  animateNumbers();
+}
+
+/* ═══════════════════════════════════════════════════════
+   ANIMATED NUMBER ROLL
+   ═══════════════════════════════════════════════════════ */
+function animateNumbers() {
+  function countUp(el, target, duration = 1200) {
+    let start = 0; const step = target / (duration / 16);
+    const tick = () => {
+      start = Math.min(start + step, target);
+      el.textContent = Math.round(start);
+      if (start < target) requestAnimationFrame(tick);
+    };
+    tick();
+  }
+  countUp(document.getElementById('nearbyVal'), 24);
+  countUp(document.getElementById('friendsVal'), 5, 600);
+  countUp(document.getElementById('eventsVal'), 8, 800);
+  countUp(document.getElementById('onlineCount'), 2847, 2000);
+}
+
+/* ═══════════════════════════════════════════════════════
+   LIVE SIMULATION — update counts every 5s
+   ═══════════════════════════════════════════════════════ */
+setInterval(() => {
+  const delta = Math.floor(Math.random() * 7) - 3;
+  const el = document.getElementById('onlineCount');
+  const cur = parseInt(el.textContent.replace(',',''));
+  const next = Math.max(2800, cur + delta);
+  el.textContent = next.toLocaleString();
+}, 5000);
+
+/* ═══════════════════════════════════════════════════════
+   BOOT
+   ═══════════════════════════════════════════════════════ */
+window.addEventListener('DOMContentLoaded', () => {
+  updateDynamicBg('all');
+  initMap();
+  setTimeout(() => {
+    bindEvents();
+    showToast('🗺️ NEXUS Map loaded', 'var(--emerald)');
+  }, 600);
+});
+</script>
+</body>
+</html>

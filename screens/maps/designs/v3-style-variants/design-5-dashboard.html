@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Design 5: Dashboard</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Inter', sans-serif; overflow: hidden; background: #f8fafc; }
+
+/* Layout */
+.dashboard { display: grid; grid-template-columns: 280px 1fr 320px; grid-template-rows: auto 1fr; gap: 16px; padding: 16px; height: 100vh; }
+
+/* Header */
+.header { grid-column: 1 / -1; background: white; border-radius: 16px; padding: 16px 24px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05); display: flex; align-items: center; justify-content: space-between; }
+.logo { font-size: 20px; font-weight: 700; background: linear-gradient(135deg, #3b82f6, #8b5cf6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.header-actions { display: flex; gap: 12px; }
+.header-btn { padding: 8px 16px; border-radius: 10px; border: 1px solid #e2e8f0; background: white; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+.header-btn:hover { background: #f8fafc; border-color: #cbd5e1; }
+.header-btn.primary { background: linear-gradient(135deg, #3b82f6, #8b5cf6); color: white; border: none; }
+
+/* Left Sidebar */
+.left-sidebar { display: flex; flex-direction: column; gap: 16px; }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.stat-card { background: white; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05); }
+.stat-value { font-size: 28px; font-weight: 700; margin-bottom: 4px; }
+.stat-label { font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; }
+.stat-change { font-size: 12px; font-weight: 600; margin-top: 4px; }
+.stat-change.up { color: #10b981; }
+.stat-change.down { color: #ef4444; }
+
+.activity-feed { background: white; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05); flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+.feed-title { font-size: 14px; font-weight: 700; margin-bottom: 12px; }
+.feed-list { flex: 1; overflow-y: auto; }
+.feed-list::-webkit-scrollbar { width: 4px; }
+.feed-list::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+.feed-item { padding: 10px; border-radius: 8px; margin-bottom: 8px; background: #f8fafc; display: flex; align-items: center; gap: 10px; }
+.feed-icon { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+.feed-text { flex: 1; font-size: 12px; }
+.feed-time { font-size: 11px; color: #94a3b8; }
+
+/* Map Area */
+.map-area { background: white; border-radius: 16px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05); overflow: hidden; position: relative; }
+#map { width: 100%; height: 100%; }
+
+/* Map Overlay */
+.map-overlay { position: absolute; top: 16px; left: 16px; right: 16px; z-index: 500; display: flex; justify-content: space-between; align-items: center; }
+.map-search { flex: 1; max-width: 400px; padding: 12px 16px; background: white; border-radius: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); display: flex; align-items: center; gap: 10px; }
+.map-search input { flex: 1; border: none; outline: none; font-size: 14px; }
+.map-filters { display: flex; gap: 8px; }
+.filter-btn { padding: 8px 14px; background: white; border-radius: 10px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; border: 1px solid transparent; }
+.filter-btn:hover { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12); }
+.filter-btn.active { background: #3b82f6; color: white; }
+
+/* Right Sidebar */
+.right-sidebar { display: flex; flex-direction: column; gap: 16px; }
+.chart-card { background: white; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05); }
+.chart-title { font-size: 14px; font-weight: 700; margin-bottom: 12px; }
+.chart-placeholder { height: 120px; background: linear-gradient(135deg, #f0f9ff, #e0f2fe); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #0284c7; font-size: 12px; font-weight: 600; }
+
+.nearby-list { background: white; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05); flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+.nearby-title { font-size: 14px; font-weight: 700; margin-bottom: 12px; }
+.nearby-items { flex: 1; overflow-y: auto; }
+.nearby-items::-webkit-scrollbar { width: 4px; }
+.nearby-items::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+.nearby-item { padding: 10px; border-radius: 8px; margin-bottom: 8px; background: #f8fafc; cursor: pointer; transition: all 0.2s; }
+.nearby-item:hover { background: #f1f5f9; }
+.nearby-name { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+.nearby-meta { font-size: 11px; color: #64748b; }
+
+/* Leaflet overrides */
+.leaflet-container { background: #f8fafc !important; }
+.leaflet-control-zoom { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="dashboard">
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">Nexus Dashboard</div>
+    <div class="header-actions">
+      <button class="header-btn">Export Data</button>
+      <button class="header-btn">Settings</button>
+      <button class="header-btn primary">Share Location</button>
+    </div>
+  </div>
+
+  <!-- Left Sidebar -->
+  <div class="left-sidebar">
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-value" style="color: #3b82f6;">24</div>
+        <div class="stat-label">Nearby</div>
+        <div class="stat-change up">↑ 12%</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" style="color: #22d3ee;">5</div>
+        <div class="stat-label">Friends</div>
+        <div class="stat-change up">↑ 2</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" style="color: #f59e0b;">8</div>
+        <div class="stat-label">Events</div>
+        <div class="stat-change down">↓ 1</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" style="color: #ec4899;">3</div>
+        <div class="stat-label">Matches</div>
+        <div class="stat-change up">↑ 1</div>
+      </div>
+    </div>
+
+    <div class="activity-feed">
+      <div class="feed-title">Recent Activity</div>
+      <div class="feed-list">
+        <div class="feed-item">
+          <div class="feed-icon" style="background: linear-gradient(135deg, #22d3ee, #67e8f9);">👤</div>
+          <div>
+            <div class="feed-text">Sarah Johnson is nearby</div>
+            <div class="feed-time">2 minutes ago</div>
+          </div>
+        </div>
+        <div class="feed-item">
+          <div class="feed-icon" style="background: linear-gradient(135deg, #f59e0b, #fbbf24);">🎉</div>
+          <div>
+            <div class="feed-text">New event: Tech Meetup 2026</div>
+            <div class="feed-time">15 minutes ago</div>
+          </div>
+        </div>
+        <div class="feed-item">
+          <div class="feed-icon" style="background: linear-gradient(135deg, #ec4899, #f472b6);">💘</div>
+          <div>
+            <div class="feed-text">New match: Emma Wilson</div>
+            <div class="feed-time">1 hour ago</div>
+          </div>
+        </div>
+        <div class="feed-item">
+          <div class="feed-icon" style="background: linear-gradient(135deg, #3b82f6, #60a5fa);">🏪</div>
+          <div>
+            <div class="feed-text">Coffee House opened</div>
+            <div class="feed-time">2 hours ago</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Map Area -->
+  <div class="map-area">
+    <div id="map"></div>
+    <div class="map-overlay">
+      <div class="map-search">
+        <span>🔍</span>
+        <input type="text" placeholder="Search locations...">
+      </div>
+      <div class="map-filters">
+        <button class="filter-btn active">All</button>
+        <button class="filter-btn">Friends</button>
+        <button class="filter-btn">Events</button>
+        <button class="filter-btn">Places</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Sidebar -->
+  <div class="right-sidebar">
+    <div class="chart-card">
+      <div class="chart-title">Activity Heatmap</div>
+      <div class="chart-placeholder">📊 Peak hours: 6-9 PM</div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-title">Distance Traveled</div>
+      <div class="chart-placeholder">📈 12.4 km this week</div>
+    </div>
+
+    <div class="nearby-list">
+      <div class="nearby-title">Top Locations</div>
+      <div class="nearby-items">
+        <div class="nearby-item">
+          <div class="nearby-name">☕ Coffee House</div>
+          <div class="nearby-meta">0.3 km · Visited 12 times</div>
+        </div>
+        <div class="nearby-item">
+          <div class="nearby-name">🏋️ Fitness Center</div>
+          <div class="nearby-meta">0.8 km · Visited 8 times</div>
+        </div>
+        <div class="nearby-item">
+          <div class="nearby-name">🍕 Pizza Place</div>
+          <div class="nearby-meta">1.2 km · Visited 6 times</div>
+        </div>
+        <div class="nearby-item">
+          <div class="nearby-name">📚 Library</div>
+          <div class="nearby-meta">1.5 km · Visited 5 times</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// Initialize map
+const map = L.map('map', { zoomControl: false }).setView([28.4595, 77.0266], 13);
+
+// Light tiles
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap contributors',
+  maxZoom: 20
+}).addTo(map);
+
+// Sample markers
+const markers = [
+  { lat: 28.4595, lng: 77.0266, name: 'You', color: '#3b82f6', size: 40 },
+  { lat: 28.4642, lng: 77.0308, name: 'Coffee House', color: '#3b82f6', size: 34 },
+  { lat: 28.4528, lng: 77.0198, name: 'Sarah', color: '#22d3ee', size: 34 },
+  { lat: 28.4708, lng: 77.0378, name: 'Tech Meetup', color: '#f59e0b', size: 34 },
+  { lat: 28.4618, lng: 77.0228, name: 'Emma', color: '#ec4899', size: 34 }
+];
+
+markers.forEach(m => {
+  const icon = L.divIcon({
+    html: `<div style="width:${m.size}px;height:${m.size}px;background:${m.color};border-radius:50%;border:3px solid white;box-shadow:0 2px 12px rgba(0,0,0,0.15);"></div>`,
+    className: '',
+    iconSize: [m.size, m.size],
+    iconAnchor: [m.size/2, m.size/2]
+  });
+  L.marker([m.lat, m.lng], { icon }).addTo(map).bindPopup(`<div style="font-weight:600;">${m.name}</div>`);
+});
+</script>
+
+</body>
+</html>

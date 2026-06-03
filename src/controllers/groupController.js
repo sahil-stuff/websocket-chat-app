@@ -219,3 +219,31 @@ exports.getMessages = async (req, res) => {
         });
     }
 };
+
+/**
+ * End group for all members
+ * POST /api/groups/:groupId/end
+ */
+exports.endGroup = async (req, res) => {
+    try {
+        const { groupId } = req.params;
+        const userId = req.user._id;
+        
+        const groupService = require('../services/groupService');
+        const result = await groupService.endGroupForAll(groupId, userId);
+        
+        res.json({ 
+            success: true, 
+            message: 'Group ended for all members',
+            data: { group: result.group } 
+        });
+    } catch (error) {
+        console.error('Error ending group:', error);
+        const statusCode = error.name === 'NotFoundError' ? 404 : 
+                          error.name === 'ForbiddenError' ? 403 : 500;
+        res.status(statusCode).json({ 
+            success: false, 
+            message: error.message || 'Failed to end group' 
+        });
+    }
+};

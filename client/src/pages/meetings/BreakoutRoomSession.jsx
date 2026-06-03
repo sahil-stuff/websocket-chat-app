@@ -401,7 +401,7 @@ const BreakoutRoomSession = () => {
                         autoPlay
                         playsInline
                         ref={(video) => {
-                          if (video && videoStream) {
+                          if (video && videoStream && video.srcObject !== videoStream) {
                             video.srcObject = videoStream;
                           }
                         }}

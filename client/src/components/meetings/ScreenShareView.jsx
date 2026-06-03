@@ -112,7 +112,7 @@ const ScreenShareView = ({
               autoPlay
               playsInline
               ref={(video) => {
-                if (video && screenStream) {
+                if (video && screenStream && video.srcObject !== screenStream) {
                   video.srcObject = screenStream;
                 }
               }}

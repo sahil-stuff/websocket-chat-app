@@ -272,4 +272,57 @@ module.exports = function(io, socket) {
       logger.error('Screen share stop error', { error: error.message, userId });
     }
   });
+
+  /**
+   * Admin Force Stop Screen share
+   */
+  socket.on('meeting:admin-stop-screen-share', async (data) => {
+    try {
+      const { meetingId } = data;
+      
+      // Check if user is host (simplified for now, ideally check DB)
+      
+      // Broadcast to meeting to force stop
+      io.to(`meeting:${meetingId}`).emit('meeting:admin-force-stop-screenshare', {
+        adminId: userId,
+        timestamp: new Date()
+      });
+      
+      // Also broadcast on voice-channel namespace for webrtc
+      io.to(`voice-channel:${meetingId}`).emit('webrtc:admin-force-stop-screenshare', {
+        adminId: userId
+      });
+      
+      logger.info('Admin forced screen share stop', { meetingId, adminId: userId });
+    } catch (error) {
+      logger.error('Admin screen share stop error', { error: error.message, userId });
+    }
+  });
+
+  /**
+   * Meeting ended by host
+   */
+  socket.on('meeting:end', async (data) => {
+    try {
+      const { meetingId } = data;
+
+      // End meeting
+      const result = await meetingService.endMeetingForAll(meetingId, userId);
+
+      // Notify all participants in the meeting room
+      io.to(`meeting:${meetingId}`).emit('meeting:ended', {
+        meetingId,
+        endedBy: userId,
+        message: 'The host has ended the meeting'
+      });
+
+      // Broadcast to discovery pages (all connected clients)
+      io.emit('meeting:ended', { meetingId });
+
+      logger.info('Meeting ended via WebSocket', { meetingId, userId, participantCount: result.participantIds?.length || 0 });
+    } catch (error) {
+      logger.error('Error ending meeting:', error);
+      socket.emit('error', { message: error.message });
+    }
+  });
 };

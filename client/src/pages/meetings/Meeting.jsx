@@ -10,8 +10,10 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import useVoiceRoom from '../../hooks/useVoiceRoom';
 import useVideoEffects from '../../hooks/useVideoEffects';
+import useLocalRecording from '../../hooks/useLocalRecording';
 import meetingsAPI from '../../services/meetingsAPI';
 import socketService from '../../services/socketService';
+import EndMeetingModal from '../../components/meetings/EndMeetingModal';
 import { getAvatarUrl } from '../../utils/avatarUtils';
 import AudioLevelIndicator from '../../components/meetings/AudioLevelIndicator';
 import GlassModal from '../../components/ui/GlassModal';
@@ -25,6 +27,25 @@ import WhiteboardCanvas from '../../whiteboard/components/WhiteboardCanvas';
 import ChatSidebar from '../../components/meetings/ChatSidebar';
 import VideoEffectsPanel from '../../components/meetings/VideoEffectsPanel';
 import toast from 'react-hot-toast';
+
+// A dedicated component to prevent video srcObject jittering on re-renders
+const ScreenShareVideo = ({ stream, isMuted, className }) => {
+  const videoRef = import('react').then(react => react.useRef(null)); // will use from scope
+  
+  return (
+    <video
+      ref={(video) => {
+        if (video && stream && video.srcObject !== stream) {
+          video.srcObject = stream;
+        }
+      }}
+      autoPlay
+      playsInline
+      muted={isMuted}
+      className={className}
+    />
+  );
+};
 
 const Meeting = () => {
   const { channelId: meetingId } = useParams();
@@ -69,9 +90,14 @@ const Meeting = () => {
   const [actionLoading, setActionLoading] = useState(null); // 'recording', 'leaving', etc.
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showInfoModal, setShowInfoModal] = useState(false);
   const [usersInBreakoutRooms, setUsersInBreakoutRooms] = useState(new Set()); // Track users in breakout rooms
   const [showVideoEffects, setShowVideoEffects] = useState(false);
   const [socketReady, setSocketReady] = useState(false);
+  const [showEndMeetingModal, setShowEndMeetingModal] = useState(false);
+
+  // Local Recording hook
+  const { isRecordingLocally, startLocalRecording, stopLocalRecording } = useLocalRecording();
 
   // Check socket readiness
   useEffect(() => {
@@ -226,6 +252,17 @@ const Meeting = () => {
       }
     };
 
+    // Meeting ended by host
+    const handleMeetingEnded = (data) => {
+      if (data.meetingId === meetingId) {
+        toast.error(data.message || 'The meeting has ended');
+        leaveRoom();
+        setTimeout(() => {
+          navigate('/meetings/discover');
+        }, 2000);
+      }
+    };
+
     // Participant joined breakout room
     const handleParticipantJoinedBreakout = (data) => {
       if (data.meetingId === meetingId) {
@@ -294,6 +331,7 @@ const Meeting = () => {
     socket.on('breakout:participant-returned', handleParticipantReturned);
     socket.on('breakout:participant-joined', handleParticipantJoinedBreakout);
     socket.on('whiteboard:invited', handleWhiteboardInvite);
+    socket.on('meeting:ended', handleMeetingEnded);
 
     console.log('[Meeting] All listeners registered, including whiteboard:invited');
 
@@ -324,6 +362,7 @@ const Meeting = () => {
       socket.off('breakout:participant-returned', handleParticipantReturned);
       socket.off('breakout:participant-joined', handleParticipantJoinedBreakout);
       socket.off('whiteboard:invited', handleWhiteboardInvite);
+      socket.off('meeting:ended', handleMeetingEnded);
     };
   }, [meetingId, user._id, navigate, socketReady]); // Added socketReady dependency
 
@@ -450,29 +489,60 @@ const Meeting = () => {
     }
   };
 
-  const handleToggleRecording = () => {
-    if (isRecording) {
-      handleStopRecording();
+  const handleToggleLocalRecording = () => {
+    if (isRecordingLocally) {
+      stopLocalRecording();
     } else {
-      handleStartRecording();
+      startLocalRecording();
     }
   };
 
+  // Show modal instead of leaving directly
+  const handleLeaveMeetingClick = () => {
+    setShowEndMeetingModal(true);
+  };
+
+  // Actual leave logic
   const handleLeaveMeeting = async () => {
     try {
       setActionLoading('leaving');
       await meetingsAPI.leaveMeeting(meetingId);
       leaveRoom();
+      setShowEndMeetingModal(false);
       navigate('/meetings/discover');
       toast.success('Left meeting');
     } catch (error) {
       console.error('Error leaving meeting:', error);
-      // Leave anyway
       leaveRoom();
       navigate('/meetings/discover');
     } finally {
       setActionLoading(null);
     }
+  };
+
+  // End meeting for all
+  const handleEndMeeting = async () => {
+    try {
+      setActionLoading('ending');
+      await meetingsAPI.endMeeting(meetingId);
+      leaveRoom();
+      setShowEndMeetingModal(false);
+      navigate('/meetings/discover');
+      toast.success('Meeting ended for all participants');
+    } catch (error) {
+      console.error('Error ending meeting:', error);
+      toast.error(error.response?.data?.message || 'Failed to end meeting');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleForceStopScreenShare = () => {
+    if (!window.confirm('Are you sure you want to stop the current screen share?')) return;
+    
+    // Emit to backend to force stop
+    socketService.getSocket().emit('meeting:admin-stop-screen-share', { meetingId });
+    toast.success('Requested to stop screen share');
   };
 
   const handleKickParticipant = async (participantId) => {
@@ -625,6 +695,51 @@ const Meeting = () => {
         />
       )}
 
+      {/* Meeting Info Modal */}
+      <GlassModal
+        isOpen={showInfoModal}
+        onClose={() => setShowInfoModal(false)}
+        title="Meeting Information"
+        size="md"
+      >
+        <div className="space-y-4">
+          <div className="p-4 bg-slate-800/50 rounded-xl space-y-2">
+            <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider">Meeting Name</h3>
+            <p className="text-lg font-semibold">{meetingInfo?.name || 'Unnamed Meeting'}</p>
+          </div>
+          <div className="p-4 bg-slate-800/50 rounded-xl space-y-2">
+            <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider">Category</h3>
+            <div className="inline-block px-3 py-1 bg-primary/20 text-primary rounded-full text-sm font-medium">
+              {meetingInfo?.category || 'General'}
+            </div>
+          </div>
+          <div className="p-4 bg-slate-800/50 rounded-xl space-y-2">
+            <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider">Description</h3>
+            <p className="text-slate-300">{meetingInfo?.description || 'No description provided.'}</p>
+          </div>
+          <div className="p-4 bg-slate-800/50 rounded-xl space-y-2">
+            <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider">Join Link</h3>
+            <div className="flex gap-2">
+              <input 
+                type="text" 
+                readOnly 
+                value={window.location.href}
+                className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-300 outline-none"
+              />
+              <button 
+                onClick={() => {
+                  navigator.clipboard.writeText(window.location.href);
+                  toast.success('Link copied!');
+                }}
+                className="px-3 py-2 bg-primary hover:bg-primary-hover text-white rounded-lg transition-colors"
+              >
+                Copy
+              </button>
+            </div>
+          </div>
+        </div>
+      </GlassModal>
+
       {/* Participants Panel */}
       <GlassModal
         isOpen={showParticipants}
@@ -749,6 +864,15 @@ const Meeting = () => {
               <span className="text-xs font-medium text-primary uppercase tracking-widest">
                 {screenShareUserId === user._id ? 'You are sharing' : 'Screen being shared'}
               </span>
+              {isHost && screenShareUserId !== user._id && (
+                <button 
+                  onClick={handleForceStopScreenShare}
+                  className="ml-2 px-2 py-0.5 bg-red-500/20 hover:bg-red-500/40 text-red-500 text-[10px] rounded border border-red-500/30 uppercase tracking-wider font-bold transition-colors"
+                  title="Force stop this screen share"
+                >
+                  Stop
+                </button>
+              )}
             </div>
           )}
           <div className="flex items-center -space-x-2">
@@ -794,12 +918,13 @@ const Meeting = () => {
                       autoPlay
                       playsInline
                       muted={screenShareUserId === user._id}
+                      className="w-full h-full object-contain"
                       ref={(video) => {
-                        if (video && screenStream) {
+                        // Prevent jittering by only assigning if different
+                        if (video && screenStream && video.srcObject !== screenStream) {
                           video.srcObject = screenStream;
                         }
                       }}
-                      className="w-full h-full object-contain"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">
@@ -1206,7 +1331,7 @@ const Meeting = () => {
                   <span className="material-symbols-outlined">question_answer</span>
                 </button>
                 <button
-                  onClick={handleToggleRecording}
+                  onClick={isRecording ? handleStopRecording : handleStartRecording}
                   disabled={actionLoading === 'recording'}
                   className={`w-12 h-12 flex items-center justify-center rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
                     isRecording 
@@ -1225,38 +1350,43 @@ const Meeting = () => {
                 </button>
               </>
             )}
-            <button 
-              className="w-12 h-12 flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-white transition-all relative"
-              title="More Options"
-              onClick={() => setShowMoreMenu(!showMoreMenu)}
-            >
-              <span className="material-symbols-outlined">more_horiz</span>
-              {showMoreMenu && (
-                <MoreOptionsMenu
-                  isOpen={showMoreMenu}
+              <div className="relative">
+                <button 
+                  onClick={() => setShowMoreMenu(!showMoreMenu)}
+                  className={`p-3 md:p-4 rounded-xl flex items-center justify-center transition-all duration-300 ${
+                    showMoreMenu ? 'bg-primary text-white shadow-lg shadow-primary/20' : 'bg-slate-800/80 hover:bg-slate-700/80 text-white'
+                  }`}
+                  title="More Options"
+                >
+                  <span className="material-symbols-outlined text-[20px] md:text-[24px]">more_vert</span>
+                </button>
+                <MoreOptionsMenu 
+                  isOpen={showMoreMenu} 
                   onClose={() => setShowMoreMenu(false)}
                   onOpenSettings={() => setShowSettings(true)}
                   onOpenInvite={() => setShowInviteModal(true)}
                   isHost={isHost}
                   meetingId={meetingId}
+                  isRecordingLocally={isRecordingLocally}
+                  onToggleRecording={handleToggleLocalRecording}
+                  onOpenInfo={() => setShowInfoModal(true)}
                 />
-              )}
-            </button>
+              </div>
           </div>
           
           <div className="w-px h-8 bg-slate-700"></div>
           
           <div className="pl-2">
             <button
-              onClick={handleLeaveMeeting}
-              disabled={actionLoading === 'leaving'}
+              onClick={handleLeaveMeetingClick}
+              disabled={actionLoading === 'leaving' || actionLoading === 'ending'}
               className="h-12 px-6 flex items-center gap-2 rounded-xl bg-red-500 hover:bg-red-600 text-white transition-all font-bold disabled:opacity-50 disabled:cursor-not-allowed"
               title="Leave Meeting"
             >
-              {actionLoading === 'leaving' ? (
+              {(actionLoading === 'leaving' || actionLoading === 'ending') ? (
                 <>
                   <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
-                  <span className="text-sm">Leaving...</span>
+                  <span className="text-sm">{actionLoading === 'ending' ? 'Ending...' : 'Leaving...'}</span>
                 </>
               ) : (
                 <>
@@ -1330,6 +1460,15 @@ const Meeting = () => {
         onDisableBlur={disableBackgroundBlur}
         onSetBlurIntensity={setBlurIntensity}
         isBlurActive={isEffectActive('background-blur')}
+      />
+
+      {/* End Meeting Modal */}
+      <EndMeetingModal
+        isOpen={showEndMeetingModal}
+        onClose={() => setShowEndMeetingModal(false)}
+        onLeaveMeeting={handleLeaveMeeting}
+        onEndMeeting={handleEndMeeting}
+        isHost={isHost}
       />
     </div>
   );

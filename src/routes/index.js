@@ -22,14 +22,14 @@ const dashboardRoutes = require('./dashboard.routes');
 const callRoutes = require('./call.routes');
 const uploadRoutes = require('./upload.routes');
 const voiceChannelRoutes = require('./voiceChannel.routes');
-const meetingRoutes = require('./voiceRoom.routes'); // Meetings (separate from voice channels)
+const meetingRoutes = require('./meeting.routes'); // Meetings (separate from voice channels)
 const settingsRoutes = require('./settings.routes');
 const notificationRoutes = require('./notification.routes');
 
 // Maps & Location-Based Services routes
 const discoveryRoutes = require('./discovery.routes');
-const businessRoutes = require('./business.routes');
 const eventRoutes = require('./event.routes');
+const unifiedMapRoutes = require('./unifiedMap.routes');
 const geofenceRoutes = require('./geofence.routes');
 const analyticsRoutes = require('./analytics.routes');
 const mapRoutes = require('./map.routes');
@@ -83,11 +83,12 @@ function registerRoutes(app) {
     // Maps & Location-Based Services routes
     v1Router.use('/discovery', discoveryRoutes);
     v1Router.use('/preferences', discoveryRoutes);
-    v1Router.use('/businesses', businessRoutes);
+    v1Router.use('/businesses', require('./business.routes')(app));
     v1Router.use('/events', eventRoutes);
     v1Router.use('/geofences', geofenceRoutes);
     v1Router.use('/analytics', analyticsRoutes);
-    v1Router.use('/map', mapRoutes);
+    v1Router.use('/map', mapRoutes); // Universal map data endpoint
+    v1Router.use('/map', unifiedMapRoutes(app)); // Unified map services endpoint
     
     // Map Services Integration
     v1Router.use('/routing', routingRoutes);

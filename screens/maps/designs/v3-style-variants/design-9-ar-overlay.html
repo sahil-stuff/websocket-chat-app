@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Design 9: AR-Style Overlay</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;900&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Orbitron', sans-serif; overflow: hidden; background: #000; color: #0ff; }
+
+/* Map */
+#map { position: absolute; inset: 0; z-index: 1; }
+
+/* AR Overlay */
+.ar-overlay { position: absolute; inset: 0; z-index: 10; pointer-events: none; }
+
+/* Crosshair */
+.crosshair { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 60px; height: 60px; }
+.crosshair::before, .crosshair::after { content: ''; position: absolute; background: #0ff; }
+.crosshair::before { top: 50%; left: 0; right: 0; height: 2px; transform: translateY(-50%); }
+.crosshair::after { left: 50%; top: 0; bottom: 0; width: 2px; transform: translateX(-50%); }
+.crosshair-corner { position: absolute; width: 20px; height: 20px; border: 2px solid #0ff; }
+.crosshair-corner:nth-child(1) { top: 0; left: 0; border-right: none; border-bottom: none; }
+.crosshair-corner:nth-child(2) { top: 0; right: 0; border-left: none; border-bottom: none; }
+.crosshair-corner:nth-child(3) { bottom: 0; left: 0; border-right: none; border-top: none; }
+.crosshair-corner:nth-child(4) { bottom: 0; right: 0; border-left: none; border-top: none; }
+
+/* HUD */
+.hud-top { position: absolute; top: 0; left: 0; right: 0; padding: 20px; display: flex; justify-content: space-between; align-items: flex-start; }
+.hud-bottom { position: absolute; bottom: 0; left: 0; right: 0; padding: 20px; display: flex; justify-content: space-between; align-items: flex-end; }
+
+/* HUD Panels */
+.hud-panel { background: rgba(0, 0, 0, 0.8); border: 2px solid #0ff; padding: 12px 16px; font-size: 12px; letter-spacing: 1px; box-shadow: 0 0 20px rgba(0, 255, 255, 0.3); pointer-events: auto; }
+.hud-panel.corner-tl { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); }
+.hud-panel.corner-tr { clip-path: polygon(0 0, 100% 0, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
+.hud-panel.corner-bl { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); }
+.hud-panel.corner-br { clip-path: polygon(0 0, 100% 0, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
+.hud-label { color: #0ff; font-size: 10px; margin-bottom: 4px; opacity: 0.7; }
+.hud-value { color: #fff; font-size: 16px; font-weight: 700; }
+.hud-value.highlight { color: #0ff; text-shadow: 0 0 10px #0ff; }
+
+/* Scan Lines */
+.scan-lines { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0, 255, 255, 0.03) 2px, rgba(0, 255, 255, 0.03) 4px); pointer-events: none; animation: scan 8s linear infinite; }
+@keyframes scan { 0% { transform: translateY(0); } 100% { transform: translateY(100%); } }
+
+/* Radar */
+.radar { position: absolute; top: 20px; right: 20px; width: 150px; height: 150px; background: rgba(0, 0, 0, 0.9); border: 2px solid #0ff; border-radius: 50%; box-shadow: 0 0 20px rgba(0, 255, 255, 0.3); pointer-events: auto; }
+.radar-sweep { position: absolute; inset: 4px; border-radius: 50%; background: conic-gradient(from 0deg, transparent, rgba(0, 255, 255, 0.3)); animation: sweep 3s linear infinite; }
+@keyframes sweep { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+.radar-grid { position: absolute; inset: 0; border-radius: 50%; }
+.radar-circle { position: absolute; border: 1px solid rgba(0, 255, 255, 0.2); border-radius: 50%; }
+.radar-circle:nth-child(1) { inset: 25%; }
+.radar-circle:nth-child(2) { inset: 50%; }
+.radar-dot { position: absolute; width: 6px; height: 6px; background: #0ff; border-radius: 50%; box-shadow: 0 0 8px #0ff; }
+
+/* Target Markers */
+.target-marker { position: absolute; width: 80px; height: 80px; pointer-events: auto; cursor: pointer; animation: pulse 2s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+.target-ring { position: absolute; inset: 0; border: 2px solid #0ff; border-radius: 50%; animation: rotate 4s linear infinite; }
+@keyframes rotate { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+.target-ring::before, .target-ring::after { content: ''; position: absolute; background: #0ff; }
+.target-ring::before { top: -4px; left: 50%; width: 2px; height: 8px; transform: translateX(-50%); }
+.target-ring::after { bottom: -4px; left: 50%; width: 2px; height: 8px; transform: translateX(-50%); }
+.target-icon { position: absolute; inset: 20%; background: rgba(0, 255, 255, 0.2); border: 2px solid #0ff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+.target-label { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 8px; background: rgba(0, 0, 0, 0.9); border: 1px solid #0ff; padding: 4px 8px; font-size: 10px; white-space: nowrap; box-shadow: 0 0 10px rgba(0, 255, 255, 0.3); }
+.target-distance { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 8px; background: rgba(0, 0, 0, 0.9); border: 1px solid #0ff; padding: 2px 6px; font-size: 9px; color: #0ff; }
+
+/* Controls */
+.ar-controls { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; pointer-events: auto; }
+.ar-btn { width: 56px; height: 56px; background: rgba(0, 0, 0, 0.9); border: 2px solid #0ff; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 24px; transition: all 0.2s; clip-path: polygon(20% 0, 80% 0, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0 80%, 0 20%); }
+.ar-btn:hover { background: rgba(0, 255, 255, 0.2); box-shadow: 0 0 20px rgba(0, 255, 255, 0.5); }
+.ar-btn.active { background: #0ff; color: #000; }
+
+/* Leaflet overrides */
+.leaflet-container { background: #000 !important; filter: brightness(0.4) contrast(1.2); }
+.leaflet-control-zoom { display: none !important; }
+</style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<div class="ar-overlay">
+  <!-- Scan Lines -->
+  <div class="scan-lines"></div>
+
+  <!-- Crosshair -->
+  <div class="crosshair">
+    <div class="crosshair-corner"></div>
+    <div class="crosshair-corner"></div>
+    <div class="crosshair-corner"></div>
+    <div class="crosshair-corner"></div>
+  </div>
+
+  <!-- HUD Top -->
+  <div class="hud-top">
+    <div class="hud-panel corner-tl">
+      <div class="hud-label">LOCATION</div>
+      <div class="hud-value">28.4595°N 77.0266°E</div>
+    </div>
+    <div class="hud-panel corner-tr">
+      <div class="hud-label">TARGETS</div>
+      <div class="hud-value highlight">24 DETECTED</div>
+    </div>
+  </div>
+
+  <!-- HUD Bottom -->
+  <div class="hud-bottom">
+    <div class="hud-panel corner-bl">
+      <div class="hud-label">SCAN RADIUS</div>
+      <div class="hud-value">2.5 KM</div>
+    </div>
+    <div class="hud-panel corner-br">
+      <div class="hud-label">STATUS</div>
+      <div class="hud-value highlight">ACTIVE</div>
+    </div>
+  </div>
+
+  <!-- Radar -->
+  <div class="radar">
+    <div class="radar-sweep"></div>
+    <div class="radar-grid">
+      <div class="radar-circle"></div>
+      <div class="radar-circle"></div>
+    </div>
+    <div class="radar-dot" style="top: 30%; left: 40%;"></div>
+    <div class="radar-dot" style="top: 60%; left: 70%;"></div>
+    <div class="radar-dot" style="top: 45%; left: 55%;"></div>
+  </div>
+
+  <!-- AR Controls -->
+  <div class="ar-controls">
+    <button class="ar-btn active">🎯</button>
+    <button class="ar-btn">📡</button>
+    <button class="ar-btn">🔍</button>
+    <button class="ar-btn">⚙️</button>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// Initialize map
+const map = L.map('map', { zoomControl: false }).setView([28.4595, 77.0266], 14);
+
+// Dark tiles
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution: '© CARTO',
+  subdomains: 'abcd',
+  maxZoom: 20
+}).addTo(map);
+
+// AR-style markers
+const targets = [
+  { lat: 28.4595, lng: 77.0266, name: 'YOU', icon: '📍', distance: '0m' },
+  { lat: 28.4642, lng: 77.0308, name: 'COFFEE', icon: '☕', distance: '300m' },
+  { lat: 28.4528, lng: 77.0198, name: 'FRIEND', icon: '👤', distance: '500m' },
+  { lat: 28.4708, lng: 77.0378, name: 'EVENT', icon: '🎉', distance: '1.2km' },
+  { lat: 28.4618, lng: 77.0228, name: 'MATCH', icon: '💘', distance: '800m' }
+];
+
+targets.forEach(target => {
+  const icon = L.divIcon({
+    html: `
+      <div class="target-marker">
+        <div class="target-ring"></div>
+        <div class="target-icon">${target.icon}</div>
+        <div class="target-distance">${target.distance}</div>
+        <div class="target-label">${target.name}</div>
+      </div>
+    `,
+    className: '',
+    iconSize: [80, 80],
+    iconAnchor: [40, 40]
+  });
+  L.marker([target.lat, target.lng], { icon }).addTo(map);
+});
+
+// Glitch effect
+setInterval(() => {
+  document.body.style.filter = 'hue-rotate(10deg)';
+  setTimeout(() => { document.body.style.filter = 'none'; }, 50);
+}, 3000);
+</script>
+
+</body>
+</html>

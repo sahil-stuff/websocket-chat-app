@@ -420,21 +420,33 @@ exports.createFriendAcceptedNotification = async (recipientId, senderId, senderH
  * @param {string} senderId - Liker user ID
  * @param {string} senderHandle - Liker handle
  * @param {string} postId - Post ID
+ * @param {string} postImage - Optional thumbnail of the post
  * @returns {Promise<Object>} Created notification
  */
-exports.createPostLikeNotification = async (recipientId, senderId, senderHandle, postId) => {
+exports.createPostLikeNotification = async (recipientId, senderId, senderHandle, postId, postImage = null) => {
+    // Check if we should group
+    const existing = await Notification.groupSimilarNotifications(recipientId, 'post_like', 24);
+    let title = 'New Like';
+    let message = `${senderHandle} liked your post`;
+
+    if (existing && existing.length > 0) {
+        const othersCount = existing.length;
+        message = `${senderHandle} and ${othersCount} other${othersCount > 1 ? 's' : ''} liked your post`;
+    }
+
     return exports.createNotification({
         recipient: recipientId,
         sender: senderId,
         type: 'post_like',
-        title: 'New Like',
-        message: `${senderHandle} liked your post`,
+        title,
+        message,
         actionUrl: `/posts/${postId}`,
         actionType: 'navigate',
         reference: { model: 'Post', id: postId },
         priority: 'low',
         icon: 'heart',
-        color: '#ef4444'
+        color: '#ef4444',
+        image: postImage
     });
 };
 
@@ -445,9 +457,10 @@ exports.createPostLikeNotification = async (recipientId, senderId, senderHandle,
  * @param {string} senderHandle - Commenter handle
  * @param {string} postId - Post ID
  * @param {string} commentText - Comment text preview
+ * @param {string} postImage - Optional thumbnail of the post
  * @returns {Promise<Object>} Created notification
  */
-exports.createCommentNotification = async (recipientId, senderId, senderHandle, postId, commentText) => {
+exports.createCommentNotification = async (recipientId, senderId, senderHandle, postId, commentText, postImage = null) => {
     return exports.createNotification({
         recipient: recipientId,
         sender: senderId,
@@ -459,7 +472,8 @@ exports.createCommentNotification = async (recipientId, senderId, senderHandle, 
         reference: { model: 'Post', id: postId },
         priority: 'normal',
         icon: 'message-circle',
-        color: '#0d59f2'
+        color: '#0d59f2',
+        image: postImage
     });
 };
 
@@ -469,9 +483,10 @@ exports.createCommentNotification = async (recipientId, senderId, senderHandle, 
  * @param {string} senderId - Story poster user ID
  * @param {string} senderHandle - Story poster handle
  * @param {string} storyId - Story ID
+ * @param {string} storyImage - Optional thumbnail of the story
  * @returns {Promise<Object>} Created notification
  */
-exports.createStoryPostNotification = async (recipientId, senderId, senderHandle, storyId) => {
+exports.createStoryPostNotification = async (recipientId, senderId, senderHandle, storyId, storyImage = null) => {
     return exports.createNotification({
         recipient: recipientId,
         sender: senderId,
@@ -483,7 +498,8 @@ exports.createStoryPostNotification = async (recipientId, senderId, senderHandle
         reference: { model: 'Story', id: storyId },
         priority: 'low',
         icon: 'circle',
-        color: '#8b5cf6'
+        color: '#8b5cf6',
+        image: storyImage
     });
 };
 

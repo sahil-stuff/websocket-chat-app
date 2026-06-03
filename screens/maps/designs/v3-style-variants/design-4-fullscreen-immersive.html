@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<parameter name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Design 4: Fullscreen Immersive</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Poppins', sans-serif; overflow: hidden; }
+
+/* Map */
+#map { position: absolute; inset: 0; z-index: 1; }
+
+/* Floating Search */
+.floating-search { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); z-index: 500; width: 90%; max-width: 600px; }
+.search-bar { width: 100%; padding: 16px 24px; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(20px); border-radius: 50px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15); display: flex; align-items: center; gap: 12px; }
+.search-icon { font-size: 20px; }
+.search-input { flex: 1; border: none; outline: none; font-size: 15px; background: transparent; }
+.search-input::placeholder { color: #9ca3af; }
+.voice-btn { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #8b5cf6, #ec4899); border: none; color: white; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+/* Bottom Sheet */
+.bottom-sheet { position: absolute; bottom: 0; left: 0; right: 0; z-index: 500; background: white; border-radius: 24px 24px 0 0; box-shadow: 0 -4px 32px rgba(0, 0, 0, 0.15); transform: translateY(calc(100% - 80px)); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+.bottom-sheet.expanded { transform: translateY(0); }
+.sheet-handle { width: 40px; height: 4px; background: #d1d5db; border-radius: 2px; margin: 12px auto; cursor: pointer; }
+.sheet-header { padding: 0 24px 16px; border-bottom: 1px solid #e5e7eb; }
+.sheet-title { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+.sheet-subtitle { font-size: 13px; color: #6b7280; }
+.sheet-content { padding: 20px 24px; max-height: 400px; overflow-y: auto; }
+.sheet-content::-webkit-scrollbar { width: 6px; }
+.sheet-content::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 10px; }
+
+/* Cards */
+.card { padding: 16px; border-radius: 16px; background: #f9fafb; margin-bottom: 12px; cursor: pointer; transition: all 0.2s; }
+.card:hover { background: #f3f4f6; transform: translateY(-2px); }
+.card-header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.card-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+.card-info { flex: 1; }
+.card-name { font-size: 15px; font-weight: 600; margin-bottom: 2px; }
+.card-type { font-size: 13px; color: #6b7280; }
+.card-meta { display: flex; align-items: center; gap: 12px; font-size: 13px; color: #9ca3af; }
+.card-distance { color: #8b5cf6; font-weight: 600; }
+
+/* Floating Action Button */
+.fab { position: absolute; bottom: 100px; right: 24px; z-index: 600; }
+.fab-main { width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(135deg, #8b5cf6, #ec4899); box-shadow: 0 4px 24px rgba(139, 92, 246, 0.4); border: none; color: white; font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+.fab-main:hover { transform: scale(1.1); box-shadow: 0 6px 32px rgba(139, 92, 246, 0.6); }
+
+/* Quick Actions */
+.quick-actions { position: absolute; bottom: 100px; left: 24px; z-index: 500; display: flex; flex-direction: column; gap: 12px; }
+.quick-btn { width: 48px; height: 48px; border-radius: 50%; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(12px); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1); border: none; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+.quick-btn:hover { transform: scale(1.1); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.15); }
+
+/* Map Controls */
+.map-controls { position: absolute; top: 100px; right: 24px; z-index: 500; display: flex; flex-direction: column; gap: 8px; }
+.map-btn { width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(12px); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1); border: none; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+.map-btn:hover { transform: scale(1.1); }
+
+/* Leaflet overrides */
+.leaflet-container { background: #f3f4f6 !important; }
+.leaflet-control-zoom { display: none !important; }
+</style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<!-- Floating Search -->
+<div class="floating-search">
+  <div class="search-bar">
+    <span class="search-icon">🔍</span>
+    <input type="text" class="search-input" placeholder="Search anywhere...">
+    <button class="voice-btn">🎤</button>
+  </div>
+</div>
+
+<!-- Map Controls -->
+<div class="map-controls">
+  <button class="map-btn">+</button>
+  <button class="map-btn">−</button>
+  <button class="map-btn">📍</button>
+</div>
+
+<!-- Quick Actions -->
+<div class="quick-actions">
+  <button class="quick-btn" title="Filter">🔧</button>
+  <button class="quick-btn" title="Layers">🗺️</button>
+  <button class="quick-btn" title="Route">🚗</button>
+</div>
+
+<!-- FAB -->
+<div class="fab">
+  <button class="fab-main" onclick="toggleSheet()">+</button>
+</div>
+
+<!-- Bottom Sheet -->
+<div class="bottom-sheet" id="sheet">
+  <div class="sheet-handle" onclick="toggleSheet()"></div>
+  <div class="sheet-header">
+    <div class="sheet-title">Nearby Locations</div>
+    <div class="sheet-subtitle">24 places around you</div>
+  </div>
+  <div class="sheet-content">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon" style="background: linear-gradient(135deg, #3b82f6, #60a5fa);">☕</div>
+        <div class="card-info">
+          <div class="card-name">Coffee House Downtown</div>
+          <div class="card-type">Café · Open now</div>
+        </div>
+      </div>
+      <div class="card-meta">
+        <span class="card-distance">0.3 km</span>
+        <span>★ 4.8</span>
+        <span>5 min walk</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon" style="background: linear-gradient(135deg, #22d3ee, #67e8f9);">👤</div>
+        <div class="card-info">
+          <div class="card-name">Sarah Johnson</div>
+          <div class="card-type">Friend · Online</div>
+        </div>
+      </div>
+      <div class="card-meta">
+        <span class="card-distance">0.5 km</span>
+        <span>Last seen 2m ago</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon" style="background: linear-gradient(135deg, #f59e0b, #fbbf24);">🎉</div>
+        <div class="card-info">
+          <div class="card-name">Tech Meetup 2026</div>
+          <div class="card-type">Event · Tomorrow 6 PM</div>
+        </div>
+      </div>
+      <div class="card-meta">
+        <span class="card-distance">1.2 km</span>
+        <span>47 attending</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon" style="background: linear-gradient(135deg, #ec4899, #f472b6);">💘</div>
+        <div class="card-info">
+          <div class="card-name">Emma Wilson</div>
+          <div class="card-type">Dating Match · 95% compatible</div>
+        </div>
+      </div>
+      <div class="card-meta">
+        <span class="card-distance">0.8 km</span>
+        <span>Active now</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// Initialize map
+const map = L.map('map', { zoomControl: false }).setView([28.4595, 77.0266], 14);
+
+// Light tiles
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap contributors',
+  maxZoom: 20
+}).addTo(map);
+
+// Sample markers
+const markers = [
+  { lat: 28.4595, lng: 77.0266, name: 'You', color: '#8b5cf6', size: 44 },
+  { lat: 28.4642, lng: 77.0308, name: 'Coffee House', color: '#3b82f6', size: 38 },
+  { lat: 28.4528, lng: 77.0198, name: 'Sarah', color: '#22d3ee', size: 38 },
+  { lat: 28.4708, lng: 77.0378, name: 'Tech Meetup', color: '#f59e0b', size: 38 },
+  { lat: 28.4618, lng: 77.0228, name: 'Emma', color: '#ec4899', size: 38 }
+];
+
+markers.forEach(m => {
+  const icon = L.divIcon({
+    html: `<div style="width:${m.size}px;height:${m.size}px;background:${m.color};border-radius:50%;border:4px solid white;box-shadow:0 4px 16px rgba(0,0,0,0.2);"></div>`,
+    className: '',
+    iconSize: [m.size, m.size],
+    iconAnchor: [m.size/2, m.size/2]
+  });
+  L.marker([m.lat, m.lng], { icon }).addTo(map).bindPopup(`<div style="font-weight:600;">${m.name}</div>`);
+});
+
+// Toggle bottom sheet
+function toggleSheet() {
+  document.getElementById('sheet').classList.toggle('expanded');
+}
+
+// Swipe gesture for bottom sheet
+let startY = 0;
+const sheet = document.getElementById('sheet');
+sheet.addEventListener('touchstart', e => { startY = e.touches[0].clientY; });
+sheet.addEventListener('touchmove', e => {
+  const deltaY = e.touches[0].clientY - startY;
+  if (deltaY > 50 && sheet.classList.contains('expanded')) {
+    sheet.classList.remove('expanded');
+  } else if (deltaY < -50 && !sheet.classList.contains('expanded')) {
+    sheet.classList.add('expanded');
+  }
+});
+</script>
+
+</body>
+</html>

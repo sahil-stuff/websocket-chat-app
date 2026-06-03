@@ -10,10 +10,13 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import meetingsAPI from '../../services/meetingsAPI';
+import socketService from '../../services/socketService';
 import CreateMeetingModal from '../../components/meetings/CreateMeetingModal';
+import MeetingCodeModal from '../../components/meetings/MeetingCodeModal';
 import MeetingCard from '../../components/meetings/MeetingCard';
 import ConfirmModal from '../../components/common/ConfirmModal';
 import { getAvatarUrl } from '../../utils/avatarUtils';
+import toast from 'react-hot-toast';
 
 const MeetingsDiscovery = () => {
   const navigate = useNavigate();
@@ -22,6 +25,8 @@ const MeetingsDiscovery = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All Sessions');
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showCodeModal, setShowCodeModal] = useState(false);
+  const [selectedMeeting, setSelectedMeeting] = useState(null);
   const [alertModal, setAlertModal] = useState({
     isOpen: false,
     title: '',
@@ -33,6 +38,29 @@ const MeetingsDiscovery = () => {
 
   useEffect(() => {
     fetchMeetings();
+    
+    // WebSocket listeners for real-time updates
+    const socket = socketService.getSocket();
+    if (!socket) return;
+
+    const handleMeetingCreated = (data) => {
+      console.log('[MeetingsDiscovery] New meeting created:', data.meeting);
+      setMeetings(prev => [data.meeting, ...prev]);
+      toast('New meeting available!', { icon: '🎉', duration: 3000 });
+    };
+
+    const handleMeetingEnded = (data) => {
+      console.log('[MeetingsDiscovery] Meeting ended:', data.meetingId);
+      setMeetings(prev => prev.filter(m => m._id !== data.meetingId));
+    };
+
+    socket.on('meeting:created', handleMeetingCreated);
+    socket.on('meeting:ended', handleMeetingEnded);
+
+    return () => {
+      socket.off('meeting:created', handleMeetingCreated);
+      socket.off('meeting:ended', handleMeetingEnded);
+    };
   }, []);
 
   const fetchMeetings = async () => {
@@ -40,8 +68,8 @@ const MeetingsDiscovery = () => {
       setLoading(true);
       const response = await meetingsAPI.getMeetings();
       
-      if (response.data?.channels) {
-        setMeetings(response.data.channels);
+      if (response.data?.meetings) {
+        setMeetings(response.data.meetings);
       } else {
         setMeetings([]);
       }
@@ -61,14 +89,36 @@ const MeetingsDiscovery = () => {
     }
   };
 
-  const handleJoinMeeting = (meetingId) => {
-    navigate(`/meetings/${meetingId}/join`);
+  const handleJoinMeeting = async (meeting) => {
+    // If private meeting, show code modal
+    if (!meeting.isPublic) {
+      setSelectedMeeting(meeting);
+      setShowCodeModal(true);
+      return;
+    }
+    
+    // Public meeting - join directly
+    navigate(`/meetings/${meeting._id}/join`);
+  };
+
+  const handleCodeSubmit = async (code) => {
+    try {
+      // Verify code by attempting to join
+      const response = await meetingsAPI.joinMeeting(selectedMeeting._id, { code });
+      
+      if (response.data?.success) {
+        setShowCodeModal(false);
+        navigate(`/meetings/${selectedMeeting._id}/join`);
+      }
+    } catch (error) {
+      throw new Error(error.response?.data?.message || 'Invalid meeting code');
+    }
   };
 
   const handleMeetingCreated = async (meetingData) => {
     try {
       const response = await meetingsAPI.createMeeting(meetingData);
-      const newMeeting = response.data?.channel;
+      const newMeeting = response.data?.meeting;
       
       if (!newMeeting || !newMeeting._id) {
         toast.error('Meeting created but data is invalid');
@@ -252,9 +302,10 @@ const MeetingsDiscovery = () => {
                           <span className="text-xs font-medium">{meeting.memberCount || 0} joined</span>
                         </div>
                         <button
-                          onClick={() => handleJoinMeeting(meeting._id)}
+                          onClick={() => handleJoinMeeting(meeting)}
                           className="text-primary text-xs font-bold flex items-center gap-1"
                         >
+                          {!meeting.isPublic && <span className="material-symbols-outlined text-xs">lock</span>}
                           JOIN <span className="material-symbols-outlined text-sm">arrow_forward</span>
                         </button>
                       </div>
@@ -280,6 +331,17 @@ const MeetingsDiscovery = () => {
         isOpen={showCreateModal}
         onClose={() => setShowCreateModal(false)}
         onCreate={handleMeetingCreated}
+      />
+
+      {/* Meeting Code Modal */}
+      <MeetingCodeModal
+        isOpen={showCodeModal}
+        onClose={() => {
+          setShowCodeModal(false);
+          setSelectedMeeting(null);
+        }}
+        onSubmit={handleCodeSubmit}
+        meetingName={selectedMeeting?.name || ''}
       />
     </div>
   );

@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Design 3: Split View</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Inter', sans-serif; overflow: hidden; background: #0a0a0f; color: #e5e7eb; }
+
+/* Layout */
+.container { display: flex; height: 100vh; }
+.list-panel { width: 45%; background: #0f0f14; border-right: 1px solid #1f1f28; display: flex; flex-direction: column; }
+.map-panel { width: 55%; position: relative; }
+
+/* Header */
+.header { padding: 16px 20px; border-bottom: 1px solid #1f1f28; }
+.title { font-size: 20px; font-weight: 700; margin-bottom: 4px; background: linear-gradient(135deg, #8b5cf6, #ec4899); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.subtitle { font-size: 13px; color: #6b7280; }
+
+/* Search */
+.search { padding: 16px 20px; border-bottom: 1px solid #1f1f28; }
+.search-input { width: 100%; padding: 12px 16px; background: #1a1a22; border: 1px solid #2a2a35; border-radius: 12px; color: #e5e7eb; font-size: 14px; outline: none; transition: all 0.2s; }
+.search-input:focus { border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1); }
+
+/* Filters */
+.filters { padding: 12px 20px; border-bottom: 1px solid #1f1f28; display: flex; gap: 8px; overflow-x: auto; }
+.filters::-webkit-scrollbar { height: 0; }
+.filter-chip { padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; white-space: nowrap; border: 1px solid #2a2a35; background: #1a1a22; }
+.filter-chip:hover { background: #2a2a35; }
+.filter-chip.active { background: #8b5cf6; color: white; border-color: #8b5cf6; }
+
+/* List */
+.list { flex: 1; overflow-y: auto; padding: 12px; }
+.list::-webkit-scrollbar { width: 6px; }
+.list::-webkit-scrollbar-thumb { background: #2a2a35; border-radius: 10px; }
+.list-item { padding: 14px; border-radius: 12px; margin-bottom: 8px; cursor: pointer; transition: all 0.2s; border: 1px solid transparent; background: #1a1a22; }
+.list-item:hover { background: #2a2a35; border-color: #3a3a45; }
+.list-item.active { background: rgba(139, 92, 246, 0.1); border-color: #8b5cf6; }
+.item-header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.item-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+.item-info { flex: 1; min-width: 0; }
+.item-name { font-size: 14px; font-weight: 600; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item-type { font-size: 12px; color: #6b7280; }
+.item-meta { display: flex; align-items: center; gap: 12px; font-size: 12px; color: #9ca3af; }
+.item-distance { color: #8b5cf6; font-weight: 600; }
+.item-rating { color: #f59e0b; }
+
+/* Map */
+#map { width: 100%; height: 100%; }
+
+/* Map Controls */
+.map-controls { position: absolute; top: 20px; right: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 500; }
+.map-btn { width: 44px; height: 44px; background: rgba(15, 15, 20, 0.95); backdrop-filter: blur(12px); border: 1px solid #2a2a35; border-radius: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #9ca3af; transition: all 0.2s; }
+.map-btn:hover { background: rgba(139, 92, 246, 0.2); color: #8b5cf6; border-color: #8b5cf6; }
+
+/* Stats */
+.stats { position: absolute; top: 20px; left: 20px; display: flex; gap: 12px; z-index: 500; }
+.stat-card { padding: 12px 16px; background: rgba(15, 15, 20, 0.95); backdrop-filter: blur(12px); border: 1px solid #2a2a35; border-radius: 12px; }
+.stat-value { font-size: 20px; font-weight: 700; color: #8b5cf6; }
+.stat-label { font-size: 11px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; }
+
+/* Sync Indicator */
+.sync-indicator { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); padding: 8px 16px; background: rgba(15, 15, 20, 0.95); backdrop-filter: blur(12px); border: 1px solid #2a2a35; border-radius: 20px; font-size: 12px; color: #6b7280; display: flex; align-items: center; gap: 8px; z-index: 500; }
+.sync-dot { width: 6px; height: 6px; border-radius: 50%; background: #10b981; animation: pulse 2s infinite; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+/* Leaflet overrides */
+.leaflet-container { background: #0a0a0f !important; }
+.leaflet-control-zoom { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- List Panel -->
+  <div class="list-panel">
+    <div class="header">
+      <div class="title">Discover Nearby</div>
+      <div class="subtitle">Split View · 24 locations</div>
+    </div>
+
+    <div class="search">
+      <input type="text" class="search-input" placeholder="Search locations, people, events...">
+    </div>
+
+    <div class="filters">
+      <div class="filter-chip active">All (24)</div>
+      <div class="filter-chip">Friends (5)</div>
+      <div class="filter-chip">Dating (3)</div>
+      <div class="filter-chip">Events (8)</div>
+      <div class="filter-chip">Places (6)</div>
+      <div class="filter-chip">Groups (2)</div>
+    </div>
+
+    <div class="list">
+      <div class="list-item active">
+        <div class="item-header">
+          <div class="item-icon" style="background: linear-gradient(135deg, #3b82f6, #60a5fa);">☕</div>
+          <div class="item-info">
+            <div class="item-name">Coffee House Downtown</div>
+            <div class="item-type">Café · Business</div>
+          </div>
+        </div>
+        <div class="item-meta">
+          <span class="item-distance">0.3 km</span>
+          <span class="item-rating">★ 4.8</span>
+          <span>Open now</span>
+        </div>
+      </div>
+
+      <div class="list-item">
+        <div class="item-header">
+          <div class="item-icon" style="background: linear-gradient(135deg, #22d3ee, #67e8f9);">👤</div>
+          <div class="item-info">
+            <div class="item-name">Sarah Johnson</div>
+            <div class="item-type">Friend · Online</div>
+          </div>
+        </div>
+        <div class="item-meta">
+          <span class="item-distance">0.5 km</span>
+          <span>Last seen 2m ago</span>
+        </div>
+      </div>
+
+      <div class="list-item">
+        <div class="item-header">
+          <div class="item-icon" style="background: linear-gradient(135deg, #f59e0b, #fbbf24);">🎉</div>
+          <div class="item-info">
+            <div class="item-name">Tech Meetup 2026</div>
+            <div class="item-type">Event · Tomorrow 6 PM</div>
+          </div>
+        </div>
+        <div class="item-meta">
+          <span class="item-distance">1.2 km</span>
+          <span>47 attending</span>
+        </div>
+      </div>
+
+      <div class="list-item">
+        <div class="item-header">
+          <div class="item-icon" style="background: linear-gradient(135deg, #ec4899, #f472b6);">💘</div>
+          <div class="item-info">
+            <div class="item-name">Emma Wilson</div>
+            <div class="item-type">Dating Match · 95% compatible</div>
+          </div>
+        </div>
+        <div class="item-meta">
+          <span class="item-distance">0.8 km</span>
+          <span>Active now</span>
+        </div>
+      </div>
+
+      <div class="list-item">
+        <div class="item-header">
+          <div class="item-icon" style="background: linear-gradient(135deg, #a855f7, #c084fc);">🏠</div>
+          <div class="item-info">
+            <div class="item-name">Local Developers Group</div>
+            <div class="item-type">Group · 234 members</div>
+          </div>
+        </div>
+        <div class="item-meta">
+          <span class="item-distance">1.5 km</span>
+          <span>Meeting today</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Map Panel -->
+  <div class="map-panel">
+    <div id="map"></div>
+
+    <!-- Stats -->
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-value">24</div>
+        <div class="stat-label">Nearby</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">5</div>
+        <div class="stat-label">Friends</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">3</div>
+        <div class="stat-label">Events</div>
+      </div>
+    </div>
+
+    <!-- Map Controls -->
+    <div class="map-controls">
+      <button class="map-btn">+</button>
+      <button class="map-btn">−</button>
+      <button class="map-btn">📍</button>
+      <button class="map-btn">🗺️</button>
+    </div>
+
+    <!-- Sync Indicator -->
+    <div class="sync-indicator">
+      <div class="sync-dot"></div>
+      <span>List & Map Synced</span>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// Initialize map
+const map = L.map('map', { zoomControl: false }).setView([28.4595, 77.0266], 13);
+
+// Dark tiles
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution: '© CARTO',
+  subdomains: 'abcd',
+  maxZoom: 20
+}).addTo(map);
+
+// Sample markers
+const markers = [
+  { lat: 28.4595, lng: 77.0266, name: 'You', color: '#8b5cf6', size: 40 },
+  { lat: 28.4642, lng: 77.0308, name: 'Coffee House', color: '#3b82f6', size: 36 },
+  { lat: 28.4528, lng: 77.0198, name: 'Sarah', color: '#22d3ee', size: 36 },
+  { lat: 28.4708, lng: 77.0378, name: 'Tech Meetup', color: '#f59e0b', size: 36 },
+  { lat: 28.4618, lng: 77.0228, name: 'Emma', color: '#ec4899', size: 36 },
+  { lat: 28.4458, lng: 77.0482, name: 'Dev Group', color: '#a855f7', size: 36 }
+];
+
+markers.forEach(m => {
+  const icon = L.divIcon({
+    html: `<div style="width:${m.size}px;height:${m.size}px;background:${m.color};border-radius:50%;border:3px solid rgba(255,255,255,0.2);box-shadow:0 0 20px ${m.color}80,0 4px 12px rgba(0,0,0,0.5);"></div>`,
+    className: '',
+    iconSize: [m.size, m.size],
+    iconAnchor: [m.size/2, m.size/2]
+  });
+  L.marker([m.lat, m.lng], { icon }).addTo(map).bindPopup(`<div style="color:#0a0a0f;font-weight:600;">${m.name}</div>`);
+});
+
+// Sync list and map
+document.querySelectorAll('.list-item').forEach((item, index) => {
+  item.addEventListener('click', () => {
+    document.querySelectorAll('.list-item').forEach(i => i.classList.remove('active'));
+    item.classList.add('active');
+    if (markers[index + 1]) {
+      map.flyTo([markers[index + 1].lat, markers[index + 1].lng], 15, { duration: 0.5 });
+    }
+  });
+});
+</script>
+
+</body>
+</html>

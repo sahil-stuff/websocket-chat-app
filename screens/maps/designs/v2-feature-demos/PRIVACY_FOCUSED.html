@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXUS Map - Privacy Controls</title>
+    <!-- CDN Dependencies -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        /* ═══════════════════════════════════════════════════════════════
+           SHARED TEMPLATE - LAYOUT SYSTEM + DESIGN TOKENS
+           ═══════════════════════════════════════════════════════════════ */
+
+        :root {
+            /* ── LAYOUT CONSTANTS ── */
+            --layout-header-height: 64px;
+            --layout-sidebar-left-width: 320px;
+            --layout-sidebar-right-width: 400px;
+            --layout-bottom-panel-height: 200px;
+            --layout-padding: 24px;
+
+            /* ── DESIGN TOKENS: BACKGROUNDS ── */
+            --mm-bg: #09080f;
+            --mm-surface: rgba(16, 12, 30, 0.88);
+            --mm-surface-2: rgba(22, 17, 44, 0.82);
+            --mm-surface-3: rgba(28, 22, 52, 0.72);
+
+            /* ── DESIGN TOKENS: GLASSMORPHISM ── */
+            --mm-glass: blur(20px) saturate(2.1);
+            --mm-glass-sm: blur(12px) saturate(1.8);
+
+            /* ── DESIGN TOKENS: COLORS ── */
+            --mm-violet: #7c3aed;
+            --mm-violet-light: #a78bfa;
+            --mm-neon: #c4b5fd;
+            --mm-cyan: #22d3ee;
+            --mm-rose: #f43f5e;
+            --mm-amber: #f59e0b;
+            --mm-emerald: #10b981;
+            --mm-purple: #a855f7;
+            --mm-pink: #ec4899;
+            --mm-blue: #3b82f6;
+
+            /* ── DESIGN TOKENS: TEXT ── */
+            --mm-text-primary: #f0eeff;
+            --mm-text-secondary: #9d97b8;
+            --mm-text-tertiary: #504b6e;
+
+            /* ── DESIGN TOKENS: BORDERS ── */
+            --mm-border-primary: rgba(124, 58, 237, 0.24);
+            --mm-border-secondary: rgba(124, 58, 237, 0.12);
+
+            /* ── DESIGN TOKENS: SHADOWS ── */
+            --mm-shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.4);
+            --mm-shadow-md: 0 8px 32px rgba(0, 0, 0, 0.55);
+            --mm-shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.6);
+            --mm-shadow-violet: 0 0 24px rgba(124, 58, 237, 0.5);
+            --mm-shadow-violet-sm: 0 0 14px rgba(124, 58, 237, 0.4);
+
+            /* ── DESIGN TOKENS: TYPOGRAPHY ── */
+            --mm-font-primary: 'Outfit', -apple-system, sans-serif;
+            --mm-font-mono: 'JetBrains Mono', monospace;
+        }
+
+        /* ── RESET ── */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: var(--mm-font-primary);
+            background: var(--mm-bg);
+            color: var(--mm-text-primary);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           MANDATORY ANIMATIONS
+           ═══════════════════════════════════════════════════════════════ */
+
+        @keyframes sonar {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6); }
+            70% { box-shadow: 0 0 0 20px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(0.95); }
+        }
+
+        @keyframes drop-in {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes slide-up {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes glow-pulse {
+            0%, 100% { box-shadow: 0 0 20px rgba(124, 58, 237, 0.3), var(--mm-shadow-md); }
+            50% { box-shadow: 0 0 40px rgba(124, 58, 237, 0.8), var(--mm-shadow-md); }
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           GLASSMORPHISM PANEL
+           ═══════════════════════════════════════════════════════════════ */
+
+        .glass-panel {
+            background: rgba(16, 12, 30, 0.88);
+            backdrop-filter: blur(20px) saturate(2.1);
+            -webkit-backdrop-filter: blur(20px) saturate(2.1);
+            border: 1px solid rgba(124, 58, 237, 0.24);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+            border-radius: 12px;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           HOVER EFFECTS
+           ═══════════════════════════════════════════════════════════════ */
+
+        .hover-lift { transition: all 0.3s ease; }
+        .hover-lift:hover { transform: translateY(-4px); box-shadow: var(--mm-shadow-violet); }
+
+        .hover-glow { transition: all 0.3s ease; }
+        .hover-glow:hover { box-shadow: 0 0 30px rgba(124, 58, 237, 0.6); }
+
+        .hover-scale { transition: all 0.3s ease; }
+        .hover-scale:hover { transform: scale(1.05); }
+
+        /* ═══════════════════════════════════════════════════════════════
+           LAYOUT: HEADER
+           ═══════════════════════════════════════════════════════════════ */
+
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: var(--layout-header-height);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            padding: 0 var(--layout-padding);
+            gap: 20px;
+            animation: drop-in 0.6s ease;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--mm-violet), var(--mm-neon));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 12px;
+            margin-left: auto;
+            align-items: center;
+        }
+
+        .header-btn {
+            padding: 10px 20px;
+            background: var(--mm-surface-2);
+            border: 1px solid var(--mm-border-secondary);
+            border-radius: 100px;
+            color: var(--mm-text-primary);
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: var(--mm-font-primary);
+        }
+
+        .header-btn:hover {
+            background: var(--mm-surface);
+            border-color: var(--mm-violet);
+            transform: translateY(-2px);
+            box-shadow: var(--mm-shadow-violet-sm);
+        }
+
+        .header-btn.active {
+            background: rgba(124, 58, 237, 0.2);
+            border-color: var(--mm-violet);
+            box-shadow: var(--mm-shadow-violet-sm);
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           LAYOUT: MAP CONTAINER
+           ═══════════════════════════════════════════════════════════════ */
+
+        #map {
+            position: fixed;
+            top: var(--layout-header-height);
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1;
+        }
+
+        .leaflet-container {
+            background: var(--mm-bg) !important;
+            font-family: var(--mm-font-primary) !important;
+        }
+
+        .leaflet-control-zoom { display: none !important; }
+
+        .leaflet-control-attribution {
+            background: rgba(9, 8, 15, 0.8) !important;
+            color: var(--mm-text-tertiary) !important;
+            font-family: var(--mm-font-mono) !important;
+            font-size: 9px !important;
+            border: 1px solid var(--mm-border-secondary) !important;
+            border-radius: 8px 0 0 0 !important;
+            padding: 4px 8px !important;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           LAYOUT: SIDEBARS
+           ═══════════════════════════════════════════════════════════════ */
+
+        .sidebar-left {
+            position: fixed;
+            left: var(--layout-padding);
+            top: calc(var(--layout-header-height) + var(--layout-padding));
+            width: var(--layout-sidebar-left-width);
+            max-height: calc(100vh - var(--layout-header-height) - var(--layout-padding) * 2);
+            z-index: 900;
+            padding: 20px;
+            overflow-y: auto;
+            animation: slide-up 0.6s ease 0.2s both;
+        }
+
+        .sidebar-right {
+            position: fixed;
+            right: var(--layout-padding);
+            top: calc(var(--layout-header-height) + var(--layout-padding));
+            width: var(--layout-sidebar-right-width);
+            max-height: calc(100vh - var(--layout-header-height) - var(--layout-padding) * 2);
+            z-index: 900;
+            padding: 20px;
+            overflow-y: auto;
+            animation: slide-up 0.6s ease 0.3s both;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           COMMON UI COMPONENTS
+           ═══════════════════════════════════════════════════════════════ */
+
+        .panel-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--mm-violet);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--mm-text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+            margin-top: 16px;
+        }
+
+        .section-title:first-child { margin-top: 0; }
+
+        /* ═══════════════════════════════════════════════════════════════
+           MARKERS
+           ═══════════════════════════════════════════════════════════════ */
+
+        .map-marker {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 2.5px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+            position: relative;
+        }
+
+        .map-marker:hover {
+            transform: scale(1.15);
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6), var(--mm-shadow-violet-sm);
+        }
+
+        .map-marker.blurred {
+            filter: blur(6px);
+            opacity: 0.5;
+        }
+
+        .live-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            width: 14px;
+            height: 14px;
+            background: var(--mm-emerald);
+            border: 2px solid var(--mm-bg);
+            border-radius: 50%;
+            animation: sonar 2s infinite;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           GHOST MODE BANNER
+           ═══════════════════════════════════════════════════════════════ */
+
+        .ghost-banner {
+            position: fixed;
+            top: var(--layout-header-height);
+            left: 0;
+            right: 0;
+            height: 40px;
+            background: linear-gradient(90deg, rgba(124, 58, 237, 0.3), rgba(196, 181, 253, 0.15));
+            border-bottom: 1px solid var(--mm-border-primary);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            z-index: 800;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--mm-neon);
+            animation: glow-pulse 3s infinite;
+        }
+
+        .ghost-banner.active {
+            display: flex;
+        }
+
+        .ghost-banner .ghost-icon {
+            font-size: 16px;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           PRIVACY CONTROLLER PANEL STYLES
+           ═══════════════════════════════════════════════════════════════ */
+
+        .privacy-section {
+            margin-bottom: 18px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid var(--mm-border-secondary);
+        }
+
+        .privacy-section:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+
+        /* Toggle Switch */
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 0;
+        }
+
+        .toggle-label {
+            font-size: 13px;
+            color: var(--mm-text-primary);
+            font-weight: 500;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 44px;
+            height: 24px;
+            background: var(--mm-surface-3);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 1px solid var(--mm-border-secondary);
+        }
+
+        .toggle-switch:hover {
+            box-shadow: 0 0 12px rgba(124, 58, 237, 0.3);
+        }
+
+        .toggle-switch.active {
+            background: linear-gradient(135deg, var(--mm-violet), var(--mm-purple));
+            border-color: var(--mm-violet);
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 16px;
+            height: 16px;
+            background: var(--mm-text-primary);
+            border-radius: 50%;
+            transition: transform 0.3s ease;
+        }
+
+        .toggle-switch.active::after {
+            transform: translateX(20px);
+        }
+
+        /* Visibility Mode Selector */
+        .visibility-selector {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .visibility-option {
+            flex: 1;
+            padding: 10px 8px;
+            background: var(--mm-surface-3);
+            border: 1px solid var(--mm-border-secondary);
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--mm-text-secondary);
+            font-family: var(--mm-font-primary);
+        }
+
+        .visibility-option:hover {
+            transform: translateY(-2px);
+            border-color: var(--mm-violet);
+            box-shadow: var(--mm-shadow-violet-sm);
+        }
+
+        .visibility-option.active {
+            background: rgba(124, 58, 237, 0.2);
+            border-color: var(--mm-violet);
+            color: var(--mm-neon);
+            box-shadow: var(--mm-shadow-violet-sm);
+        }
+
+        .visibility-option .vis-icon {
+            font-size: 18px;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        /* Slider */
+        .slider-container {
+            margin-top: 8px;
+        }
+
+        .slider-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .slider-value {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--mm-cyan);
+            font-family: var(--mm-font-mono);
+        }
+
+        .slider-input {
+            width: 100%;
+            height: 6px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: var(--mm-surface-3);
+            border-radius: 3px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        .slider-input::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            background: linear-gradient(135deg, var(--mm-violet), var(--mm-cyan));
+            border-radius: 50%;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+            box-shadow: 0 2px 8px rgba(124, 58, 237, 0.4);
+        }
+
+        .slider-input::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        .slider-input::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            background: linear-gradient(135deg, var(--mm-violet), var(--mm-cyan));
+            border-radius: 50%;
+            cursor: pointer;
+            border: none;
+            transition: transform 0.2s ease;
+            box-shadow: 0 2px 8px rgba(124, 58, 237, 0.4);
+        }
+
+        /* Privacy Level Indicator */
+        .privacy-level-indicator {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 16px;
+            background: var(--mm-surface-2);
+            border-radius: 10px;
+            border: 1px solid var(--mm-border-secondary);
+            margin-top: 12px;
+        }
+
+        .privacy-level-badge {
+            padding: 6px 14px;
+            border-radius: 100px;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .privacy-level-badge.low {
+            background: rgba(244, 63, 94, 0.2);
+            color: var(--mm-rose);
+            border: 1px solid rgba(244, 63, 94, 0.4);
+        }
+
+        .privacy-level-badge.medium {
+            background: rgba(245, 158, 11, 0.2);
+            color: var(--mm-amber);
+            border: 1px solid rgba(245, 158, 11, 0.4);
+        }
+
+        .privacy-level-badge.high {
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--mm-emerald);
+            border: 1px solid rgba(16, 185, 129, 0.4);
+        }
+
+        .privacy-level-text {
+            font-size: 12px;
+            color: var(--mm-text-secondary);
+        }
+
+        /* Service Toggle */
+        .service-toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 12px;
+            background: var(--mm-surface-3);
+            border-radius: 8px;
+            margin-bottom: 6px;
+            transition: all 0.2s ease;
+        }
+
+        .service-toggle-row:hover {
+            background: var(--mm-surface-2);
+            box-shadow: var(--mm-shadow-sm);
+        }
+
+        .service-toggle-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .service-toggle-emoji {
+            font-size: 18px;
+        }
+
+        .service-toggle-name {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--mm-text-primary);
+        }
+
+        .service-toggle-count {
+            font-size: 11px;
+            color: var(--mm-text-secondary);
+            font-family: var(--mm-font-mono);
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           RIGHT SIDEBAR: DETAIL PANEL
+           ═══════════════════════════════════════════════════════════════ */
+
+        .detail-card {
+            padding: 16px;
+            background: var(--mm-surface-2);
+            border-radius: 10px;
+            border: 1px solid var(--mm-border-secondary);
+            margin-bottom: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .detail-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--mm-shadow-violet);
+        }
+
+        .detail-card-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+
+        .detail-card-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+
+        .detail-card-name {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--mm-text-primary);
+        }
+
+        .detail-card-type {
+            font-size: 11px;
+            color: var(--mm-text-secondary);
+        }
+
+        .detail-card-meta {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .detail-meta-item {
+            font-size: 11px;
+            color: var(--mm-text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           SCROLLBAR
+           ═══════════════════════════════════════════════════════════════ */
+
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-thumb { background: var(--mm-border-primary); border-radius: 10px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+
+        /* ═══════════════════════════════════════════════════════════════
+           RESPONSIVE
+           ═══════════════════════════════════════════════════════════════ */
+
+        @media (max-width: 1200px) {
+            :root {
+                --layout-sidebar-left-width: 280px;
+                --layout-sidebar-right-width: 360px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .sidebar-left, .sidebar-right { display: none; }
+            .ghost-banner { font-size: 11px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- GHOST MODE BANNER -->
+    <div class="ghost-banner" id="ghostBanner">
+        <span class="ghost-icon">👻</span>
+        <span>Ghost Mode Active — Your location is hidden from all users</span>
+    </div>
+
+    <!-- HEADER -->
+    <div class="header glass-panel">
+        <div class="logo">NEXUS</div>
+        <div class="header-actions">
+            <button class="header-btn" id="btnPrivacyLevel">
+                <span id="headerLevelIcon">🔓</span>
+                <span id="headerLevelText">Low Privacy</span>
+            </button>
+            <button class="header-btn" id="btnGhostToggle">
+                <span>👻</span>
+                <span>Ghost Mode</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- MAP -->
+    <div id="map"></div>
+
+    <!-- LEFT SIDEBAR: Privacy Controller -->
+    <div class="sidebar-left glass-panel" id="privacyPanel">
+        <div class="panel-title">🛡️ Privacy Controller</div>
+
+        <!-- Ghost Mode Section -->
+        <div class="privacy-section">
+            <div class="section-title">Ghost Mode</div>
+            <div class="toggle-row">
+                <span class="toggle-label">👻 Activate Ghost Mode</span>
+                <div class="toggle-switch" id="toggleGhostMode" role="switch" aria-checked="false" tabindex="0"></div>
+            </div>
+            <p style="font-size: 11px; color: var(--mm-text-tertiary); margin-top: 4px;">
+                Hides your location from everyone and blurs your marker.
+            </p>
+        </div>
+
+        <!-- Visibility Mode Section -->
+        <div class="privacy-section">
+            <div class="section-title">Visibility Mode</div>
+            <div class="visibility-selector" id="visibilitySelector">
+                <button class="visibility-option active" data-mode="public">
+                    <span class="vis-icon">🌐</span>
+                    Public
+                </button>
+                <button class="visibility-option" data-mode="friends">
+                    <span class="vis-icon">👥</span>
+                    Friends Only
+                </button>
+                <button class="visibility-option" data-mode="invisible">
+                    <span class="vis-icon">👁️‍🗨️</span>
+                    Invisible
+                </button>
+            </div>
+        </div>
+
+        <!-- Location Blur Section -->
+        <div class="privacy-section">
+            <div class="section-title">Location Blur</div>
+            <div class="slider-container">
+                <div class="slider-header">
+                    <span class="toggle-label">Blur Radius</span>
+                    <span class="slider-value" id="blurValue">0 km</span>
+                </div>
+                <input type="range" class="slider-input" id="blurSlider" min="0" max="5" step="0.1" value="0">
+            </div>
+            <p style="font-size: 11px; color: var(--mm-text-tertiary); margin-top: 6px;">
+                Adds a randomized area around your real location.
+            </p>
+        </div>
+
+        <!-- Per-Service Visibility Section -->
+        <div class="privacy-section">
+            <div class="section-title">Service Visibility</div>
+            <div id="serviceToggles"></div>
+        </div>
+
+        <!-- Quick Toggles Section -->
+        <div class="privacy-section">
+            <div class="section-title">Quick Toggles</div>
+            <div class="toggle-row">
+                <span class="toggle-label">📡 Share real-time location</span>
+                <div class="toggle-switch active" id="toggleRealtime" role="switch" aria-checked="true" tabindex="0"></div>
+            </div>
+            <div class="toggle-row">
+                <span class="toggle-label">🟢 Show online status</span>
+                <div class="toggle-switch active" id="toggleOnlineStatus" role="switch" aria-checked="true" tabindex="0"></div>
+            </div>
+            <div class="toggle-row">
+                <span class="toggle-label">📍 Allow check-ins</span>
+                <div class="toggle-switch active" id="toggleCheckins" role="switch" aria-checked="true" tabindex="0"></div>
+            </div>
+        </div>
+
+        <!-- Privacy Level Indicator -->
+        <div class="privacy-level-indicator" id="privacyLevelIndicator">
+            <div class="privacy-level-badge low" id="privacyBadge">Low</div>
+            <span class="privacy-level-text" id="privacyLevelDesc">Your location is fully visible to everyone.</span>
+        </div>
+    </div>
+
+    <!-- RIGHT SIDEBAR: Nearby Entities -->
+    <div class="sidebar-right glass-panel" id="detailPanel">
+        <div class="panel-title">📋 Nearby Entities</div>
+        <div id="entityList"></div>
+    </div>
+
+    <!-- SCRIPTS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        /* ═══════════════════════════════════════════════════════════════
+           PRIVACY FOCUSED MAP DEMO - JAVASCRIPT
+           ═══════════════════════════════════════════════════════════════ */
+
+        (function() {
+            'use strict';
+
+            // ── SERVICE TYPE METADATA ──
+            var SERVICE_TYPES = {
+                user_location: { emoji: '📍', color: '#22d3ee', gradient: 'linear-gradient(135deg, #0891b2, #22d3ee)', label: 'User Location' },
+                friends:       { emoji: '🤝', color: '#10b981', gradient: 'linear-gradient(135deg, #065f46, #10b981)', label: 'Friends' },
+                dating:        { emoji: '💕', color: '#ec4899', gradient: 'linear-gradient(135deg, #831843, #ec4899)', label: 'Dating' }
+            };
+
+            // ── SAMPLE DATA (50+ markers) ──
+            var CENTER_LAT = 28.4595;
+            var CENTER_LNG = 77.0266;
+
+            var sampleData = [
+                {"id":"user_location_001","type":"user_location","serviceType":"User Location","name":"You","lat":28.4595,"lng":77.0266,"distance":0,"rating":5,"online":true,"accuracy":12,"sharing":true,"ghostMode":false,"lastUpdate":"2025-01-15T10:30:00Z"},
+                {"id":"friends_001","type":"friends","serviceType":"Friends","name":"Arjun Mehta","lat":28.4612,"lng":77.0289,"distance":0.3,"rating":4.8,"online":true,"status":"online","lastSeen":"2025-01-15T10:28:00Z","mutualFriends":12,"sharedLocations":5},
+                {"id":"friends_002","type":"friends","serviceType":"Friends","name":"Priya Sharma","lat":28.4578,"lng":77.0241,"distance":0.4,"rating":4.6,"online":true,"status":"online","lastSeen":"2025-01-15T10:25:00Z","mutualFriends":8,"sharedLocations":3},
+                {"id":"friends_003","type":"friends","serviceType":"Friends","name":"Rahul Gupta","lat":28.4631,"lng":77.0312,"distance":0.6,"rating":4.5,"online":false,"status":"away","lastSeen":"2025-01-15T09:45:00Z","mutualFriends":5,"sharedLocations":2},
+                {"id":"friends_004","type":"friends","serviceType":"Friends","name":"Sneha Patel","lat":28.4553,"lng":77.0198,"distance":0.8,"rating":4.9,"online":true,"status":"online","lastSeen":"2025-01-15T10:29:00Z","mutualFriends":15,"sharedLocations":7},
+                {"id":"friends_005","type":"friends","serviceType":"Friends","name":"Vikram Singh","lat":28.4640,"lng":77.0345,"distance":1.0,"rating":4.3,"online":false,"status":"offline","lastSeen":"2025-01-14T22:10:00Z","mutualFriends":3,"sharedLocations":1},
+                {"id":"friends_006","type":"friends","serviceType":"Friends","name":"Ananya Reddy","lat":28.4567,"lng":77.0220,"distance":0.6,"rating":4.7,"online":true,"status":"online","lastSeen":"2025-01-15T10:27:00Z","mutualFriends":9,"sharedLocations":4},
+                {"id":"friends_007","type":"friends","serviceType":"Friends","name":"Karan Joshi","lat":28.4620,"lng":77.0180,"distance":0.9,"rating":4.4,"online":false,"status":"away","lastSeen":"2025-01-15T08:30:00Z","mutualFriends":6,"sharedLocations":2},
+                {"id":"friends_008","type":"friends","serviceType":"Friends","name":"Meera Nair","lat":28.4545,"lng":77.0310,"distance":0.7,"rating":4.8,"online":true,"status":"online","lastSeen":"2025-01-15T10:26:00Z","mutualFriends":11,"sharedLocations":6},
+                {"id":"friends_009","type":"friends","serviceType":"Friends","name":"Aditya Kumar","lat":28.4660,"lng":77.0250,"distance":0.8,"rating":4.2,"online":false,"status":"offline","lastSeen":"2025-01-14T20:00:00Z","mutualFriends":4,"sharedLocations":1},
+                {"id":"friends_010","type":"friends","serviceType":"Friends","name":"Riya Verma","lat":28.4580,"lng":77.0330,"distance":0.7,"rating":4.6,"online":true,"status":"online","lastSeen":"2025-01-15T10:20:00Z","mutualFriends":7,"sharedLocations":3},
+                {"id":"friends_011","type":"friends","serviceType":"Friends","name":"Nikhil Rao","lat":28.4510,"lng":77.0280,"distance":1.0,"rating":4.1,"online":false,"status":"away","lastSeen":"2025-01-15T07:15:00Z","mutualFriends":2,"sharedLocations":1},
+                {"id":"friends_012","type":"friends","serviceType":"Friends","name":"Pooja Iyer","lat":28.4625,"lng":77.0195,"distance":0.8,"rating":4.9,"online":true,"status":"online","lastSeen":"2025-01-15T10:30:00Z","mutualFriends":14,"sharedLocations":8},
+                {"id":"friends_013","type":"friends","serviceType":"Friends","name":"Sanjay Mishra","lat":28.4570,"lng":77.0355,"distance":1.0,"rating":4.3,"online":false,"status":"offline","lastSeen":"2025-01-14T18:45:00Z","mutualFriends":5,"sharedLocations":2},
+                {"id":"friends_014","type":"friends","serviceType":"Friends","name":"Divya Chopra","lat":28.4648,"lng":77.0230,"distance":0.7,"rating":4.7,"online":true,"status":"online","lastSeen":"2025-01-15T10:22:00Z","mutualFriends":10,"sharedLocations":5},
+                {"id":"friends_015","type":"friends","serviceType":"Friends","name":"Amit Tiwari","lat":28.4530,"lng":77.0260,"distance":0.7,"rating":4.5,"online":false,"status":"away","lastSeen":"2025-01-15T09:00:00Z","mutualFriends":6,"sharedLocations":3},
+                {"id":"dating_001","type":"dating","serviceType":"Dating","name":"Kavya","lat":28.4608,"lng":77.0295,"distance":0.3,"rating":4.9,"online":true,"bio":"Coffee lover & bookworm","interests":["Reading","Coffee","Travel"],"compatibility":92,"verified":true,"photos":["photo1.jpg"]},
+                {"id":"dating_002","type":"dating","serviceType":"Dating","name":"Rohan","lat":28.4582,"lng":77.0235,"distance":0.5,"rating":4.7,"online":true,"bio":"Adventure seeker","interests":["Hiking","Photography","Music"],"compatibility":87,"verified":true,"photos":["photo2.jpg"]},
+                {"id":"dating_003","type":"dating","serviceType":"Dating","name":"Ishita","lat":28.4618,"lng":77.0320,"distance":0.7,"rating":4.8,"online":false,"bio":"Art & design enthusiast","interests":["Art","Design","Yoga"],"compatibility":78,"verified":false,"photos":["photo3.jpg"]},
+                {"id":"dating_004","type":"dating","serviceType":"Dating","name":"Dev","lat":28.4555,"lng":77.0210,"distance":0.6,"rating":4.5,"online":true,"bio":"Fitness & food","interests":["Gym","Cooking","Movies"],"compatibility":85,"verified":true,"photos":["photo4.jpg"]},
+                {"id":"dating_005","type":"dating","serviceType":"Dating","name":"Nisha","lat":28.4635,"lng":77.0280,"distance":0.5,"rating":4.6,"online":true,"bio":"Music is life","interests":["Music","Dancing","Travel"],"compatibility":90,"verified":true,"photos":["photo5.jpg"]},
+                {"id":"dating_006","type":"dating","serviceType":"Dating","name":"Aryan","lat":28.4560,"lng":77.0340,"distance":0.9,"rating":4.4,"online":false,"bio":"Tech geek & gamer","interests":["Gaming","Tech","Anime"],"compatibility":72,"verified":false,"photos":["photo6.jpg"]},
+                {"id":"dating_007","type":"dating","serviceType":"Dating","name":"Simran","lat":28.4642,"lng":77.0205,"distance":0.7,"rating":4.8,"online":true,"bio":"Wanderlust soul","interests":["Travel","Photography","Food"],"compatibility":88,"verified":true,"photos":["photo7.jpg"]},
+                {"id":"dating_008","type":"dating","serviceType":"Dating","name":"Kunal","lat":28.4575,"lng":77.0175,"distance":1.0,"rating":4.3,"online":false,"bio":"Sports enthusiast","interests":["Cricket","Running","Movies"],"compatibility":75,"verified":true,"photos":["photo8.jpg"]},
+                {"id":"dating_009","type":"dating","serviceType":"Dating","name":"Tanya","lat":28.4600,"lng":77.0350,"distance":0.9,"rating":4.7,"online":true,"bio":"Yoga & mindfulness","interests":["Yoga","Meditation","Nature"],"compatibility":82,"verified":true,"photos":["photo9.jpg"]},
+                {"id":"dating_010","type":"dating","serviceType":"Dating","name":"Raj","lat":28.4520,"lng":77.0290,"distance":0.9,"rating":4.2,"online":false,"bio":"Startup founder","interests":["Business","Tech","Coffee"],"compatibility":70,"verified":false,"photos":["photo10.jpg"]},
+                {"id":"dating_011","type":"dating","serviceType":"Dating","name":"Aisha","lat":28.4650,"lng":77.0260,"distance":0.6,"rating":4.9,"online":true,"bio":"Dance & drama","interests":["Dancing","Theater","Music"],"compatibility":93,"verified":true,"photos":["photo11.jpg"]},
+                {"id":"dating_012","type":"dating","serviceType":"Dating","name":"Varun","lat":28.4538,"lng":77.0225,"distance":0.7,"rating":4.5,"online":true,"bio":"Photographer & traveler","interests":["Photography","Travel","Food"],"compatibility":84,"verified":true,"photos":["photo12.jpg"]},
+                {"id":"dating_013","type":"dating","serviceType":"Dating","name":"Megha","lat":28.4615,"lng":77.0370,"distance":1.1,"rating":4.6,"online":false,"bio":"Bookworm & cat mom","interests":["Reading","Cats","Cooking"],"compatibility":79,"verified":false,"photos":["photo13.jpg"]},
+                {"id":"dating_014","type":"dating","serviceType":"Dating","name":"Sahil","lat":28.4590,"lng":77.0155,"distance":1.2,"rating":4.4,"online":true,"bio":"Music producer","interests":["Music","Production","DJing"],"compatibility":76,"verified":true,"photos":["photo14.jpg"]},
+                {"id":"dating_015","type":"dating","serviceType":"Dating","name":"Anvi","lat":28.4665,"lng":77.0300,"distance":0.8,"rating":4.8,"online":true,"bio":"Fitness & wellness","interests":["Fitness","Nutrition","Hiking"],"compatibility":91,"verified":true,"photos":["photo15.jpg"]},
+                {"id":"dating_016","type":"dating","serviceType":"Dating","name":"Harsh","lat":28.4548,"lng":77.0185,"distance":0.9,"rating":4.3,"online":false,"bio":"Movie buff","interests":["Movies","Writing","Coffee"],"compatibility":73,"verified":false,"photos":["photo16.jpg"]},
+                {"id":"dating_017","type":"dating","serviceType":"Dating","name":"Zara","lat":28.4628,"lng":77.0335,"distance":0.8,"rating":4.7,"online":true,"bio":"Fashion & art","interests":["Fashion","Art","Shopping"],"compatibility":86,"verified":true,"photos":["photo17.jpg"]},
+                {"id":"dating_018","type":"dating","serviceType":"Dating","name":"Aarav","lat":28.4505,"lng":77.0245,"distance":1.0,"rating":4.1,"online":false,"bio":"Coder by day","interests":["Coding","Gaming","Music"],"compatibility":68,"verified":false,"photos":["photo18.jpg"]},
+                {"id":"dating_019","type":"dating","serviceType":"Dating","name":"Kiara","lat":28.4655,"lng":77.0215,"distance":0.8,"rating":4.9,"online":true,"bio":"Nature lover","interests":["Nature","Hiking","Photography"],"compatibility":94,"verified":true,"photos":["photo19.jpg"]},
+                {"id":"dating_020","type":"dating","serviceType":"Dating","name":"Manav","lat":28.4572,"lng":77.0360,"distance":1.0,"rating":4.5,"online":true,"bio":"Chef & foodie","interests":["Cooking","Food","Travel"],"compatibility":81,"verified":true,"photos":["photo20.jpg"]},
+                {"id":"friends_016","type":"friends","serviceType":"Friends","name":"Tanvi Desai","lat":28.4498,"lng":77.0302,"distance":1.1,"rating":4.6,"online":true,"status":"online","lastSeen":"2025-01-15T10:15:00Z","mutualFriends":8,"sharedLocations":4},
+                {"id":"friends_017","type":"friends","serviceType":"Friends","name":"Rohan Kapoor","lat":28.4670,"lng":77.0190,"distance":1.0,"rating":4.4,"online":false,"status":"away","lastSeen":"2025-01-15T08:00:00Z","mutualFriends":3,"sharedLocations":1},
+                {"id":"friends_018","type":"friends","serviceType":"Friends","name":"Neha Saxena","lat":28.4525,"lng":77.0380,"distance":1.3,"rating":4.7,"online":true,"status":"online","lastSeen":"2025-01-15T10:28:00Z","mutualFriends":10,"sharedLocations":5},
+                {"id":"friends_019","type":"friends","serviceType":"Friends","name":"Gaurav Pandey","lat":28.4680,"lng":77.0320,"distance":1.1,"rating":4.3,"online":false,"status":"offline","lastSeen":"2025-01-14T19:30:00Z","mutualFriends":4,"sharedLocations":2},
+                {"id":"friends_020","type":"friends","serviceType":"Friends","name":"Shruti Bhat","lat":28.4490,"lng":77.0230,"distance":1.2,"rating":4.8,"online":true,"status":"online","lastSeen":"2025-01-15T10:25:00Z","mutualFriends":13,"sharedLocations":6},
+                {"id":"dating_021","type":"dating","serviceType":"Dating","name":"Prateek","lat":28.4500,"lng":77.0170,"distance":1.3,"rating":4.2,"online":false,"bio":"Musician & dreamer","interests":["Music","Guitar","Songwriting"],"compatibility":74,"verified":false,"photos":["photo21.jpg"]},
+                {"id":"dating_022","type":"dating","serviceType":"Dating","name":"Sanya","lat":28.4685,"lng":77.0275,"distance":1.0,"rating":4.8,"online":true,"bio":"Fitness coach","interests":["Fitness","Nutrition","Running"],"compatibility":89,"verified":true,"photos":["photo22.jpg"]},
+                {"id":"dating_023","type":"dating","serviceType":"Dating","name":"Vivek","lat":28.4515,"lng":77.0350,"distance":1.1,"rating":4.4,"online":true,"bio":"Startup life","interests":["Tech","Business","Networking"],"compatibility":77,"verified":true,"photos":["photo23.jpg"]},
+                {"id":"dating_024","type":"dating","serviceType":"Dating","name":"Rhea","lat":28.4670,"lng":77.0160,"distance":1.3,"rating":4.6,"online":false,"bio":"Artist & painter","interests":["Art","Painting","Museums"],"compatibility":83,"verified":true,"photos":["photo24.jpg"]},
+                {"id":"dating_025","type":"dating","serviceType":"Dating","name":"Kabir","lat":28.4480,"lng":77.0290,"distance":1.3,"rating":4.3,"online":true,"bio":"Adventure junkie","interests":["Skydiving","Travel","Surfing"],"compatibility":80,"verified":false,"photos":["photo25.jpg"]},
+                {"id":"user_location_002","type":"user_location","serviceType":"User Location","name":"My Bike","lat":28.4588,"lng":77.0250,"distance":0.2,"rating":5,"online":true,"accuracy":8,"sharing":true,"ghostMode":false,"lastUpdate":"2025-01-15T10:29:00Z"},
+                {"id":"user_location_003","type":"user_location","serviceType":"User Location","name":"My Car","lat":28.4610,"lng":77.0300,"distance":0.4,"rating":5,"online":true,"accuracy":15,"sharing":true,"ghostMode":false,"lastUpdate":"2025-01-15T09:00:00Z"},
+                {"id":"user_location_004","type":"user_location","serviceType":"User Location","name":"Home","lat":28.4550,"lng":77.0200,"distance":0.8,"rating":5,"online":false,"accuracy":5,"sharing":false,"ghostMode":false,"lastUpdate":"2025-01-15T07:00:00Z"},
+                {"id":"user_location_005","type":"user_location","serviceType":"User Location","name":"Office","lat":28.4630,"lng":77.0310,"distance":0.5,"rating":5,"online":false,"accuracy":10,"sharing":true,"ghostMode":false,"lastUpdate":"2025-01-15T08:30:00Z"},
+                {"id":"friends_021","type":"friends","serviceType":"Friends","name":"Lakshmi Rao","lat":28.4475,"lng":77.0255,"distance":1.4,"rating":4.5,"online":true,"status":"online","lastSeen":"2025-01-15T10:20:00Z","mutualFriends":7,"sharedLocations":3}
+            ];
+
+            // ── PRIVACY STATE ──
+            var privacyState = {
+                ghostMode: false,
+                visibilityMode: 'public',
+                blurRadius: 0,
+                serviceVisibility: {
+                    user_location: true,
+                    friends: true,
+                    dating: true
+                },
+                shareRealtime: true,
+                showOnlineStatus: true,
+                allowCheckins: true
+            };
+
+            // ── MAP INITIALIZATION ──
+            var mapEl = document.getElementById('map');
+            if (!mapEl) {
+                return;
+            }
+
+            var map = L.map('map', {
+                center: [CENTER_LAT, CENTER_LNG],
+                zoom: 13,
+                zoomControl: false,
+                minZoom: 3,
+                maxZoom: 18
+            });
+
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; CARTO',
+                maxZoom: 20
+            }).addTo(map);
+
+            // ── MARKER MANAGEMENT ──
+            var markers = {};
+            var blurCircle = null;
+            var userMarkerEl = null;
+
+            function createMarker(entity) {
+                var svc = SERVICE_TYPES[entity.type];
+                if (!svc) return null;
+                var isLive = entity.online || false;
+                var isUser = entity.id === 'user_location_001';
+                var html = '<div class="map-marker' + (isUser && privacyState.ghostMode ? ' blurred' : '') + '" style="background: ' + svc.gradient + ';" data-id="' + entity.id + '">' +
+                    svc.emoji +
+                    (isLive ? '<div class="live-badge"></div>' : '') +
+                    '</div>';
+                var icon = L.divIcon({ html: html, className: '', iconSize: [44, 44], iconAnchor: [22, 22] });
+                var marker = L.marker([entity.lat, entity.lng], { icon: icon });
+                marker.entityData = entity;
+                marker.on('click', function() {
+                    showEntityDetail(entity);
+                });
+                return marker;
+            }
+
+            function renderMarkers() {
+                // Remove existing markers
+                Object.keys(markers).forEach(function(id) {
+                    if (markers[id]) {
+                        map.removeLayer(markers[id]);
+                    }
+                });
+                markers = {};
+
+                sampleData.forEach(function(entity) {
+                    if (!privacyState.serviceVisibility[entity.type]) return;
+                    var marker = createMarker(entity);
+                    if (marker) {
+                        marker.addTo(map);
+                        markers[entity.id] = marker;
+                    }
+                });
+            }
+
+            function updateUserMarkerBlur() {
+                var userMarker = markers['user_location_001'];
+                if (!userMarker) return;
+                var el = userMarker.getElement();
+                if (!el) return;
+                var markerDiv = el.querySelector('.map-marker');
+                if (markerDiv) {
+                    if (privacyState.ghostMode) {
+                        markerDiv.classList.add('blurred');
+                    } else {
+                        markerDiv.classList.remove('blurred');
+                    }
+                }
+            }
+
+            // ── BLUR CIRCLE OVERLAY ──
+            function updateBlurCircle() {
+                if (blurCircle) {
+                    map.removeLayer(blurCircle);
+                    blurCircle = null;
+                }
+                if (privacyState.blurRadius > 0) {
+                    blurCircle = L.circle([CENTER_LAT, CENTER_LNG], {
+                        radius: privacyState.blurRadius * 1000,
+                        color: '#7c3aed',
+                        fillColor: '#7c3aed',
+                        fillOpacity: 0.12,
+                        weight: 2,
+                        opacity: 0.6,
+                        dashArray: '8, 6'
+                    }).addTo(map);
+                }
+            }
+
+            // ── PRIVACY LEVEL COMPUTATION ──
+            function computePrivacyLevel() {
+                var score = 0;
+
+                if (privacyState.ghostMode) score += 4;
+                if (privacyState.visibilityMode === 'friends') score += 2;
+                if (privacyState.visibilityMode === 'invisible') score += 4;
+                if (privacyState.blurRadius >= 2) score += 2;
+                else if (privacyState.blurRadius > 0) score += 1;
+
+                var hiddenServices = Object.keys(privacyState.serviceVisibility).filter(function(k) {
+                    return !privacyState.serviceVisibility[k];
+                }).length;
+                score += hiddenServices;
+
+                if (!privacyState.shareRealtime) score += 1;
+                if (!privacyState.showOnlineStatus) score += 1;
+                if (!privacyState.allowCheckins) score += 1;
+
+                if (score >= 7) return 'high';
+                if (score >= 3) return 'medium';
+                return 'low';
+            }
+
+            function updatePrivacyIndicator() {
+                var level = computePrivacyLevel();
+                var badge = document.getElementById('privacyBadge');
+                var desc = document.getElementById('privacyLevelDesc');
+                var headerIcon = document.getElementById('headerLevelIcon');
+                var headerText = document.getElementById('headerLevelText');
+
+                badge.className = 'privacy-level-badge ' + level;
+                badge.textContent = level.charAt(0).toUpperCase() + level.slice(1);
+
+                var descriptions = {
+                    low: 'Your location is fully visible to everyone.',
+                    medium: 'Some privacy protections are active.',
+                    high: 'Maximum privacy — your presence is well hidden.'
+                };
+                desc.textContent = descriptions[level];
+
+                var icons = { low: '🔓', medium: '🔒', high: '🛡️' };
+                headerIcon.textContent = icons[level];
+                headerText.textContent = level.charAt(0).toUpperCase() + level.slice(1) + ' Privacy';
+            }
+
+            // ── GHOST MODE ──
+            function toggleGhostMode() {
+                privacyState.ghostMode = !privacyState.ghostMode;
+                var toggle = document.getElementById('toggleGhostMode');
+                var banner = document.getElementById('ghostBanner');
+
+                if (privacyState.ghostMode) {
+                    toggle.classList.add('active');
+                    toggle.setAttribute('aria-checked', 'true');
+                    banner.classList.add('active');
+                } else {
+                    toggle.classList.remove('active');
+                    toggle.setAttribute('aria-checked', 'false');
+                    banner.classList.remove('active');
+                }
+
+                updateUserMarkerBlur();
+                updatePrivacyIndicator();
+            }
+
+            // ── VISIBILITY MODE ──
+            function setVisibilityMode(mode) {
+                privacyState.visibilityMode = mode;
+                var options = document.querySelectorAll('.visibility-option');
+                options.forEach(function(opt) {
+                    if (opt.getAttribute('data-mode') === mode) {
+                        opt.classList.add('active');
+                    } else {
+                        opt.classList.remove('active');
+                    }
+                });
+                updatePrivacyIndicator();
+            }
+
+            // ── BLUR SLIDER ──
+            function handleBlurChange(value) {
+                privacyState.blurRadius = parseFloat(value);
+                document.getElementById('blurValue').textContent = value + ' km';
+                updateBlurCircle();
+                updatePrivacyIndicator();
+            }
+
+            // ── SERVICE VISIBILITY TOGGLES ──
+            function buildServiceToggles() {
+                var container = document.getElementById('serviceToggles');
+                var html = '';
+                var counts = { user_location: 0, friends: 0, dating: 0 };
+                sampleData.forEach(function(e) { if (counts[e.type] !== undefined) counts[e.type]++; });
+
+                Object.keys(SERVICE_TYPES).forEach(function(type) {
+                    var svc = SERVICE_TYPES[type];
+                    html += '<div class="service-toggle-row">' +
+                        '<div class="service-toggle-info">' +
+                        '<span class="service-toggle-emoji">' + svc.emoji + '</span>' +
+                        '<span class="service-toggle-name">' + svc.label + '</span>' +
+                        '<span class="service-toggle-count">(' + counts[type] + ')</span>' +
+                        '</div>' +
+                        '<div class="toggle-switch active" id="svcToggle_' + type + '" role="switch" aria-checked="true" tabindex="0"></div>' +
+                        '</div>';
+                });
+                container.innerHTML = html;
+
+                Object.keys(SERVICE_TYPES).forEach(function(type) {
+                    var toggleEl = document.getElementById('svcToggle_' + type);
+                    if (toggleEl) {
+                        toggleEl.addEventListener('click', function() {
+                            privacyState.serviceVisibility[type] = !privacyState.serviceVisibility[type];
+                            if (privacyState.serviceVisibility[type]) {
+                                toggleEl.classList.add('active');
+                                toggleEl.setAttribute('aria-checked', 'true');
+                            } else {
+                                toggleEl.classList.remove('active');
+                                toggleEl.setAttribute('aria-checked', 'false');
+                            }
+                            // Hide/show markers within 200ms via CSS transition
+                            Object.keys(markers).forEach(function(id) {
+                                var m = markers[id];
+                                if (m && m.entityData && m.entityData.type === type) {
+                                    var el = m.getElement();
+                                    if (el) {
+                                        el.style.transition = 'opacity 0.2s ease';
+                                        el.style.opacity = privacyState.serviceVisibility[type] ? '1' : '0';
+                                        el.style.pointerEvents = privacyState.serviceVisibility[type] ? 'auto' : 'none';
+                                    }
+                                }
+                            });
+                            updatePrivacyIndicator();
+                        });
+                    }
+                });
+            }
+
+            // ── QUICK TOGGLES ──
+            function setupQuickToggles() {
+                var toggles = [
+                    { id: 'toggleRealtime', key: 'shareRealtime' },
+                    { id: 'toggleOnlineStatus', key: 'showOnlineStatus' },
+                    { id: 'toggleCheckins', key: 'allowCheckins' }
+                ];
+
+                toggles.forEach(function(t) {
+                    var el = document.getElementById(t.id);
+                    if (el) {
+                        el.addEventListener('click', function() {
+                            privacyState[t.key] = !privacyState[t.key];
+                            if (privacyState[t.key]) {
+                                el.classList.add('active');
+                                el.setAttribute('aria-checked', 'true');
+                            } else {
+                                el.classList.remove('active');
+                                el.setAttribute('aria-checked', 'false');
+                            }
+                            updatePrivacyIndicator();
+                        });
+                    }
+                });
+            }
+
+            // ── ENTITY DETAIL ──
+            function showEntityDetail(entity) {
+                var svc = SERVICE_TYPES[entity.type];
+                var panel = document.getElementById('detailPanel');
+                var list = document.getElementById('entityList');
+
+                var metaHtml = '';
+                if (entity.type === 'friends') {
+                    metaHtml = '<span class="detail-meta-item">👥 ' + (entity.mutualFriends || 0) + ' mutual</span>' +
+                        '<span class="detail-meta-item">📍 ' + (entity.sharedLocations || 0) + ' shared</span>' +
+                        '<span class="detail-meta-item">' + (entity.online ? '🟢 Online' : '⚪ Offline') + '</span>';
+                } else if (entity.type === 'dating') {
+                    metaHtml = '<span class="detail-meta-item">💯 ' + (entity.compatibility || 0) + '% match</span>' +
+                        '<span class="detail-meta-item">' + (entity.verified ? '✅ Verified' : '❓ Unverified') + '</span>' +
+                        '<span class="detail-meta-item">' + (entity.online ? '🟢 Online' : '⚪ Offline') + '</span>';
+                } else {
+                    metaHtml = '<span class="detail-meta-item">📡 Accuracy: ' + (entity.accuracy || 0) + 'm</span>' +
+                        '<span class="detail-meta-item">' + (entity.sharing ? '📍 Sharing' : '🚫 Not sharing') + '</span>';
+                }
+
+                var cardHtml = '<div class="detail-card">' +
+                    '<div class="detail-card-header">' +
+                    '<div class="detail-card-icon" style="background: ' + svc.gradient + ';">' + svc.emoji + '</div>' +
+                    '<div>' +
+                    '<div class="detail-card-name">' + entity.name + '</div>' +
+                    '<div class="detail-card-type">' + svc.label + ' • ' + entity.distance + ' km away</div>' +
+                    '</div>' +
+                    '</div>' +
+                    '<div class="detail-card-meta">' + metaHtml + '</div>' +
+                    '</div>';
+
+                list.innerHTML = cardHtml + list.innerHTML;
+
+                // Keep max 8 cards
+                var cards = list.querySelectorAll('.detail-card');
+                if (cards.length > 8) {
+                    cards[cards.length - 1].remove();
+                }
+            }
+
+            // ── RENDER ENTITY LIST (initial) ──
+            function renderEntityList() {
+                var list = document.getElementById('entityList');
+                var sorted = sampleData.slice().sort(function(a, b) { return a.distance - b.distance; });
+                var html = '';
+                var count = 0;
+                for (var i = 0; i < sorted.length && count < 6; i++) {
+                    var entity = sorted[i];
+                    if (entity.id === 'user_location_001') continue;
+                    var svc = SERVICE_TYPES[entity.type];
+                    var metaHtml = '';
+                    if (entity.type === 'friends') {
+                        metaHtml = '<span class="detail-meta-item">' + (entity.online ? '🟢 Online' : '⚪ Offline') + '</span>' +
+                            '<span class="detail-meta-item">👥 ' + (entity.mutualFriends || 0) + ' mutual</span>';
+                    } else if (entity.type === 'dating') {
+                        metaHtml = '<span class="detail-meta-item">💯 ' + (entity.compatibility || 0) + '%</span>' +
+                            '<span class="detail-meta-item">' + (entity.online ? '🟢 Online' : '⚪ Offline') + '</span>';
+                    }
+                    html += '<div class="detail-card hover-lift">' +
+                        '<div class="detail-card-header">' +
+                        '<div class="detail-card-icon" style="background: ' + svc.gradient + ';">' + svc.emoji + '</div>' +
+                        '<div>' +
+                        '<div class="detail-card-name">' + entity.name + '</div>' +
+                        '<div class="detail-card-type">' + svc.label + ' • ' + entity.distance + ' km</div>' +
+                        '</div>' +
+                        '</div>' +
+                        '<div class="detail-card-meta">' + metaHtml + '</div>' +
+                        '</div>';
+                    count++;
+                }
+                list.innerHTML = html;
+            }
+
+            // ── EVENT LISTENERS ──
+            document.getElementById('toggleGhostMode').addEventListener('click', toggleGhostMode);
+            document.getElementById('btnGhostToggle').addEventListener('click', toggleGhostMode);
+
+            document.querySelectorAll('.visibility-option').forEach(function(opt) {
+                opt.addEventListener('click', function() {
+                    setVisibilityMode(opt.getAttribute('data-mode'));
+                });
+            });
+
+            document.getElementById('blurSlider').addEventListener('input', function(e) {
+                handleBlurChange(e.target.value);
+            });
+
+            // ── INITIALIZATION ──
+            buildServiceToggles();
+            setupQuickToggles();
+            renderMarkers();
+            renderEntityList();
+            updatePrivacyIndicator();
+            updateBlurCircle();
+
+        })();
+    </script>
+</body>
+</html>

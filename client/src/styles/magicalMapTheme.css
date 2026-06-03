@@ -1,0 +1,279 @@
+/**
+ * Magical Maps Design System
+ * Extracted from reference design: screens/maps/spatial-social-map.html
+ * 
+ * This file contains all design tokens for the magical maps UI
+ */
+
+:root {
+  /* ── BACKGROUNDS ── */
+  --mm-bg: #09080f;
+  --mm-sidebar: #0d0b19;
+  --mm-sidebar-alt: #110e20;
+  --mm-surface: rgba(16, 12, 30, 0.88);
+  --mm-surface-2: rgba(22, 17, 44, 0.82);
+  --mm-surface-3: rgba(28, 22, 52, 0.72);
+
+  /* ── GLASSMORPHISM ── */
+  --mm-glass: blur(20px) saturate(2.1);
+  --mm-glass-sm: blur(12px) saturate(1.8);
+
+  /* ── COLORS: VIOLET (PRIMARY) ── */
+  --mm-violet: #7c3aed;
+  --mm-violet-light: #a78bfa;
+  --mm-violet-dim: rgba(124, 58, 237, 0.18);
+  --mm-neon: #c4b5fd;
+
+  /* ── COLORS: SEMANTIC ── */
+  --mm-cyan: #22d3ee;
+  --mm-cyan-dim: rgba(34, 211, 238, 0.15);
+  --mm-rose: #f43f5e;
+  --mm-rose-dim: rgba(244, 63, 94, 0.15);
+  --mm-amber: #f59e0b;
+  --mm-amber-dim: rgba(245, 158, 11, 0.15);
+  --mm-emerald: #10b981;
+  --mm-emerald-dim: rgba(16, 185, 129, 0.15);
+  --mm-purple: #a855f7;
+  --mm-purple-dim: rgba(168, 85, 247, 0.15);
+  --mm-pink: #ec4899;
+  --mm-pink-dim: rgba(236, 72, 153, 0.15);
+  --mm-blue: #3b82f6;
+  --mm-blue-dim: rgba(59, 130, 246, 0.15);
+
+  /* ── TEXT ── */
+  --mm-text-primary: #f0eeff;
+  --mm-text-secondary: #9d97b8;
+  --mm-text-tertiary: #504b6e;
+
+  /* ── BORDERS ── */
+  --mm-border-primary: rgba(124, 58, 237, 0.24);
+  --mm-border-secondary: rgba(124, 58, 237, 0.12);
+  --mm-border-tertiary: rgba(255, 255, 255, 0.05);
+
+  /* ── BORDER RADIUS ── */
+  --mm-radius: 12px;
+  --mm-radius-sm: 8px;
+  --mm-radius-xs: 6px;
+  --mm-radius-full: 100px;
+
+  /* ── SHADOWS ── */
+  --mm-shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.4);
+  --mm-shadow-md: 0 8px 32px rgba(0, 0, 0, 0.55);
+  --mm-shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.6);
+  --mm-shadow-violet: 0 0 24px rgba(124, 58, 237, 0.5);
+  --mm-shadow-violet-sm: 0 0 14px rgba(124, 58, 237, 0.4);
+
+  /* ── TYPOGRAPHY ── */
+  --mm-font-primary: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --mm-font-mono: 'JetBrains Mono', 'Courier New', monospace;
+
+  /* ── SPACING ── */
+  --mm-header-height: 54px;
+  --mm-filter-height: 66px;
+  --mm-action-height: 60px;
+
+  /* ── Z-INDEX ── */
+  --mm-z-base: 1;
+  --mm-z-header: 100;
+  --mm-z-dropdown: 200;
+  --mm-z-modal: 1000;
+  --mm-z-tooltip: 2000;
+}
+
+/* ── ANIMATIONS ── */
+@keyframes mm-sonar {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+@keyframes mm-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes mm-spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes mm-drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mm-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ── UTILITY CLASSES ── */
+.mm-glass {
+  background: var(--mm-surface);
+  backdrop-filter: var(--mm-glass);
+  -webkit-backdrop-filter: var(--mm-glass);
+  border: 1px solid var(--mm-border-primary);
+}
+
+.mm-glass-sm {
+  background: var(--mm-surface-2);
+  backdrop-filter: var(--mm-glass-sm);
+  -webkit-backdrop-filter: var(--mm-glass-sm);
+  border: 1px solid var(--mm-border-secondary);
+}
+
+.mm-text-primary {
+  color: var(--mm-text-primary);
+}
+
+.mm-text-secondary {
+  color: var(--mm-text-secondary);
+}
+
+.mm-text-tertiary {
+  color: var(--mm-text-tertiary);
+}
+
+.mm-sonar {
+  animation: mm-sonar 2s infinite;
+}
+
+.mm-pulse {
+  animation: mm-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.mm-spin-slow {
+  animation: mm-spin-slow 4s linear infinite;
+}
+
+/* ── SCROLLBAR STYLING ── */
+.mm-scrollbar::-webkit-scrollbar {
+  width: 2px;
+  height: 2px;
+}
+
+.mm-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--mm-border-primary);
+  border-radius: 10px;
+}
+
+.mm-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ── LEAFLET OVERRIDES ── */
+.leaflet-container {
+  background: #09080f !important;
+  font-family: var(--mm-font-primary) !important;
+}
+
+.leaflet-control-zoom {
+  display: none !important;
+}
+
+.leaflet-control-attribution {
+  background: rgba(9, 8, 15, 0.8) !important;
+  color: var(--mm-text-tertiary) !important;
+  font-family: var(--mm-font-mono) !important;
+  font-size: 9px !important;
+  border: 1px solid var(--mm-border-secondary) !important;
+  border-bottom: none !important;
+  border-right: none !important;
+  border-radius: 8px 0 0 0 !important;
+  padding: 4px 8px !important;
+}
+
+.leaflet-control-attribution a {
+  color: var(--mm-violet-light) !important;
+}
+
+/* ── FOCUS STYLES ── */
+.mm-focus:focus-visible {
+  outline: 2px solid var(--mm-violet);
+  outline-offset: 2px;
+}
+
+/* ── HOVER EFFECTS ── */
+.mm-hover-lift:hover {
+  transform: translateY(-1px);
+}
+
+.mm-hover-glow {
+  transition: all 0.3s ease;
+}
+
+.mm-hover-glow:hover {
+  box-shadow: var(--mm-shadow-violet-sm);
+}
+
+.mm-hover-bright:hover {
+  filter: brightness(1.2);
+}
+
+/* ── SERVICE MARKER STYLES ── */
+.service-marker {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.service-marker:hover {
+  transform: scale(1.15) !important;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6), 0 0 14px rgba(124, 58, 237, 0.4) !important;
+}
+
+.service-marker-selected {
+  box-shadow: 0 0 24px rgba(124, 58, 237, 0.6), 0 6px 24px rgba(0, 0, 0, 0.6) !important;
+  border-color: rgba(124, 58, 237, 0.8) !important;
+}
+
+.service-marker-live {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 14px;
+  height: 14px;
+  background: #f43f5e;
+  border: 2px solid #09080f;
+  border-radius: 50%;
+  animation: mm-sonar 2s infinite;
+}
+
+.service-marker-test {
+  position: absolute;
+  bottom: -6px;
+  left: -6px;
+  width: 16px;
+  height: 16px;
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+  background: rgba(251, 191, 36, 0.9);
+  border: 1.5px solid #09080f;
+  border-radius: 50%;
+  cursor: help;
+}

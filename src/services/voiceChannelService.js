@@ -31,7 +31,18 @@ function generateUniqueCode() {
  * Create a new voice channel
  */
 async function createVoiceChannel(userId, data) {
-  const { name, description, category, tags, isPublic, maxParticipants } = data;
+  const { 
+    name, 
+    description, 
+    category, 
+    tags, 
+    isPublic, 
+    maxParticipants,
+    showOnMap,
+    location,
+    address,
+    mapVisibility
+  } = data;
   
   // Validate tags
   if (tags && tags.length > 5) {
@@ -43,12 +54,12 @@ async function createVoiceChannel(userId, data) {
   let isUnique = false;
   while (!isUnique) {
     uniqueCode = generateUniqueCode();
-    const existing = await VoiceChannel.findOne({ uniqueCode });
+    const existing = await VoiceChannel.findOne({ uniqueCode, roomType: 'channel' });
     if (!existing) isUnique = true;
   }
   
-  // Create channel
-  const channel = new VoiceChannel({
+  // Create channel data
+  const channelData = {
     name,
     description,
     uniqueCode,
@@ -57,12 +68,24 @@ async function createVoiceChannel(userId, data) {
     isPublic: isPublic !== undefined ? isPublic : true,
     maxParticipants: maxParticipants || 10,
     creator: userId,
+    roomType: 'channel',
     participants: [{
       user: userId,
       role: 'owner',
       joinedAt: new Date()
     }]
-  });
+  };
+
+  // Add location data if provided
+  if (showOnMap && location) {
+    channelData.showOnMap = true;
+    channelData.location = location;
+    channelData.address = address || '';
+    channelData.mapVisibility = mapVisibility || 'public';
+  }
+  
+  // Create channel
+  const channel = new VoiceChannel(channelData);
   
   await channel.save();
   
@@ -90,7 +113,7 @@ async function createVoiceChannel(userId, data) {
 async function getVoiceChannels(filters = {}) {
   const { category, search, tags, limit = 20, sort = 'memberCount' } = filters;
   
-  const query = { active: true, isPublic: true };
+  const query = { roomType: 'channel', active: true, isPublic: true };
   
   if (category && category !== 'All') {
     query.category = category;
@@ -127,7 +150,7 @@ async function getVoiceChannels(filters = {}) {
  * Get channel by ID
  */
 async function getVoiceChannelById(channelId) {
-  const channel = await VoiceChannel.findById(channelId)
+  const channel = await VoiceChannel.findOne({ _id: channelId, roomType: 'channel' })
     .populate('creator', 'handle name avatar')
     .populate('participants.user', 'handle name avatar isOnline');
   
@@ -142,7 +165,7 @@ async function getVoiceChannelById(channelId) {
  * Update voice channel
  */
 async function updateVoiceChannel(channelId, userId, updates) {
-  const channel = await VoiceChannel.findById(channelId);
+  const channel = await VoiceChannel.findOne({ _id: channelId, roomType: 'channel' });
   
   if (!channel) {
     throw new NotFoundError('Voice channel not found');
@@ -188,7 +211,7 @@ async function updateVoiceChannel(channelId, userId, updates) {
  * Delete voice channel
  */
 async function deleteVoiceChannel(channelId, userId) {
-  const channel = await VoiceChannel.findById(channelId);
+  const channel = await VoiceChannel.findOne({ _id: channelId, roomType: 'channel' });
   
   if (!channel) {
     throw new NotFoundError('Voice channel not found');
@@ -221,7 +244,7 @@ async function deleteVoiceChannel(channelId, userId) {
  * Join voice channel
  */
 async function joinVoiceChannel(channelId, userId) {
-  const channel = await VoiceChannel.findById(channelId);
+  const channel = await VoiceChannel.findOne({ _id: channelId, roomType: 'channel' });
   
   if (!channel) {
     throw new NotFoundError('Voice channel not found');
@@ -276,7 +299,7 @@ async function joinVoiceChannel(channelId, userId) {
  * Leave voice channel
  */
 async function leaveVoiceChannel(channelId, userId) {
-  const channel = await VoiceChannel.findById(channelId);
+  const channel = await VoiceChannel.findOne({ _id: channelId, roomType: 'channel' });
   
   if (!channel) {
     throw new NotFoundError('Voice channel not found');
@@ -325,7 +348,7 @@ async function leaveVoiceChannel(channelId, userId) {
  * Join channel by unique code
  */
 async function joinByCode(code, userId) {
-  const channel = await VoiceChannel.findOne({ uniqueCode: code.toUpperCase() });
+  const channel = await VoiceChannel.findOne({ uniqueCode: code.toUpperCase(), roomType: 'channel' });
   
   if (!channel) {
     throw new NotFoundError('Invalid channel code');
@@ -338,7 +361,7 @@ async function joinByCode(code, userId) {
  * Create invitation
  */
 async function createInvitation(channelId, inviterId, inviteeId) {
-  const channel = await VoiceChannel.findById(channelId);
+  const channel = await VoiceChannel.findOne({ _id: channelId, roomType: 'channel' });
   
   if (!channel) {
     throw new NotFoundError('Voice channel not found');
@@ -454,7 +477,7 @@ async function declineInvitation(invitationId, userId) {
  * Bookmark channel
  */
 async function bookmarkChannel(channelId, userId) {
-  const channel = await VoiceChannel.findById(channelId);
+  const channel = await VoiceChannel.findOne({ _id: channelId, roomType: 'channel' });
   
   if (!channel) {
     throw new NotFoundError('Voice channel not found');
@@ -515,7 +538,7 @@ async function getBookmarkedChannels(userId) {
  * Moderate user (mute, kick, ban)
  */
 async function moderateUser(channelId, moderatorId, targetUserId, action, reason) {
-  const channel = await VoiceChannel.findById(channelId);
+  const channel = await VoiceChannel.findOne({ _id: channelId, roomType: 'channel' });
   
   if (!channel) {
     throw new NotFoundError('Voice channel not found');
@@ -581,7 +604,7 @@ async function moderateUser(channelId, moderatorId, targetUserId, action, reason
  * Get channel activity log
  */
 async function getChannelActivity(channelId, userId, filters = {}) {
-  const channel = await VoiceChannel.findById(channelId);
+  const channel = await VoiceChannel.findOne({ _id: channelId, roomType: 'channel' });
   
   if (!channel) {
     throw new NotFoundError('Voice channel not found');
@@ -636,7 +659,8 @@ async function getOnlineFriends(userId) {
     onlineFriends.map(async (friend) => {
       const channel = await VoiceChannel.findOne({
         'participants.user': friend._id,
-        active: true
+        active: true,
+        roomType: 'channel'
       }).select('name uniqueCode');
       
       return {
@@ -657,6 +681,55 @@ async function getOnlineFriends(userId) {
   );
   
   return friendsWithChannels;
+}
+
+/**
+ * End voice channel for all participants (owner only)
+ * @param {String} channelId - Channel ID
+ * @param {String} userId - Owner user ID
+ * @returns {Promise<Object>} Ended channel
+ */
+async function endChannelForAll(channelId, userId) {
+  const channel = await VoiceChannel.findOne({ 
+    _id: channelId, 
+    roomType: 'channel' 
+  });
+
+  if (!channel) {
+    throw new NotFoundError('Voice channel not found');
+  }
+
+  // Only owner can end channel
+  if (!channel.isOwner(userId)) {
+    throw new ForbiddenError('Only the channel owner can end the channel for all');
+  }
+
+  // Get participant IDs before clearing
+  const participantIds = channel.participants.map(p => p.user.toString());
+
+  // Mark channel as ended
+  channel.status = 'ended';
+  channel.active = false;
+  channel.isActive = false;
+  channel.participants = [];
+  channel.memberCount = 0;
+
+  await channel.save();
+
+  // Log activity
+  await ChannelActivity.create({
+    channel: channel._id,
+    user: userId,
+    type: 'ended_for_all',
+    details: { participantCount: participantIds.length }
+  });
+
+  logger.info('Voice channel ended for all', { channelId, userId, participantCount: participantIds.length });
+  
+  return {
+    channel,
+    participantIds // Return for WebSocket notification
+  };
 }
 
 module.exports = {
@@ -680,5 +753,6 @@ module.exports = {
   getChannelActivity,
   getChannelsByCategory,
   searchChannelsByTags,
-  getOnlineFriends
+  getOnlineFriends,
+  endChannelForAll
 };

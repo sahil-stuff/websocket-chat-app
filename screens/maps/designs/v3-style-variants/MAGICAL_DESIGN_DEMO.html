@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Magical Map Design - Stunning UI</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        /* ═══════════════════════════════════════════
+           MAGICAL MAP DESIGN SYSTEM
+           ═══════════════════════════════════════════ */
+        
+        :root {
+            --mm-bg: #09080f;
+            --mm-surface: rgba(16, 12, 30, 0.88);
+            --mm-surface-2: rgba(22, 17, 44, 0.82);
+            --mm-surface-3: rgba(28, 22, 52, 0.72);
+            --mm-glass: blur(20px) saturate(2.1);
+            --mm-glass-sm: blur(12px) saturate(1.8);
+            --mm-violet: #7c3aed;
+            --mm-violet-light: #a78bfa;
+            --mm-neon: #c4b5fd;
+            --mm-cyan: #22d3ee;
+            --mm-rose: #f43f5e;
+            --mm-amber: #f59e0b;
+            --mm-emerald: #10b981;
+            --mm-purple: #a855f7;
+            --mm-pink: #ec4899;
+            --mm-blue: #3b82f6;
+            --mm-text-primary: #f0eeff;
+            --mm-text-secondary: #9d97b8;
+            --mm-text-tertiary: #504b6e;
+            --mm-border-primary: rgba(124, 58, 237, 0.24);
+            --mm-border-secondary: rgba(124, 58, 237, 0.12);
+            --mm-shadow-md: 0 8px 32px rgba(0, 0, 0, 0.55);
+            --mm-shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.6);
+            --mm-shadow-violet: 0 0 24px rgba(124, 58, 237, 0.5);
+            --mm-shadow-violet-sm: 0 0 14px rgba(124, 58, 237, 0.4);
+            --mm-font-primary: 'Outfit', -apple-system, sans-serif;
+            --mm-font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        html, body { 
+            width: 100%; 
+            height: 100%; 
+            overflow: hidden; 
+            font-family: var(--mm-font-primary);
+            background: var(--mm-bg);
+            color: var(--mm-text-primary);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ═══════════════════════════════════════════
+           ANIMATIONS
+           ═══════════════════════════════════════════ */
+        
+        @keyframes sonar {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6); }
+            70% { box-shadow: 0 0 0 12px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        @keyframes drop-in {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes slide-up {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes glow-pulse {
+            0%, 100% { box-shadow: 0 0 20px rgba(124, 58, 237, 0.3); }
+            50% { box-shadow: 0 0 30px rgba(124, 58, 237, 0.6); }
+        }
+
+        /* ═══════════════════════════════════════════
+           GLASS COMPONENTS
+           ═══════════════════════════════════════════ */
+        
+        .glass {
+            background: var(--mm-surface);
+            backdrop-filter: var(--mm-glass);
+            -webkit-backdrop-filter: var(--mm-glass);
+            border: 1px solid var(--mm-border-primary);
+            box-shadow: var(--mm-shadow-md);
+        }
+
+        .glass-sm {
+            background: var(--mm-surface-2);
+            backdrop-filter: var(--mm-glass-sm);
+            -webkit-backdrop-filter: var(--mm-glass-sm);
+            border: 1px solid var(--mm-border-secondary);
+        }
+
+        /* ═══════════════════════════════════════════
+           HEADER
+           ═══════════════════════════════════════════ */
+        
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 64px;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            padding: 0 24px;
+            gap: 20px;
+            animation: drop-in 0.6s ease;
+        }
+
+        .logo {
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--mm-violet), var(--mm-neon));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+        }
+
+        .search-container {
+            flex: 1;
+            max-width: 600px;
+            position: relative;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 14px 20px;
+            background: var(--mm-surface-2);
+            border: 1px solid var(--mm-border-secondary);
+            border-radius: 100px;
+            color: var(--mm-text-primary);
+            font-size: 15px;
+            font-family: var(--mm-font-primary);
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .search-input:focus {
+            border-color: var(--mm-violet);
+            box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1), var(--mm-shadow-violet-sm);
+            transform: translateY(-1px);
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 12px;
+            margin-left: auto;
+        }
+
+        .header-btn {
+            padding: 10px 20px;
+            background: var(--mm-surface-2);
+            border: 1px solid var(--mm-border-secondary);
+            border-radius: 100px;
+            color: var(--mm-text-primary);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .header-btn:hover {
+            background: var(--mm-surface);
+            border-color: var(--mm-violet);
+            transform: translateY(-2px);
+            box-shadow: var(--mm-shadow-violet-sm);
+        }
+
+        .header-btn.active {
+            background: rgba(124, 58, 237, 0.2);
+            border-color: var(--mm-violet);
+            box-shadow: var(--mm-shadow-violet-sm);
+        }
+
+        /* ═══════════════════════════════════════════
+           MAP
+           ═══════════════════════════════════════════ */
+        
+        #map {
+            width: 100%;
+            height: 100vh;
+            padding-top: 64px;
+        }
+
+        .leaflet-container {
+            background: var(--mm-bg) !important;
+        }
+
+        /* ═══════════════════════════════════════════
+           STATS HUD
+           ═══════════════════════════════════════════ */
+        
+        .stats-hud {
+            position: fixed;
+            top: 84px;
+            left: 24px;
+            display: flex;
+            gap: 12px;
+            z-index: 90;
+            animation: slide-up 0.6s ease 0.2s both;
+        }
+
+        .stat-card {
+            padding: 16px 20px;
+            border-radius: 16px;
+            min-width: 100px;
+            transition: all 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--mm-shadow-violet-sm);
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: 700;
+            color: var(--mm-violet);
+            font-family: var(--mm-font-mono);
+            line-height: 1;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: var(--mm-text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 8px;
+            font-weight: 500;
+        }
+
+        /* ═══════════════════════════════════════════
+           FILTER PILLS
+           ═══════════════════════════════════════════ */
+        
+        .filter-pills {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 8px;
+            padding: 12px 16px;
+            border-radius: 100px;
+            z-index: 90;
+            max-width: 90vw;
+            overflow-x: auto;
+            animation: slide-up 0.6s ease 0.4s both;
+        }
+
+        .filter-pill {
+            padding: 10px 18px;
+            background: var(--mm-surface-3);
+            border: 1px solid var(--mm-border-secondary);
+            border-radius: 100px;
+            color: var(--mm-text-secondary);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .filter-pill:hover {
+            background: var(--mm-surface-2);
+            transform: translateY(-2px) scale(1.05);
+            box-shadow: var(--mm-shadow-violet-sm);
+        }
+
+        .filter-pill.active {
+            background: rgba(124, 58, 237, 0.25);
+            border-color: var(--mm-violet);
+            color: var(--mm-text-primary);
+            box-shadow: var(--mm-shadow-violet-sm);
+            animation: glow-pulse 2s ease-in-out infinite;
+        }
+
+        .pill-count {
+            padding: 3px 8px;
+            background: rgba(124, 58, 237, 0.3);
+            border-radius: 100px;
+            font-size: 11px;
+            font-weight: 700;
+            font-family: var(--mm-font-mono);
+        }
+
+        /* ═══════════════════════════════════════════
+           ACTION BAR
+           ═══════════════════════════════════════════ */
+        
+        .action-bar {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 12px;
+            z-index: 90;
+            animation: slide-up 0.6s ease 0.6s both;
+        }
+
+        .action-btn {
+            padding: 14px 28px;
+            border-radius: 100px;
+            color: var(--mm-text-primary);
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border: 1px solid var(--mm-border-secondary);
+        }
+
+        .action-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--mm-shadow-violet);
+        }
+
+        .action-btn.primary {
+            background: linear-gradient(135deg, var(--mm-violet), var(--mm-purple));
+            border-color: transparent;
+            box-shadow: var(--mm-shadow-violet-sm);
+        }
+
+        .action-btn.primary:hover {
+            box-shadow: var(--mm-shadow-violet);
+            filter: brightness(1.1);
+        }
+
+        /* ═══════════════════════════════════════════
+           INFO PANEL
+           ═══════════════════════════════════════════ */
+        
+        .info-panel {
+            position: fixed;
+            right: 0;
+            top: 64px;
+            bottom: 0;
+            width: 420px;
+            z-index: 95;
+            transform: translateX(100%);
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            overflow-y: auto;
+            border-radius: 24px 0 0 24px;
+        }
+
+        .info-panel.show {
+            transform: translateX(0);
+        }
+
+        .info-header {
+            padding: 24px;
+            border-bottom: 1px solid var(--mm-border-secondary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .info-title {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--mm-text-primary);
+        }
+
+        .info-close {
+            width: 40px;
+            height: 40px;
+            background: var(--mm-surface-2);
+            border: 1px solid var(--mm-border-secondary);
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            transition: all 0.3s ease;
+        }
+
+        .info-close:hover {
+            background: var(--mm-surface);
+            border-color: var(--mm-violet);
+            transform: rotate(90deg);
+            box-shadow: var(--mm-shadow-violet-sm);
+        }
+
+        .info-content {
+            padding: 24px;
+        }
+
+        .info-badge {
+            display: inline-block;
+            padding: 6px 14px;
+            background: rgba(124, 58, 237, 0.15);
+            border: 1px solid rgba(124, 58, 237, 0.3);
+            border-radius: 100px;
+            font-size: 13px;
+            margin-right: 8px;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+
+        .info-actions {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-top: 24px;
+        }
+
+        .info-action-btn {
+            padding: 14px;
+            background: rgba(124, 58, 237, 0.15);
+            border: 1px solid rgba(124, 58, 237, 0.3);
+            border-radius: 12px;
+            color: var(--mm-text-primary);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+
+        .info-action-btn:hover {
+            background: rgba(124, 58, 237, 0.25);
+            transform: translateY(-2px);
+            box-shadow: var(--mm-shadow-violet-sm);
+        }
+
+        /* ═══════════════════════════════════════════
+           CUSTOM MARKERS
+           ═══════════════════════════════════════════ */
+        
+        .custom-marker {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .custom-marker:hover {
+            transform: scale(1.15);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7), var(--mm-shadow-violet-sm);
+        }
+
+        .marker-dating { background: linear-gradient(135deg, #831843, #ec4899); }
+        .marker-events { background: linear-gradient(135deg, #92400e, #f59e0b); }
+        .marker-business { background: linear-gradient(135deg, #1e3a8a, #3b82f6); }
+        .marker-friends { background: linear-gradient(135deg, #0e7490, #22d3ee); }
+        .marker-groups { background: linear-gradient(135deg, #581c87, #a855f7); }
+
+        .marker-user {
+            background: linear-gradient(135deg, var(--mm-violet), var(--mm-neon));
+            animation: sonar 2s infinite;
+        }
+
+        .live-badge {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background: var(--mm-rose);
+            color: white;
+            font-size: 9px;
+            font-weight: 700;
+            padding: 3px 6px;
+            border-radius: 6px;
+            letter-spacing: 0.5px;
+            border: 2px solid var(--mm-bg);
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        /* ═══════════════════════════════════════════
+           TOAST
+           ═══════════════════════════════════════════ */
+        
+        .toast {
+            position: fixed;
+            top: 84px;
+            right: 24px;
+            padding: 16px 24px;
+            border-radius: 12px;
+            z-index: 110;
+            min-width: 300px;
+            animation: drop-in 0.3s ease;
+            display: none;
+        }
+
+        .toast.show {
+            display: block;
+        }
+
+        /* ═══════════════════════════════════════════
+           SCROLLBAR
+           ═══════════════════════════════════════════ */
+        
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--mm-border-primary);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header glass">
+        <div class="logo">NEXUS</div>
+        <div class="search-container">
+            <input type="text" class="search-input" placeholder="Search magical places..." id="searchInput">
+        </div>
+        <div class="header-actions">
+            <button class="header-btn" id="onlineBtn">
+                <span>🌐</span>
+                <span id="onlineCount">2,847</span>
+            </button>
+            <button class="header-btn" id="ghostBtn">
+                <span>👻</span>
+                <span>Ghost</span>
+            </button>
+            <button class="header-btn" id="notifBtn">
+                <span>🔔</span>
+                <span id="notifCount">3</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Map -->
+    <div id="map"></div>
+
+    <!-- Stats HUD -->
+    <div class="stats-hud">
+        <div class="stat-card glass">
+            <div class="stat-value" id="nearbyCount">24</div>
+            <div class="stat-label">Nearby</div>
+        </div>
+        <div class="stat-card glass">
+            <div class="stat-value" id="friendsCount">5</div>
+            <div class="stat-label">Friends</div>
+        </div>
+        <div class="stat-card glass">
+            <div class="stat-value" id="eventsCount">8</div>
+            <div class="stat-label">Events</div>
+        </div>
+    </div>
+
+    <!-- Filter Pills -->
+    <div class="filter-pills glass">
+        <div class="filter-pill active" data-type="all">
+            <span>🌐</span>
+            <span>All</span>
+            <span class="pill-count">24</span>
+        </div>
+        <div class="filter-pill" data-type="dating">
+            <span>💕</span>
+            <span>Dating</span>
+            <span class="pill-count">6</span>
+        </div>
+        <div class="filter-pill" data-type="events">
+            <span>🎉</span>
+            <span>Events</span>
+            <span class="pill-count">8</span>
+        </div>
+        <div class="filter-pill" data-type="business">
+            <span>🏪</span>
+            <span>Places</span>
+            <span class="pill-count">5</span>
+        </div>
+        <div class="filter-pill" data-type="friends">
+            <span>🤝</span>
+            <span>Friends</span>
+            <span class="pill-count">5</span>
+        </div>
+    </div>
+
+    <!-- Action Bar -->
+    <div class="action-bar">
+        <button class="action-btn glass">
+            <span>📤</span>
+            <span>Share</span>
+        </button>
+        <button class="action-btn primary">
+            <span>🔍</span>
+            <span>Find Nearby</span>
+        </button>
+        <button class="action-btn glass">
+            <span>🎉</span>
+            <span>Create</span>
+        </button>
+    </div>
+
+    <!-- Info Panel -->
+    <div class="info-panel glass" id="infoPanel">
+        <div class="info-header">
+            <div class="info-title" id="infoTitle">Select a marker</div>
+            <div class="info-close" id="infoClose">×</div>
+        </div>
+        <div class="info-content" id="infoContent">
+            <p style="color: var(--mm-text-secondary);">Click on any marker to see details</p>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast glass" id="toast"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const sampleData = [
+            { type: 'dating', name: 'Sarah, 28', lat: 28.4642, lng: 77.0308, distance: 2.5, bio: 'Coffee enthusiast ☕' },
+            { type: 'events', name: 'Tech Meetup', lat: 28.4708, lng: 77.0378, attendees: 47, live: true },
+            { type: 'business', name: 'Coffee House', lat: 28.4618, lng: 77.0228, rating: 4.8 },
+            { type: 'friends', name: 'John Smith', lat: 28.4550, lng: 77.0350, online: true },
+            { type: 'groups', name: 'Developers', lat: 28.4490, lng: 77.0420, members: 234 }
+        ];
+
+        const state = { map: null, markers: [] };
+
+        function initMap() {
+            state.map = L.map('map', { center: [28.4595, 77.0266], zoom: 13, zoomControl: false });
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { 
+                attribution: '© CARTO', 
+                maxZoom: 20 
+            }).addTo(state.map);
+            createMarkers();
+        }
+
+        function createMarkers() {
+            sampleData.forEach(data => {
+                const icon = L.divIcon({
+                    html: `<div class="custom-marker marker-${data.type}">${getIcon(data.type)}${data.live ? '<div class="live-badge">LIVE</div>' : ''}</div>`,
+                    className: '',
+                    iconSize: [48, 48]
+                });
+                const marker = L.marker([data.lat, data.lng], { icon, data });
+                marker.on('click', () => showInfo(data));
+                marker.addTo(state.map);
+                state.markers.push(marker);
+            });
+        }
+
+        function getIcon(type) {
+            const icons = { dating: '💕', events: '🎉', business: '🏪', friends: '🤝', groups: '👥' };
+            return icons[type] || '📍';
+        }
+
+        function showInfo(data) {
+            document.getElementById('infoTitle').textContent = data.name;
+            document.getElementById('infoContent').innerHTML = `
+                <div class="info-badge">${getIcon(data.type)} ${data.type}</div>
+                ${data.live ? '<div class="info-badge">🔴 LIVE</div>' : ''}
+                <p style="margin: 16px 0; color: var(--mm-text-secondary);">
+                    ${data.bio || data.attendees ? `${data.attendees} attending` : ''}
+                    ${data.distance ? `${data.distance} km away` : ''}
+                </p>
+                <div class="info-actions">
+                    <button class="info-action-btn">💕 Like</button>
+                    <button class="info-action-btn">💬 Message</button>
+                    <button class="info-action-btn">🧭 Navigate</button>
+                    <button class="info-action-btn">⭐ Save</button>
+                </div>
+            `;
+            document.getElementById('infoPanel').classList.add('show');
+        }
+
+        document.getElementById('infoClose').addEventListener('click', () => {
+            document.getElementById('infoPanel').classList.remove('show');
+        });
+
+        document.querySelectorAll('.filter-pill').forEach(pill => {
+            pill.addEventListener('click', function() {
+                document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+                this.classList.add('active');
+            });
+        });
+
+        document.getElementById('ghostBtn').addEventListener('click', function() {
+            this.classList.toggle('active');
+            const toast = document.getElementById('toast');
+            toast.textContent = this.classList.contains('active') ? '👻 Ghost mode enabled' : '🌐 Ghost mode disabled';
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        });
+
+        initMap();
+        console.log('✨ Magical Map Design Loaded');
+        console.log('🎨 Beautiful glassmorphism, neon glows, smooth animations');
+    </script>
+</body>
+</html>

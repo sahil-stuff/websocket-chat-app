@@ -17,6 +17,8 @@ export default function CreateEvent() {
     endTime: '',
     locationName: '',
     locationAddress: '',
+    latitude: '',
+    longitude: '',
     price: 0,
     maxAttendees: '',
     image: null
@@ -42,15 +44,26 @@ export default function CreateEvent() {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleImageUpload = (e) => {
+  const handleImageUpload = async (e) => {
     const file = e.target.files[0];
     if (file) {
-      // In production, upload to server
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setFormData(prev => ({ ...prev, image: reader.result }));
-      };
-      reader.readAsDataURL(file);
+      try {
+        // Upload to server
+        const uploadFormData = new FormData();
+        uploadFormData.append('file', file);
+
+        const response = await api.post('/upload/avatar', uploadFormData, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        });
+
+        if (response.success) {
+          setFormData(prev => ({ ...prev, image: response.data.url }));
+          toast.success('Image uploaded successfully');
+        }
+      } catch (error) {
+        console.error('Failed to upload image:', error);
+        toast.error('Failed to upload image');
+      }
     }
   };
 
@@ -78,6 +91,11 @@ export default function CreateEvent() {
       return;
     }
 
+    if (!formData.latitude || !formData.longitude) {
+      toast.error('Please set event location on the map');
+      return;
+    }
+
     // Combine date and time
     const startDateTime = new Date(`${formData.startDate}T${formData.startTime}`);
     const endDateTime = new Date(`${formData.endDate}T${formData.endTime}`);
@@ -97,19 +115,24 @@ export default function CreateEvent() {
         startDate: startDateTime.toISOString(),
         endDate: endDateTime.toISOString(),
         location: {
-          name: formData.locationName.trim(),
-          address: formData.locationAddress.trim()
+          latitude: parseFloat(formData.latitude),
+          longitude: parseFloat(formData.longitude)
         },
-        price: parseFloat(formData.price) || 0,
-        maxAttendees: formData.maxAttendees ? parseInt(formData.maxAttendees) : undefined,
-        image: formData.image
+        address: {
+          formatted: formData.locationAddress.trim()
+        },
+        venue: formData.locationName.trim(),
+        isFree: parseFloat(formData.price) === 0,
+        ticketPrice: parseFloat(formData.price) || 0,
+        capacity: formData.maxAttendees ? parseInt(formData.maxAttendees) : undefined,
+        coverImage: formData.image
       };
 
       const response = await api.post('/events', eventData);
 
       if (response.success) {
         toast.success('Event created successfully!', { icon: '🎉' });
-        navigate(`/events/${response.data.event._id}`);
+        navigate(`/events/${response.data._id}`);
       }
     } catch (error) {
       console.error('Failed to create event:', error);
@@ -309,6 +332,75 @@ export default function CreateEvent() {
                     placeholder="e.g., 123 Main St, New York, NY"
                     className="w-full px-4 py-3 bg-white/50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#0d59f2]"
                   />
+                </div>
+
+                {/* Map Location Picker */}
+                <div>
+                  <label className="block text-sm font-semibold text-slate-900 dark:text-white mb-2">
+                    Event Location on Map *
+                  </label>
+                  <div className="grid grid-cols-2 gap-4 mb-4">
+                    <div>
+                      <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
+                        Latitude
+                      </label>
+                      <input
+                        type="number"
+                        name="latitude"
+                        value={formData.latitude}
+                        onChange={handleChange}
+                        placeholder="e.g., 40.7128"
+                        step="any"
+                        className="w-full px-4 py-2 bg-white/50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#0d59f2]"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
+                        Longitude
+                      </label>
+                      <input
+                        type="number"
+                        name="longitude"
+                        value={formData.longitude}
+                        onChange={handleChange}
+                        placeholder="e.g., -74.0060"
+                        step="any"
+                        className="w-full px-4 py-2 bg-white/50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#0d59f2]"
+                        required
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (navigator.geolocation) {
+                        navigator.geolocation.getCurrentPosition(
+                          (position) => {
+                            setFormData(prev => ({
+                              ...prev,
+                              latitude: position.coords.latitude.toFixed(6),
+                              longitude: position.coords.longitude.toFixed(6)
+                            }));
+                            toast.success('Location set to your current position');
+                          },
+                          (error) => {
+                            console.error('Geolocation error:', error);
+                            toast.error('Failed to get your location');
+                          }
+                        );
+                      } else {
+                        toast.error('Geolocation is not supported by your browser');
+                      }
+                    }}
+                    className="w-full px-4 py-2 bg-[#0d59f2]/10 hover:bg-[#0d59f2]/20 text-[#0d59f2] rounded-lg font-semibold transition-colors flex items-center justify-center gap-2"
+                  >
+                    <span className="material-symbols-outlined">my_location</span>
+                    Use My Current Location
+                  </button>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
+                    Click the button above to use your current location, or enter coordinates manually. You can also find coordinates on Google Maps.
+                  </p>
                 </div>
               </div>
             </div>

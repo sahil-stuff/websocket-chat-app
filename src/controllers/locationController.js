@@ -15,8 +15,52 @@ const User = require('../models/User')
 const Event = require('../models/Event')
 const Group = require('../models/Group')
 const mapDataService = require('../services/mapDataService')
+const locationCacheService = require('../services/locationCacheService')
 const logger = require('../utils/logger')
 const { Cache, CacheTTL } = require('../utils/cache')
+
+/**
+ * Get user's current location
+ * @route GET /api/location/current
+ */
+exports.getCurrentLocation = async (req, res, next) => {
+  try {
+    const userId = req.user.id
+
+    // Try cache first
+    const location = await locationCacheService.getOrSet(userId, async () => {
+      return await Location.findOne({ 
+        user: userId, 
+        type: 'static',
+        isActive: true,
+        isDeleted: false
+      }).sort({ lastUpdate: -1 });
+    });
+
+    if (!location) {
+      return res.json({
+        success: true,
+        location: null,
+        message: 'No location data available'
+      })
+    }
+
+    res.json({
+      success: true,
+      location: {
+        latitude: location.latitude,
+        longitude: location.longitude,
+        accuracy: location.accuracy,
+        lastUpdate: location.lastUpdate,
+        discoveryEnabled: location.discoveryEnabled,
+        visibility: location.visibility
+      }
+    })
+  } catch (error) {
+    logger.error('Error getting current location:', { error: error.message, userId: req.user?.id })
+    next(error)
+  }
+}
 
 /**
  * Update user's current location
@@ -34,31 +78,174 @@ exports.updateLocation = async (req, res, next) => {
       })
     }
 
-    // Create or update location
+    // Validate coordinates
+    const lat = parseFloat(coordinates.latitude)
+    const lng = parseFloat(coordinates.longitude)
+    
+    if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid coordinates. Latitude must be between -90 and 90, longitude between -180 and 180'
+      })
+    }
+
+    // Validate accuracy if provided
+    const validatedAccuracy = accuracy ? Math.max(0, parseFloat(accuracy)) : 0
+
+    // Get existing location to check if update is needed
+    const existingLocation = await Location.findOne({ 
+      user: userId, 
+      type: 'static',
+      isActive: true,
+      isDeleted: false
+    }).sort({ lastUpdate: -1 })
+
+    // Check if location is locked
+    if (existingLocation && existingLocation.isLocked) {
+      logger.debug('Location update blocked - location is locked', { userId })
+      
+      // Update lastSeenAt even if location is locked
+      existingLocation.lastSeenAt = new Date()
+      await existingLocation.save()
+      
+      // Update cache
+      await locationCacheService.set(userId, existingLocation)
+      
+      return res.json({
+        success: true,
+        message: 'Location is locked. Unlock to update.',
+        location: existingLocation,
+        isLocked: true
+      })
+    }
+
+    // Calculate distance from last location (if exists)
+    let shouldUpdate = true
+    let distanceMoved = 0
+
+    if (existingLocation && existingLocation.latitude && existingLocation.longitude) {
+      distanceMoved = calculateDistance(
+        existingLocation.latitude,
+        existingLocation.longitude,
+        lat,
+        lng
+      ) * 1000 // Convert to meters
+
+      // Only update if moved more than 10 meters OR accuracy improved significantly
+      const MOVEMENT_THRESHOLD = 10 // meters (reduced for better precision)
+      const ACCURACY_IMPROVEMENT_THRESHOLD = 50 // meters
+      
+      shouldUpdate = distanceMoved > MOVEMENT_THRESHOLD || 
+                     (validatedAccuracy > 0 && existingLocation.accuracy > 0 && 
+                      existingLocation.accuracy - validatedAccuracy > ACCURACY_IMPROVEMENT_THRESHOLD)
+
+      if (!shouldUpdate) {
+        logger.debug('Location update skipped - insufficient movement', { 
+          userId, 
+          distanceMoved: distanceMoved.toFixed(2),
+          threshold: MOVEMENT_THRESHOLD
+        })
+
+        // Update lastSeenAt even if location didn't change
+        existingLocation.lastSeenAt = new Date()
+        await existingLocation.save()
+
+        // Update cache with existing location
+        await locationCacheService.set(userId, existingLocation)
+
+        return res.json({
+          success: true,
+          message: 'Location unchanged',
+          location: existingLocation,
+          distanceMoved: distanceMoved.toFixed(2)
+        })
+      }
+    }
+
+    // Create or update location with proper upsert
     const location = await Location.findOneAndUpdate(
-      { user: userId, type: 'static' },
-      {
-        user: userId,
-        coordinates: {
-          type: 'Point',
-          coordinates: [coordinates.longitude, coordinates.latitude]
-        },
-        latitude: coordinates.latitude,
-        longitude: coordinates.longitude,
-        accuracy: accuracy || 0,
-        timestamp: new Date(),
-        type: 'static'
+      { 
+        user: userId, 
+        type: 'static',
+        isActive: true,
+        isDeleted: false
       },
-      { upsert: true, new: true }
+      {
+        $set: {
+          coordinates: {
+            type: 'Point',
+            coordinates: [lng, lat]
+          },
+          latitude: lat,
+          longitude: lng,
+          accuracy: validatedAccuracy,
+          lastUpdate: new Date(),
+          lastSeenAt: new Date(),
+          isActive: true,
+          isDeleted: false
+        },
+        $setOnInsert: {
+          user: userId,
+          type: 'static',
+          visibility: 'friends',
+          discoveryEnabled: false,
+          ghostMode: false,
+          showDistance: true,
+          trackHistory: false
+        }
+      },
+      { 
+        upsert: true, 
+        new: true, 
+        runValidators: true,
+        setDefaultsOnInsert: true
+      }
     )
+
+    // Save location to history if tracking is enabled
+    if (location.trackHistory) {
+      try {
+        await Location.create({
+          user: userId,
+          coordinates: {
+            type: 'Point',
+            coordinates: [lng, lat]
+          },
+          latitude: lat,
+          longitude: lng,
+          accuracy: validatedAccuracy,
+          type: 'history',
+          isActive: true,
+          isDeleted: false,
+          expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000) // 90 days
+        })
+      } catch (historyError) {
+        logger.warn('Failed to save location history', { 
+          error: historyError.message, 
+          userId 
+        })
+      }
+    }
+
+    logger.info('Location updated successfully', { 
+      userId, 
+      latitude: lat, 
+      longitude: lng,
+      distanceMoved: distanceMoved > 0 ? distanceMoved.toFixed(2) : 'N/A',
+      accuracy: validatedAccuracy
+    })
+
+    // Update cache
+    await locationCacheService.set(userId, location)
 
     res.json({
       success: true,
       message: 'Location updated successfully',
-      location
+      location,
+      distanceMoved: distanceMoved > 0 ? distanceMoved.toFixed(2) : undefined
     })
   } catch (error) {
-    logger.error('Error updating location:', { error: error.message, userId: req.user?.id })
+    logger.error('Error updating location:', { error: error.message, stack: error.stack, userId: req.user?.id })
     next(error)
   }
 }
@@ -596,4 +783,129 @@ function calculateDistance(lat1, lon1, lat2, lon2) {
     Math.sin(dLon/2) * Math.sin(dLon/2)
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a))
   return R * c
+}
+
+
+/**
+ * Lock user's location (prevent updates)
+ * @route POST /api/location/lock
+ */
+exports.lockLocation = async (req, res, next) => {
+  try {
+    const userId = req.user.id
+    const { reason } = req.body
+
+    const location = await Location.findOneAndUpdate(
+      { user: userId, type: 'static', isActive: true, isDeleted: false },
+      {
+        $set: {
+          isLocked: true,
+          lockedAt: new Date(),
+          lockedReason: reason || 'User locked location'
+        }
+      },
+      { new: true }
+    )
+
+    if (!location) {
+      return res.status(404).json({
+        success: false,
+        message: 'No location found to lock'
+      })
+    }
+
+    // Update cache
+    await locationCacheService.set(userId, location)
+
+    logger.info('Location locked', { userId, reason })
+
+    res.json({
+      success: true,
+      message: 'Location locked successfully',
+      location
+    })
+  } catch (error) {
+    logger.error('Error locking location:', { error: error.message, userId: req.user?.id })
+    next(error)
+  }
+}
+
+/**
+ * Unlock user's location (allow updates)
+ * @route POST /api/location/unlock
+ */
+exports.unlockLocation = async (req, res, next) => {
+  try {
+    const userId = req.user.id
+
+    const location = await Location.findOneAndUpdate(
+      { user: userId, type: 'static', isActive: true, isDeleted: false },
+      {
+        $set: {
+          isLocked: false,
+          lockedAt: null,
+          lockedReason: null
+        }
+      },
+      { new: true }
+    )
+
+    if (!location) {
+      return res.status(404).json({
+        success: false,
+        message: 'No location found to unlock'
+      })
+    }
+
+    // Update cache
+    await locationCacheService.set(userId, location)
+
+    logger.info('Location unlocked', { userId })
+
+    res.json({
+      success: true,
+      message: 'Location unlocked successfully',
+      location
+    })
+  } catch (error) {
+    logger.error('Error unlocking location:', { error: error.message, userId: req.user?.id })
+    next(error)
+  }
+}
+
+/**
+ * Get location lock status
+ * @route GET /api/location/status
+ */
+exports.getLocationStatus = async (req, res, next) => {
+  try {
+    const userId = req.user.id
+
+    const location = await Location.findOne({ 
+      user: userId, 
+      type: 'static',
+      isActive: true,
+      isDeleted: false
+    }).sort({ lastUpdate: -1 })
+
+    if (!location) {
+      return res.json({
+        success: true,
+        isLocked: false,
+        hasLocation: false
+      })
+    }
+
+    res.json({
+      success: true,
+      isLocked: location.isLocked || false,
+      hasLocation: true,
+      lockedAt: location.lockedAt,
+      lockedReason: location.lockedReason,
+      lastUpdate: location.lastUpdate
+    })
+  } catch (error) {
+    logger.error('Error getting location status:', { error: error.message, userId: req.user?.id })
+    next(error)
+  }
 }

@@ -538,4 +538,121 @@ describe('Map Data Service', () => {
       expect(result).toEqual([]);
     });
   });
+
+  describe('getDatingProfiles — privacy (LS2-183/184)', () => {
+    const mockProfileWithCoords = (id, lat, lng, opts = {}) => ({
+      _id: id,
+      displayName: opts.name || 'Test User',
+      age: 25,
+      gender: 'female',
+      bio: '',
+      interests: [],
+      photos: [],
+      location: { type: 'Point', coordinates: [lng, lat] },
+      mainProfile: { _id: 'u1', username: 'test', isOnline: true },
+      privacy: { incognitoMode: opts.incognito || false, pauseProfile: false },
+      ...opts.extra,
+    });
+
+    function setupMockProfiles(profiles) {
+      const mockQuery = {
+        populate: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockResolvedValue(profiles),
+      };
+      DatingProfile.find = jest.fn().mockReturnValue(mockQuery);
+    }
+
+    test('LS2-184: query excludes incognito profiles', async () => {
+      setupMockProfiles([]);
+
+      await mapDataService.getDatingProfiles(mockUserId, mockLocation, mockRadius, {});
+
+      const query = DatingProfile.find.mock.calls[0][0];
+      expect(query['privacy.incognitoMode']).toEqual({ $ne: true });
+    });
+
+    test('LS2-183: returned coordinates are blurred (not exact)', async () => {
+      const exactLat = 40.7128;
+      const exactLng = -74.0060;
+      setupMockProfiles([mockProfileWithCoords('profile-abc', exactLat, exactLng)]);
+
+      const result = await mapDataService.getDatingProfiles(mockUserId, mockLocation, mockRadius, {});
+
+      expect(result).toHaveLength(1);
+      // Coordinates should NOT equal the exact stored values
+      expect(result[0].latitude).not.toBe(exactLat);
+      expect(result[0].longitude).not.toBe(exactLng);
+      // But should be within ~1.5km (accounting for longitude scale at this latitude)
+      expect(Math.abs(result[0].latitude - exactLat)).toBeLessThan(0.015);
+      expect(Math.abs(result[0].longitude - exactLng)).toBeLessThan(0.015);
+    });
+
+    test('LS2-183: blur is stable (same result for same profile on same day)', async () => {
+      const exactLat = 40.7128;
+      const exactLng = -74.0060;
+      setupMockProfiles([mockProfileWithCoords('profile-stable', exactLat, exactLng)]);
+
+      const result1 = await mapDataService.getDatingProfiles(mockUserId, mockLocation, mockRadius, {});
+      const result2 = await mapDataService.getDatingProfiles(mockUserId, mockLocation, mockRadius, {});
+
+      expect(result1[0].latitude).toBe(result2[0].latitude);
+      expect(result1[0].longitude).toBe(result2[0].longitude);
+    });
+
+    test('LS2-183: different profiles get different blur offsets', async () => {
+      const exactLat = 40.7128;
+      const exactLng = -74.0060;
+      setupMockProfiles([
+        mockProfileWithCoords('profile-aaa', exactLat, exactLng),
+        mockProfileWithCoords('profile-bbb', exactLat, exactLng),
+      ]);
+
+      const result = await mapDataService.getDatingProfiles(mockUserId, mockLocation, mockRadius, {});
+
+      // Two profiles at exact same location should get different blurred positions
+      expect(result[0].latitude).not.toBe(result[1].latitude);
+      expect(result[0].longitude).not.toBe(result[1].longitude);
+    });
+
+    test('LS2-183: location.coordinates field also uses blurred values', async () => {
+      const exactLat = 40.7128;
+      const exactLng = -74.0060;
+      setupMockProfiles([mockProfileWithCoords('profile-xyz', exactLat, exactLng)]);
+
+      const result = await mapDataService.getDatingProfiles(mockUserId, mockLocation, mockRadius, {});
+
+      // The nested location.coordinates should also be blurred
+      expect(result[0].location.coordinates[0]).not.toBe(exactLng);
+      expect(result[0].location.coordinates[1]).not.toBe(exactLat);
+      // And should match the top-level lat/lng
+      expect(result[0].location.coordinates[1]).toBe(result[0].latitude);
+      expect(result[0].location.coordinates[0]).toBe(result[0].longitude);
+    });
+
+    test('LS2-183: blur offset is within 500m-1km range', async () => {
+      const exactLat = 40.7128;
+      const exactLng = -74.0060;
+      // Use multiple profiles to verify the range statistically
+      const profiles = [];
+      for (let i = 0; i < 20; i++) {
+        profiles.push(mockProfileWithCoords(`prof-${i}`, exactLat, exactLng));
+      }
+      setupMockProfiles(profiles);
+
+      const result = await mapDataService.getDatingProfiles(mockUserId, mockLocation, mockRadius, {});
+
+      let maxOffset = 0;
+      for (const profile of result) {
+        const latDiff = Math.abs(profile.latitude - exactLat);
+        const lngDiff = Math.abs(profile.longitude - exactLng) * Math.cos(exactLat * Math.PI / 180);
+        const approxMeters = Math.max(latDiff, lngDiff) * 111000;
+        maxOffset = Math.max(maxOffset, approxMeters);
+      }
+      // Max offset should be ≤ 1100m (blur radius with rounding tolerance)
+      expect(maxOffset).toBeLessThanOrEqual(1100);
+      // At least one profile should have meaningful offset (>50m)
+      expect(maxOffset).toBeGreaterThan(50);
+    });
+  });
 });

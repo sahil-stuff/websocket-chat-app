@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Demo 5: Real-Time Updates & Live Features</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --mm-bg: #09080f;
+            --mm-surface: rgba(16, 12, 30, 0.88);
+            --mm-surface-2: rgba(22, 17, 44, 0.82);
+            --mm-glass: blur(20px) saturate(2.1);
+            --mm-violet: #7c3aed;
+            --mm-neon: #c4b5fd;
+            --mm-cyan: #22d3ee;
+            --mm-rose: #f43f5e;
+            --mm-text-primary: #f0eeff;
+            --mm-text-secondary: #9d97b8;
+            --mm-border-primary: rgba(124, 58, 237, 0.24);
+            --mm-shadow-md: 0 8px 32px rgba(0, 0, 0, 0.55);
+            --mm-shadow-violet: 0 0 24px rgba(124, 58, 237, 0.5);
+            --mm-font-primary: 'Outfit', -apple-system, sans-serif;
+            --mm-font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--mm-font-primary); background: var(--mm-bg); color: var(--mm-text-primary); }
+
+        @keyframes sonar {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6); }
+            70% { box-shadow: 0 0 0 20px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(0.95); }
+        }
+
+        @keyframes drop-in {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes slide-up {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes glow-pulse {
+            0%, 100% { box-shadow: 0 0 20px rgba(124, 58, 237, 0.3), 0 8px 32px rgba(0, 0, 0, 0.55); }
+            50% { box-shadow: 0 0 40px rgba(124, 58, 237, 0.6), 0 8px 32px rgba(0, 0, 0, 0.55); }
+        }
+
+        @keyframes marker-appear {
+            0% { opacity: 0; transform: translateY(-30px) scale(0.5); }
+            60% { transform: translateY(5px) scale(1.1); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .glass {
+            background: var(--mm-surface);
+            backdrop-filter: var(--mm-glass);
+            -webkit-backdrop-filter: var(--mm-glass);
+            border: 1px solid var(--mm-border-primary);
+            box-shadow: var(--mm-shadow-md);
+        }
+
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 64px;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            padding: 0 24px;
+            gap: 20px;
+            animation: drop-in 0.6s ease;
+        }
+
+        .logo {
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--mm-violet), var(--mm-neon));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+        }
+
+        #map {
+            width: 100%;
+            height: 100vh;
+            padding-top: 64px;
+        }
+
+        .leaflet-container {
+            background: var(--mm-bg) !important;
+        }
+
+        /* Real-Time Activity Feed */
+        .activity-feed {
+            position: fixed;
+            top: 84px;
+            right: 24px;
+            width: 360px;
+            max-height: 500px;
+            z-index: 90;
+            padding: 20px;
+            overflow-y: auto;
+            animation: slide-up 0.6s ease 0.2s both;
+        }
+
+        .feed-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--mm-violet);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .live-indicator {
+            width: 12px;
+            height: 12px;
+            background: var(--mm-rose);
+            border-radius: 50%;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        .activity-item {
+            padding: 14px;
+            background: rgba(124, 58, 237, 0.08);
+            border: 1px solid rgba(124, 58, 237, 0.15);
+            border-radius: 12px;
+            margin-bottom: 10px;
+            animation: drop-in 0.4s ease;
+            transition: all 0.3s ease;
+        }
+
+        .activity-item:hover {
+            background: rgba(124, 58, 237, 0.15);
+            transform: translateX(-4px);
+            box-shadow: 0 0 20px rgba(124, 58, 237, 0.3);
+        }
+
+        .activity-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+
+        .activity-icon {
+            font-size: 24px;
+        }
+
+        .activity-content {
+            flex: 1;
+        }
+
+        .activity-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--mm-text-primary);
+        }
+
+        .activity-time {
+            font-size: 11px;
+            color: var(--mm-text-secondary);
+            font-family: var(--mm-font-mono);
+        }
+
+        .activity-action {
+            font-size: 12px;
+            color: var(--mm-text-secondary);
+            margin-top: 4px;
+        }
+
+        /* Live Stats Panel */
+        .live-stats {
+            position: fixed;
+            bottom: 24px;
+            left: 24px;
+            z-index: 90;
+            padding: 20px;
+            animation: slide-up 0.6s ease 0.4s both;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .stat-box {
+            padding: 16px;
+            background: rgba(124, 58, 237, 0.08);
+            border: 1px solid rgba(124, 58, 237, 0.2);
+            border-radius: 12px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .stat-box:hover {
+            background: rgba(124, 58, 237, 0.15);
+            transform: translateY(-4px);
+            box-shadow: var(--mm-shadow-violet);
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: 700;
+            color: var(--mm-violet);
+            font-family: var(--mm-font-mono);
+            line-height: 1;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: var(--mm-text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 8px;
+        }
+
+        .stat-change {
+            font-size: 10px;
+            font-family: var(--mm-font-mono);
+            margin-top: 4px;
+        }
+
+        .stat-change.up {
+            color: #10b981;
+        }
+
+        .stat-change.down {
+            color: var(--mm-rose);
+        }
+
+        /* Custom Markers with Animation */
+        .custom-marker {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+            animation: marker-appear 0.6s ease;
+        }
+
+        .custom-marker:hover {
+            transform: scale(1.2);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7), var(--mm-shadow-violet);
+        }
+
+        .custom-marker.live {
+            animation: sonar 2s infinite, marker-appear 0.6s ease;
+        }
+
+        .marker-dating { background: linear-gradient(135deg, #831843, #ec4899); }
+        .marker-events { background: linear-gradient(135deg, #92400e, #f59e0b); }
+        .marker-business { background: linear-gradient(135deg, #1e3a8a, #3b82f6); }
+        .marker-friends { background: linear-gradient(135deg, #0e7490, #22d3ee); }
+        .marker-groups { background: linear-gradient(135deg, #581c87, #a855f7); }
+
+        .live-badge {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background: var(--mm-rose);
+            color: white;
+            font-size: 9px;
+            font-weight: 700;
+            padding: 3px 6px;
+            border-radius: 6px;
+            letter-spacing: 0.5px;
+            border: 2px solid var(--mm-bg);
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        /* Notification Toast */
+        .notification-toast {
+            position: fixed;
+            top: 84px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 16px 24px;
+            z-index: 110;
+            min-width: 400px;
+            animation: drop-in 0.3s ease;
+            display: none;
+            text-align: center;
+        }
+
+        .notification-toast.show {
+            display: block;
+        }
+
+        .notification-icon {
+            font-size: 32px;
+            margin-bottom: 8px;
+        }
+
+        .notification-text {
+            font-size: 15px;
+            font-weight: 500;
+        }
+
+        /* Online Users Sidebar */
+        .online-sidebar {
+            position: fixed;
+            left: 24px;
+            top: 84px;
+            width: 280px;
+            max-height: calc(100vh - 200px);
+            z-index: 90;
+            padding: 20px;
+            overflow-y: auto;
+            animation: slide-up 0.6s ease 0.3s both;
+        }
+
+        .sidebar-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--mm-violet);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .online-count {
+            font-size: 14px;
+            font-family: var(--mm-font-mono);
+            color: #10b981;
+        }
+
+        .user-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px;
+            background: rgba(124, 58, 237, 0.05);
+            border: 1px solid rgba(124, 58, 237, 0.1);
+            border-radius: 10px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .user-item:hover {
+            background: rgba(124, 58, 237, 0.15);
+            transform: translateX(4px);
+            box-shadow: 0 0 16px rgba(124, 58, 237, 0.3);
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--mm-violet), var(--mm-neon));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            position: relative;
+        }
+
+        .online-dot {
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            width: 12px;
+            height: 12px;
+            background: #10b981;
+            border: 2px solid var(--mm-bg);
+            border-radius: 50%;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .user-info {
+            flex: 1;
+        }
+
+        .user-name {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--mm-text-primary);
+        }
+
+        .user-status {
+            font-size: 11px;
+            color: var(--mm-text-secondary);
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--mm-border-primary);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+    </style>
+</head>
+<body>
+    <div class="header glass">
+        <div class="logo">🌐 NEXUS LIVE</div>
+    </div>
+
+    <div id="map"></div>
+
+    <!-- Real-Time Activity Feed -->
+    <div class="activity-feed glass">
+        <div class="feed-title">
+            <div class="live-indicator"></div>
+            <span>Live Activity</span>
+        </div>
+        <div id="activityList"></div>
+    </div>
+
+    <!-- Online Users Sidebar -->
+    <div class="online-sidebar glass">
+        <div class="sidebar-title">
+            <span>🟢 Online Now</span>
+            <span class="online-count" id="onlineCount">0</span>
+        </div>
+        <div id="onlineUsers"></div>
+    </div>
+
+    <!-- Live Stats -->
+    <div class="live-stats glass">
+        <div class="stats-grid">
+            <div class="stat-box">
+                <div class="stat-value" id="activeUsers">0</div>
+                <div class="stat-label">Active Users</div>
+                <div class="stat-change up" id="usersChange">+0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value" id="liveEvents">0</div>
+                <div class="stat-label">Live Events</div>
+                <div class="stat-change up" id="eventsChange">+0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value" id="newMatches">0</div>
+                <div class="stat-label">New Matches</div>
+                <div class="stat-change up" id="matchesChange">+0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-value" id="nearbyCount">0</div>
+                <div class="stat-label">Nearby</div>
+                <div class="stat-change" id="nearbyChange">~</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div class="notification-toast glass" id="notificationToast">
+        <div class="notification-icon" id="notifIcon">🎉</div>
+        <div class="notification-text" id="notifText"></div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const activities = [
+            { icon: '💕', title: 'Sarah liked you', action: '2.5 km away', time: 'Just now', type: 'dating' },
+            { icon: '🎉', title: 'Tech Meetup started', action: '47 people joined', time: '1 min ago', type: 'events' },
+            { icon: '🤝', title: 'John is nearby', action: 'Say hi!', time: '2 min ago', type: 'friends' },
+            { icon: '🏪', title: 'Coffee House', action: 'New promotion available', time: '5 min ago', type: 'business' },
+            { icon: '👥', title: 'Developers Group', action: 'New discussion started', time: '8 min ago', type: 'groups' }
+        ];
+
+        const onlineUsers = [
+            { name: 'Sarah M.', status: '2.5 km away', emoji: '💕' },
+            { name: 'John D.', status: 'At Coffee House', emoji: '🤝' },
+            { name: 'Emma W.', status: 'In Tech Meetup', emoji: '🎉' },
+            { name: 'Mike R.', status: '1.8 km away', emoji: '💼' },
+            { name: 'Lisa K.', status: 'At Gym', emoji: '💪' }
+        ];
+
+        const state = {
+            map: null,
+            markers: [],
+            stats: { activeUsers: 247, liveEvents: 12, newMatches: 8, nearby: 24 }
+        };
+
+        function initMap() {
+            state.map = L.map('map', { center: [28.4595, 77.0266], zoom: 13, zoomControl: false });
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { 
+                attribution: '© CARTO', 
+                maxZoom: 20 
+            }).addTo(state.map);
+            
+            createMarkers();
+            renderActivityFeed();
+            renderOnlineUsers();
+            updateStats();
+            startRealTimeSimulation();
+        }
+
+        function createMarkers() {
+            const types = ['dating', 'events', 'business', 'friends', 'groups'];
+            const icons = { dating: '💕', events: '🎉', business: '🏪', friends: '🤝', groups: '👥' };
+            const baseLocation = { lat: 28.4595, lng: 77.0266 };
+
+            types.forEach((type, i) => {
+                for (let j = 0; j < 5; j++) {
+                    const angle = (i * 5 + j) * (360 / 25);
+                    const distance = 0.01 + Math.random() * 0.03;
+                    const lat = baseLocation.lat + distance * Math.cos(angle * Math.PI / 180);
+                    const lng = baseLocation.lng + distance * Math.sin(angle * Math.PI / 180);
+                    const isLive = Math.random() > 0.7;
+
+                    const html = `<div class="custom-marker marker-${type} ${isLive ? 'live' : ''}">${icons[type]}${isLive ? '<div class="live-badge">LIVE</div>' : ''}</div>`;
+                    const icon = L.divIcon({ html, className: '', iconSize: [48, 48] });
+                    const marker = L.marker([lat, lng], { icon });
+                    marker.addTo(state.map);
+                    state.markers.push(marker);
+                }
+            });
+        }
+
+        function renderActivityFeed() {
+            const list = document.getElementById('activityList');
+            list.innerHTML = activities.map(activity => `
+                <div class="activity-item">
+                    <div class="activity-header">
+                        <div class="activity-icon">${activity.icon}</div>
+                        <div class="activity-content">
+                            <div class="activity-title">${activity.title}</div>
+                            <div class="activity-time">${activity.time}</div>
+                        </div>
+                    </div>
+                    <div class="activity-action">${activity.action}</div>
+                </div>
+            `).join('');
+        }
+
+        function renderOnlineUsers() {
+            const list = document.getElementById('onlineUsers');
+            document.getElementById('onlineCount').textContent = onlineUsers.length;
+            list.innerHTML = onlineUsers.map(user => `
+                <div class="user-item">
+                    <div class="user-avatar">
+                        ${user.emoji}
+                        <div class="online-dot"></div>
+                    </div>
+                    <div class="user-info">
+                        <div class="user-name">${user.name}</div>
+                        <div class="user-status">${user.status}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateStats() {
+            document.getElementById('activeUsers').textContent = state.stats.activeUsers;
+            document.getElementById('liveEvents').textContent = state.stats.liveEvents;
+            document.getElementById('newMatches').textContent = state.stats.newMatches;
+            document.getElementById('nearbyCount').textContent = state.stats.nearby;
+        }
+
+        function showNotification(icon, text) {
+            const toast = document.getElementById('notificationToast');
+            document.getElementById('notifIcon').textContent = icon;
+            document.getElementById('notifText').textContent = text;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 4000);
+        }
+
+        function startRealTimeSimulation() {
+            // Simulate real-time updates every 5 seconds
+            setInterval(() => {
+                // Random stat changes
+                const change = Math.floor(Math.random() * 5) + 1;
+                state.stats.activeUsers += change;
+                state.stats.liveEvents += Math.random() > 0.5 ? 1 : 0;
+                state.stats.newMatches += Math.random() > 0.7 ? 1 : 0;
+                
+                updateStats();
+                
+                // Update change indicators
+                document.getElementById('usersChange').textContent = `+${change}`;
+                document.getElementById('eventsChange').textContent = `+${Math.random() > 0.5 ? 1 : 0}`;
+                document.getElementById('matchesChange').textContent = `+${Math.random() > 0.7 ? 1 : 0}`;
+                
+                // Random notification
+                if (Math.random() > 0.7) {
+                    const notifications = [
+                        { icon: '💕', text: 'New match nearby!' },
+                        { icon: '🎉', text: 'Event starting in 5 minutes' },
+                        { icon: '🤝', text: 'Friend just checked in' },
+                        { icon: '🏪', text: 'New promotion at Coffee House' }
+                    ];
+                    const notif = notifications[Math.floor(Math.random() * notifications.length)];
+                    showNotification(notif.icon, notif.text);
+                }
+            }, 5000);
+
+            // Add new activity every 10 seconds
+            setInterval(() => {
+                const newActivities = [
+                    { icon: '💕', title: 'New match found', action: '1.2 km away', time: 'Just now', type: 'dating' },
+                    { icon: '🎉', title: 'Event updated', action: 'Check details', time: 'Just now', type: 'events' },
+                    { icon: '🤝', title: 'Friend online', action: 'Wave hello', time: 'Just now', type: 'friends' }
+                ];
+                const newActivity = newActivities[Math.floor(Math.random() * newActivities.length)];
+                activities.unshift(newActivity);
+                if (activities.length > 5) activities.pop();
+                renderActivityFeed();
+            }, 10000);
+        }
+
+        initMap();
+        console.log('✨ Demo 5: Real-Time Updates & Live Features Loaded');
+        console.log('🔴 Live activity feed, online users, real-time stats');
+    </script>
+</body>
+</html>

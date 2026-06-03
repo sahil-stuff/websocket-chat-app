@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Design 7: Cluster Detailed</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Space Grotesk', sans-serif; overflow: hidden; background: #1a1a2e; color: #eee; }
+
+/* Layout */
+.container { display: flex; height: 100vh; }
+
+/* Map */
+.map-container { flex: 1; position: relative; }
+#map { width: 100%; height: 100%; }
+
+/* Cluster Panel */
+.cluster-panel { position: absolute; top: 20px; left: 20px; width: 360px; max-height: calc(100vh - 40px); z-index: 500; display: flex; flex-direction: column; gap: 12px; }
+.cluster-card { background: rgba(22, 22, 44, 0.95); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; padding: 20px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4); }
+.cluster-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.cluster-title { font-size: 18px; font-weight: 700; }
+.cluster-count { padding: 4px 12px; background: rgba(139, 92, 246, 0.2); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 20px; font-size: 12px; font-weight: 700; color: #a78bfa; }
+.cluster-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 16px; }
+.cluster-stat { background: rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 12px; }
+.cluster-stat-value { font-size: 24px; font-weight: 700; margin-bottom: 4px; }
+.cluster-stat-label { font-size: 11px; color: #999; text-transform: uppercase; letter-spacing: 0.5px; }
+.cluster-items { max-height: 300px; overflow-y: auto; }
+.cluster-items::-webkit-scrollbar { width: 4px; }
+.cluster-items::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 10px; }
+.cluster-item { padding: 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); margin-bottom: 8px; cursor: pointer; transition: all 0.2s; border: 1px solid transparent; }
+.cluster-item:hover { background: rgba(139, 92, 246, 0.1); border-color: rgba(139, 92, 246, 0.3); }
+.item-row { display: flex; align-items: center; gap: 12px; }
+.item-icon { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+.item-info { flex: 1; min-width: 0; }
+.item-name { font-size: 14px; font-weight: 600; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item-meta { font-size: 12px; color: #999; }
+
+/* Cluster Selector */
+.cluster-selector { background: rgba(22, 22, 44, 0.95); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; padding: 16px; }
+.selector-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; color: #999; }
+.selector-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.selector-btn { padding: 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); border: 1px solid transparent; cursor: pointer; transition: all 0.2s; text-align: center; }
+.selector-btn:hover { background: rgba(255, 255, 255, 0.1); }
+.selector-btn.active { background: rgba(139, 92, 246, 0.2); border-color: rgba(139, 92, 246, 0.5); }
+.selector-icon { font-size: 20px; margin-bottom: 4px; }
+.selector-label { font-size: 11px; font-weight: 600; }
+.selector-count { font-size: 10px; color: #999; }
+
+/* Map Controls */
+.map-controls { position: absolute; top: 20px; right: 20px; z-index: 500; display: flex; flex-direction: column; gap: 8px; }
+.map-btn { width: 48px; height: 48px; background: rgba(22, 22, 44, 0.95); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #999; transition: all 0.2s; font-size: 20px; }
+.map-btn:hover { background: rgba(139, 92, 246, 0.2); color: #a78bfa; border-color: rgba(139, 92, 246, 0.3); }
+
+/* Cluster Marker */
+.cluster-marker { width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; color: white; cursor: pointer; position: relative; border: 3px solid rgba(255, 255, 255, 0.3); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5); transition: transform 0.2s; }
+.cluster-marker:hover { transform: scale(1.15); }
+
+/* Leaflet overrides */
+.leaflet-container { background: #1a1a2e !important; }
+.leaflet-control-zoom { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="map-container">
+    <div id="map"></div>
+
+    <!-- Cluster Panel -->
+    <div class="cluster-panel">
+      <div class="cluster-card">
+        <div class="cluster-header">
+          <div class="cluster-title">Downtown Cluster</div>
+          <div class="cluster-count">12 items</div>
+        </div>
+        <div class="cluster-grid">
+          <div class="cluster-stat">
+            <div class="cluster-stat-value" style="color: #22d3ee;">5</div>
+            <div class="cluster-stat-label">Friends</div>
+          </div>
+          <div class="cluster-stat">
+            <div class="cluster-stat-value" style="color: #f59e0b;">3</div>
+            <div class="cluster-stat-label">Events</div>
+          </div>
+          <div class="cluster-stat">
+            <div class="cluster-stat-value" style="color: #3b82f6;">3</div>
+            <div class="cluster-stat-label">Places</div>
+          </div>
+          <div class="cluster-stat">
+            <div class="cluster-stat-value" style="color: #ec4899;">1</div>
+            <div class="cluster-stat-label">Match</div>
+          </div>
+        </div>
+        <div class="cluster-items">
+          <div class="cluster-item">
+            <div class="item-row">
+              <div class="item-icon" style="background: linear-gradient(135deg, #3b82f6, #60a5fa);">☕</div>
+              <div class="item-info">
+                <div class="item-name">Coffee House</div>
+                <div class="item-meta">0.3 km · Open now</div>
+              </div>
+            </div>
+          </div>
+          <div class="cluster-item">
+            <div class="item-row">
+              <div class="item-icon" style="background: linear-gradient(135deg, #22d3ee, #67e8f9);">👤</div>
+              <div class="item-info">
+                <div class="item-name">Sarah Johnson</div>
+                <div class="item-meta">0.5 km · Online</div>
+              </div>
+            </div>
+          </div>
+          <div class="cluster-item">
+            <div class="item-row">
+              <div class="item-icon" style="background: linear-gradient(135deg, #f59e0b, #fbbf24);">🎉</div>
+              <div class="item-info">
+                <div class="item-name">Tech Meetup</div>
+                <div class="item-meta">1.2 km · Tomorrow</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cluster-selector">
+        <div class="selector-title">Filter Clusters</div>
+        <div class="selector-grid">
+          <div class="selector-btn active">
+            <div class="selector-icon">🗺️</div>
+            <div class="selector-label">All</div>
+            <div class="selector-count">24</div>
+          </div>
+          <div class="selector-btn">
+            <div class="selector-icon">👥</div>
+            <div class="selector-label">Friends</div>
+            <div class="selector-count">5</div>
+          </div>
+          <div class="selector-btn">
+            <div class="selector-icon">💘</div>
+            <div class="selector-label">Dating</div>
+            <div class="selector-count">3</div>
+          </div>
+          <div class="selector-btn">
+            <div class="selector-icon">🎉</div>
+            <div class="selector-label">Events</div>
+            <div class="selector-count">8</div>
+          </div>
+          <div class="selector-btn">
+            <div class="selector-icon">🏪</div>
+            <div class="selector-label">Places</div>
+            <div class="selector-count">6</div>
+          </div>
+          <div class="selector-btn">
+            <div class="selector-icon">🏠</div>
+            <div class="selector-label">Groups</div>
+            <div class="selector-count">2</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Map Controls -->
+    <div class="map-controls">
+      <button class="map-btn">+</button>
+      <button class="map-btn">−</button>
+      <button class="map-btn">📍</button>
+      <button class="map-btn">🔍</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// Initialize map
+const map = L.map('map', { zoomControl: false }).setView([28.4595, 77.0266], 13);
+
+// Dark tiles
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution: '© CARTO',
+  subdomains: 'abcd',
+  maxZoom: 20
+}).addTo(map);
+
+// Cluster markers
+const clusters = [
+  { lat: 28.4595, lng: 77.0266, count: 12, color: '#8b5cf6' },
+  { lat: 28.4708, lng: 77.0378, count: 8, color: '#f59e0b' },
+  { lat: 28.4458, lng: 77.0482, count: 4, color: '#22d3ee' }
+];
+
+clusters.forEach(cluster => {
+  const icon = L.divIcon({
+    html: `<div class="cluster-marker" style="background: ${cluster.color};">${cluster.count}</div>`,
+    className: '',
+    iconSize: [60, 60],
+    iconAnchor: [30, 30]
+  });
+  L.marker([cluster.lat, cluster.lng], { icon }).addTo(map);
+});
+
+// Individual markers
+const markers = [
+  { lat: 28.4642, lng: 77.0308, color: '#3b82f6' },
+  { lat: 28.4528, lng: 77.0198, color: '#22d3ee' },
+  { lat: 28.4618, lng: 77.0228, color: '#ec4899' }
+];
+
+markers.forEach(m => {
+  const icon = L.divIcon({
+    html: `<div style="width:36px;height:36px;background:${m.color};border-radius:50%;border:3px solid rgba(255,255,255,0.3);box-shadow:0 4px 16px rgba(0,0,0,0.5);"></div>`,
+    className: '',
+    iconSize: [36, 36],
+    iconAnchor: [18, 18]
+  });
+  L.marker([m.lat, m.lng], { icon }).addTo(map);
+});
+</script>
+
+</body>
+</html>

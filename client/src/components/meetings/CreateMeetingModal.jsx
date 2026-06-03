@@ -22,18 +22,52 @@ const CATEGORIES = [
   { id: 'other', icon: 'more_horiz', label: 'Other' }
 ];
 
+const MEETING_TYPES = [
+  { id: 'meeting', label: 'Meeting', icon: 'videocam', description: 'Standard video meeting' },
+  { id: 'webinar', label: 'Webinar', icon: 'cast', description: 'One-to-many presentation' },
+  { id: 'class', label: 'Class', icon: 'school', description: 'Educational session' },
+  { id: 'workshop', label: 'Workshop', icon: 'construction', description: 'Interactive workshop' },
+  { id: 'interview', label: 'Interview', icon: 'work', description: 'Job interview' },
+  { id: 'social', label: 'Social', icon: 'celebration', description: 'Casual hangout' }
+];
+
 const CreateMeetingModal = ({ isOpen, onClose, onCreate }) => {
   const [formData, setFormData] = useState({
     name: '',
     description: '',
-    type: 'Meeting',
+    type: 'meeting',
     category: 'Study',
     maxParticipants: 25,
     isPublic: false,
-    tags: []
+    tags: [],
+    customCode: '',
+    showOnMap: false,
+    mapVisibility: 'public',
+    latitude: '',
+    longitude: '',
+    address: ''
   });
   const [tagInput, setTagInput] = useState('');
   const [isCreating, setIsCreating] = useState(false);
+  const [generatedCode, setGeneratedCode] = useState('');
+
+  // Generate random 8-character code
+  const generateCode = () => {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    let code = '';
+    for (let i = 0; i < 8; i++) {
+      code += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    setGeneratedCode(code);
+    setFormData({ ...formData, customCode: code });
+  };
+
+  // Generate code on mount if not public
+  useState(() => {
+    if (!formData.isPublic && !generatedCode) {
+      generateCode();
+    }
+  }, [formData.isPublic]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -43,21 +77,47 @@ const CreateMeetingModal = ({ isOpen, onClose, onCreate }) => {
       return;
     }
 
+    // Validate location if showing on map
+    if (formData.showOnMap && (!formData.latitude || !formData.longitude)) {
+      toast.error('Please set location coordinates to show on map');
+      return;
+    }
+
     setIsCreating(true);
     try {
-      await onCreate(formData);
+      const meetingData = {
+        ...formData,
+        uniqueCode: formData.customCode || generatedCode
+      };
+
+      // Add location data if showing on map
+      if (formData.showOnMap && formData.latitude && formData.longitude) {
+        meetingData.location = {
+          type: 'Point',
+          coordinates: [parseFloat(formData.longitude), parseFloat(formData.latitude)]
+        };
+      }
+
+      await onCreate(meetingData);
       
       // Reset form
       setFormData({
         name: '',
         description: '',
-        type: 'Meeting',
+        type: 'meeting',
         category: 'Study',
         maxParticipants: 25,
         isPublic: false,
-        tags: []
+        tags: [],
+        customCode: '',
+        showOnMap: false,
+        mapVisibility: 'public',
+        latitude: '',
+        longitude: '',
+        address: ''
       });
       setTagInput('');
+      setGeneratedCode('');
     } catch (error) {
       console.error('Create meeting error:', error);
     } finally {
@@ -148,34 +208,31 @@ const CreateMeetingModal = ({ isOpen, onClose, onCreate }) => {
 
         {/* Configuration */}
         <section className="space-y-6">
-          <div className="grid grid-cols-2 gap-6">
-            <div className="space-y-3">
-              <label className="text-sm font-semibold text-slate-300 dark:text-slate-300 uppercase tracking-wider">Meeting Type</label>
-              <div className="flex p-1 bg-white/5 rounded-lg border border-white/10">
+          {/* Meeting Type Selection */}
+          <div className="space-y-3">
+            <label className="text-sm font-semibold text-slate-300 dark:text-slate-300 uppercase tracking-wider">Meeting Type</label>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+              {MEETING_TYPES.map((meetingType) => (
                 <button
+                  key={meetingType.id}
                   type="button"
-                  onClick={() => setFormData({ ...formData, type: 'Meeting' })}
-                  className={`flex-1 py-2 text-xs font-medium rounded-md transition-all ${
-                    formData.type === 'Meeting'
-                      ? 'bg-primary text-white shadow-lg shadow-primary/20'
-                      : 'text-slate-400 hover:text-white'
+                  onClick={() => setFormData({ ...formData, type: meetingType.id })}
+                  className={`backdrop-blur-md bg-white/10 hover:bg-white/15 border flex flex-col items-center justify-center gap-2 p-4 rounded-lg transition-all ${
+                    formData.type === meetingType.id
+                      ? 'border-primary/50 bg-primary/10'
+                      : 'border-white/10 hover:border-primary/50'
                   }`}
                 >
-                  Audio
+                  <span className="material-symbols-outlined text-primary text-2xl">
+                    {meetingType.icon}
+                  </span>
+                  <span className="text-xs font-medium text-gray-900 dark:text-white">{meetingType.label}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setFormData({ ...formData, type: 'Webinar' })}
-                  className={`flex-1 py-2 text-xs font-medium rounded-md transition-all ${
-                    formData.type === 'Webinar'
-                      ? 'bg-primary text-white shadow-lg shadow-primary/20'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  Video
-                </button>
-              </div>
+              ))}
             </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6">
             <div className="space-y-3">
               <div className="flex justify-between items-center">
                 <label className="text-sm font-semibold text-slate-300 dark:text-slate-300 uppercase tracking-wider">Max Participants</label>
@@ -192,26 +249,190 @@ const CreateMeetingModal = ({ isOpen, onClose, onCreate }) => {
             </div>
           </div>
 
-          {/* Privacy Toggle */}
-          <div className="flex items-center justify-between p-4 backdrop-blur-md bg-white/5 border border-white/10 rounded-lg">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-primary/10 rounded-lg">
-                <span className="material-symbols-outlined text-primary">lock</span>
+          {/* Privacy & Access Control */}
+          <div className="space-y-4">
+            <label className="text-sm font-semibold text-slate-300 dark:text-slate-300 uppercase tracking-wider">Access Control</label>
+            
+            {/* Public/Private Toggle */}
+            <div className="flex items-center justify-between p-4 backdrop-blur-md bg-white/5 border border-white/10 rounded-lg">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-primary/10 rounded-lg">
+                  <span className="material-symbols-outlined text-primary">
+                    {formData.isPublic ? 'public' : 'lock'}
+                  </span>
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                    {formData.isPublic ? 'Public Meeting' : 'Private Meeting'}
+                  </p>
+                  <p className="text-xs text-slate-400">
+                    {formData.isPublic ? 'Anyone can discover and join' : 'Only people with the code can join'}
+                  </p>
+                </div>
               </div>
-              <div>
-                <p className="text-sm font-semibold text-gray-900 dark:text-white">Private Meeting</p>
-                <p className="text-xs text-slate-400">Only people with the link can join</p>
-              </div>
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input
+                  className="sr-only peer"
+                  type="checkbox"
+                  checked={!formData.isPublic}
+                  onChange={(e) => {
+                    const isPrivate = e.target.checked;
+                    setFormData({ ...formData, isPublic: !isPrivate });
+                    if (isPrivate && !generatedCode) {
+                      generateCode();
+                    }
+                  }}
+                />
+                <div className="w-11 h-6 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+              </label>
             </div>
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input
-                className="sr-only peer"
-                type="checkbox"
-                checked={!formData.isPublic}
-                onChange={(e) => setFormData({ ...formData, isPublic: !e.target.checked })}
-              />
-              <div className="w-11 h-6 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+
+            {/* Meeting Code (shown when private) */}
+            {!formData.isPublic && (
+              <div className="p-4 backdrop-blur-md bg-white/5 border border-white/10 rounded-lg space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-semibold text-slate-300">Meeting Code</label>
+                  <button
+                    type="button"
+                    onClick={generateCode}
+                    className="text-xs text-primary hover:text-primary/80 font-semibold flex items-center gap-1"
+                  >
+                    <span className="material-symbols-outlined text-sm">refresh</span>
+                    Generate New
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value={formData.customCode || generatedCode}
+                  onChange={(e) => setFormData({ ...formData, customCode: e.target.value.toUpperCase() })}
+                  placeholder="Enter custom code or use generated"
+                  maxLength={8}
+                  className="w-full px-4 py-3 bg-white/10 border border-white/10 rounded-lg text-gray-900 dark:text-white placeholder:text-slate-500 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all font-mono text-lg tracking-wider text-center"
+                />
+                <p className="text-xs text-slate-400 text-center">
+                  Share this code with participants to join the meeting
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Map Settings */}
+          <div className="space-y-4">
+            <label className="text-sm font-semibold text-slate-300 dark:text-slate-300 uppercase tracking-wider flex items-center gap-2">
+              <span className="material-symbols-outlined">map</span>
+              Map Settings
             </label>
+
+            {/* Show on Map Toggle */}
+            <div className="flex items-center justify-between p-4 backdrop-blur-md bg-white/5 border border-white/10 rounded-lg">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-primary/10 rounded-lg">
+                  <span className="material-symbols-outlined text-primary">location_on</span>
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-gray-900 dark:text-white">Show on Map</p>
+                  <p className="text-xs text-slate-400">Display this meeting on the interactive map</p>
+                </div>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input
+                  className="sr-only peer"
+                  type="checkbox"
+                  checked={formData.showOnMap}
+                  onChange={(e) => setFormData({ ...formData, showOnMap: e.target.checked })}
+                />
+                <div className="w-11 h-6 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+              </label>
+            </div>
+
+            {/* Location Fields (shown when showOnMap is true) */}
+            {formData.showOnMap && (
+              <div className="space-y-4 pl-4 border-l-4 border-primary">
+                {/* Map Visibility */}
+                <div>
+                  <label className="block text-sm font-semibold text-slate-300 mb-2">Map Visibility</label>
+                  <select
+                    value={formData.mapVisibility}
+                    onChange={(e) => setFormData({ ...formData, mapVisibility: e.target.value })}
+                    className="w-full px-4 py-3 bg-white/10 border border-white/10 rounded-lg text-gray-900 dark:text-white focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
+                  >
+                    <option value="public">Public - Everyone can see on map</option>
+                    <option value="private">Private - Only participants can see</option>
+                  </select>
+                </div>
+
+                {/* Address */}
+                <div>
+                  <label className="block text-sm font-semibold text-slate-300 mb-2">Address (optional)</label>
+                  <input
+                    type="text"
+                    placeholder="e.g., 123 Main St, New York, NY"
+                    value={formData.address}
+                    onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                    className="w-full px-4 py-3 bg-white/10 border border-white/10 rounded-lg text-gray-900 dark:text-white placeholder:text-slate-500 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
+                  />
+                </div>
+
+                {/* Coordinates */}
+                <div>
+                  <label className="block text-sm font-semibold text-slate-300 mb-2">Location Coordinates *</label>
+                  <div className="grid grid-cols-2 gap-4 mb-3">
+                    <div>
+                      <label className="block text-xs text-slate-400 mb-1">Latitude</label>
+                      <input
+                        type="number"
+                        value={formData.latitude}
+                        onChange={(e) => setFormData({ ...formData, latitude: e.target.value })}
+                        placeholder="e.g., 40.7128"
+                        step="any"
+                        className="w-full px-4 py-2 bg-white/10 border border-white/10 rounded-lg text-gray-900 dark:text-white placeholder:text-slate-500 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-400 mb-1">Longitude</label>
+                      <input
+                        type="number"
+                        value={formData.longitude}
+                        onChange={(e) => setFormData({ ...formData, longitude: e.target.value })}
+                        placeholder="e.g., -74.0060"
+                        step="any"
+                        className="w-full px-4 py-2 bg-white/10 border border-white/10 rounded-lg text-gray-900 dark:text-white placeholder:text-slate-500 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (navigator.geolocation) {
+                        navigator.geolocation.getCurrentPosition(
+                          (position) => {
+                            setFormData({
+                              ...formData,
+                              latitude: position.coords.latitude.toFixed(6),
+                              longitude: position.coords.longitude.toFixed(6)
+                            });
+                            toast.success('Location set to your current position');
+                          },
+                          (error) => {
+                            console.error('Geolocation error:', error);
+                            toast.error('Failed to get your location');
+                          }
+                        );
+                      } else {
+                        toast.error('Geolocation is not supported by your browser');
+                      }
+                    }}
+                    className="w-full px-4 py-2 bg-primary/10 hover:bg-primary/20 text-primary rounded-lg font-semibold transition-colors flex items-center justify-center gap-2"
+                  >
+                    <span className="material-symbols-outlined">my_location</span>
+                    Use My Current Location
+                  </button>
+                  <p className="text-xs text-slate-400 mt-2">
+                    Click the button above to use your current location, or enter coordinates manually.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         </section>
 

@@ -63,6 +63,9 @@ const DatingLocation = require('./DatingLocation');
 const Poll = require('./Poll');
 const Question = require('./Question');
 
+// Unified Map Services Model
+const MapService = require('./MapService');
+
 module.exports = {
     User,
     Story,
@@ -117,6 +120,8 @@ module.exports = {
     // Meetings Engagement
     Poll,
     Question,
+    // Unified Map Services
+    MapService,
     // Subscriptions
     Subscription: require('./Subscription')
 };

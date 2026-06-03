@@ -228,10 +228,23 @@ export default function NotificationItem({ notification, onClose }) {
         </div>
 
         {/* Content */}
-        <div className="flex-1 min-w-0">
-          {/* Message */}
-          <p className="text-sm text-slate-900 dark:text-white mb-1 leading-relaxed">
-            {notification.message}
+        <div className="flex-1 min-w-0 pr-2">
+          {/* Message with rich text for usernames */}
+          <p className="text-sm text-slate-900 dark:text-white mb-1 leading-snug">
+            {/* If sender exists, bold their handle in the message */}
+            {notification.sender?.handle && notification.message.startsWith(notification.sender.handle) ? (
+              <>
+                <span className="font-bold">{notification.sender.handle}</span>
+                {notification.message.substring(notification.sender.handle.length)}
+              </>
+            ) : notification.sender?.handle && notification.message.startsWith('@' + notification.sender.handle) ? (
+              <>
+                <span className="font-bold">{notification.sender.handle}</span>
+                {notification.message.substring(notification.sender.handle.length + 1)}
+              </>
+            ) : (
+              notification.message
+            )}
           </p>
 
           {/* Timestamp */}
@@ -244,18 +257,37 @@ export default function NotificationItem({ notification, onClose }) {
             <div className="flex gap-2 mt-3">
               <button
                 onClick={handleAcceptFriend}
-                className="px-4 py-1.5 bg-blue-500 hover:bg-blue-600 text-white text-xs font-semibold rounded-full transition-colors"
+                className="px-4 py-1.5 bg-blue-500 hover:bg-blue-600 text-white text-xs font-semibold rounded-lg transition-colors flex-1"
               >
-                Accept
+                Confirm
               </button>
               <button
                 onClick={handleDeclineFriend}
-                className="px-4 py-1.5 bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 text-slate-700 dark:text-slate-300 text-xs font-semibold rounded-full transition-colors"
+                className="px-4 py-1.5 bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 text-slate-700 dark:text-slate-300 text-xs font-semibold rounded-lg transition-colors flex-1"
               >
-                Decline
+                Delete
               </button>
             </div>
           )}
+        </div>
+
+        {/* Right side: Thumbnail or Follow Back button */}
+        <div className="flex-shrink-0 flex items-center justify-end ml-2">
+          {/* Post/Story Thumbnail */}
+          {(notification.type === 'post_like' || notification.type === 'comment' || notification.type === 'story_like' || notification.image) && notification.image ? (
+            <img 
+              src={notification.image} 
+              alt="Reference" 
+              className="w-10 h-10 object-cover rounded-md border border-slate-200 dark:border-slate-800"
+            />
+          ) : notification.type === 'friend_accepted' || notification.type === 'follow' ? (
+            <button 
+              onClick={(e) => { e.stopPropagation(); navigate(`/profile/${notification.sender?.handle}`); }}
+              className="px-4 py-1.5 bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 text-slate-900 dark:text-white text-xs font-semibold rounded-lg transition-colors"
+            >
+              Following
+            </button>
+          ) : null}
         </div>
 
         {/* Unread Indicator & Delete Button */}

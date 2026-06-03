@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Design 2: Dark Glassmorphism</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Outfit', sans-serif; overflow: hidden; background: #09080f; color: #f0eeff; }
+
+/* Layout */
+.container { display: flex; flex-direction: column; height: 100vh; }
+
+/* Top Bar */
+.top-bar { height: 60px; background: rgba(13, 11, 25, 0.95); backdrop-filter: blur(20px); border-bottom: 1px solid rgba(124, 58, 237, 0.2); display: flex; align-items: center; padding: 0 20px; gap: 20px; z-index: 1000; }
+.logo { font-size: 20px; font-weight: 700; background: linear-gradient(135deg, #7c3aed, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.search-bar { flex: 1; max-width: 500px; position: relative; }
+.search-input { width: 100%; padding: 10px 16px; background: rgba(22, 17, 44, 0.6); border: 1px solid rgba(124, 58, 237, 0.3); border-radius: 24px; color: #f0eeff; font-size: 14px; outline: none; transition: all 0.3s; }
+.search-input:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1); }
+.top-actions { display: flex; gap: 12px; margin-left: auto; }
+.top-btn { padding: 8px 16px; background: rgba(22, 17, 44, 0.6); border: 1px solid rgba(124, 58, 237, 0.3); border-radius: 20px; color: #f0eeff; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.3s; }
+.top-btn:hover { background: rgba(124, 58, 237, 0.2); border-color: #7c3aed; }
+.top-btn.active { background: linear-gradient(135deg, #7c3aed, #9333ea); border-color: transparent; }
+
+/* Map Area */
+.map-container { flex: 1; position: relative; }
+#map { width: 100%; height: 100%; background: #09080f !important; }
+
+/* Filter Pills */
+.filter-pills { position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; padding: 8px 12px; background: rgba(9, 8, 16, 0.9); backdrop-filter: blur(20px); border: 1px solid rgba(124, 58, 237, 0.3); border-radius: 40px; z-index: 500; }
+.pill { padding: 8px 16px; border-radius: 24px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.3s; border: 1px solid transparent; display: flex; align-items: center; gap: 6px; }
+.pill:hover { background: rgba(124, 58, 237, 0.2); }
+.pill.active { background: rgba(124, 58, 237, 0.3); border-color: rgba(124, 58, 237, 0.5); box-shadow: 0 0 20px rgba(124, 58, 237, 0.3); }
+.pill-count { padding: 2px 8px; background: rgba(124, 58, 237, 0.4); border-radius: 12px; font-size: 11px; font-weight: 700; }
+
+/* Action Bar */
+.action-bar { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; z-index: 500; }
+.action-btn { padding: 12px 24px; background: rgba(16, 12, 30, 0.9); backdrop-filter: blur(12px); border: 1px solid rgba(124, 58, 237, 0.3); border-radius: 28px; color: #f0eeff; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.3s; display: flex; align-items: center; gap: 8px; }
+.action-btn:hover { background: rgba(124, 58, 237, 0.2); border-color: #7c3aed; transform: translateY(-2px); }
+.action-btn.primary { background: linear-gradient(135deg, #7c3aed, #9333ea); border-color: transparent; box-shadow: 0 0 24px rgba(124, 58, 237, 0.5); }
+.action-btn.primary:hover { box-shadow: 0 0 32px rgba(124, 58, 237, 0.7); }
+
+/* Side Panel */
+.side-panel { position: absolute; right: 0; top: 0; bottom: 0; width: 360px; background: rgba(10, 8, 20, 0.95); backdrop-filter: blur(20px); border-left: 1px solid rgba(124, 58, 237, 0.2); transform: translateX(100%); transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); z-index: 900; }
+.side-panel.open { transform: translateX(0); }
+.panel-header { padding: 20px; border-bottom: 1px solid rgba(124, 58, 237, 0.2); display: flex; justify-content: space-between; align-items: center; }
+.panel-title { font-size: 18px; font-weight: 700; }
+.panel-close { width: 32px; height: 32px; background: rgba(22, 17, 44, 0.6); border: 1px solid rgba(124, 58, 237, 0.3); border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.panel-content { padding: 20px; overflow-y: auto; height: calc(100% - 72px); }
+
+/* Map Controls */
+.map-controls { position: absolute; right: 20px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 500; }
+.map-btn { width: 44px; height: 44px; background: rgba(16, 12, 30, 0.9); backdrop-filter: blur(12px); border: 1px solid rgba(124, 58, 237, 0.3); border-radius: 12px; color: #f0eeff; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.3s; }
+.map-btn:hover { background: rgba(124, 58, 237, 0.2); border-color: #7c3aed; }
+
+/* Stats HUD */
+.stats-hud { position: absolute; top: 20px; left: 20px; display: flex; gap: 12px; z-index: 500; }
+.stat-card { padding: 12px 16px; background: rgba(16, 12, 30, 0.9); backdrop-filter: blur(12px); border: 1px solid rgba(124, 58, 237, 0.3); border-radius: 12px; }
+.stat-value { font-size: 20px; font-weight: 700; color: #7c3aed; }
+.stat-label { font-size: 11px; color: #9d97b8; text-transform: uppercase; letter-spacing: 0.5px; }
+
+/* Leaflet overrides */
+.leaflet-container { background: #09080f !important; }
+.leaflet-control-zoom { display: none !important; }
+.leaflet-control-attribution { background: rgba(9, 8, 15, 0.8) !important; color: #9d97b8 !important; border: 1px solid rgba(124, 58, 237, 0.2) !important; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <div class="logo">NEXUS</div>
+    <div class="search-bar">
+      <input type="text" class="search-input" placeholder="Search anywhere...">
+    </div>
+    <div class="top-actions">
+      <button class="top-btn">🌐 Online: 2,847</button>
+      <button class="top-btn">👻 Ghost</button>
+      <button class="top-btn">🔔</button>
+    </div>
+  </div>
+
+  <!-- Map Container -->
+  <div class="map-container">
+    <div id="map"></div>
+
+    <!-- Stats HUD -->
+    <div class="stats-hud">
+      <div class="stat-card">
+        <div class="stat-value">24</div>
+        <div class="stat-label">Nearby</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">5</div>
+        <div class="stat-label">Friends</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">3</div>
+        <div class="stat-label">Events</div>
+      </div>
+    </div>
+
+    <!-- Map Controls -->
+    <div class="map-controls">
+      <button class="map-btn">+</button>
+      <button class="map-btn">−</button>
+      <button class="map-btn">📍</button>
+      <button class="map-btn">🗺️</button>
+    </div>
+
+    <!-- Filter Pills -->
+    <div class="filter-pills">
+      <div class="pill active">
+        <span>🗺️</span>
+        <span>All</span>
+        <span class="pill-count">24</span>
+      </div>
+      <div class="pill">
+        <span>👥</span>
+        <span>Friends</span>
+        <span class="pill-count">5</span>
+      </div>
+      <div class="pill">
+        <span>💘</span>
+        <span>Dating</span>
+        <span class="pill-count">3</span>
+      </div>
+      <div class="pill">
+        <span>🎉</span>
+        <span>Events</span>
+        <span class="pill-count">8</span>
+      </div>
+      <div class="pill">
+        <span>🏪</span>
+        <span>Places</span>
+        <span class="pill-count">6</span>
+      </div>
+      <div class="pill">
+        <span>🏠</span>
+        <span>Groups</span>
+        <span class="pill-count">2</span>
+      </div>
+    </div>
+
+    <!-- Action Bar -->
+    <div class="action-bar">
+      <button class="action-btn primary">
+        <span>📍</span>
+        <span>Share Location</span>
+      </button>
+      <button class="action-btn">
+        <span>👥</span>
+        <span>Find Friends</span>
+      </button>
+      <button class="action-btn">
+        <span>🎉</span>
+        <span>Events</span>
+      </button>
+      <button class="action-btn">
+        <span>➕</span>
+        <span>Create</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// Initialize map with dark tiles
+const map = L.map('map', {
+  zoomControl: false,
+  attributionControl: true
+}).setView([28.4595, 77.0266], 13);
+
+// Dark map tiles
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution: '© CARTO',
+  subdomains: 'abcd',
+  maxZoom: 20
+}).addTo(map);
+
+// Add sample markers with custom styling
+const markers = [
+  { lat: 28.4595, lng: 77.0266, name: 'You', color: '#7c3aed', size: 40 },
+  { lat: 28.4642, lng: 77.0308, name: 'Coffee House', color: '#3b82f6', size: 32 },
+  { lat: 28.4528, lng: 77.0198, name: 'Sarah', color: '#22d3ee', size: 32 },
+  { lat: 28.4708, lng: 77.0378, name: 'Tech Meetup', color: '#f59e0b', size: 32 },
+  { lat: 28.4618, lng: 77.0228, name: 'Dating Match', color: '#ec4899', size: 32 },
+  { lat: 28.4458, lng: 77.0482, name: 'Group Hangout', color: '#a855f7', size: 32 }
+];
+
+markers.forEach(m => {
+  const icon = L.divIcon({
+    html: `<div style="width:${m.size}px;height:${m.size}px;background:${m.color};border-radius:50%;border:3px solid rgba(255,255,255,0.3);box-shadow:0 0 20px ${m.color}80,0 4px 12px rgba(0,0,0,0.5);"></div>`,
+    className: '',
+    iconSize: [m.size, m.size],
+    iconAnchor: [m.size/2, m.size/2]
+  });
+  L.marker([m.lat, m.lng], { icon }).addTo(map).bindPopup(`<div style="color:#09080f;font-weight:600;">${m.name}</div>`);
+});
+
+// Add pulsing animation to user marker
+const style = document.createElement('style');
+style.textContent = `
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.7); }
+    50% { box-shadow: 0 0 0 20px rgba(124, 58, 237, 0); }
+  }
+`;
+document.head.appendChild(style);
+</script>
+
+</body>
+</html>

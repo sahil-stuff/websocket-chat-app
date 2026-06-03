@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agent 3: Distance & Navigation</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: #09080f;
+            color: #ffffff;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        #map {
+            width: 100%;
+            height: 100vh;
+        }
+
+        /* Glassmorphism */
+        .glass-panel {
+            background: rgba(15, 13, 25, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(124, 58, 237, 0.2);
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        /* Distance Tooltip */
+        .distance-tooltip {
+            background: rgba(15, 13, 25, 0.95);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(124, 58, 237, 0.3);
+            border-radius: 8px;
+            padding: 12px 16px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+        }
+
+        .distance-value {
+            color: #7c3aed;
+            font-weight: 600;
+            font-size: 16px;
+            margin-bottom: 4px;
+        }
+
+        .time-estimates {
+            display: flex;
+            gap: 12px;
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px solid rgba(124, 58, 237, 0.2);
+        }
+
+        .time-item {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        /* Route Panel */
+        .route-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            padding: 20px;
+            min-width: 320px;
+            max-width: 400px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .route-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #7c3aed;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .route-mode-selector {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .mode-btn {
+            flex: 1;
+            padding: 10px;
+            background: rgba(124, 58, 237, 0.1);
+            border: 1px solid rgba(124, 58, 237, 0.3);
+            border-radius: 8px;
+            color: rgba(255, 255, 255, 0.7);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 20px;
+            text-align: center;
+        }
+
+        .mode-btn:hover {
+            background: rgba(124, 58, 237, 0.2);
+            border-color: #7c3aed;
+        }
+
+        .mode-btn.active {
+            background: rgba(124, 58, 237, 0.3);
+            border-color: #7c3aed;
+            color: #ffffff;
+        }
+
+        .waypoint-list {
+            margin-bottom: 16px;
+        }
+
+        .waypoint-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            background: rgba(124, 58, 237, 0.05);
+            border: 1px solid rgba(124, 58, 237, 0.2);
+            border-radius: 8px;
+            margin-bottom: 8px;
+            cursor: move;
+        }
+
+        .waypoint-handle {
+            font-size: 18px;
+            cursor: grab;
+        }
+
+        .waypoint-handle:active {
+            cursor: grabbing;
+        }
+
+        .waypoint-info {
+            flex: 1;
+        }
+
+        .waypoint-name {
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 2px;
+        }
+
+        .waypoint-distance {
+            font-size: 11px;
+            font-family: 'JetBrains Mono', monospace;
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .waypoint-remove {
+            width: 28px;
+            height: 28px;
+            background: rgba(239, 68, 68, 0.2);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            border-radius: 6px;
+            color: #ef4444;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+
+        .waypoint-remove:hover {
+            background: rgba(239, 68, 68, 0.3);
+            border-color: #ef4444;
+        }
+
+        .route-summary {
+            padding: 16px;
+            background: rgba(124, 58, 237, 0.1);
+            border: 1px solid rgba(124, 58, 237, 0.3);
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(124, 58, 237, 0.1);
+        }
+
+        .summary-row:last-child {
+            border-bottom: none;
+        }
+
+        .summary-label {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .summary-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px;
+            font-weight: 600;
+            color: #7c3aed;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 8px;
+        }
+
+        .action-btn {
+            flex: 1;
+            padding: 12px;
+            background: rgba(124, 58, 237, 0.2);
+            border: 1px solid rgba(124, 58, 237, 0.3);
+            border-radius: 8px;
+            color: #ffffff;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 13px;
+        }
+
+        .action-btn:hover {
+            background: rgba(124, 58, 237, 0.3);
+            border-color: #7c3aed;
+            transform: translateY(-2px);
+        }
+
+        .action-btn.primary {
+            background: #7c3aed;
+            border-color: #7c3aed;
+        }
+
+        .action-btn.primary:hover {
+            background: #6d28d9;
+        }
+
+        /* Turn-by-Turn Directions */
+        .directions-panel {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 1000;
+            padding: 16px;
+            min-width: 280px;
+            max-width: 350px;
+            max-height: 400px;
+            overflow-y: auto;
+            display: none;
+        }
+
+        .directions-panel.show {
+            display: block;
+            animation: slideUp 0.3s ease;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .direction-step {
+            display: flex;
+            gap: 12px;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(124, 58, 237, 0.1);
+        }
+
+        .direction-step:last-child {
+            border-bottom: none;
+        }
+
+        .step-number {
+            width: 28px;
+            height: 28px;
+            background: rgba(124, 58, 237, 0.2);
+            border: 1px solid rgba(124, 58, 237, 0.3);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+
+        .step-content {
+            flex: 1;
+        }
+
+        .step-instruction {
+            font-size: 13px;
+            margin-bottom: 4px;
+        }
+
+        .step-distance {
+            font-size: 11px;
+            font-family: 'JetBrains Mono', monospace;
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        /* Route Line */
+        .route-line {
+            stroke: #7c3aed;
+            stroke-width: 4;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            fill: none;
+            opacity: 0.8;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(124, 58, 237, 0.1);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(124, 58, 237, 0.5);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(124, 58, 237, 0.7);
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+
+    <!-- Route Panel -->
+    <div class="route-panel glass-panel">
+        <div class="route-title">
+            🗺️ Route Planning
+        </div>
+
+        <div class="route-mode-selector">
+            <button class="mode-btn active" data-mode="walking" title="Walking">🚶</button>
+            <button class="mode-btn" data-mode="driving" title="Driving">🚗</button>
+            <button class="mode-btn" data-mode="cycling" title="Cycling">🚴</button>
+        </div>
+
+        <div class="waypoint-list" id="waypointList"></div>
+
+        <div class="route-summary" id="routeSummary" style="display: none;">
+            <div class="summary-row">
+                <span class="summary-label">Total Distance</span>
+                <span class="summary-value" id="totalDistance">--</span>
+            </div>
+            <div class="summary-row">
+                <span class="summary-label">Estimated Time</span>
+                <span class="summary-value" id="estimatedTime">--</span>
+            </div>
+            <div class="summary-row">
+                <span class="summary-label">Waypoints</span>
+                <span class="summary-value" id="waypointCount">0</span>
+            </div>
+        </div>
+
+        <div class="action-buttons">
+            <button class="action-btn" onclick="optimizeRoute()">⚡ Optimize</button>
+            <button class="action-btn primary" onclick="startNavigation()">🧭 Navigate</button>
+        </div>
+    </div>
+
+    <!-- Directions Panel -->
+    <div class="directions-panel glass-panel" id="directionsPanel">
+        <div class="route-title">
+            🧭 Turn-by-Turn
+        </div>
+        <div id="directionsList"></div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        // ============================================
+        // MAP INITIALIZATION
+        // ============================================
+        
+        const map = L.map('map', {
+            center: [28.4595, 77.0266],
+            zoom: 13,
+            zoomControl: false
+        });
+
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '© CARTO',
+            maxZoom: 20
+        }).addTo(map);
+
+        // ============================================
+        // STATE MANAGEMENT
+        // ============================================
+        
+        const state = {
+            userLocation: { lat: 28.4595, lng: 77.0266 },
+            waypoints: [],
+            currentMode: 'walking',
+            routeLine: null,
+            speeds: {
+                walking: 5, // km/h
+                driving: 40, // km/h
+                cycling: 15 // km/h
+            }
+        };
+
+        // ============================================
+        // HAVERSINE DISTANCE FORMULA
+        // ============================================
+        
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371; // Earth's radius in km
+            const dLat = toRad(lat2 - lat1);
+            const dLon = toRad(lon2 - lon1);
+            
+            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                     Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                     Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            const distance = R * c;
+            
+            return distance;
+        }
+
+        function toRad(degrees) {
+            return degrees * (Math.PI / 180);
+        }
+
+        // ============================================
+        // TIME ESTIMATION
+        // ============================================
+        
+        function estimateTime(distance, mode) {
+            const speed = state.speeds[mode];
+            const hours = distance / speed;
+            const minutes = Math.round(hours * 60);
+            
+            if (minutes < 60) {
+                return `${minutes} min`;
+            } else {
+                const h = Math.floor(minutes / 60);
+                const m = minutes % 60;
+                return `${h}h ${m}m`;
+            }
+        }
+
+        function getAllTimeEstimates(distance) {
+            return {
+                walking: estimateTime(distance, 'walking'),
+                driving: estimateTime(distance, 'driving'),
+                cycling: estimateTime(distance, 'cycling')
+            };
+        }
+
+        // ============================================
+        // SAMPLE LOCATIONS
+        // ============================================
+        
+        const sampleLocations = [
+            { name: 'Coffee House', lat: 28.4618, lng: 77.0228, icon: '☕' },
+            { name: 'Tech Park', lat: 28.4708, lng: 77.0378, icon: '🏢' },
+            { name: 'Gym', lat: 28.4528, lng: 77.0198, icon: '💪' },
+            { name: 'Restaurant', lat: 28.4680, lng: 77.0150, icon: '🍽️' },
+            { name: 'Library', lat: 28.4550, lng: 77.0350, icon: '📚' }
+        ];
+
+        // Add user marker
+        const userMarker = L.circleMarker([state.userLocation.lat, state.userLocation.lng], {
+            radius: 10,
+            fillColor: '#7c3aed',
+            color: '#ffffff',
+            weight: 3,
+            opacity: 1,
+            fillOpacity: 0.8
+        }).addTo(map);
+
+        // Add sample location markers
+        sampleLocations.forEach(loc => {
+            const marker = L.marker([loc.lat, loc.lng], {
+                icon: L.divIcon({
+                    html: `<div style="font-size: 24px;">${loc.icon}</div>`,
+                    className: '',
+                    iconSize: [30, 30]
+                })
+            }).addTo(map);
+
+            // Distance tooltip on hover
+            marker.on('mouseover', function(e) {
+                const distance = calculateDistance(
+                    state.userLocation.lat,
+                    state.userLocation.lng,
+                    loc.lat,
+                    loc.lng
+                );
+                
+                const times = getAllTimeEstimates(distance);
+                
+                const tooltip = L.tooltip({
+                    permanent: false,
+                    direction: 'top',
+                    className: 'distance-tooltip'
+                })
+                .setLatLng(e.latlng)
+                .setContent(`
+                    <div class="distance-value">${distance.toFixed(2)} km</div>
+                    <div>${loc.name}</div>
+                    <div class="time-estimates">
+                        <div class="time-item">🚶 ${times.walking}</div>
+                        <div class="time-item">🚗 ${times.driving}</div>
+                        <div class="time-item">🚴 ${times.cycling}</div>
+                    </div>
+                `)
+                .addTo(map);
+                
+                marker.on('mouseout', () => map.closeTooltip());
+            });
+
+            // Add to route on click
+            marker.on('click', () => addWaypoint(loc));
+        });
+
+        // ============================================
+        // WAYPOINT MANAGEMENT
+        // ============================================
+        
+        function addWaypoint(location) {
+            state.waypoints.push(location);
+            updateWaypointList();
+            updateRouteSummary();
+            drawRoute();
+        }
+
+        function removeWaypoint(index) {
+            state.waypoints.splice(index, 1);
+            updateWaypointList();
+            updateRouteSummary();
+            drawRoute();
+        }
+
+        function updateWaypointList() {
+            const list = document.getElementById('waypointList');
+            list.innerHTML = '';
+
+            if (state.waypoints.length === 0) {
+                list.innerHTML = '<div style="text-align: center; padding: 20px; color: rgba(255,255,255,0.5); font-size: 13px;">Click markers to add waypoints</div>';
+                return;
+            }
+
+            state.waypoints.forEach((wp, index) => {
+                const distance = index === 0
+                    ? calculateDistance(state.userLocation.lat, state.userLocation.lng, wp.lat, wp.lng)
+                    : calculateDistance(state.waypoints[index-1].lat, state.waypoints[index-1].lng, wp.lat, wp.lng);
+
+                const item = document.createElement('div');
+                item.className = 'waypoint-item';
+                item.draggable = true;
+                item.innerHTML = `
+                    <div class="waypoint-handle">⋮⋮</div>
+                    <div class="waypoint-info">
+                        <div class="waypoint-name">${index + 1}. ${wp.name}</div>
+                        <div class="waypoint-distance">${distance.toFixed(2)} km from ${index === 0 ? 'start' : 'previous'}</div>
+                    </div>
+                    <div class="waypoint-remove" onclick="removeWaypoint(${index})">×</div>
+                `;
+                
+                // Drag and drop for reordering
+                item.addEventListener('dragstart', (e) => {
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/html', index);
+                });
+                
+                item.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                });
+                
+                item.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    const fromIndex = parseInt(e.dataTransfer.getData('text/html'));
+                    const toIndex = index;
+                    
+                    if (fromIndex !== toIndex) {
+                        const item = state.waypoints.splice(fromIndex, 1)[0];
+                        state.waypoints.splice(toIndex, 0, item);
+                        updateWaypointList();
+                        updateRouteSummary();
+                        drawRoute();
+                    }
+                });
+                
+                list.appendChild(item);
+            });
+        }
+
+        // ============================================
+        // ROUTE DRAWING
+        // ============================================
+        
+        function drawRoute() {
+            // Remove existing route
+            if (state.routeLine) {
+                map.removeLayer(state.routeLine);
+            }
+
+            if (state.waypoints.length === 0) return;
+
+            // Create route coordinates
+            const coords = [
+                [state.userLocation.lat, state.userLocation.lng],
+                ...state.waypoints.map(wp => [wp.lat, wp.lng])
+            ];
+
+            // Draw route line
+            state.routeLine = L.polyline(coords, {
+                color: '#7c3aed',
+                weight: 4,
+                opacity: 0.8,
+                smoothFactor: 1,
+                lineCap: 'round',
+                lineJoin: 'round'
+            }).addTo(map);
+
+            // Fit bounds to show entire route
+            map.fitBounds(state.routeLine.getBounds().pad(0.1));
+        }
+
+        // ============================================
+        // ROUTE SUMMARY
+        // ============================================
+        
+        function updateRouteSummary() {
+            const summary = document.getElementById('routeSummary');
+            
+            if (state.waypoints.length === 0) {
+                summary.style.display = 'none';
+                return;
+            }
+
+            summary.style.display = 'block';
+
+            // Calculate total distance
+            let totalDistance = 0;
+            let prevLat = state.userLocation.lat;
+            let prevLng = state.userLocation.lng;
+
+            state.waypoints.forEach(wp => {
+                totalDistance += calculateDistance(prevLat, prevLng, wp.lat, wp.lng);
+                prevLat = wp.lat;
+                prevLng = wp.lng;
+            });
+
+            document.getElementById('totalDistance').textContent = `${totalDistance.toFixed(2)} km`;
+            document.getElementById('estimatedTime').textContent = estimateTime(totalDistance, state.currentMode);
+            document.getElementById('waypointCount').textContent = state.waypoints.length;
+        }
+
+        // ============================================
+        // MODE SELECTION
+        // ============================================
+        
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                state.currentMode = this.dataset.mode;
+                updateRouteSummary();
+            });
+        });
+
+        // ============================================
+        // ROUTE OPTIMIZATION
+        // ============================================
+        
+        function optimizeRoute() {
+            if (state.waypoints.length < 2) return;
+
+            // Simple nearest neighbor optimization
+            const optimized = [];
+            const remaining = [...state.waypoints];
+            let current = state.userLocation;
+
+            while (remaining.length > 0) {
+                let nearestIndex = 0;
+                let nearestDistance = Infinity;
+
+                remaining.forEach((wp, index) => {
+                    const dist = calculateDistance(current.lat, current.lng, wp.lat, wp.lng);
+                    if (dist < nearestDistance) {
+                        nearestDistance = dist;
+                        nearestIndex = index;
+                    }
+                });
+
+                const nearest = remaining.splice(nearestIndex, 1)[0];
+                optimized.push(nearest);
+                current = nearest;
+            }
+
+            state.waypoints = optimized;
+            updateWaypointList();
+            updateRouteSummary();
+            drawRoute();
+        }
+
+        // ============================================
+        // NAVIGATION
+        // ============================================
+        
+        function startNavigation() {
+            if (state.waypoints.length === 0) return;
+
+            const panel = document.getElementById('directionsPanel');
+            const list = document.getElementById('directionsList');
+            list.innerHTML = '';
+
+            // Generate turn-by-turn directions
+            let prevLat = state.userLocation.lat;
+            let prevLng = state.userLocation.lng;
+
+            state.waypoints.forEach((wp, index) => {
+                const distance = calculateDistance(prevLat, prevLng, wp.lat, wp.lng);
+                const bearing = calculateBearing(prevLat, prevLng, wp.lat, wp.lng);
+                const direction = getDirection(bearing);
+
+                const step = document.createElement('div');
+                step.className = 'direction-step';
+                step.innerHTML = `
+                    <div class="step-number">${index + 1}</div>
+                    <div class="step-content">
+                        <div class="step-instruction">Head ${direction} to ${wp.name}</div>
+                        <div class="step-distance">${distance.toFixed(2)} km • ${estimateTime(distance, state.currentMode)}</div>
+                    </div>
+                `;
+                list.appendChild(step);
+
+                prevLat = wp.lat;
+                prevLng = wp.lng;
+            });
+
+            // Add final step
+            const finalStep = document.createElement('div');
+            finalStep.className = 'direction-step';
+            finalStep.innerHTML = `
+                <div class="step-number">✓</div>
+                <div class="step-content">
+                    <div class="step-instruction">Arrive at ${state.waypoints[state.waypoints.length - 1].name}</div>
+                </div>
+            `;
+            list.appendChild(finalStep);
+
+            panel.classList.add('show');
+        }
+
+        function calculateBearing(lat1, lon1, lat2, lon2) {
+            const dLon = toRad(lon2 - lon1);
+            const y = Math.sin(dLon) * Math.cos(toRad(lat2));
+            const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+                     Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
+            const bearing = Math.atan2(y, x);
+            return (bearing * 180 / Math.PI + 360) % 360;
+        }
+
+        function getDirection(bearing) {
+            const directions = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
+            const index = Math.round(bearing / 45) % 8;
+            return directions[index];
+        }
+
+        // ============================================
+        // INITIALIZATION
+        // ============================================
+        
+        updateWaypointList();
+
+        console.log('%c🗺️ Agent 3: Distance & Navigation Initialized', 'color: #7c3aed; font-weight: bold; font-size: 14px;');
+        console.log('%c✅ All 15 navigation features active', 'color: #10b981; font-weight: bold;');
+        console.log('%c📏 Haversine distance calculation', 'color: #3b82f6;');
+        console.log('%c🧭 Turn-by-turn directions', 'color: #f59e0b;');
+        console.log('%c⚡ Route optimization', 'color: #8b5cf6;');
+    </script>
+</body>
+</html>

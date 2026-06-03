@@ -12,6 +12,22 @@ const { NotFoundError, ValidationError, ForbiddenError } = require('../utils/err
 const logger = require('../utils/logger');
 
 /**
+ * Generate a unique 8-character meeting code (scoped to roomType: 'meeting')
+ */
+async function generateMeetingCode() {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  let code;
+  let exists = true;
+  while (exists) {
+    code = Array.from({ length: 8 }, () =>
+      chars.charAt(Math.floor(Math.random() * chars.length))
+    ).join('');
+    exists = await VoiceChannel.exists({ uniqueCode: code });
+  }
+  return code;
+}
+
+/**
  * Create a new meeting
  * @param {String} userId - Creator user ID
  * @param {Object} data - Meeting data
@@ -21,10 +37,19 @@ async function createMeeting(userId, data) {
   const { 
     name, 
     description, 
+    type = 'meeting',
+    category,
     maxParticipants = 100, 
     isPublic = true,
     schedule,
-    settings 
+    settings,
+    customCode,
+    uniqueCode: providedCode,
+    showOnMap,
+    location,
+    address,
+    mapVisibility,
+    tags
   } = data;
 
   // Validate input
@@ -36,11 +61,21 @@ async function createMeeting(userId, data) {
     throw new ValidationError('Meeting name must be less than 100 characters');
   }
 
-  // Create meeting with creator as owner
-  const meeting = await VoiceChannel.create({
+  // Use provided code, custom code, or generate new one
+  const uniqueCode = providedCode || customCode || await generateMeetingCode();
+
+  // Check if code already exists
+  const existingMeeting = await VoiceChannel.findOne({ uniqueCode });
+  if (existingMeeting) {
+    throw new ValidationError('Meeting code already in use. Please choose a different code.');
+  }
+
+  // Create meeting data
+  const meetingData = {
     name: name.trim(),
     description: description?.trim() || '',
     roomType: 'meeting',
+    uniqueCode,
     isPublic,
     creator: userId,
     participants: [{
@@ -57,15 +92,39 @@ async function createMeeting(userId, data) {
     status: schedule?.startTime ? 'scheduled' : 'live',
     active: true,
     isActive: true
-  });
+  };
+
+  // Add type/category if provided
+  if (type) meetingData.type = type;
+  if (category) meetingData.category = category;
+  if (tags) meetingData.tags = tags;
+
+  // Add location data if showing on map
+  if (showOnMap && location) {
+    meetingData.showOnMap = true;
+    meetingData.location = location;
+    meetingData.address = address || '';
+    meetingData.mapVisibility = mapVisibility || 'public';
+  }
+
+  // Create meeting with creator as owner
+  const meeting = await VoiceChannel.create(meetingData);
 
   await meeting.populate('creator', '_id handle name avatar');
   await meeting.populate('participants.user', '_id handle name avatar');
 
+  // Emit WebSocket event for real-time updates on discovery pages
+  if (global.io) {
+    global.io.emit('meeting:created', { meeting });
+  }
+
   logger.info('Meeting created', { 
     meetingId: meeting._id, 
     userId, 
-    name: meeting.name 
+    name: meeting.name,
+    type: meeting.type,
+    isPublic: meeting.isPublic,
+    showOnMap: meeting.showOnMap
   });
 
   return meeting;
@@ -318,6 +377,47 @@ async function leaveMeeting(meetingId, userId) {
 
   logger.info('User left meeting', { meetingId, userId });
   return meeting;
+}
+
+/**
+ * End meeting for all participants (host only)
+ * @param {String} meetingId - Meeting ID
+ * @param {String} userId - Host user ID
+ * @returns {Promise<Object>} Ended meeting
+ */
+async function endMeetingForAll(meetingId, userId) {
+  const meeting = await VoiceChannel.findOne({ 
+    _id: meetingId, 
+    roomType: 'meeting' 
+  });
+
+  if (!meeting) {
+    throw new NotFoundError('Meeting not found');
+  }
+
+  // Only host can end meeting
+  if (meeting.creator.toString() !== userId.toString()) {
+    throw new ForbiddenError('Only the host can end the meeting for all');
+  }
+
+  // Get participant IDs before clearing
+  const participantIds = meeting.participants.map(p => p.user.toString());
+
+  // Mark meeting as ended
+  meeting.status = 'ended';
+  meeting.active = false;
+  meeting.isActive = false;
+  meeting.participants = [];
+  meeting.memberCount = 0;
+
+  await meeting.save();
+
+  logger.info('Meeting ended for all', { meetingId, userId, participantCount: participantIds.length });
+  
+  return {
+    meeting,
+    participantIds // Return for WebSocket notification
+  };
 }
 
 /**
@@ -790,6 +890,7 @@ module.exports = {
   deleteMeeting,
   joinMeeting,
   leaveMeeting,
+  endMeetingForAll,
   getParticipants,
   updateParticipant,
   sendInvitation,

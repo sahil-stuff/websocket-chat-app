@@ -1,13 +1,17 @@
-import { expect, afterEach } from 'vitest';
+import { expect, afterEach, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
 import '@testing-library/jest-dom';
+import { installGeolocationMock, __reset as resetGeolocation } from './mocks/geolocation.js';
 
-// Cleanup after each test
+installGeolocationMock();
+
 afterEach(() => {
   cleanup();
+  localStorage.clear();
+  vi.restoreAllMocks();
+  resetGeolocation();
 });
 
-// Mock window.matchMedia
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
   value: (query) => ({
@@ -22,7 +26,6 @@ Object.defineProperty(window, 'matchMedia', {
   }),
 });
 
-// Mock IntersectionObserver
 global.IntersectionObserver = class IntersectionObserver {
   constructor() {}
   disconnect() {}

@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXUS Social — Real-Time Social Map</title>
+    <!-- CDN Dependencies -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        /* ═══════════════════════════════════════════════════════════════
+           ROOT VARIABLES & DESIGN TOKENS
+           ═══════════════════════════════════════════════════════════════ */
+        :root {
+            --layout-header-height: 64px;
+            --layout-sidebar-left-width: 320px;
+            --layout-sidebar-right-width: 400px;
+            --layout-bottom-panel-height: 200px;
+            --layout-padding: 24px;
+
+            --mm-bg: #09080f;
+            --mm-surface: rgba(16, 12, 30, 0.88);
+            --mm-surface-2: rgba(22, 17, 44, 0.82);
+            --mm-surface-3: rgba(28, 22, 52, 0.72);
+
+            --mm-glass: blur(20px) saturate(2.1);
+            --mm-glass-sm: blur(12px) saturate(1.8);
+
+            --mm-violet: #7c3aed;
+            --mm-violet-light: #a78bfa;
+            --mm-neon: #c4b5fd;
+            --mm-cyan: #22d3ee;
+            --mm-rose: #f43f5e;
+            --mm-amber: #f59e0b;
+            --mm-emerald: #10b981;
+            --mm-purple: #a855f7;
+            --mm-pink: #ec4899;
+            --mm-blue: #3b82f6;
+
+            --mm-text-primary: #f0eeff;
+            --mm-text-secondary: #9d97b8;
+            --mm-text-tertiary: #504b6e;
+
+            --mm-border-primary: rgba(124, 58, 237, 0.24);
+            --mm-border-secondary: rgba(124, 58, 237, 0.12);
+
+            --mm-shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.4);
+            --mm-shadow-md: 0 8px 32px rgba(0, 0, 0, 0.55);
+            --mm-shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.6);
+            --mm-shadow-violet: 0 0 24px rgba(124, 58, 237, 0.5);
+            --mm-shadow-violet-sm: 0 0 14px rgba(124, 58, 237, 0.4);
+
+            --mm-font-primary: 'Outfit', -apple-system, sans-serif;
+            --mm-font-mono: 'JetBrains Mono', monospace;
+        }
+
+        /* ── RESET ── */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body {
+            width: 100%; height: 100%; overflow: hidden;
+            font-family: var(--mm-font-primary);
+            background: var(--mm-bg);
+            color: var(--mm-text-primary);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           MANDATORY ANIMATIONS
+           ═══════════════════════════════════════════════════════════════ */
+        @keyframes sonar {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6); }
+            70% { box-shadow: 0 0 0 20px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(0.95); }
+        }
+        @keyframes drop-in {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes slide-up {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes glow-pulse {
+            0%, 100% { box-shadow: 0 0 20px rgba(124, 58, 237, 0.3), var(--mm-shadow-md); }
+            50% { box-shadow: 0 0 40px rgba(124, 58, 237, 0.8), var(--mm-shadow-md); }
+        }
+        @keyframes fade-out {
+            from { opacity: 1; transform: translateY(0); }
+            to { opacity: 0; transform: translateY(-10px); }
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           GLASSMORPHISM
+           ═══════════════════════════════════════════════════════════════ */
+        .glass-panel {
+            background: rgba(16, 12, 30, 0.88);
+            backdrop-filter: blur(20px) saturate(2.1);
+            -webkit-backdrop-filter: blur(20px) saturate(2.1);
+            border: 1px solid rgba(124, 58, 237, 0.24);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+            border-radius: 12px;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           HOVER EFFECTS
+           ═══════════════════════════════════════════════════════════════ */
+        .hover-lift { transition: all 0.3s ease; cursor: pointer; }
+        .hover-lift:hover { transform: translateY(-4px); box-shadow: var(--mm-shadow-violet); }
+        .hover-glow { transition: all 0.3s ease; }
+        .hover-glow:hover { box-shadow: 0 0 30px rgba(124, 58, 237, 0.6); }
+        .hover-scale { transition: all 0.3s ease; }
+        .hover-scale:hover { transform: scale(1.05); }
+
+        /* ═══════════════════════════════════════════════════════════════
+           LAYOUT: HEADER
+           ═══════════════════════════════════════════════════════════════ */
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 64px;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            padding: 0 var(--layout-padding);
+            gap: 16px;
+            animation: drop-in 0.6s ease;
+            border-radius: 0;
+        }
+        .logo {
+            font-size: 22px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--mm-violet), var(--mm-neon));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+            flex-shrink: 0;
+        }
+        .header-status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            background: rgba(16, 185, 129, 0.12);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            border-radius: 100px;
+            flex-shrink: 0;
+        }
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--mm-emerald);
+            border-radius: 50%;
+            animation: sonar 2s infinite;
+        }
+        .header-status-text {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--mm-emerald);
+            font-family: var(--mm-font-mono);
+        }
+        .header-actions {
+            display: flex;
+            gap: 8px;
+            margin-left: auto;
+            flex-wrap: wrap;
+        }
+        .header-btn {
+            padding: 8px 16px;
+            background: var(--mm-surface-2);
+            border: 1px solid var(--mm-border-secondary);
+            border-radius: 100px;
+            color: var(--mm-text-primary);
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: var(--mm-font-primary);
+            white-space: nowrap;
+        }
+        .header-btn:hover {
+            background: var(--mm-surface);
+            border-color: var(--mm-violet);
+            transform: translateY(-2px);
+            box-shadow: var(--mm-shadow-violet-sm);
+        }
+        .header-btn.active {
+            background: rgba(124, 58, 237, 0.2);
+            border-color: var(--mm-violet);
+            box-shadow: var(--mm-shadow-violet-sm);
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           LAYOUT: MAP
+           ═══════════════════════════════════════════════════════════════ */
+        #map {
+            position: fixed;
+            top: 64px;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1;
+        }
+        .leaflet-container { background: var(--mm-bg) !important; font-family: var(--mm-font-primary) !important; }
+        .leaflet-control-zoom { display: none !important; }
+        .leaflet-control-attribution {
+            background: rgba(9, 8, 15, 0.8) !important;
+            color: var(--mm-text-tertiary) !important;
+            font-family: var(--mm-font-mono) !important;
+            font-size: 9px !important;
+            border: 1px solid var(--mm-border-secondary) !important;
+            border-radius: 8px 0 0 0 !important;
+            padding: 4px 8px !important;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           LAYOUT: LEFT SIDEBAR
+           ═══════════════════════════════════════════════════════════════ */
+        .sidebar-left {
+            position: fixed;
+            left: 24px;
+            top: 88px;
+            width: 320px;
+            max-height: calc(100vh - 88px - 248px);
+            z-index: 900;
+            padding: 20px;
+            overflow-y: auto;
+            animation: slide-up 0.6s ease 0.2s both;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           LAYOUT: RIGHT SIDEBAR
+           ═══════════════════════════════════════════════════════════════ */
+        .sidebar-right {
+            position: fixed;
+            right: 24px;
+            top: 88px;
+            width: 400px;
+            max-height: calc(100vh - 88px - 248px);
+            z-index: 900;
+            padding: 20px;
+            overflow-y: auto;
+            animation: slide-up 0.6s ease 0.3s both;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           LAYOUT: BOTTOM PANEL
+           ═══════════════════════════════════════════════════════════════ */
+        .panel-bottom {
+            position: fixed;
+            left: 24px;
+            right: 24px;
+            bottom: 24px;
+            height: 200px;
+            z-index: 900;
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            animation: slide-up 0.6s ease 0.4s both;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           PANEL TITLES
+           ═══════════════════════════════════════════════════════════════ */
+        .panel-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--mm-violet-light);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .panel-icon { font-size: 18px; }
+
+        /* ═══════════════════════════════════════════════════════════════
+           USER LIST (Left Sidebar)
+           ═══════════════════════════════════════════════════════════════ */
+        .user-list { display: flex; flex-direction: column; gap: 8px; }
+        .user-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            background: var(--mm-surface-2);
+            border: 1px solid var(--mm-border-secondary);
+            transition: all 0.3s ease;
+        }
+        .user-item:hover {
+            border-color: var(--mm-violet);
+            background: var(--mm-surface-3);
+        }
+        .user-avatar-wrap {
+            position: relative;
+            flex-shrink: 0;
+        }
+        .user-avatar {
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            background: var(--mm-surface-3);
+            border-radius: 50%;
+        }
+        .user-dot {
+            position: absolute;
+            bottom: 0;
+            right: -2px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            border: 2px solid var(--mm-bg);
+        }
+        .dot-online {
+            background: var(--mm-emerald);
+            animation: sonar 2s infinite;
+        }
+        .dot-away { background: var(--mm-amber); }
+        .dot-offline { background: #4b5563; }
+        .user-info { flex: 1; min-width: 0; }
+        .user-name {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--mm-text-primary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .user-status {
+            font-size: 11px;
+            color: var(--mm-text-secondary);
+            margin-top: 2px;
+        }
+        .status-online { color: var(--mm-emerald); }
+        .status-away { color: var(--mm-amber); }
+        .status-offline { color: var(--mm-text-tertiary); }
+        .user-type-badge {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            flex-shrink: 0;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           ACTIVITY FEED (Right Sidebar)
+           ═══════════════════════════════════════════════════════════════ */
+        .activity-feed { display: flex; flex-direction: column; gap: 8px; }
+        .feed-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 12px;
+            border-radius: 10px;
+            background: var(--mm-surface-2);
+            border: 1px solid var(--mm-border-secondary);
+            transition: all 0.3s ease;
+        }
+        .feed-item:hover {
+            border-color: var(--mm-border-primary);
+            background: var(--mm-surface-3);
+        }
+        .feed-item.feed-new {
+            animation: drop-in 0.4s ease;
+        }
+        .feed-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            flex-shrink: 0;
+        }
+        .feed-content { flex: 1; min-width: 0; }
+        .feed-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--mm-text-primary);
+        }
+        .feed-desc {
+            font-size: 11px;
+            color: var(--mm-text-secondary);
+            margin-top: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .feed-time {
+            font-size: 10px;
+            color: var(--mm-text-tertiary);
+            font-family: var(--mm-font-mono);
+            flex-shrink: 0;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           STATS GRID (Bottom Panel)
+           ═══════════════════════════════════════════════════════════════ */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            width: 100%;
+        }
+        .stat-card {
+            padding: 20px;
+            text-align: center;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .stat-value {
+            font-size: 32px;
+            font-weight: 700;
+            color: var(--mm-violet-light);
+            font-family: var(--mm-font-mono);
+            line-height: 1;
+        }
+        .stat-delta {
+            font-size: 12px;
+            font-weight: 600;
+            font-family: var(--mm-font-mono);
+            min-height: 18px;
+            margin-top: 4px;
+            transition: all 0.3s ease;
+        }
+        .delta-up { color: var(--mm-emerald); }
+        .delta-down { color: var(--mm-rose); }
+        .stat-label {
+            font-size: 11px;
+            color: var(--mm-text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 6px;
+            font-weight: 500;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           TOAST NOTIFICATIONS
+           ═══════════════════════════════════════════════════════════════ */
+        #toast-container {
+            position: fixed;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            pointer-events: none;
+        }
+        .toast {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 20px;
+            border-radius: 100px;
+            animation: slide-up 0.4s ease;
+            pointer-events: auto;
+            white-space: nowrap;
+        }
+        .toast-exit {
+            animation: fade-out 0.5s ease forwards;
+        }
+        .toast-icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            flex-shrink: 0;
+        }
+        .toast-text {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--mm-text-primary);
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           MAP MARKERS
+           ═══════════════════════════════════════════════════════════════ */
+        .map-marker {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 2.5px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+            position: relative;
+        }
+        .map-marker:hover {
+            transform: scale(1.15);
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6), var(--mm-shadow-violet-sm);
+        }
+        .live-badge {
+            position: absolute;
+            top: -4px;
+            right: -4px;
+            width: 14px;
+            height: 14px;
+            background: var(--mm-rose);
+            border: 2px solid var(--mm-bg);
+            border-radius: 50%;
+            animation: sonar 2s infinite;
+        }
+        .cluster-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #581c87, #7c3aed);
+            border: 2px solid rgba(167, 139, 250, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: 700;
+            color: #fff;
+            font-family: var(--mm-font-mono);
+            box-shadow: 0 4px 20px rgba(124, 58, 237, 0.4);
+            animation: glow-pulse 3s infinite;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           MARKER POPUP
+           ═══════════════════════════════════════════════════════════════ */
+        .custom-popup .leaflet-popup-content-wrapper {
+            background: rgba(16, 12, 30, 0.95);
+            backdrop-filter: blur(20px) saturate(2.1);
+            border: 1px solid rgba(124, 58, 237, 0.3);
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+            padding: 0;
+            overflow: hidden;
+        }
+        .custom-popup .leaflet-popup-content { margin: 0; width: 260px !important; }
+        .custom-popup .leaflet-popup-tip { background: rgba(16, 12, 30, 0.95); border: none; }
+        .marker-popup { font-family: var(--mm-font-primary); }
+        .popup-header {
+            padding: 14px 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .popup-avatar { font-size: 24px; }
+        .popup-name {
+            font-size: 15px;
+            font-weight: 600;
+            color: #fff;
+        }
+        .popup-body { padding: 14px 16px; }
+        .popup-type {
+            font-size: 12px;
+            color: var(--mm-text-secondary);
+            margin-bottom: 6px;
+        }
+        .popup-desc {
+            font-size: 13px;
+            color: var(--mm-text-primary);
+            margin-bottom: 8px;
+        }
+        .popup-meta {
+            font-size: 11px;
+            color: var(--mm-text-tertiary);
+            font-family: var(--mm-font-mono);
+        }
+        .popup-live {
+            margin-top: 8px;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--mm-rose);
+            animation: pulse 2s infinite;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           SCROLLBAR
+           ═══════════════════════════════════════════════════════════════ */
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-thumb { background: var(--mm-border-primary); border-radius: 10px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+
+        /* ═══════════════════════════════════════════════════════════════
+           RESPONSIVE
+           ═══════════════════════════════════════════════════════════════ */
+        @media (max-width: 1200px) {
+            .sidebar-left { width: 280px; }
+            .sidebar-right { width: 340px; }
+        }
+        @media (max-width: 768px) {
+            .sidebar-left, .sidebar-right { display: none; }
+            .panel-bottom { height: auto; max-height: 180px; }
+            .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+            .header-actions { gap: 4px; }
+            .header-btn { padding: 6px 10px; font-size: 11px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Toast Container -->
+    <div id="toast-container"></div>
+
+    <!-- HEADER -->
+    <div class="header glass-panel" id="app-header">
+        <div class="logo">NEXUS Social</div>
+        <div class="header-status">
+            <span class="live-dot"></span>
+            <span class="header-status-text">Live</span>
+        </div>
+        <div class="header-actions">
+            <button class="header-btn active" id="btn-all">All</button>
+            <button class="header-btn" id="btn-dating">💕 Dating</button>
+            <button class="header-btn" id="btn-friends">🤝 Friends</button>
+            <button class="header-btn" id="btn-groups">👥 Groups</button>
+            <button class="header-btn" id="btn-voice">🎙️ Voice</button>
+        </div>
+    </div>
+
+    <!-- MAP -->
+    <div id="map"></div>
+
+    <!-- LEFT SIDEBAR: Online Users -->
+    <div class="sidebar-left glass-panel" id="sidebar-left">
+        <div class="panel-title"><span class="panel-icon">👤</span> Online Users</div>
+        <div class="user-list" id="user-list"></div>
+    </div>
+
+    <!-- RIGHT SIDEBAR: Activity Feed -->
+    <div class="sidebar-right glass-panel" id="sidebar-right">
+        <div class="panel-title"><span class="panel-icon">⚡</span> Live Activity</div>
+        <div class="activity-feed" id="activity-feed"></div>
+    </div>
+
+    <!-- BOTTOM PANEL: Stats -->
+    <div class="panel-bottom glass-panel" id="panel-bottom">
+        <div class="stats-grid" id="stats-grid">
+            <div class="stat-card glass-panel hover-lift" id="stat-active-users">
+                <div class="stat-value" id="stat-val-users">128</div>
+                <div class="stat-delta" id="stat-delta-users"></div>
+                <div class="stat-label">Active Users</div>
+            </div>
+            <div class="stat-card glass-panel hover-lift" id="stat-live-events">
+                <div class="stat-value" id="stat-val-events">34</div>
+                <div class="stat-delta" id="stat-delta-events"></div>
+                <div class="stat-label">Live Events</div>
+            </div>
+            <div class="stat-card glass-panel hover-lift" id="stat-new-matches">
+                <div class="stat-value" id="stat-val-matches">12</div>
+                <div class="stat-delta" id="stat-delta-matches"></div>
+                <div class="stat-label">New Matches</div>
+            </div>
+            <div class="stat-card glass-panel hover-lift" id="stat-nearby">
+                <div class="stat-value" id="stat-val-nearby">56</div>
+                <div class="stat-delta" id="stat-delta-nearby"></div>
+                <div class="stat-label">Nearby</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPTS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+    <script>
+    /* ═══════════════════════════════════════════════════════════════
+       APPLICATION STATE & CONFIG
+       ═══════════════════════════════════════════════════════════════ */
+    (function() {
+        'use strict';
+
+        var MAP_CENTER = [28.4595, 77.0266];
+        var MAP_ZOOM = 13;
+
+        var SERVICE_TYPES = {
+            dating: { emoji: '💕', color: '#ec4899', gradient: 'linear-gradient(135deg, #831843, #ec4899)', label: 'Dating' },
+            friends: { emoji: '🤝', color: '#10b981', gradient: 'linear-gradient(135deg, #065f46, #10b981)', label: 'Friends' },
+            groups: { emoji: '👥', color: '#8b5cf6', gradient: 'linear-gradient(135deg, #581c87, #8b5cf6)', label: 'Groups' },
+            voice: { emoji: '🎙️', color: '#a855f7', gradient: 'linear-gradient(135deg, #7e22ce, #a855f7)', label: 'Voice' },
+            user_location: { emoji: '📍', color: '#22d3ee', gradient: 'linear-gradient(135deg, #0891b2, #22d3ee)', label: 'You' }
+        };
+
+        var NAMES = [
+            'Aarav Sharma', 'Priya Patel', 'Rohan Gupta', 'Ananya Singh', 'Vikram Reddy',
+            'Meera Joshi', 'Arjun Nair', 'Kavya Iyer', 'Rahul Verma', 'Sneha Kapoor',
+            'Aditya Kumar', 'Ishita Mehta', 'Karan Malhotra', 'Divya Rao', 'Nikhil Bhat',
+            'Pooja Desai', 'Siddharth Menon', 'Riya Choudhury', 'Varun Pillai', 'Tanya Saxena',
+            'Amit Tiwari', 'Neha Agarwal', 'Harsh Pandey', 'Simran Kaur', 'Dev Mishra',
+            'Anjali Dubey', 'Manish Yadav', 'Shruti Bansal', 'Rajesh Sinha', 'Nisha Thakur',
+            'Akash Jain', 'Pallavi Kulkarni', 'Gaurav Chauhan', 'Swati Bhatt', 'Deepak Rawat',
+            'Megha Srivastava', 'Kunal Dutta', 'Ritika Goyal', 'Saurabh Tandon', 'Aparna Nambiar',
+            'Vivek Chopra', 'Komal Sethi', 'Abhishek Rathore', 'Tanvi Hegde', 'Mohit Arora',
+            'Sakshi Bajaj', 'Pranav Khatri', 'Bhavna Gill', 'Tushar Walia', 'Aditi Bose'
+        ];
+
+        var AVATARS = ['😊','😎','🥰','🤗','😏','🧑‍💻','👩‍🎤','🧑‍🎨','👨‍🚀','🦸','🧙','🧝','🎅','👸'];
+
+        var EVENT_TEMPLATES = [
+            { type: 'dating', title: 'New match nearby', desc: 'Someone liked your profile' },
+            { type: 'dating', title: 'Spark detected!', desc: 'Mutual interest found' },
+            { type: 'friends', title: 'Friend came online', desc: 'is now active nearby' },
+            { type: 'friends', title: 'Friend request', desc: 'wants to connect with you' },
+            { type: 'groups', title: 'Group event started', desc: 'Meetup happening now' },
+            { type: 'groups', title: 'New group nearby', desc: 'Join the conversation' },
+            { type: 'voice', title: 'Voice channel active', desc: 'People are talking nearby' },
+            { type: 'voice', title: 'Live audio room', desc: 'Join the discussion' },
+            { type: 'user_location', title: 'Location shared', desc: 'A friend shared their spot' },
+            { type: 'user_location', title: 'Check-in nearby', desc: 'Someone checked in close to you' }
+        ];
+
+        /* ═══════════════════════════════════════════════════════════════
+           SAMPLE DATA GENERATION
+           ═══════════════════════════════════════════════════════════════ */
+        function generateEntities() {
+            var entities = [];
+            var types = ['dating', 'friends', 'groups', 'voice', 'user_location'];
+            var counts = [12, 12, 10, 10, 8];
+
+            for (var t = 0; t < types.length; t++) {
+                var type = types[t];
+                var count = counts[t];
+                for (var i = 0; i < count; i++) {
+                    var angle = (i / count) * 360 + Math.random() * 40;
+                    var dist = 0.006 + Math.random() * 0.035;
+                    var nameIdx = (t * 12 + i) % NAMES.length;
+                    entities.push({
+                        id: type + '_' + String(i + 1).padStart(3, '0'),
+                        type: type,
+                        name: NAMES[nameIdx],
+                        avatar: AVATARS[(t * 12 + i) % AVATARS.length],
+                        lat: MAP_CENTER[0] + dist * Math.cos(angle * Math.PI / 180),
+                        lng: MAP_CENTER[1] + dist * Math.sin(angle * Math.PI / 180),
+                        distance: parseFloat((dist * 111).toFixed(1)),
+                        rating: parseFloat((3.5 + Math.random() * 1.5).toFixed(1)),
+                        live: Math.random() > 0.6,
+                        online: Math.random() > 0.4,
+                        status: Math.random() > 0.5 ? 'online' : (Math.random() > 0.5 ? 'away' : 'offline'),
+                        description: type === 'dating' ? 'Looking for connections' :
+                                     type === 'friends' ? 'Open to hangout' :
+                                     type === 'groups' ? 'Group activity' :
+                                     type === 'voice' ? 'In voice channel' : 'Sharing location'
+                    });
+                }
+            }
+            return entities;
+        }
+
+        var entities = generateEntities();
+        var activityLog = [];
+        var stats = { users: 128, events: 34, matches: 12, nearby: 56 };
+        var activeFilter = 'all';
+        var markers = [];
+        var clusterGroup = null;
+
+        /* ═══════════════════════════════════════════════════════════════
+           MAP INITIALIZATION
+           ═══════════════════════════════════════════════════════════════ */
+        var map = L.map('map', {
+            center: MAP_CENTER,
+            zoom: MAP_ZOOM,
+            zoomControl: false,
+            minZoom: 3,
+            maxZoom: 18
+        });
+
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; CARTO',
+            maxZoom: 20
+        }).addTo(map);
+
+        /* ═══════════════════════════════════════════════════════════════
+           MARKER CREATION & CLUSTERING
+           ═══════════════════════════════════════════════════════════════ */
+        function createMarkerIcon(entity) {
+            var svc = SERVICE_TYPES[entity.type];
+            var isLive = entity.live || entity.online;
+            var html = '<div class="map-marker" style="background:' + svc.gradient + ';">' +
+                       svc.emoji +
+                       (isLive ? '<div class="live-badge"></div>' : '') +
+                       '</div>';
+            return L.divIcon({ html: html, className: '', iconSize: [44, 44], iconAnchor: [22, 22] });
+        }
+
+        function renderMarkers(filter) {
+            if (clusterGroup) {
+                map.removeLayer(clusterGroup);
+            }
+            clusterGroup = L.markerClusterGroup({
+                maxClusterRadius: 50,
+                spiderfyOnMaxZoom: true,
+                showCoverageOnHover: false,
+                iconCreateFunction: function(cluster) {
+                    var count = cluster.getChildCount();
+                    return L.divIcon({
+                        html: '<div class="cluster-icon">' + count + '</div>',
+                        className: '',
+                        iconSize: [48, 48]
+                    });
+                }
+            });
+            markers = [];
+
+            var filtered = filter === 'all' ? entities : entities.filter(function(e) { return e.type === filter; });
+
+            for (var i = 0; i < filtered.length; i++) {
+                var entity = filtered[i];
+                var icon = createMarkerIcon(entity);
+                var marker = L.marker([entity.lat, entity.lng], { icon: icon });
+                marker.entityData = entity;
+                marker.on('click', function(e) {
+                    var data = e.target.entityData;
+                    var svc = SERVICE_TYPES[data.type];
+                    var popupContent = '<div class="marker-popup">' +
+                        '<div class="popup-header" style="background:' + svc.gradient + ';">' +
+                        '<span class="popup-avatar">' + data.avatar + '</span>' +
+                        '<span class="popup-name">' + data.name + '</span>' +
+                        '</div>' +
+                        '<div class="popup-body">' +
+                        '<div class="popup-type">' + svc.emoji + ' ' + svc.label + '</div>' +
+                        '<div class="popup-desc">' + data.description + '</div>' +
+                        '<div class="popup-meta">' + data.distance + ' km away • Rating: ' + data.rating + '</div>' +
+                        (data.live ? '<div class="popup-live">🔴 Live Now</div>' : '') +
+                        '</div></div>';
+                    e.target.bindPopup(popupContent, { className: 'custom-popup', maxWidth: 280 }).openPopup();
+                });
+                clusterGroup.addLayer(marker);
+                markers.push(marker);
+            }
+            map.addLayer(clusterGroup);
+        }
+
+        renderMarkers('all');
+
+        /* ═══════════════════════════════════════════════════════════════
+           ONLINE USERS PANEL
+           ═══════════════════════════════════════════════════════════════ */
+        function renderUserList() {
+            var userListEl = document.getElementById('user-list');
+            var onlineUsers = entities.filter(function(e) {
+                return e.status === 'online' || e.status === 'away';
+            }).slice(0, 12);
+
+            var html = '';
+            for (var i = 0; i < onlineUsers.length; i++) {
+                var user = onlineUsers[i];
+                var statusClass = user.status === 'online' ? 'status-online' :
+                                  user.status === 'away' ? 'status-away' : 'status-offline';
+                var statusDot = user.status === 'online' ? 'dot-online' :
+                                user.status === 'away' ? 'dot-away' : 'dot-offline';
+                html += '<div class="user-item hover-lift" data-lat="' + user.lat + '" data-lng="' + user.lng + '">' +
+                    '<div class="user-avatar-wrap">' +
+                    '<span class="user-avatar">' + user.avatar + '</span>' +
+                    '<span class="user-dot ' + statusDot + '"></span>' +
+                    '</div>' +
+                    '<div class="user-info">' +
+                    '<div class="user-name">' + user.name + '</div>' +
+                    '<div class="user-status ' + statusClass + '">' + user.status + ' • ' + user.distance + ' km</div>' +
+                    '</div>' +
+                    '<div class="user-type-badge" style="background:' + SERVICE_TYPES[user.type].gradient + ';">' +
+                    SERVICE_TYPES[user.type].emoji +
+                    '</div>' +
+                    '</div>';
+            }
+            userListEl.innerHTML = html;
+
+            var items = userListEl.querySelectorAll('.user-item');
+            for (var j = 0; j < items.length; j++) {
+                items[j].addEventListener('click', function() {
+                    var lat = parseFloat(this.getAttribute('data-lat'));
+                    var lng = parseFloat(this.getAttribute('data-lng'));
+                    map.flyTo([lat, lng], 16, { duration: 1.2 });
+                });
+            }
+        }
+
+        renderUserList();
+
+        /* ═══════════════════════════════════════════════════════════════
+           ACTIVITY FEED
+           ═══════════════════════════════════════════════════════════════ */
+        function addActivityEvent(event) {
+            activityLog.unshift(event);
+            if (activityLog.length > 10) activityLog.pop();
+            renderActivityFeed();
+        }
+
+        function renderActivityFeed() {
+            var feedEl = document.getElementById('activity-feed');
+            var html = '';
+            for (var i = 0; i < activityLog.length; i++) {
+                var ev = activityLog[i];
+                var svc = SERVICE_TYPES[ev.type] || SERVICE_TYPES.user_location;
+                var animClass = i === 0 ? ' feed-new' : '';
+                html += '<div class="feed-item' + animClass + '">' +
+                    '<div class="feed-icon" style="background:' + svc.gradient + ';">' + svc.emoji + '</div>' +
+                    '<div class="feed-content">' +
+                    '<div class="feed-title">' + ev.title + '</div>' +
+                    '<div class="feed-desc">' + ev.desc + '</div>' +
+                    '</div>' +
+                    '<div class="feed-time">' + ev.time + '</div>' +
+                    '</div>';
+            }
+            feedEl.innerHTML = html;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           TOAST NOTIFICATIONS
+           ═══════════════════════════════════════════════════════════════ */
+        function showToast(message, type) {
+            var container = document.getElementById('toast-container');
+            var toast = document.createElement('div');
+            toast.className = 'toast glass-panel';
+            var svc = SERVICE_TYPES[type] || SERVICE_TYPES.user_location;
+            toast.innerHTML = '<span class="toast-icon" style="background:' + svc.gradient + ';">' + svc.emoji + '</span>' +
+                              '<span class="toast-text">' + message + '</span>';
+            container.appendChild(toast);
+
+            setTimeout(function() {
+                toast.classList.add('toast-exit');
+                setTimeout(function() {
+                    if (toast.parentNode) toast.parentNode.removeChild(toast);
+                }, 500);
+            }, 4000);
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           STATS PANEL
+           ═══════════════════════════════════════════════════════════════ */
+        function updateStat(key, delta) {
+            stats[key] += delta;
+            if (stats[key] < 0) stats[key] = 0;
+
+            var valEl = document.getElementById('stat-val-' + key);
+            var deltaEl = document.getElementById('stat-delta-' + key);
+
+            if (valEl) valEl.textContent = stats[key];
+            if (deltaEl) {
+                deltaEl.textContent = (delta > 0 ? '+' : '') + delta;
+                deltaEl.className = 'stat-delta ' + (delta > 0 ? 'delta-up' : 'delta-down');
+                setTimeout(function() {
+                    deltaEl.textContent = '';
+                    deltaEl.className = 'stat-delta';
+                }, 2000);
+            }
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           REAL-TIME SIMULATOR
+           ═══════════════════════════════════════════════════════════════ */
+        function getTimeString() {
+            var now = new Date();
+            var h = now.getHours();
+            var m = now.getMinutes();
+            var s = now.getSeconds();
+            return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+        }
+
+        function simulateEvent() {
+            var template = EVENT_TEMPLATES[Math.floor(Math.random() * EVENT_TEMPLATES.length)];
+            var user = NAMES[Math.floor(Math.random() * NAMES.length)];
+            var desc = user + ' — ' + template.desc;
+
+            var event = {
+                type: template.type,
+                title: template.title,
+                desc: desc,
+                time: getTimeString()
+            };
+
+            addActivityEvent(event);
+
+            // Update stats randomly
+            var statKeys = ['users', 'events', 'matches', 'nearby'];
+            var randomStat = statKeys[Math.floor(Math.random() * statKeys.length)];
+            var delta = Math.random() > 0.3 ? Math.ceil(Math.random() * 3) : -Math.ceil(Math.random() * 2);
+            updateStat(randomStat, delta);
+
+            // Show toast ~40% of the time
+            if (Math.random() > 0.6) {
+                showToast(template.title + ': ' + user, template.type);
+            }
+
+            // Occasionally toggle a user's status
+            if (Math.random() > 0.7) {
+                var randEntity = entities[Math.floor(Math.random() * entities.length)];
+                randEntity.status = randEntity.status === 'online' ? 'away' : 'online';
+                randEntity.online = randEntity.status === 'online';
+                renderUserList();
+            }
+        }
+
+        // Initial events
+        for (var k = 0; k < 5; k++) {
+            var tmpl = EVENT_TEMPLATES[k % EVENT_TEMPLATES.length];
+            activityLog.push({
+                type: tmpl.type,
+                title: tmpl.title,
+                desc: NAMES[k] + ' — ' + tmpl.desc,
+                time: getTimeString()
+            });
+        }
+        renderActivityFeed();
+
+        // Start simulator
+        setInterval(simulateEvent, 5000 + Math.random() * 5000);
+        setInterval(simulateEvent, 7000 + Math.random() * 3000);
+
+        /* ═══════════════════════════════════════════════════════════════
+           FILTER BUTTONS
+           ═══════════════════════════════════════════════════════════════ */
+        var filterBtns = document.querySelectorAll('.header-btn');
+        for (var b = 0; b < filterBtns.length; b++) {
+            filterBtns[b].addEventListener('click', function() {
+                for (var x = 0; x < filterBtns.length; x++) {
+                    filterBtns[x].classList.remove('active');
+                }
+                this.classList.add('active');
+                var filterId = this.id.replace('btn-', '');
+                activeFilter = filterId;
+                renderMarkers(filterId);
+            });
+        }
+
+    })();
+    </script>
+</body>
+</html>

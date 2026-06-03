@@ -61,7 +61,7 @@ function ModernLayerPills({
         {layers.map((layer) => {
           const active = isLayerActive(layer.id);
           const style = active && layer.color
-            ? { ...glassmorphismStyle, background: layer.color, borderColor: 'rgba(255, 255, 255, 0.2)' }
+            ? { ...glassmorphismStyle, background: layer.color, border: '1px solid rgba(255, 255, 255, 0.2)' }
             : glassmorphismStyle;
 
           return (

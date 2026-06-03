@@ -4,6 +4,7 @@
  */
 
 const mapDataService = require('../services/mapDataService');
+const routingService = require('../services/routingService');
 const logger = require('../utils/logger');
 const { Cache, CacheTTL } = require('../utils/cache');
 const { breakers } = require('../utils/circuitBreaker');
@@ -105,12 +106,43 @@ exports.getRoutePreview = async (req, res, next) => {
     const allowedProfiles = ['driving', 'walking', 'cycling'];
     const routeProfile = allowedProfiles.includes(profile) ? profile : 'driving';
 
-    // Cache route results (same coords = same route)
     const cacheKey = `route:${fromLat.toFixed(4)},${fromLng.toFixed(4)}:${toLat.toFixed(4)},${toLng.toFixed(4)}:${routeProfile}`;
 
     const routeData = await Cache.getOrSet(cacheKey, async () => {
+      const start = { lat: fromLat, lng: fromLng };
+      const end = { lat: toLat, lng: toLng };
+
+      // Map frontend profile names to ORS profile names
+      const ORS_PROFILE_MAP = {
+        walking: 'foot-walking',
+        cycling: 'cycling-regular',
+        driving: 'driving-car',
+      };
+      const orsProfile = ORS_PROFILE_MAP[routeProfile] || 'driving-car';
+
+      // Primary: OpenRouteService (supports all 3 profiles)
+      if (routingService.enabled) {
+        try {
+          const orsRoute = await routingService.getRoute(start, end, orsProfile);
+          if (orsRoute && !orsRoute.fallback) {
+            return {
+              distance: orsRoute.distance,
+              duration: orsRoute.duration,
+              geometry: {
+                type: 'LineString',
+                coordinates: orsRoute.coordinates.map(([lat, lng]) => [lng, lat]),
+              },
+              steps: orsRoute.instructions || [],
+              provider: 'openrouteservice',
+            };
+          }
+        } catch (orsError) {
+          logger.warn('ORS routing failed, falling back to OSRM:', orsError.message);
+        }
+      }
+
+      // Fallback: OSRM public server (driving profile only)
       const axios = require('axios');
-      // OSRM public demo server (for development; use self-hosted in production)
       const osrmUrl = process.env.OSRM_URL || 'https://router.project-osrm.org';
       const url = `${osrmUrl}/route/v1/${routeProfile}/${fromLng},${fromLat};${toLng},${toLat}`;
 
@@ -132,16 +164,17 @@ exports.getRoutePreview = async (req, res, next) => {
 
       const route = response.data.routes[0];
       return {
-        distance: route.distance, // meters
-        duration: route.duration, // seconds
-        geometry: route.geometry, // GeoJSON LineString
+        distance: route.distance,
+        duration: route.duration,
+        geometry: route.geometry,
         steps: route.legs[0].steps.map(step => ({
           instruction: step.maneuver.type,
           modifier: step.maneuver.modifier,
           name: step.name,
           distance: step.distance,
           duration: step.duration
-        }))
+        })),
+        provider: 'osrm',
       };
     }, CacheTTL.LONG);
 

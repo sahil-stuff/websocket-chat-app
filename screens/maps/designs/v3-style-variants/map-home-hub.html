@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Maps V2 - Home Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0f1f;
+      --panel: rgba(10, 20, 38, 0.72);
+      --panel-2: rgba(22, 35, 61, 0.72);
+      --text: #e9f0ff;
+      --muted: #9fb2d8;
+      --line: rgba(125, 180, 255, 0.24);
+      --mint: #34d399;
+      --sky: #38bdf8;
+      --amber: #f59e0b;
+      --rose: #fb7185;
+      --violet: #8b5cf6;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Outfit", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 10% 20%, rgba(56, 189, 248, 0.22), transparent 35%),
+        radial-gradient(circle at 90% 15%, rgba(251, 113, 133, 0.2), transparent 32%),
+        radial-gradient(circle at 70% 80%, rgba(52, 211, 153, 0.16), transparent 28%),
+        var(--bg);
+      padding: 28px;
+    }
+
+    .layout {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: grid;
+      gap: 20px;
+    }
+
+    .header {
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 18px 20px;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .title { font-size: 28px; margin: 0; letter-spacing: 0.3px; }
+    .subtitle { margin: 4px 0 0; color: var(--muted); }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 8px 12px;
+      background: var(--panel-2);
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--mint);
+      box-shadow: 0 0 0 8px rgba(52, 211, 153, 0.1);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      padding: 16px;
+      transition: transform 180ms ease;
+    }
+
+    .card:hover { transform: translateY(-2px); }
+
+    .hero { grid-column: span 12; }
+    .feature { grid-column: span 6; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .feature h3 { margin: 12px 0 8px; font-size: 20px; }
+    .feature p { margin: 0 0 12px; color: var(--muted); line-height: 1.45; }
+
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .link {
+      text-decoration: none;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 13px;
+      background: var(--panel-2);
+    }
+
+    .link:hover { border-color: rgba(255, 255, 255, 0.45); }
+
+    @media (max-width: 960px) {
+      .feature { grid-column: span 12; }
+    }
+  </style>
+</head>
+<body>
+  <main class="layout">
+    <section class="header">
+      <div>
+        <h1 class="title">Maps V2 Home Hub</h1>
+        <p class="subtitle">Categorized navigation to all map feature domains</p>
+      </div>
+      <div class="status"><span class="dot"></span> Structured Mode Active</div>
+    </section>
+
+    <section class="card hero">
+      <span class="badge">Map Home -> Category Screens -> Focused Workflows</span>
+      <h2>No more all-in-one overloaded map screens</h2>
+      <p class="subtitle">Pick one feature domain at a time. Each domain maps to dedicated designs and implementation tasks.</p>
+      <div class="links">
+        <a class="link" href="social-live-screen.html">Open Social Live</a>
+        <a class="link" href="discovery-screen.html">Open Discovery</a>
+        <a class="link" href="navigation-routing-screen.html">Open Navigation and Routing</a>
+        <a class="link" href="privacy-safety-screen.html">Open Privacy and Safety</a>
+        <a class="link" href="analytics-density-screen.html">Open Analytics and Density</a>
+        <a class="link" href="experimental-lab-screen.html">Open Experimental Lab</a>
+      </div>
+    </section>
+
+    <section class="grid">
+      <article class="card feature">
+        <span class="badge">01 Social Live</span>
+        <h3>Realtime Presence and Community</h3>
+        <p>Friends, groups, live updates, activity feed, presence overlays.</p>
+        <div class="links">
+          <a class="link" href="../REALTIME_SOCIAL_MAP.html">Base: Realtime Social Map</a>
+          <a class="link" href="../DEMO_05_REALTIME_UPDATES.html">Base: Realtime Updates</a>
+        </div>
+      </article>
+
+      <article class="card feature">
+        <span class="badge">02 Discovery</span>
+        <h3>People, Events, Businesses</h3>
+        <p>Search, filters, nearby cards, service-type discovery journeys.</p>
+        <div class="links">
+          <a class="link" href="../BUSINESS_DISCOVERY.html">Base: Business Discovery</a>
+          <a class="link" href="../EVENT_EXPLORER.html">Base: Event Explorer</a>
+        </div>
+      </article>
+
+      <article class="card feature">
+        <span class="badge">03 Navigation</span>
+        <h3>Routes and Multi-Stop Planning</h3>
+        <p>Travel modes, waypoints, optimization and route summary.</p>
+        <div class="links">
+          <a class="link" href="../ROUTE_PLANNER.html">Base: Route Planner</a>
+          <a class="link" href="../DEMO_08_MULTI_STOP_ROUTING.html">Base: Multi-Stop Routing</a>
+        </div>
+      </article>
+
+      <article class="card feature">
+        <span class="badge">04 Privacy</span>
+        <h3>Ghost Mode and Visibility Rules</h3>
+        <p>Control who can see you, blur radius, and service visibility.</p>
+        <div class="links">
+          <a class="link" href="../PRIVACY_FOCUSED.html">Base: Privacy Focused</a>
+          <a class="link" href="../DEMO_06_PRIVACY_CONTROLS.html">Base: Privacy Controls</a>
+        </div>
+      </article>
+
+      <article class="card feature">
+        <span class="badge">05 Analytics</span>
+        <h3>Clusters, Heatmaps, and Insights</h3>
+        <p>Density analysis, cluster tuning, and hotspot visibility.</p>
+        <div class="links">
+          <a class="link" href="../ANALYTICS_DASHBOARD.html">Base: Analytics Dashboard</a>
+          <a class="link" href="../DEMO_07_CLUSTERING_HEATMAPS.html">Base: Clustering and Heatmaps</a>
+        </div>
+      </article>
+
+      <article class="card feature">
+        <span class="badge">06 Experimental Lab</span>
+        <h3>AR, 3D, Timeline</h3>
+        <p>Advanced interaction experiments for future map modes.</p>
+        <div class="links">
+          <a class="link" href="../../suggested_screens/design-9-ar-overlay.html">Base: AR Overlay</a>
+          <a class="link" href="../../suggested_screens/design-10-3d-buildings.html">Base: 3D Buildings</a>
+          <a class="link" href="../../suggested_screens/design-8-timeline-story.html">Base: Timeline Story</a>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

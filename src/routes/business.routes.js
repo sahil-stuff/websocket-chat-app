@@ -1,43 +1,45 @@
+/**
+ * Business Routes
+ * 
+ * Handles all business-related endpoints:
+ * - CRUD operations
+ * - Search and filtering
+ * - Promotions
+ * - Reviews
+ * - Check-ins
+ */
+
 const express = require('express');
 const router = express.Router();
 const businessController = require('../controllers/businessController');
-const { authenticate } = require('../middleware');
-const { createRateLimiter } = require('../middleware/rateLimiter');
 
-// Apply auth middleware to all routes
-router.use(authenticate);
+module.exports = (app) => {
+  const authenticate = app.locals.authenticate;
+  const optionalAuth = app.locals.optionalAuth;
 
-// Business routes
-router.post('/', 
-    createRateLimiter({ windowMs: 60 * 60 * 1000, max: 5 }), // 5 per hour
-    businessController.createBusiness
-);
+  // Public routes (no auth required)
+  router.get('/', optionalAuth, businessController.listBusinesses);
+  router.get('/nearby', optionalAuth, businessController.getNearbyBusinesses);
+  router.get('/:id', optionalAuth, businessController.getBusinessById);
 
-router.get('/nearby', businessController.getNearbyBusinesses);
-router.get('/:businessId', businessController.getBusiness);
+  // Protected routes (auth required)
+  router.post('/', authenticate, businessController.createBusiness);
+  router.put('/:id', authenticate, businessController.updateBusiness);
+  router.delete('/:id', authenticate, businessController.deleteBusiness);
 
-router.put('/:businessId', 
-    createRateLimiter({ windowMs: 60 * 60 * 1000, max: 10 }), // 10 per hour
-    businessController.updateBusiness
-);
+  // Promotions
+  router.post('/:id/promotions', authenticate, businessController.addPromotion);
+  router.post('/:id/promotions/:promoId/redeem', authenticate, businessController.redeemPromotion);
 
-router.delete('/:businessId', businessController.deleteBusiness);
+  // Reviews
+  router.post('/:id/review', authenticate, businessController.addReview);
+  router.get('/:id/reviews', businessController.getReviews);
 
-// Promotion routes
-router.post('/:businessId/promotions', 
-    createRateLimiter({ windowMs: 60 * 60 * 1000, max: 10 }), // 10 per hour
-    businessController.createPromotion
-);
+  // Check-ins
+  router.post('/:id/checkin', authenticate, businessController.checkIn);
 
-router.get('/promotions/nearby', businessController.getNearbyPromotions);
+  // Stats
+  router.post('/:id/view', businessController.incrementView);
 
-// Review routes
-router.post('/:businessId/reviews', 
-    createRateLimiter({ windowMs: 60 * 60 * 1000, max: 5 }), // 5 per hour
-    businessController.addReview
-);
-
-// Analytics
-router.get('/:businessId/analytics', businessController.getBusinessAnalytics);
-
-module.exports = router;
+  return router;
+};

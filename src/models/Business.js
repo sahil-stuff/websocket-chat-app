@@ -141,7 +141,52 @@ const businessSchema = new mongoose.Schema({
     type: Boolean,
     default: false,
     index: true
-  }
+  },
+  
+  // Promotions
+  promotions: [{
+    title: {
+      type: String,
+      required: true,
+      maxlength: 100
+    },
+    description: {
+      type: String,
+      maxlength: 500
+    },
+    discountType: {
+      type: String,
+      enum: ['percentage', 'fixed', 'bogo', 'free_item'],
+      default: 'percentage'
+    },
+    discountValue: {
+      type: Number,
+      min: 0
+    },
+    code: String, // Promo code if applicable
+    startDate: {
+      type: Date,
+      required: true
+    },
+    endDate: {
+      type: Date,
+      required: true
+    },
+    isActive: {
+      type: Boolean,
+      default: true
+    },
+    maxRedemptions: Number,
+    currentRedemptions: {
+      type: Number,
+      default: 0
+    },
+    terms: String,
+    createdAt: {
+      type: Date,
+      default: Date.now
+    }
+  }]
 }, {
   timestamps: true
 });
@@ -172,6 +217,42 @@ businessSchema.methods.updateRating = async function(newRating) {
   this.rating = (totalRating + newRating) / this.reviewCount;
   await this.save();
   return this;
+};
+
+// Get active promotions
+businessSchema.methods.getActivePromotions = function() {
+  const now = new Date();
+  return this.promotions.filter(promo => 
+    promo.isActive &&
+    promo.startDate <= now &&
+    promo.endDate >= now &&
+    (!promo.maxRedemptions || promo.currentRedemptions < promo.maxRedemptions)
+  );
+};
+
+// Add promotion
+businessSchema.methods.addPromotion = async function(promotionData) {
+  this.promotions.push(promotionData);
+  await this.save();
+  return this.promotions[this.promotions.length - 1];
+};
+
+// Redeem promotion
+businessSchema.methods.redeemPromotion = async function(promotionId) {
+  const promotion = this.promotions.id(promotionId);
+  if (!promotion) throw new Error('Promotion not found');
+  
+  const now = new Date();
+  if (!promotion.isActive) throw new Error('Promotion is not active');
+  if (promotion.startDate > now) throw new Error('Promotion has not started yet');
+  if (promotion.endDate < now) throw new Error('Promotion has expired');
+  if (promotion.maxRedemptions && promotion.currentRedemptions >= promotion.maxRedemptions) {
+    throw new Error('Promotion redemption limit reached');
+  }
+  
+  promotion.currentRedemptions += 1;
+  await this.save();
+  return promotion;
 };
 
 // Static method to find nearby businesses

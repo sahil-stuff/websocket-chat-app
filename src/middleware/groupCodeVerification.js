@@ -1,0 +1,62 @@
+/**
+ * Group Code Verification Middleware
+ * 
+ * Verifies 8-character alphanumeric codes for private groups
+ * 
+ * @module middleware/groupCodeVerification
+ */
+
+const Group = require('../models/Group');
+const { NotFoundError, ValidationError, ForbiddenError } = require('../utils/errors');
+const logger = require('../utils/logger');
+
+/**
+ * Verify group code for private groups
+ */
+async function verifyGroupCode(req, res, next) {
+  try {
+    const { id: groupId } = req.params;
+    const { code } = req.body;
+    
+    // Find group
+    const group = await Group.findById(groupId);
+    
+    if (!group) {
+      throw new NotFoundError('Group not found');
+    }
+    
+    // If group is public, no code needed
+    if (group.type === 'public') {
+      logger.info('Public group, skipping code verification', { groupId });
+      return next();
+    }
+    
+    // Private group requires code
+    if (!code) {
+      throw new ValidationError('Group code is required for private groups');
+    }
+    
+    // Verify code (case-insensitive)
+    if (code.toUpperCase() !== group.uniqueCode) {
+      logger.warn('Invalid group code attempt', { 
+        groupId, 
+        userId: req.user._id,
+        attemptedCode: code.toUpperCase()
+      });
+      throw new ForbiddenError('Invalid group code');
+    }
+    
+    logger.info('Group code verified successfully', { 
+      groupId, 
+      userId: req.user._id 
+    });
+    
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = {
+  verifyGroupCode
+};

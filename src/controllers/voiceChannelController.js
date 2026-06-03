@@ -276,6 +276,24 @@ async function getOnlineFriends(req, res, next) {
   }
 }
 
+/**
+ * End channel for all participants
+ */
+async function endChannel(req, res, next) {
+  try {
+    const { id } = req.params;
+    const userId = req.user._id;
+    const result = await voiceChannelService.endChannelForAll(id, userId);
+    res.json({ 
+      success: true, 
+      message: 'Channel ended for all participants',
+      data: result.channel 
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   getChannels,
   createChannel,
@@ -296,5 +314,6 @@ module.exports = {
   getActivity,
   getByCategory,
   searchByTags,
-  getOnlineFriends
+  getOnlineFriends,
+  endChannel
 };

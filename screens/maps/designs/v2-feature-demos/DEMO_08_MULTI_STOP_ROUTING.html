@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Demo 8: Multi-Stop Routing & Navigation</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --mm-bg: #09080f;
+            --mm-surface: rgba(16, 12, 30, 0.88);
+            --mm-surface-2: rgba(22, 17, 44, 0.82);
+            --mm-glass: blur(20px) saturate(2.1);
+            --mm-violet: #7c3aed;
+            --mm-neon: #c4b5fd;
+            --mm-cyan: #22d3ee;
+            --mm-rose: #f43f5e;
+            --mm-amber: #f59e0b;
+            --mm-emerald: #10b981;
+            --mm-blue: #3b82f6;
+            --mm-text-primary: #f0eeff;
+            --mm-text-secondary: #9d97b8;
+            --mm-border-primary: rgba(124, 58, 237, 0.24);
+            --mm-shadow-md: 0 8px 32px rgba(0, 0, 0, 0.55);
+            --mm-shadow-violet: 0 0 24px rgba(124, 58, 237, 0.5);
+            --mm-font-primary: 'Outfit', -apple-system, sans-serif;
+            --mm-font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--mm-font-primary); background: var(--mm-bg); color: var(--mm-text-primary); }
+
+        @keyframes drop-in {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes slide-up {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes route-draw {
+            from { stroke-dashoffset: 1000; }
+            to { stroke-dashoffset: 0; }
+        }
+
+        .glass {
+            background: var(--mm-surface);
+            backdrop-filter: var(--mm-glass);
+            -webkit-backdrop-filter: var(--mm-glass);
+            border: 1px solid var(--mm-border-primary);
+            box-shadow: var(--mm-shadow-md);
+        }
+
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 64px;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            padding: 0 24px;
+            gap: 20px;
+            animation: drop-in 0.6s ease;
+        }
+
+        .logo {
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--mm-violet), var(--mm-neon));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        #map {
+            width: 100%;
+            height: 100vh;
+            padding-top: 64px;
+        }
+
+        .leaflet-container {
+            background: var(--mm-bg) !important;
+        }
+
+        /* Route Builder Panel */
+        .route-builder {
+            position: fixed;
+            right: 24px;
+            top: 84px;
+            width: 400px;
+            max-height: calc(100vh - 120px);
+            z-index: 90;
+            padding: 24px;
+            overflow-y: auto;
+            animation: slide-up 0.6s ease 0.2s both;
+        }
+
+        .builder-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--mm-violet);
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* Waypoint List */
+        .waypoint-list {
+            margin-bottom: 20px;
+        }
+
+        .waypoint-item {
+            padding: 14px;
+            background: rgba(124, 58, 237, 0.08);
+            border: 1px solid rgba(124, 58, 237, 0.15);
+            border-radius: 12px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            cursor: grab;
+            transition: all 0.3s ease;
+        }
+
+        .waypoint-item:hover {
+            background: rgba(124, 58, 237, 0.15);
+            transform: translateX(-4px);
+            box-shadow: 0 0 20px rgba(124, 58, 237, 0.3);
+        }
+
+        .waypoint-item.dragging {
+            opacity: 0.5;
+            cursor: grabbing;
+        }
+
+        .waypoint-number {
+            width: 32px;
+            height: 32px;
+            background: var(--mm-violet);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--mm-font-mono);
+            font-weight: 700;
+            font-size: 14px;
+            flex-shrink: 0;
+        }
+
+        .waypoint-content {
+            flex: 1;
+        }
+
+        .waypoint-name {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--mm-text-primary);
+            margin-bottom: 4px;
+        }
+
+        .waypoint-meta {
+            font-size: 11px;
+            color: var(--mm-text-secondary);
+            font-family: var(--mm-font-mono);
+        }
+
+        .waypoint-actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        .waypoint-btn {
+            width: 28px;
+            height: 28px;
+            background: rgba(124, 58, 237, 0.2);
+            border: 1px solid rgba(124, 58, 237, 0.3);
+            border-radius: 6px;
+            color: var(--mm-text-primary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .waypoint-btn:hover {
+            background: rgba(124, 58, 237, 0.3);
+            transform: scale(1.1);
+        }
+
+        .waypoint-btn.remove {
+            background: rgba(239, 68, 68, 0.2);
+            border-color: rgba(239, 68, 68, 0.3);
+        }
+
+        .waypoint-btn.remove:hover {
+            background: rgba(239, 68, 68, 0.3);
+        }
+
+        /* Route Summary */
+        .route-summary {
+            padding: 18px;
+            background: rgba(124, 58, 237, 0.12);
+            border: 1px solid rgba(124, 58, 237, 0.3);
+            border-radius: 12px;
+            margin-bottom: 20px;
+        }
+
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(124, 58, 237, 0.15);
+        }
+
+        .summary-row:last-child {
+            border-bottom: none;
+        }
+
+        .summary-label {
+            font-size: 13px;
+            color: var(--mm-text-secondary);
+        }
+
+        .summary-value {
+            font-family: var(--mm-font-mono);
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--mm-violet);
+        }
+
+        /* Route Options */
+        .route-options {
+            margin-bottom: 20px;
+        }
+
+        .option-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--mm-text-primary);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .option-group {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+
+        .option-btn {
+            padding: 10px;
+            background: rgba(124, 58, 237, 0.08);
+            border: 1px solid rgba(124, 58, 237, 0.15);
+            border-radius: 10px;
+            color: var(--mm-text-secondary);
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+
+        .option-btn:hover {
+            background: rgba(124, 58, 237, 0.15);
+        }
+
+        .option-btn.active {
+            background: rgba(124, 58, 237, 0.25);
+            border-color: var(--mm-violet);
+            color: var(--mm-text-primary);
+            box-shadow: 0 0 16px rgba(124, 58, 237, 0.3);
+        }
+
+        /* Action Buttons */
+        .action-buttons {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        .action-btn {
+            padding: 14px;
+            background: rgba(124, 58, 237, 0.2);
+            border: 1px solid rgba(124, 58, 237, 0.3);
+            border-radius: 12px;
+            color: var(--mm-text-primary);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .action-btn:hover {
+            background: rgba(124, 58, 237, 0.3);
+            transform: translateY(-2px);
+            box-shadow: 0 0 20px rgba(124, 58, 237, 0.4);
+        }
+
+        .action-btn.primary {
+            background: var(--mm-violet);
+            border-color: var(--mm-violet);
+            grid-column: span 2;
+        }
+
+        .action-btn.primary:hover {
+            filter: brightness(1.1);
+            box-shadow: var(--mm-shadow-violet);
+        }
+
+        /* Turn-by-Turn Panel */
+        .directions-panel {
+            position: fixed;
+            bottom: 24px;
+            left: 24px;
+            width: 380px;
+            max-height: 400px;
+            z-index: 90;
+            padding: 20px;
+            overflow-y: auto;
+            display: none;
+            animation: slide-up 0.4s ease;
+        }
+
+        .directions-panel.show {
+            display: block;
+        }
+
+        .directions-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--mm-violet);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .direction-step {
+            display: flex;
+            gap: 12px;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(124, 58, 237, 0.1);
+        }
+
+        .direction-step:last-child {
+            border-bottom: none;
+        }
+
+        .step-number {
+            width: 32px;
+            height: 32px;
+            background: rgba(124, 58, 237, 0.2);
+            border: 1px solid rgba(124, 58, 237, 0.3);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--mm-font-mono);
+            font-size: 13px;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        .step-content {
+            flex: 1;
+        }
+
+        .step-instruction {
+            font-size: 13px;
+            color: var(--mm-text-primary);
+            margin-bottom: 4px;
+        }
+
+        .step-distance {
+            font-size: 11px;
+            font-family: var(--mm-font-mono);
+            color: var(--mm-text-secondary);
+        }
+
+        /* Custom Markers */
+        .custom-marker {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 2.5px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+
+        .custom-marker:hover {
+            transform: scale(1.12);
+        }
+
+        .marker-dating { background: linear-gradient(135deg, #831843, #ec4899); }
+        .marker-events { background: linear-gradient(135deg, #92400e, #f59e0b); }
+        .marker-business { background: linear-gradient(135deg, #1e3a8a, #3b82f6); }
+        .marker-friends { background: linear-gradient(135deg, #0e7490, #22d3ee); }
+
+        /* Route Line Styles */
+        .route-line {
+            stroke: var(--mm-violet);
+            stroke-width: 4;
+            stroke-dasharray: 1000;
+            stroke-dashoffset: 1000;
+            animation: route-draw 1.5s ease forwards;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--mm-border-primary);
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header glass">
+        <div class="logo">🗺️ NEXUS ROUTES</div>
+    </div>
+
+    <div id="map"></div>
+
+    <!-- Route Builder Panel -->
+    <div class="route-builder glass">
+        <div class="builder-title">
+            <span>🗺️</span>
+            <span>Route Builder</span>
+        </div>
+
+        <div class="waypoint-list" id="waypointList">
+            <p style="text-align: center; color: var(--mm-text-secondary); padding: 30px 20px; font-size: 14px;">
+                Click markers on the map to add waypoints
+            </p>
+        </div>
+
+        <div class="route-summary" id="routeSummary" style="display: none;">
+            <div class="summary-row">
+                <div class="summary-label">Total Distance</div>
+                <div class="summary-value" id="totalDistance">--</div>
+            </div>
+            <div class="summary-row">
+                <div class="summary-label">Estimated Time</div>
+                <div class="summary-value" id="estimatedTime">--</div>
+            </div>
+            <div class="summary-row">
+                <div class="summary-label">Waypoints</div>
+                <div class="summary-value" id="waypointCount">0</div>
+            </div>
+            <div class="summary-row">
+                <div class="summary-label">Route Type</div>
+                <div class="summary-value" id="routeType">Fastest</div>
+            </div>
+        </div>
+
+        <div class="route-options">
+            <div class="option-title">Route Optimization</div>
+            <div class="option-group">
+                <div class="option-btn active" data-route="fastest">⚡ Fastest</div>
+                <div class="option-btn" data-route="shortest">📏 Shortest</div>
+                <div class="option-btn" data-route="scenic">🌄 Scenic</div>
+                <div class="option-btn" data-route="efficient">🎯 Efficient</div>
+            </div>
+        </div>
+
+        <div class="route-options">
+            <div class="option-title">Travel Mode</div>
+            <div class="option-group">
+                <div class="option-btn active" data-mode="driving">🚗 Driving</div>
+                <div class="option-btn" data-mode="walking">🚶 Walking</div>
+                <div class="option-btn" data-mode="cycling">🚴 Cycling</div>
+                <div class="option-btn" data-mode="transit">🚌 Transit</div>
+            </div>
+        </div>
+
+        <div class="action-buttons">
+            <div class="action-btn" id="optimizeBtn">
+                <span>⚡</span>
+                <span>Optimize</span>
+            </div>
+            <div class="action-btn" id="clearBtn">
+                <span>🗑️</span>
+                <span>Clear</span>
+            </div>
+            <div class="action-btn primary" id="navigateBtn">
+                <span>🧭</span>
+                <span>Start Navigation</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Turn-by-Turn Directions -->
+    <div class="directions-panel glass" id="directionsPanel">
+        <div class="directions-title">
+            <span>🧭</span>
+            <span>Turn-by-Turn</span>
+        </div>
+        <div id="directionsList"></div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const sampleLocations = [
+            { type: 'dating', name: 'Coffee Date Spot', lat: 28.4642, lng: 77.0308, icon: '💕' },
+            { type: 'events', name: 'Tech Meetup Venue', lat: 28.4708, lng: 77.0378, icon: '🎉' },
+            { type: 'business', name: 'Coworking Space', lat: 28.4618, lng: 77.0228, icon: '🏪' },
+            { type: 'friends', name: 'Friend\'s Place', lat: 28.4550, lng: 77.0350, icon: '🤝' },
+            { type: 'business', name: 'Restaurant', lat: 28.4680, lng: 77.0150, icon: '🍕' },
+            { type: 'events', name: 'Concert Hall', lat: 28.4528, lng: 77.0198, icon: '🎵' }
+        ];
+
+        const state = {
+            map: null,
+            waypoints: [],
+            routeLine: null,
+            routeType: 'fastest',
+            travelMode: 'driving'
+        };
+
+        function initMap() {
+            state.map = L.map('map', { center: [28.4595, 77.0266], zoom: 13, zoomControl: false });
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { 
+                attribution: '© CARTO', 
+                maxZoom: 20 
+            }).addTo(state.map);
+            
+            createMarkers();
+            setupEventListeners();
+        }
+
+        function createMarkers() {
+            sampleLocations.forEach(location => {
+                const html = `<div class="custom-marker marker-${location.type}">${location.icon}</div>`;
+                const icon = L.divIcon({ html, className: '', iconSize: [44, 44] });
+                const marker = L.marker([location.lat, location.lng], { icon, location });
+                marker.on('click', () => addWaypoint(location));
+                marker.addTo(state.map);
+            });
+        }
+
+        function addWaypoint(location) {
+            state.waypoints.push({
+                ...location,
+                distance: calculateDistance(location)
+            });
+            updateWaypointList();
+            updateRouteSummary();
+            drawRoute();
+        }
+
+        function calculateDistance(location) {
+            if (state.waypoints.length === 0) return 0;
+            const last = state.waypoints[state.waypoints.length - 1];
+            const R = 6371; // Earth radius in km
+            const dLat = (location.lat - last.lat) * Math.PI / 180;
+            const dLon = (location.lng - last.lng) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                     Math.cos(last.lat * Math.PI / 180) * Math.cos(location.lat * Math.PI / 180) *
+                     Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return (R * c).toFixed(1);
+        }
+
+        function updateWaypointList() {
+            const list = document.getElementById('waypointList');
+            if (state.waypoints.length === 0) {
+                list.innerHTML = '<p style="text-align: center; color: var(--mm-text-secondary); padding: 30px 20px; font-size: 14px;">Click markers on the map to add waypoints</p>';
+                return;
+            }
+
+            list.innerHTML = state.waypoints.map((wp, i) => `
+                <div class="waypoint-item" draggable="true" data-index="${i}">
+                    <div class="waypoint-number">${i + 1}</div>
+                    <div class="waypoint-content">
+                        <div class="waypoint-name">${wp.name}</div>
+                        <div class="waypoint-meta">${wp.distance} km • ${Math.round(wp.distance * 12)} min</div>
+                    </div>
+                    <div class="waypoint-actions">
+                        <div class="waypoint-btn" onclick="moveWaypoint(${i}, -1)">↑</div>
+                        <div class="waypoint-btn" onclick="moveWaypoint(${i}, 1)">↓</div>
+                        <div class="waypoint-btn remove" onclick="removeWaypoint(${i})">×</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function removeWaypoint(index) {
+            state.waypoints.splice(index, 1);
+            updateWaypointList();
+            updateRouteSummary();
+            drawRoute();
+        }
+
+        function moveWaypoint(index, direction) {
+            const newIndex = index + direction;
+            if (newIndex < 0 || newIndex >= state.waypoints.length) return;
+            [state.waypoints[index], state.waypoints[newIndex]] = [state.waypoints[newIndex], state.waypoints[index]];
+            updateWaypointList();
+            drawRoute();
+        }
+
+        function updateRouteSummary() {
+            const summary = document.getElementById('routeSummary');
+            if (state.waypoints.length === 0) {
+                summary.style.display = 'none';
+                return;
+            }
+
+            summary.style.display = 'block';
+            const totalDist = state.waypoints.reduce((sum, wp) => sum + parseFloat(wp.distance || 0), 0);
+            const speedFactor = state.travelMode === 'driving' ? 50 : state.travelMode === 'cycling' ? 15 : 5;
+            const time = Math.round((totalDist / speedFactor) * 60);
+
+            document.getElementById('totalDistance').textContent = `${totalDist.toFixed(1)} km`;
+            document.getElementById('estimatedTime').textContent = time > 60 ? `${Math.floor(time/60)}h ${time%60}m` : `${time} min`;
+            document.getElementById('waypointCount').textContent = state.waypoints.length;
+            document.getElementById('routeType').textContent = state.routeType.charAt(0).toUpperCase() + state.routeType.slice(1);
+        }
+
+        function drawRoute() {
+            if (state.routeLine) state.map.removeLayer(state.routeLine);
+            if (state.waypoints.length < 2) return;
+
+            const coords = state.waypoints.map(wp => [wp.lat, wp.lng]);
+            state.routeLine = L.polyline(coords, {
+                color: '#7c3aed',
+                weight: 4,
+                opacity: 0.8,
+                className: 'route-line'
+            }).addTo(state.map);
+
+            state.map.fitBounds(state.routeLine.getBounds().pad(0.1));
+        }
+
+        function setupEventListeners() {
+            // Route type selection
+            document.querySelectorAll('.option-btn[data-route]').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.option-btn[data-route]').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    state.routeType = this.dataset.route;
+                    updateRouteSummary();
+                });
+            });
+
+            // Travel mode selection
+            document.querySelectorAll('.option-btn[data-mode]').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.option-btn[data-mode]').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    state.travelMode = this.dataset.mode;
+                    updateRouteSummary();
+                });
+            });
+
+            // Optimize button
+            document.getElementById('optimizeBtn').addEventListener('click', () => {
+                if (state.waypoints.length < 3) return;
+                // Simple optimization: sort by distance from start
+                const start = state.waypoints[0];
+                const rest = state.waypoints.slice(1);
+                rest.sort((a, b) => {
+                    const distA = Math.sqrt(Math.pow(a.lat - start.lat, 2) + Math.pow(a.lng - start.lng, 2));
+                    const distB = Math.sqrt(Math.pow(b.lat - start.lat, 2) + Math.pow(b.lng - start.lng, 2));
+                    return distA - distB;
+                });
+                state.waypoints = [start, ...rest];
+                updateWaypointList();
+                drawRoute();
+            });
+
+            // Clear button
+            document.getElementById('clearBtn').addEventListener('click', () => {
+                state.waypoints = [];
+                if (state.routeLine) state.map.removeLayer(state.routeLine);
+                updateWaypointList();
+                updateRouteSummary();
+                document.getElementById('directionsPanel').classList.remove('show');
+            });
+
+            // Navigate button
+            document.getElementById('navigateBtn').addEventListener('click', () => {
+                if (state.waypoints.length < 2) return;
+                showDirections();
+            });
+        }
+
+        function showDirections() {
+            const panel = document.getElementById('directionsPanel');
+            const list = document.getElementById('directionsList');
+            
+            list.innerHTML = state.waypoints.map((wp, i) => {
+                if (i === 0) {
+                    return `
+                        <div class="direction-step">
+                            <div class="step-number">🚩</div>
+                            <div class="step-content">
+                                <div class="step-instruction">Start at ${wp.name}</div>
+                                <div class="step-distance">Starting point</div>
+                            </div>
+                        </div>
+                    `;
+                }
+                return `
+                    <div class="direction-step">
+                        <div class="step-number">${i}</div>
+                        <div class="step-content">
+                            <div class="step-instruction">Head to ${wp.name}</div>
+                            <div class="step-distance">${wp.distance} km • ${Math.round(wp.distance * 12)} min</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            panel.classList.add('show');
+        }
+
+        initMap();
+        console.log('✨ Demo 8: Multi-Stop Routing & Navigation Loaded');
+        console.log('🗺️ Route builder, optimization, turn-by-turn directions');
+    </script>
+</body>
+</html>

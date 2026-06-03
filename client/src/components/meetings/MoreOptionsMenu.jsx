@@ -6,7 +6,17 @@
 import { useState, useRef, useEffect } from 'react';
 import PropTypes from 'prop-types';
 
-const MoreOptionsMenu = ({ isOpen, onClose, onOpenSettings, onOpenInvite, isHost, meetingId }) => {
+const MoreOptionsMenu = ({ 
+  isOpen, 
+  onClose, 
+  onOpenSettings, 
+  onOpenInvite, 
+  isHost, 
+  meetingId,
+  isRecordingLocally,
+  onToggleRecording,
+  onOpenInfo
+}) => {
   const menuRef = useRef(null);
 
   // Close on click outside
@@ -59,12 +69,10 @@ const MoreOptionsMenu = ({ isOpen, onClose, onOpenSettings, onOpenInvite, isHost
       show: true
     },
     {
-      icon: 'videocam',
-      label: 'View Recordings',
+      icon: isRecordingLocally ? 'stop_circle' : 'videocam',
+      label: isRecordingLocally ? 'Stop Local Recording' : 'Start Local Recording',
       onClick: () => {
-        import('react-hot-toast').then(({ default: toast }) => {
-          toast('Recordings feature coming soon!', { icon: '🎥' });
-        });
+        onToggleRecording();
         onClose();
       },
       show: isHost
@@ -93,9 +101,7 @@ const MoreOptionsMenu = ({ isOpen, onClose, onOpenSettings, onOpenInvite, isHost
       icon: 'info',
       label: 'About Meeting',
       onClick: () => {
-        import('react-hot-toast').then(({ default: toast }) => {
-          toast('Meeting info feature coming soon!', { icon: 'ℹ️' });
-        });
+        onOpenInfo();
         onClose();
       },
       show: true
@@ -133,7 +139,10 @@ MoreOptionsMenu.propTypes = {
   onOpenSettings: PropTypes.func.isRequired,
   onOpenInvite: PropTypes.func.isRequired,
   isHost: PropTypes.bool.isRequired,
-  meetingId: PropTypes.string.isRequired
+  meetingId: PropTypes.string.isRequired,
+  isRecordingLocally: PropTypes.bool,
+  onToggleRecording: PropTypes.func,
+  onOpenInfo: PropTypes.func
 };
 
 export default MoreOptionsMenu;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import InteractiveMapEnhanced from '../components/map/InteractiveMapEnhanced';
+import AdvancedMapV2 from '../components/map/v2/AdvancedMapV2';
+// import InteractiveMapEnhanced from '../components/map/InteractiveMapEnhanced'; // backup
 import ErrorBoundary from '../components/common/ErrorBoundary';
 
 // Lazy-load 3D dependencies only when needed
@@ -27,12 +28,7 @@ export default function Location() {
           console.error('[Location] Map error:', error, errorInfo);
         }}
       >
-        <InteractiveMapEnhanced
-          context="all"
-          fullScreen={true}
-          showControls={true}
-          enableRealTime={true}
-        />
+        <AdvancedMapV2 fullScreen={true} />
       </ErrorBoundary>
     );
   }
@@ -239,7 +235,7 @@ function LegacyLocationView({ onBack }) {
       description: 'Navigate with route planning, bookmarks, and geofencing features',
       icon: 'map',
       color: 'from-green-500 to-emerald-500',
-      path: '/maps/route-planner',
+      path: '/map',
       features: ['Route planning', 'Location bookmarks', 'Geofences', 'Heat maps']
     },
     {
@@ -263,7 +259,7 @@ function LegacyLocationView({ onBack }) {
   ];
 
   const quickLinks = [
-    { label: 'Route Planner', path: '/maps/route-planner', icon: 'directions' },
+    { label: 'Route Planner', path: '/map', icon: 'directions' },
     { label: 'My Bookmarks', path: '/maps/bookmarks', icon: 'bookmark' },
     { label: 'Geofences', path: '/maps/geofences', icon: 'fence' },
     { label: 'My Matches', path: '/discovery/matches', icon: 'favorite' },

@@ -32,6 +32,15 @@ const communitySchema = new mongoose.Schema({
         maxlength: [30, 'Handle cannot exceed 30 characters']
     },
     
+    uniqueCode: {
+        type: String,
+        required: true,
+        unique: true,
+        uppercase: true,
+        length: 8,
+        index: true
+    },
+    
     description: {
         type: String,
         maxlength: [1000, 'Description cannot exceed 1000 characters'],

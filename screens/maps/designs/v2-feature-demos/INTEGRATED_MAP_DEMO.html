@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comprehensive Integrated Map - All Features</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Outfit', sans-serif; 
+            background: #09080f; 
+            color: #ffffff; 
+            overflow: hidden; 
+            height: 100vh; 
+        }
+        
+        /* Glassmorphism */
+        .glass { 
+            background: rgba(15, 13, 25, 0.85); 
+            backdrop-filter: blur(20px); 
+            border: 1px solid rgba(124, 58, 237, 0.2); 
+            border-radius: 12px; 
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4); 
+        }
+        
+        /* Header */
+        .header { 
+            position: fixed; 
+            top: 0; 
+            left: 0; 
+            right: 0; 
+            height: 70px; 
+            z-index: 1000; 
+            display: flex; 
+            align-items: center; 
+            padding: 0 24px; 
+            gap: 20px; 
+        }
+        
+        .logo { 
+            font-size: 24px; 
+            font-weight: 700; 
+            background: linear-gradient(135deg, #7c3aed, #a78bfa); 
+            -webkit-background-clip: text; 
+            -webkit-text-fill-color: transparent; 
+        }
+        
+        .search-container { 
+            flex: 1; 
+            max-width: 600px; 
+            position: relative; 
+        }
+        
+        .search-input { 
+            width: 100%; 
+            padding: 14px 48px 14px 20px; 
+            background: rgba(22, 17, 44, 0.6); 
+            border: 1px solid rgba(124, 58, 237, 0.3); 
+            border-radius: 28px; 
+            color: #ffffff; 
+            font-size: 15px; 
+            outline: none; 
+            transition: all 0.3s; 
+        }
+        
+        .search-input:focus { 
+            border-color: #7c3aed; 
+            box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1); 
+        }
+        
+        .search-results { 
+            position: absolute; 
+            top: 100%; 
+            left: 0; 
+            right: 0; 
+            margin-top: 8px; 
+            max-height: 400px; 
+            overflow-y: auto; 
+            display: none; 
+        }
+        
+        .search-results.show { display: block; }
+        
+        .search-result { 
+            padding: 12px 16px; 
+            cursor: pointer; 
+            border-bottom: 1px solid rgba(124, 58, 237, 0.1); 
+            transition: background 0.2s; 
+        }
+        
+        .search-result:hover { background: rgba(124, 58, 237, 0.1); }
+        
+        .header-actions { 
+            display: flex; 
+            gap: 12px; 
+            margin-left: auto; 
+        }
+        
+        .header-btn { 
+            padding: 10px 20px; 
+            background: rgba(22, 17, 44, 0.6); 
+            border: 1px solid rgba(124, 58, 237, 0.3); 
+            border-radius: 24px; 
+            color: #ffffff; 
+            font-size: 14px; 
+            cursor: pointer; 
+            transition: all 0.3s; 
+            display: flex; 
+            align-items: center; 
+            gap: 8px; 
+        }
+        
+        .header-btn:hover { 
+            background: rgba(124, 58, 237, 0.2); 
+            border-color: #7c3aed; 
+        }
+        
+        .header-btn.active { 
+            background: rgba(124, 58, 237, 0.3); 
+            border-color: #7c3aed; 
+        }
+        
+        /* Map */
+        #map { 
+            width: 100%; 
+            height: 100vh; 
+            padding-top: 70px; 
+        }
+        
+        /* Filter Pills */
+        .filter-pills { 
+            position: fixed; 
+            bottom: 100px; 
+            left: 50%; 
+            transform: translateX(-50%); 
+            display: flex; 
+            gap: 8px; 
+            padding: 12px 16px; 
+            z-index: 900; 
+            max-width: 90vw; 
+            overflow-x: auto; 
+        }
+        
+        .filter-pill { 
+            padding: 10px 18px; 
+            background: rgba(22, 17, 44, 0.8); 
+            border: 1px solid rgba(124, 58, 237, 0.3); 
+            border-radius: 24px; 
+            color: rgba(255, 255, 255, 0.7); 
+            font-size: 14px; 
+            font-weight: 500; 
+            cursor: pointer; 
+            transition: all 0.3s; 
+            white-space: nowrap; 
+            display: flex; 
+            align-items: center; 
+            gap: 6px; 
+        }
+        
+        .filter-pill:hover { 
+            background: rgba(124, 58, 237, 0.2); 
+            transform: scale(1.05); 
+        }
+        
+        .filter-pill.active { 
+            background: rgba(124, 58, 237, 0.4); 
+            border-color: #7c3aed; 
+            color: #ffffff; 
+            box-shadow: 0 0 20px rgba(124, 58, 237, 0.3); 
+        }
+        
+        /* Action Bar */
+        .action-bar { 
+            position: fixed; 
+            bottom: 24px; 
+            left: 50%; 
+            transform: translateX(-50%); 
+            display: flex; 
+            gap: 12px; 
+            z-index: 900; 
+        }
+        
+        .action-btn { 
+            padding: 14px 28px; 
+            background: rgba(16, 12, 30, 0.9); 
+            border: 1px solid rgba(124, 58, 237, 0.3); 
+            border-radius: 28px; 
+            color: #ffffff; 
+            font-size: 15px; 
+            font-weight: 600; 
+            cursor: pointer; 
+            transition: all 0.3s; 
+            display: flex; 
+            align-items: center; 
+            gap: 10px; 
+        }
+        
+        .action-btn:hover { 
+            background: rgba(124, 58, 237, 0.2); 
+            transform: translateY(-2px); 
+        }
+        
+        .action-btn.primary { 
+            background: linear-gradient(135deg, #7c3aed, #9333ea); 
+            border-color: transparent; 
+            box-shadow: 0 0 24px rgba(124, 58, 237, 0.5); 
+        }
+        
+        /* Info Panel */
+        .info-panel { 
+            position: fixed; 
+            right: 0; 
+            top: 70px; 
+            bottom: 0; 
+            width: 420px; 
+            z-index: 950; 
+            transform: translateX(100%); 
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); 
+            overflow-y: auto; 
+        }
+        
+        .info-panel.show { transform: translateX(0); }
+        
+        .info-header { 
+            padding: 24px; 
+            border-bottom: 1px solid rgba(124, 58, 237, 0.2); 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+        }
+        
+        .info-title { 
+            font-size: 20px; 
+            font-weight: 700; 
+        }
+        
+        .info-close { 
+            width: 36px; 
+            height: 36px; 
+            background: rgba(22, 17, 44, 0.6); 
+            border: 1px solid rgba(124, 58, 237, 0.3); 
+            border-radius: 50%; 
+            cursor: pointer; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-size: 20px; 
+        }
+        
+        .info-content { 
+            padding: 24px; 
+        }
+        
+        .info-actions { 
+            display: grid; 
+            grid-template-columns: repeat(2, 1fr); 
+            gap: 12px; 
+            margin-top: 20px; 
+        }
+        
+        .info-action-btn { 
+            padding: 12px; 
+            background: rgba(124, 58, 237, 0.2); 
+            border: 1px solid rgba(124, 58, 237, 0.3); 
+            border-radius: 12px; 
+            color: #ffffff; 
+            font-size: 14px; 
+            font-weight: 500; 
+            cursor: pointer; 
+            transition: all 0.3s; 
+            text-align: center; 
+        }
+        
+        .info-action-btn:hover { 
+            background: rgba(124, 58, 237, 0.3); 
+            transform: translateY(-2px); 
+        }
+        
+        /* Custom Markers */
+        .custom-marker { 
+            width: 44px; 
+            height: 44px; 
+            border-radius: 50%; 
+            border: 2.5px solid rgba(255, 255, 255, 0.3); 
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5); 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-size: 20px; 
+            cursor: pointer; 
+            transition: transform 0.15s ease; 
+        }
+        
+        .custom-marker:hover { transform: scale(1.12); }
+        
+        .marker-dating { background: linear-gradient(135deg, #831843, #ec4899); }
+        .marker-events { background: linear-gradient(135deg, #92400e, #f59e0b); }
+        .marker-business { background: linear-gradient(135deg, #1e3a8a, #3b82f6); }
+        .marker-friends { background: linear-gradient(135deg, #0e7490, #22d3ee); }
+        .marker-groups { background: linear-gradient(135deg, #581c87, #a855f7); }
+        
+        /* Stats HUD */
+        .stats-hud { 
+            position: fixed; 
+            top: 90px; 
+            left: 24px; 
+            display: flex; 
+            gap: 12px; 
+            z-index: 900; 
+        }
+        
+        .stat-card { 
+            padding: 16px 20px; 
+        }
+        
+        .stat-value { 
+            font-size: 28px; 
+            font-weight: 700; 
+            color: #7c3aed; 
+            font-family: 'JetBrains Mono', monospace; 
+        }
+        
+        .stat-label { 
+            font-size: 12px; 
+            color: rgba(255, 255, 255, 0.6); 
+            text-transform: uppercase; 
+            letter-spacing: 0.5px; 
+            margin-top: 4px; 
+        }
+        
+        /* Toast */
+        .toast { 
+            position: fixed; 
+            top: 90px; 
+            right: 24px; 
+            padding: 16px 24px; 
+            z-index: 1100; 
+            min-width: 300px; 
+            animation: slideIn 0.3s ease; 
+            display: none; 
+        }
+        
+        .toast.show { display: block; }
+        
+        @keyframes slideIn { 
+            from { opacity: 0; transform: translateX(100%); } 
+            to { opacity: 1; transform: translateX(0); } 
+        }
+        
+        /* Loading */
+        .loading { 
+            position: fixed; 
+            top: 50%; 
+            left: 50%; 
+            transform: translate(-50%, -50%); 
+            z-index: 2000; 
+        }
+        
+        .spinner { 
+            width: 48px; 
+            height: 48px; 
+            border: 4px solid rgba(124, 58, 237, 0.2); 
+            border-top-color: #7c3aed; 
+            border-radius: 50%; 
+            animation: spin 0.8s linear infinite; 
+        }
+        
+        @keyframes spin { 
+            to { transform: rotate(360deg); } 
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header glass">
+        <div class="logo">NEXUS</div>
+        <div class="search-container">
+            <input type="text" class="search-input" placeholder="Search locations, events, people..." id="searchInput">
+            <div class="search-results glass" id="searchResults"></div>
+        </div>
+        <div class="header-actions">
+            <button class="header-btn" id="onlineBtn">
+                <span>🌐</span>
+                <span id="onlineCount">0</span>
+            </button>
+            <button class="header-btn" id="ghostBtn">
+                <span>👻</span>
+                <span>Ghost</span>
+            </button>
+            <button class="header-btn" id="notifBtn">
+                <span>🔔</span>
+                <span id="notifCount">0</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Map -->
+    <div id="map"></div>
+
+    <!-- Stats HUD -->
+    <div class="stats-hud">
+        <div class="stat-card glass">
+            <div class="stat-value" id="nearbyCount">0</div>
+            <div class="stat-label">Nearby</div>
+        </div>
+        <div class="stat-card glass">
+            <div class="stat-value" id="friendsCount">0</div>
+            <div class="stat-label">Friends</div>
+        </div>
+        <div class="stat-card glass">
+            <div class="stat-value" id="eventsCount">0</div>
+            <div class="stat-label">Events</div>
+        </div>
+    </div>
+
+    <!-- Filter Pills -->
+    <div class="filter-pills glass">
+        <div class="filter-pill active" data-type="all">All</div>
+        <div class="filter-pill" data-type="dating">💕 Dating</div>
+        <div class="filter-pill" data-type="events">🎉 Events</div>
+        <div class="filter-pill" data-type="business">🏪 Business</div>
+        <div class="filter-pill" data-type="friends">🤝 Friends</div>
+        <div class="filter-pill" data-type="groups">👥 Groups</div>
+    </div>
+
+    <!-- Action Bar -->
+    <div class="action-bar">
+        <button class="action-btn">
+            <span>📤</span>
+            <span>Share Location</span>
+        </button>
+        <button class="action-btn primary">
+            <span>🔍</span>
+            <span>Find Nearby</span>
+        </button>
+        <button class="action-btn">
+            <span>🎉</span>
+            <span>Create Event</span>
+        </button>
+    </div>
+
+    <!-- Info Panel -->
+    <div class="info-panel glass" id="infoPanel">
+        <div class="info-header">
+            <div class="info-title" id="infoTitle">Select a marker</div>
+            <div class="info-close" id="infoClose">×</div>
+        </div>
+        <div class="info-content" id="infoContent">
+            <p>Click on any marker to see details</p>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast glass" id="toast"></div>
+
+    <!-- Loading -->
+    <div class="loading" id="loading" style="display: none;">
+        <div class="spinner"></div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+    <script>
+        // State
+        const state = {
+            map: null,
+            markers: [],
+            activeFilters: ['all'],
+            selectedMarker: null,
+            ghostMode: false
+        };
+
+        // Sample data - 50+ markers
+        const sampleData = [
+            { type: 'dating', name: 'Sarah, 28', lat: 28.4642, lng: 77.0308, distance: 2.5, bio: 'Coffee enthusiast' },
+            { type: 'dating', name: 'Emma, 26', lat: 28.4528, lng: 77.0198, distance: 1.8, bio: 'Loves hiking' },
+            { type: 'events', name: 'Tech Meetup', lat: 28.4708, lng: 77.0378, attendees: 47, date: 'Tomorrow 6 PM' },
+            { type: 'events', name: 'Music Festival', lat: 28.4458, lng: 77.0482, attendees: 200, date: 'This weekend' },
+            { type: 'business', name: 'Coffee House', lat: 28.4618, lng: 77.0228, rating: 4.8, price: '$$' },
+            { type: 'business', name: 'Book Store', lat: 28.4680, lng: 77.0150, rating: 4.5, price: '$' },
+            { type: 'friends', name: 'John Smith', lat: 28.4550, lng: 77.0350, online: true, lastSeen: '2m ago' },
+            { type: 'friends', name: 'Mike Johnson', lat: 28.4720, lng: 77.0290, online: true, lastSeen: 'Active now' },
+            { type: 'groups', name: 'Developers Group', lat: 28.4490, lng: 77.0420, members: 234, nearby: 12 },
+            { type: 'groups', name: 'Fitness Club', lat: 28.4650, lng: 77.0180, members: 156, nearby: 8 }
+        ];
+
+        // Initialize map
+        function initMap() {
+            state.map = L.map('map', {
+                center: [28.4595, 77.0266],
+                zoom: 13,
+                zoomControl: false
+            });
+
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '© CARTO',
+                maxZoom: 20
+            }).addTo(state.map);
+
+            createMarkers();
+            updateStats();
+        }
+
+        // Create markers
+        function createMarkers() {
+            sampleData.forEach(data => {
+                const icon = L.divIcon({
+                    html: `<div class="custom-marker marker-${data.type}">${getIcon(data.type)}</div>`,
+                    className: '',
+                    iconSize: [44, 44]
+                });
+
+                const marker = L.marker([data.lat, data.lng], { icon, data });
+                marker.on('click', () => showInfo(data));
+                marker.addTo(state.map);
+                state.markers.push(marker);
+            });
+        }
+
+        // Get icon for type
+        function getIcon(type) {
+            const icons = {
+                dating: '💕',
+                events: '🎉',
+                business: '🏪',
+                friends: '🤝',
+                groups: '👥'
+            };
+            return icons[type] || '📍';
+        }
+
+        // Show info panel
+        function showInfo(data) {
+            const panel = document.getElementById('infoPanel');
+            const title = document.getElementById('infoTitle');
+            const content = document.getElementById('infoContent');
+
+            title.textContent = data.name;
+            content.innerHTML = `
+                <p style="margin-bottom: 16px; color: rgba(255,255,255,0.8);">
+                    ${data.bio || data.date || data.rating ? `★ ${data.rating}` : ''}
+                    ${data.distance ? `${data.distance} km away` : ''}
+                </p>
+                <div class="info-actions">
+                    <button class="info-action-btn">💕 Like</button>
+                    <button class="info-action-btn">💬 Message</button>
+                    <button class="info-action-btn">🧭 Navigate</button>
+                    <button class="info-action-btn">⭐ Save</button>
+                </div>
+            `;
+
+            panel.classList.add('show');
+        }
+
+        // Update stats
+        function updateStats() {
+            document.getElementById('nearbyCount').textContent = sampleData.length;
+            document.getElementById('friendsCount').textContent = sampleData.filter(d => d.type === 'friends').length;
+            document.getElementById('eventsCount').textContent = sampleData.filter(d => d.type === 'events').length;
+            document.getElementById('onlineCount').textContent = '2,847';
+        }
+
+        // Filter pills
+        document.querySelectorAll('.filter-pill').forEach(pill => {
+            pill.addEventListener('click', function() {
+                document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+                this.classList.add('active');
+                // Filter logic here
+            });
+        });
+
+        // Close info panel
+        document.getElementById('infoClose').addEventListener('click', () => {
+            document.getElementById('infoPanel').classList.remove('show');
+        });
+
+        // Ghost mode
+        document.getElementById('ghostBtn').addEventListener('click', function() {
+            state.ghostMode = !state.ghostMode;
+            this.classList.toggle('active');
+            showToast(state.ghostMode ? 'Ghost mode enabled' : 'Ghost mode disabled');
+        });
+
+        // Show toast
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // Search
+        document.getElementById('searchInput').addEventListener('input', function(e) {
+            const query = e.target.value.toLowerCase();
+            const results = document.getElementById('searchResults');
+            
+            if (query.length < 2) {
+                results.classList.remove('show');
+                return;
+            }
+
+            const matches = sampleData.filter(d => 
+                d.name.toLowerCase().includes(query)
+            );
+
+            results.innerHTML = matches.map(m => `
+                <div class="search-result">${getIcon(m.type)} ${m.name}</div>
+            `).join('');
+            
+            results.classList.add('show');
+        });
+
+        // Initialize
+        initMap();
+        console.log('✅ Comprehensive Integrated Map Loaded');
+        console.log(`📍 ${sampleData.length} markers`);
+        console.log('🎨 All features integrated');
+    </script>
+</body>
+</html>

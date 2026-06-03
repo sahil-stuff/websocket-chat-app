@@ -8,6 +8,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { useNavigate } from 'react-router-dom';
 import { getAvatarUrl } from '../../../utils/avatarUtils';
+import LocationLockButton from './LocationLockButton';
 
 /**
  * ModernMapControls - Clean, modern control layout
@@ -147,6 +148,9 @@ function ModernMapControls({
         >
           <Squares2X2Icon className="w-6 h-6 text-white/80" />
         </button>
+
+        {/* Location Lock Toggle */}
+        <LocationLockButton />
 
         {/* Online Users Button */}
         <button

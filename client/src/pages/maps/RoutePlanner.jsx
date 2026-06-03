@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import MainLayout from '../../components/layouts/MainLayout';
-import LeafletMapContainer from '../../components/maps/LeafletMapContainer';
-import RouteDisplay from '../../components/maps/RouteDisplay';
+import LeafletMapContainer from '../../components/map/v2/SimpleMapContainer';
+import RouteDisplay from '../../components/map/v2/RouteDisplay';
 import { getCurrentLocation, geocodeAddress } from '../../utils/mapUtils';
 import toast from 'react-hot-toast';
 

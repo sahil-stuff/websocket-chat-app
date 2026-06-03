@@ -1,357 +1,378 @@
 /**
  * Business Service
- * 
- * Handles business listings, promotions, and reviews
- * 
- * @module services/businessService
+ * Contains all business logic for business operations
  */
 
-const { Business, Promotion, Review, User, LocationAnalytics } = require('../models');
-const { NotFoundError, ValidationError, ForbiddenError } = require('../utils/errors');
+const Business = require('../models/Business');
+const Review = require('../models/Review');
 const logger = require('../utils/logger');
 
-class BusinessService {
-    /**
-     * Create a new business
-     */
-    async createBusiness(ownerId, data) {
-        try {
-            const owner = await User.findById(ownerId);
-            if (!owner) {
-                throw new NotFoundError('User not found');
-            }
+/**
+ * List businesses with filters and pagination
+ */
+exports.listBusinesses = async (filters, options, user) => {
+  const query = { isActive: true };
 
-            const business = await Business.create({
-                owner: ownerId,
-                name: data.name,
-                description: data.description,
-                category: data.category,
-                subcategory: data.subcategory,
-                location: {
-                    type: 'Point',
-                    coordinates: [data.location.longitude, data.location.latitude]
-                },
-                address: data.address,
-                phone: data.phone,
-                email: data.email,
-                website: data.website,
-                socialLinks: data.socialLinks,
-                hours: data.hours,
-                photos: data.photos || [],
-                logo: data.logo,
-                coverImage: data.coverImage
-            });
+  // Apply filters
+  if (filters.search) {
+    query.$text = { $search: filters.search };
+  }
 
-            logger.info('Business created', { businessId: business._id, ownerId });
+  if (filters.category) {
+    query.category = filters.category;
+  }
 
-            return business;
-        } catch (error) {
-            logger.error('Error creating business', { error: error.message, ownerId });
-            throw error;
-        }
+  if (filters.subcategory) {
+    query.subcategory = filters.subcategory;
+  }
+
+  if (filters.minRating) {
+    query.rating = { $gte: filters.minRating };
+  }
+
+  if (filters.hasPromotions) {
+    query['promotions.0'] = { $exists: true };
+    query['promotions.isActive'] = true;
+    query['promotions.startDate'] = { $lte: new Date() };
+    query['promotions.endDate'] = { $gte: new Date() };
+  }
+
+  // Sort options
+  let sort = {};
+  switch (options.sort) {
+    case 'rating':
+      sort = { rating: -1, reviewCount: -1 };
+      break;
+    case 'newest':
+      sort = { createdAt: -1 };
+      break;
+    case 'name':
+    default:
+      sort = { name: 1 };
+  }
+
+  // Pagination
+  const page = options.page || 1;
+  const limit = options.limit || 20;
+  const skip = (page - 1) * limit;
+
+  const [businesses, total] = await Promise.all([
+    Business.find(query)
+      .sort(sort)
+      .skip(skip)
+      .limit(limit)
+      .populate('owner', 'name handle avatar')
+      .lean(),
+    Business.countDocuments(query)
+  ]);
+
+  return {
+    businesses,
+    page,
+    limit,
+    total,
+    pages: Math.ceil(total / limit)
+  };
+};
+
+/**
+ * Get nearby businesses
+ */
+exports.getNearbyBusinesses = async (lat, lng, radius, filters = {}) => {
+  const query = {
+    location: {
+      $near: {
+        $geometry: {
+          type: 'Point',
+          coordinates: [lng, lat]
+        },
+        $maxDistance: radius
+      }
+    },
+    isActive: true
+  };
+
+  if (filters.category) {
+    query.category = filters.category;
+  }
+
+  const businesses = await Business.find(query)
+    .limit(filters.limit || 50)
+    .populate('owner', 'name handle avatar')
+    .lean();
+
+  // Add distance to each business
+  businesses.forEach(business => {
+    if (business.location && business.location.coordinates) {
+      const [busLng, busLat] = business.location.coordinates;
+      business.distance = calculateDistance(lat, lng, busLat, busLng);
     }
+  });
 
-    /**
-     * Get business by ID
-     */
-    async getBusiness(businessId, userId = null) {
-        try {
-            const business = await Business.findById(businessId)
-                .populate('owner', 'name handle avatar')
-                .lean();
+  return businesses;
+};
 
-            if (!business) {
-                throw new NotFoundError('Business not found');
-            }
+/**
+ * Get business by ID
+ */
+exports.getBusinessById = async (id, user) => {
+  const business = await Business.findOne({ _id: id, isActive: true })
+    .populate('owner', 'name handle avatar email')
+    .lean();
 
-            // Increment view count
-            if (userId) {
-                await Business.findByIdAndUpdate(businessId, { $inc: { viewCount: 1 } });
-                await LocationAnalytics.incrementMetric(userId, 'businessesViewed');
-            }
+  if (!business) {
+    return null;
+  }
 
-            return business;
-        } catch (error) {
-            logger.error('Error getting business', { error: error.message, businessId });
-            throw error;
-        }
-    }
+  // Add active promotions
+  business.activePromotions = business.promotions ? business.promotions.filter(promo => {
+    const now = new Date();
+    return promo.isActive &&
+           promo.startDate <= now &&
+           promo.endDate >= now &&
+           (!promo.maxRedemptions || promo.currentRedemptions < promo.maxRedemptions);
+  }) : [];
 
-    /**
-     * Get nearby businesses
-     */
-    async getNearbyBusinesses(lat, lng, filters = {}, pagination = {}) {
-        try {
-            const { page = 1, limit = 20 } = pagination;
-            const skip = (page - 1) * limit;
-            const radius = filters.radius || 5000; // Default 5km
+  // Check if open now
+  business.isOpenNow = isBusinessOpen(business);
 
-            const query = {
-                location: {
-                    $near: {
-                        $geometry: {
-                            type: 'Point',
-                            coordinates: [lng, lat]
-                        },
-                        $maxDistance: radius
-                    }
-                },
-                isActive: true
-            };
+  return business;
+};
 
-            // Apply filters
-            if (filters.category) query.category = filters.category;
-            if (filters.rating) query.rating = { $gte: filters.rating };
-            if (filters.isPremium !== undefined) query.isPremium = filters.isPremium;
+/**
+ * Create business
+ */
+exports.createBusiness = async (businessData) => {
+  // Validate required fields
+  if (!businessData.name || !businessData.category) {
+    throw new Error('Name and category are required');
+  }
 
-            const businesses = await Business.find(query)
-                .skip(skip)
-                .limit(limit)
-                .lean();
+  if (!businessData.location || !businessData.location.coordinates) {
+    throw new Error('Location is required');
+  }
 
-            const total = await Business.countDocuments(query);
+  const business = new Business(businessData);
+  await business.save();
 
-            return {
-                businesses,
-                pagination: {
-                    page,
-                    limit,
-                    total,
-                    pages: Math.ceil(total / limit)
-                }
-            };
-        } catch (error) {
-            logger.error('Error getting nearby businesses', { error: error.message, lat, lng });
-            throw error;
-        }
-    }
+  return business;
+};
 
-    /**
-     * Update business
-     */
-    async updateBusiness(businessId, userId, updates) {
-        try {
-            const business = await Business.findById(businessId);
-            if (!business) {
-                throw new NotFoundError('Business not found');
-            }
+/**
+ * Update business
+ */
+exports.updateBusiness = async (id, updates, userId) => {
+  const business = await Business.findOne({ _id: id, owner: userId });
 
-            if (!business.owner.equals(userId)) {
-                throw new ForbiddenError('You do not own this business');
-            }
+  if (!business) {
+    return null;
+  }
 
-            const allowedUpdates = ['name', 'description', 'category', 'subcategory', 'address', 
-                                   'phone', 'email', 'website', 'socialLinks', 'hours', 'photos', 
-                                   'logo', 'coverImage'];
-            
-            allowedUpdates.forEach(field => {
-                if (updates[field] !== undefined) {
-                    business[field] = updates[field];
-                }
-            });
+  // Don't allow updating certain fields
+  delete updates.owner;
+  delete updates.rating;
+  delete updates.reviewCount;
+  delete updates.viewCount;
+  delete updates.checkInCount;
 
-            await business.save();
+  Object.assign(business, updates);
+  await business.save();
 
-            logger.info('Business updated', { businessId, userId });
+  return business;
+};
 
-            return business;
-        } catch (error) {
-            logger.error('Error updating business', { error: error.message, businessId, userId });
-            throw error;
-        }
-    }
+/**
+ * Delete business (soft delete)
+ */
+exports.deleteBusiness = async (id, userId) => {
+  const business = await Business.findOne({ _id: id, owner: userId });
 
-    /**
-     * Delete business
-     */
-    async deleteBusiness(businessId, userId) {
-        try {
-            const business = await Business.findById(businessId);
-            if (!business) {
-                throw new NotFoundError('Business not found');
-            }
+  if (!business) {
+    return false;
+  }
 
-            if (!business.owner.equals(userId)) {
-                throw new ForbiddenError('You do not own this business');
-            }
+  business.isActive = false;
+  await business.save();
 
-            business.isActive = false;
-            await business.save();
+  return true;
+};
 
-            logger.info('Business deleted', { businessId, userId });
+/**
+ * Add promotion
+ */
+exports.addPromotion = async (businessId, promotionData, userId) => {
+  const business = await Business.findOne({ _id: businessId, owner: userId });
 
-            return business;
-        } catch (error) {
-            logger.error('Error deleting business', { error: error.message, businessId, userId });
-            throw error;
-        }
-    }
+  if (!business) {
+    return null;
+  }
 
-    /**
-     * Create promotion
-     */
-    async createPromotion(businessId, userId, data) {
-        try {
-            const business = await Business.findById(businessId);
-            if (!business) {
-                throw new NotFoundError('Business not found');
-            }
+  // Validate promotion data
+  if (!promotionData.title || !promotionData.startDate || !promotionData.endDate) {
+    throw new Error('Title, start date, and end date are required');
+  }
 
-            if (!business.owner.equals(userId)) {
-                throw new ForbiddenError('You do not own this business');
-            }
+  const promotion = await business.addPromotion(promotionData);
 
-            const promotion = await Promotion.create({
-                business: businessId,
-                title: data.title,
-                description: data.description,
-                discountType: data.discountType,
-                discountValue: data.discountValue,
-                geofence: data.geofence,
-                startDate: data.startDate,
-                endDate: data.endDate,
-                maxRedemptions: data.maxRedemptions,
-                maxRedemptionsPerUser: data.maxRedemptionsPerUser,
-                targetAudience: data.targetAudience,
-                image: data.image
-            });
+  return promotion;
+};
 
-            logger.info('Promotion created', { promotionId: promotion._id, businessId });
+/**
+ * Redeem promotion
+ */
+exports.redeemPromotion = async (businessId, promoId, userId) => {
+  const business = await Business.findById(businessId);
 
-            return promotion;
-        } catch (error) {
-            logger.error('Error creating promotion', { error: error.message, businessId });
-            throw error;
-        }
-    }
+  if (!business) {
+    return { success: false, message: 'Business not found' };
+  }
 
-    /**
-     * Get nearby promotions
-     */
-    async getNearbyPromotions(lat, lng, userId = null) {
-        try {
-            const now = new Date();
-            
-            // Find active promotions
-            const promotions = await Promotion.find({
-                isActive: true,
-                startDate: { $lte: now },
-                endDate: { $gte: now }
-            }).populate('business', 'name logo location');
+  try {
+    const promotion = await business.redeemPromotion(promoId);
 
-            // Filter by geofence distance
-            const nearbyPromotions = promotions.filter(promo => {
-                const distance = this.calculateDistance(
-                    lat,
-                    lng,
-                    promo.geofence.center.latitude,
-                    promo.geofence.center.longitude
-                );
-                return distance <= promo.geofence.radius;
-            });
+    logger.info('Promotion redeemed', { businessId, promoId, userId });
 
-            // Track analytics
-            if (userId && nearbyPromotions.length > 0) {
-                await LocationAnalytics.incrementMetric(userId, 'promotionsViewed', nearbyPromotions.length);
-            }
+    return {
+      success: true,
+      data: promotion,
+      message: 'Promotion redeemed successfully'
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message: error.message
+    };
+  }
+};
 
-            return nearbyPromotions;
-        } catch (error) {
-            logger.error('Error getting nearby promotions', { error: error.message, lat, lng });
-            throw error;
-        }
-    }
+/**
+ * Add review
+ */
+exports.addReview = async (businessId, reviewData) => {
+  const business = await Business.findById(businessId);
 
-    /**
-     * Add review
-     */
-    async addReview(businessId, userId, data) {
-        try {
-            const business = await Business.findById(businessId);
-            if (!business) {
-                throw new NotFoundError('Business not found');
-            }
+  if (!business) {
+    throw new Error('Business not found');
+  }
 
-            // Check if user already reviewed
-            const existing = await Review.findOne({ business: businessId, user: userId });
-            if (existing) {
-                throw new ValidationError('You have already reviewed this business');
-            }
+  // Check if user already reviewed
+  const existingReview = await Review.findOne({
+    business: businessId,
+    user: reviewData.userId
+  });
 
-            const review = await Review.create({
-                business: businessId,
-                user: userId,
-                rating: data.rating,
-                title: data.title,
-                comment: data.comment,
-                photos: data.photos || [],
-                visitDate: data.visitDate
-            });
+  if (existingReview) {
+    throw new Error('You have already reviewed this business');
+  }
 
-            logger.info('Review added', { reviewId: review._id, businessId, userId });
+  // Create review
+  const review = new Review({
+    business: businessId,
+    user: reviewData.userId,
+    rating: reviewData.rating,
+    comment: reviewData.comment
+  });
 
-            return review;
-        } catch (error) {
-            logger.error('Error adding review', { error: error.message, businessId, userId });
-            throw error;
-        }
-    }
+  await review.save();
 
-    /**
-     * Get business analytics
-     */
-    async getBusinessAnalytics(businessId, userId, dateRange = {}) {
-        try {
-            const business = await Business.findById(businessId);
-            if (!business) {
-                throw new NotFoundError('Business not found');
-            }
+  // Update business rating
+  await business.updateRating(reviewData.rating);
 
-            if (!business.owner.equals(userId)) {
-                throw new ForbiddenError('You do not own this business');
-            }
+  return review;
+};
 
-            const analytics = {
-                views: business.viewCount,
-                checkIns: business.checkInCount,
-                rating: business.rating,
-                reviewCount: business.reviewCount
-            };
+/**
+ * Get reviews
+ */
+exports.getReviews = async (businessId, options) => {
+  const page = options.page || 1;
+  const limit = options.limit || 10;
+  const skip = (page - 1) * limit;
 
-            // Get promotion stats
-            const promotions = await Promotion.find({ business: businessId });
-            analytics.promotions = {
-                total: promotions.length,
-                active: promotions.filter(p => p.isActive).length,
-                totalImpressions: promotions.reduce((sum, p) => sum + p.impressions, 0),
-                totalClicks: promotions.reduce((sum, p) => sum + p.clicks, 0),
-                totalRedemptions: promotions.reduce((sum, p) => sum + p.redemptionsUsed, 0)
-            };
+  const [reviews, total] = await Promise.all([
+    Review.find({ business: businessId })
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .populate('user', 'name handle avatar')
+      .lean(),
+    Review.countDocuments({ business: businessId })
+  ]);
 
-            return analytics;
-        } catch (error) {
-            logger.error('Error getting business analytics', { error: error.message, businessId });
-            throw error;
-        }
-    }
+  return {
+    reviews,
+    page,
+    limit,
+    total,
+    pages: Math.ceil(total / limit)
+  };
+};
 
-    /**
-     * Helper: Calculate distance
-     */
-    calculateDistance(lat1, lon1, lat2, lon2) {
-        const R = 6371000;
-        const φ1 = lat1 * Math.PI / 180;
-        const φ2 = lat2 * Math.PI / 180;
-        const Δφ = (lat2 - lat1) * Math.PI / 180;
-        const Δλ = (lon2 - lon1) * Math.PI / 180;
+/**
+ * Check in to business
+ */
+exports.checkIn = async (businessId, userId) => {
+  const business = await Business.findById(businessId);
 
-        const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
-                  Math.cos(φ1) * Math.cos(φ2) *
-                  Math.sin(Δλ/2) * Math.sin(Δλ/2);
-        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  if (!business) {
+    throw new Error('Business not found');
+  }
 
-        return R * c;
-    }
+  business.checkInCount += 1;
+  await business.save();
+
+  return {
+    businessId,
+    userId,
+    checkInCount: business.checkInCount,
+    timestamp: new Date()
+  };
+};
+
+/**
+ * Increment view count
+ */
+exports.incrementView = async (businessId) => {
+  await Business.findByIdAndUpdate(businessId, {
+    $inc: { viewCount: 1 }
+  });
+};
+
+/**
+ * Helper: Calculate distance between two points (Haversine formula)
+ */
+function calculateDistance(lat1, lon1, lat2, lon2) {
+  const R = 6371e3; // Earth radius in meters
+  const φ1 = lat1 * Math.PI / 180;
+  const φ2 = lat2 * Math.PI / 180;
+  const Δφ = (lat2 - lat1) * Math.PI / 180;
+  const Δλ = (lon2 - lon1) * Math.PI / 180;
+
+  const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
+            Math.cos(φ1) * Math.cos(φ2) *
+            Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+  return Math.round(R * c); // Distance in meters
 }
 
-module.exports = new BusinessService();
+/**
+ * Helper: Check if business is open now
+ */
+function isBusinessOpen(business) {
+  if (!business.hours || business.hours.length === 0) {
+    return false;
+  }
+
+  const now = new Date();
+  const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+  const currentDay = dayNames[now.getDay()];
+
+  const todayHours = business.hours.find(h => h.day === currentDay);
+  if (!todayHours || todayHours.closed) {
+    return false;
+  }
+
+  const currentTime = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+  return currentTime >= todayHours.open && currentTime <= todayHours.close;
+}

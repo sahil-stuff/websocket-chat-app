@@ -1217,7 +1217,7 @@ const logger = <span class="cstat-no" title="statement not covered" >require('..
 <span class="cstat-no" title="statement not covered" >        try {</span>
             const { groupId, callType, userId, userName } = <span class="cstat-no" title="statement not covered" >data;</span>
             
-<span class="cstat-no" title="statement not covered" >            console.log(`[GroupHandlers] User ${userId} joining ${callType} call in group ${groupId}`);</span>
+<span class="cstat-no" title="statement not covered" >            logger.info(`[GroupHandlers] User ${userId} joining ${callType} call in group ${groupId}`);</span>
             
             // Join the call room
 <span class="cstat-no" title="statement not covered" >            socket.join(`group:${groupId}:call`);</span>
@@ -1233,7 +1233,7 @@ const logger = <span class="cstat-no" title="statement not covered" >require('..
 <span class="cstat-no" title="statement not covered" >            socket.emit('group:call:joined', { groupId, callType });</span>
             
         } catch (error) {
-<span class="cstat-no" title="statement not covered" >            console.error('[GroupHandlers] Join group call error:', error);</span>
+<span class="cstat-no" title="statement not covered" >            logger.error('[GroupHandlers] Join group call error:', error);</span>
 <span class="cstat-no" title="statement not covered" >            socket.emit('error', { message: error.message });</span>
         }
     });
@@ -1243,7 +1243,7 @@ const logger = <span class="cstat-no" title="statement not covered" >require('..
 <span class="cstat-no" title="statement not covered" >        try {</span>
             const { groupId, userId } = <span class="cstat-no" title="statement not covered" >data;</span>
             
-<span class="cstat-no" title="statement not covered" >            console.log(`[GroupHandlers] User ${userId} leaving call in group ${groupId}`);</span>
+<span class="cstat-no" title="statement not covered" >            logger.info(`[GroupHandlers] User ${userId} leaving call in group ${groupId}`);</span>
             
             // Leave the call room
 <span class="cstat-no" title="statement not covered" >            socket.leave(`group:${groupId}:call`);</span>
@@ -1258,7 +1258,7 @@ const logger = <span class="cstat-no" title="statement not covered" >require('..
 <span class="cstat-no" title="statement not covered" >            socket.emit('group:call:left', { groupId });</span>
             
         } catch (error) {
-<span class="cstat-no" title="statement not covered" >            console.error('[GroupHandlers] Leave group call error:', error);</span>
+<span class="cstat-no" title="statement not covered" >            logger.error('[GroupHandlers] Leave group call error:', error);</span>
 <span class="cstat-no" title="statement not covered" >            socket.emit('error', { message: error.message });</span>
         }
     });
@@ -1267,7 +1267,7 @@ const logger = <span class="cstat-no" title="statement not covered" >require('..
 <span class="cstat-no" title="statement not covered" >    socket.on('group:call:toggle-audio', <span class="fstat-no" title="function not covered" >(d</span>ata) =&gt; {</span>
         const { groupId, enabled } = <span class="cstat-no" title="statement not covered" >data;</span>
         
-<span class="cstat-no" title="statement not covered" >        console.log(`[GroupHandlers] User ${userId} toggled audio to ${enabled} in group ${groupId}`);</span>
+<span class="cstat-no" title="statement not covered" >        logger.info(`[GroupHandlers] User ${userId} toggled audio to ${enabled} in group ${groupId}`);</span>
         
 <span class="cstat-no" title="statement not covered" >        socket.to(`group:${groupId}:call`).emit('group:call:audio-toggled', {</span>
             groupId,
@@ -1280,7 +1280,7 @@ const logger = <span class="cstat-no" title="statement not covered" >require('..
 <span class="cstat-no" title="statement not covered" >    socket.on('group:call:toggle-video', <span class="fstat-no" title="function not covered" >(d</span>ata) =&gt; {</span>
         const { groupId, enabled } = <span class="cstat-no" title="statement not covered" >data;</span>
         
-<span class="cstat-no" title="statement not covered" >        console.log(`[GroupHandlers] User ${userId} toggled video to ${enabled} in group ${groupId}`);</span>
+<span class="cstat-no" title="statement not covered" >        logger.info(`[GroupHandlers] User ${userId} toggled video to ${enabled} in group ${groupId}`);</span>
         
 <span class="cstat-no" title="statement not covered" >        socket.to(`group:${groupId}:call`).emit('group:call:video-toggled', {</span>
             groupId,
@@ -1294,7 +1294,7 @@ const logger = <span class="cstat-no" title="statement not covered" >require('..
 <span class="cstat-no" title="statement not covered" >        try {</span>
             const { groupId } = <span class="cstat-no" title="statement not covered" >data;</span>
             
-<span class="cstat-no" title="statement not covered" >            console.log(`[GroupHandlers] User ${userId} ending call in group ${groupId}`);</span>
+<span class="cstat-no" title="statement not covered" >            logger.info(`[GroupHandlers] User ${userId} ending call in group ${groupId}`);</span>
             
             // Notify all participants
 <span class="cstat-no" title="statement not covered" >            io.to(`group:${groupId}:call`).emit('group:call:ended', {</span>
@@ -1303,7 +1303,7 @@ const logger = <span class="cstat-no" title="statement not covered" >require('..
             });
             
         } catch (error) {
-<span class="cstat-no" title="statement not covered" >            console.error('[GroupHandlers] End group call error:', error);</span>
+<span class="cstat-no" title="statement not covered" >            logger.error('[GroupHandlers] End group call error:', error);</span>
 <span class="cstat-no" title="statement not covered" >            socket.emit('error', { message: error.message });</span>
         }
     });
@@ -1312,7 +1312,7 @@ const logger = <span class="cstat-no" title="statement not covered" >require('..
 <span class="cstat-no" title="statement not covered" >    socket.on('group:call:offer', <span class="fstat-no" title="function not covered" >(d</span>ata) =&gt; {</span>
         const { groupId, offer, to } = <span class="cstat-no" title="statement not covered" >data;</span>
         
-<span class="cstat-no" title="statement not covered" >        console.log(`[GroupHandlers] Relaying offer from ${userId} to ${to} in group ${groupId}`);</span>
+<span class="cstat-no" title="statement not covered" >        logger.info(`[GroupHandlers] Relaying offer from ${userId} to ${to} in group ${groupId}`);</span>
         
 <span class="cstat-no" title="statement not covered" >        io.to(`user:${to}`).emit('group:call:offer', {</span>
             groupId,
@@ -1324,7 +1324,7 @@ const logger = <span class="cstat-no" title="statement not covered" >require('..
 <span class="cstat-no" title="statement not covered" >    socket.on('group:call:answer', <span class="fstat-no" title="function not covered" >(d</span>ata) =&gt; {</span>
         const { groupId, answer, to } = <span class="cstat-no" title="statement not covered" >data;</span>
         
-<span class="cstat-no" title="statement not covered" >        console.log(`[GroupHandlers] Relaying answer from ${userId} to ${to} in group ${groupId}`);</span>
+<span class="cstat-no" title="statement not covered" >        logger.info(`[GroupHandlers] Relaying answer from ${userId} to ${to} in group ${groupId}`);</span>
         
 <span class="cstat-no" title="statement not covered" >        io.to(`user:${to}`).emit('group:call:answer', {</span>
             groupId,
@@ -1336,7 +1336,7 @@ const logger = <span class="cstat-no" title="statement not covered" >require('..
 <span class="cstat-no" title="statement not covered" >    socket.on('group:call:ice-candidate', <span class="fstat-no" title="function not covered" >(d</span>ata) =&gt; {</span>
         const { groupId, candidate, to } = <span class="cstat-no" title="statement not covered" >data;</span>
         
-<span class="cstat-no" title="statement not covered" >        console.log(`[GroupHandlers] Relaying ICE candidate from ${userId} in group ${groupId}`);</span>
+<span class="cstat-no" title="statement not covered" >        logger.info(`[GroupHandlers] Relaying ICE candidate from ${userId} in group ${groupId}`);</span>
         
 <span class="cstat-no" title="statement not covered" >        if (to) {</span>
 <span class="cstat-no" title="statement not covered" >            io.to(`user:${to}`).emit('group:call:ice-candidate', {</span>
@@ -1360,7 +1360,7 @@ const logger = <span class="cstat-no" title="statement not covered" >require('..
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-03-25T19:06:44.747Z
+                at 2026-04-28T11:44:16.613Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

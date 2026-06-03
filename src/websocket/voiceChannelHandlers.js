@@ -561,7 +561,10 @@ module.exports = (io, socket) => {
  * @param {Object} channel - Created channel
  */
 function emitChannelCreated(io, channel) {
+  // Emit to discovery page listeners
   io.to('voice-channels:list').emit('voice-channel:created', channel);
+  // Also emit to all clients for real-time updates
+  io.emit('voice-channel:created', channel);
   logger.info('Emitted channel created event', { channelId: channel._id });
 }
 
@@ -1380,6 +1383,35 @@ module.exports.emitUserRoleChanged = emitUserRoleChanged;
         targetUserId,
         error: error.message
       });
+    }
+  });
+
+  /**
+   * Channel ended by owner
+   */
+  socket.on('channel:end', async (data) => {
+    try {
+      const { channelId } = data;
+      const userId = socket.userId;
+
+      // End channel
+      const voiceChannelService = require('../services/voiceChannelService');
+      const result = await voiceChannelService.endChannelForAll(channelId, userId);
+
+      // Notify all participants in the channel room
+      io.to(`voice-channel:${channelId}`).emit('channel:ended', {
+        channelId,
+        endedBy: userId,
+        message: 'The owner has ended the channel'
+      });
+
+      // Broadcast to discovery pages (all connected clients)
+      io.to('voice-channels:list').emit('channel:ended', { channelId });
+
+      logger.info('Channel ended via WebSocket', { channelId, userId, participantCount: result.participantIds?.length || 0 });
+    } catch (error) {
+      logger.error('Error ending channel:', error);
+      socket.emit('error', { message: error.message });
     }
   });
 };

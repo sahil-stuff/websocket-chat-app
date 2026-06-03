@@ -10,6 +10,7 @@ const User = require('../models/User');
 const Group = require('../models/Group');
 const Friendship = require('../models/Friendship');
 const Location = require('../models/Location');
+const MapService = require('../models/MapService');
 const logger = require('../utils/logger');
 
 /**
@@ -39,7 +40,7 @@ exports.getMapData = async (userId, location, radius, layers, filters = {}) => {
       );
     }
 
-    if (layers.includes('business')) {
+    if (layers.includes('business') || layers.includes('businesses')) {
       promises.push(
         exports.getBusinesses(location, radius, filters)
           .then(data => { mapData.businesses = data; })
@@ -50,7 +51,7 @@ exports.getMapData = async (userId, location, radius, layers, filters = {}) => {
       );
     }
 
-    if (layers.includes('event')) {
+    if (layers.includes('event') || layers.includes('events')) {
       promises.push(
         exports.getEvents(location, radius, filters)
           .then(data => { mapData.events = data; })
@@ -94,6 +95,124 @@ exports.getMapData = async (userId, location, radius, layers, filters = {}) => {
       );
     }
 
+    // --- New map service layers ---
+
+    if (layers.includes('activities')) {
+      promises.push(
+        exports.getMapServices('activities', location, radius, filters)
+          .then(data => { mapData.activities = data; })
+          .catch(err => { logger.error('Error fetching activities:', err); mapData.activities = []; })
+      );
+    }
+
+    if (layers.includes('meetings')) {
+      promises.push(
+        (async () => {
+          try {
+            const VoiceChannel = require('../models/VoiceChannel');
+            // Query VoiceChannel with roomType filter for meetings
+            const results = await VoiceChannel.find({
+              roomType: 'meeting',
+              location: { $near: { $geometry: { type: 'Point', coordinates: [location.longitude, location.latitude] }, $maxDistance: radius * 1000 } }
+            }).limit(50).lean();
+            mapData.meetings = results;
+          } catch (err) {
+            // Fall back to MapService
+            mapData.meetings = await exports.getMapServices('meetings', location, radius, filters);
+          }
+        })()
+      );
+    }
+
+    if (layers.includes('voice')) {
+      promises.push(
+        (async () => {
+          try {
+            const VoiceChannel = require('../models/VoiceChannel');
+            // Query VoiceChannel with roomType filter for voice
+            const results = await VoiceChannel.find({
+              roomType: 'voice',
+              location: { $near: { $geometry: { type: 'Point', coordinates: [location.longitude, location.latitude] }, $maxDistance: radius * 1000 } }
+            }).limit(50).lean();
+            mapData.voice = results;
+          } catch (err) {
+            // Fall back to MapService
+            mapData.voice = await exports.getMapServices('voice', location, radius, filters);
+          }
+        })()
+      );
+    }
+
+    if (layers.includes('marketplace')) {
+      promises.push(
+        exports.getMapServices('marketplace', location, radius, filters)
+          .then(data => { mapData.marketplace = data; })
+          .catch(err => { logger.error('Error fetching marketplace:', err); mapData.marketplace = []; })
+      );
+    }
+
+    if (layers.includes('workspaces')) {
+      promises.push(
+        exports.getMapServices('workspaces', location, radius, filters)
+          .then(data => { mapData.workspaces = data; })
+          .catch(err => { logger.error('Error fetching workspaces:', err); mapData.workspaces = []; })
+      );
+    }
+
+    if (layers.includes('health')) {
+      promises.push(
+        exports.getMapServices('health', location, radius, filters)
+          .then(data => { mapData.health = data; })
+          .catch(err => { logger.error('Error fetching health:', err); mapData.health = []; })
+      );
+    }
+
+    if (layers.includes('culture')) {
+      promises.push(
+        exports.getMapServices('culture', location, radius, filters)
+          .then(data => { mapData.culture = data; })
+          .catch(err => { logger.error('Error fetching culture:', err); mapData.culture = []; })
+      );
+    }
+
+    if (layers.includes('transport')) {
+      promises.push(
+        exports.getMapServices('transport', location, radius, filters)
+          .then(data => { mapData.transport = data; })
+          .catch(err => { logger.error('Error fetching transport:', err); mapData.transport = []; })
+      );
+    }
+
+    if (layers.includes('food')) {
+      promises.push(
+        exports.getMapServices('food', location, radius, filters)
+          .then(data => { mapData.food = data; })
+          .catch(err => { logger.error('Error fetching food:', err); mapData.food = []; })
+      );
+    }
+
+    if (layers.includes('entertainment')) {
+      promises.push(
+        exports.getMapServices('entertainment', location, radius, filters)
+          .then(data => { mapData.entertainment = data; })
+          .catch(err => { logger.error('Error fetching entertainment:', err); mapData.entertainment = []; })
+      );
+    }
+
+    if (layers.includes('userLocation')) {
+      promises.push(
+        (async () => {
+          try {
+            const locations = await Location.find({ userId: userId }).sort({ updatedAt: -1 }).limit(5).lean();
+            mapData.userLocation = locations;
+          } catch (err) {
+            logger.error('Error fetching user locations:', err);
+            mapData.userLocation = [];
+          }
+        })()
+      );
+    }
+
     await Promise.all(promises);
 
     return mapData;
@@ -109,16 +228,17 @@ exports.getMapData = async (userId, location, radius, layers, filters = {}) => {
 exports.getDatingProfiles = async (userId, location, radius, filters = {}) => {
   try {
     const query = {
-      mainProfile: { $ne: userId }, // Use mainProfile instead of user
+      mainProfile: { $ne: userId },
       isActive: true,
-      'privacy.pauseProfile': false, // Use correct field path
+      'privacy.pauseProfile': false,
+      'privacy.incognitoMode': { $ne: true },
       'location.coordinates': {
         $near: {
           $geometry: {
             type: 'Point',
             coordinates: [location.longitude, location.latitude]
           },
-          $maxDistance: radius * 1000 // Convert km to meters
+          $maxDistance: radius * 1000
         }
       }
     };
@@ -140,31 +260,40 @@ exports.getDatingProfiles = async (userId, location, radius, filters = {}) => {
     return profiles.map(profile => {
       // Get primary photo or first photo
       const primaryPhoto = profile.photos?.find(p => p.isPrimary) || profile.photos?.[0];
-      
+
+      // Apply server-side location blur (~1km) to protect exact coordinates.
+      // Uses stable hash per profile+day so repeated requests return the same blurred position
+      // (prevents triangulation via averaging multiple responses).
+      const realLat = profile.location.coordinates[1];
+      const realLng = profile.location.coordinates[0];
+      const blurred = applyStableBlur(profile._id.toString(), realLat, realLng);
+
       return {
         _id: profile._id,
         id: profile._id,
-        latitude: profile.location.coordinates[1],
-        longitude: profile.location.coordinates[0],
+        latitude: blurred.lat,
+        longitude: blurred.lng,
         displayName: profile.displayName,
         age: profile.age,
         gender: profile.gender,
         bio: profile.bio,
         interests: profile.interests || [],
         photos: profile.photos || [],
+        avatar: primaryPhoto?.url || null,
         primaryPhoto: primaryPhoto?.url || null,
-        mainProfile: profile.mainProfile, // Include main profile data
+        mainProfile: profile.mainProfile,
+        username: profile.mainProfile?.username || profile.displayName,
         isOnline: profile.mainProfile?.isOnline || false,
         distance: calculateDistance(
           location.latitude,
           location.longitude,
-          profile.location.coordinates[1],
-          profile.location.coordinates[0]
+          realLat,
+          realLng
         ),
-        compatibilityScore: 0, // TODO: Calculate actual compatibility
+        compatibilityScore: 0,
         location: {
           type: 'Point',
-          coordinates: profile.location.coordinates
+          coordinates: [blurred.lng, blurred.lat]
         }
       };
     });
@@ -210,22 +339,58 @@ exports.getBusinesses = async (location, radius, filters = {}) => {
       .limit(100)
       .lean();
 
-    return businesses.map(business => ({
-      id: business._id,
-      latitude: business.location.coordinates[1],
-      longitude: business.location.coordinates[0],
-      name: business.name,
-      category: business.category,
-      rating: business.rating || 0,
-      address: business.address,
-      phone: business.phone,
-      distance: calculateDistance(
-        location.latitude,
-        location.longitude,
-        business.location.coordinates[1],
-        business.location.coordinates[0]
-      )
-    }));
+    return businesses.map(business => {
+      // Get active promotions
+      const now = new Date();
+      const activePromotions = (business.promotions || []).filter(promo => 
+        promo.isActive &&
+        promo.startDate <= now &&
+        promo.endDate >= now &&
+        (!promo.maxRedemptions || promo.currentRedemptions < promo.maxRedemptions)
+      );
+
+      return {
+        _id: business._id,
+        id: business._id,
+        latitude: business.location.coordinates[1],
+        longitude: business.location.coordinates[0],
+        name: business.name,
+        description: business.description,
+        category: business.category,
+        subcategory: business.subcategory,
+        rating: business.rating || 0,
+        reviewCount: business.reviewCount || 0,
+        address: business.address,
+        phone: business.phone,
+        email: business.email,
+        website: business.website,
+        photos: business.photos || [],
+        logo: business.logo,
+        coverImage: business.coverImage,
+        isVerified: business.isVerified,
+        isPremium: business.isPremium,
+        activePromotions: activePromotions.map(promo => ({
+          _id: promo._id,
+          title: promo.title,
+          description: promo.description,
+          discountType: promo.discountType,
+          discountValue: promo.discountValue,
+          code: promo.code,
+          endDate: promo.endDate
+        })),
+        hasActivePromotion: activePromotions.length > 0,
+        distance: calculateDistance(
+          location.latitude,
+          location.longitude,
+          business.location.coordinates[1],
+          business.location.coordinates[0]
+        ),
+        location: {
+          type: 'Point',
+          coordinates: business.location.coordinates
+        }
+      };
+    });
   } catch (error) {
     logger.error('Error in getBusinesses:', error);
     return [];
@@ -245,7 +410,8 @@ exports.getEvents = async (location, radius, filters = {}) => {
 
     const query = {
       isActive: true,
-      date: { $gte: new Date() }, // Only future events
+      isCancelled: false,
+      endDate: { $gte: new Date() }, // Show events that haven't ended yet (changed from startDate)
       'location.coordinates': {
         $near: {
           $geometry: {
@@ -263,24 +429,40 @@ exports.getEvents = async (location, radius, filters = {}) => {
     }
 
     const events = await Event.find(query)
+      .populate('organizer', 'username avatar displayName')
       .limit(100)
       .lean();
 
     return events.map(event => ({
+      _id: event._id,
       id: event._id,
       latitude: event.location.coordinates[1],
       longitude: event.location.coordinates[0],
       title: event.title,
-      date: event.date,
-      category: event.category,
-      attendees: event.attendees?.length || 0,
       description: event.description,
+      category: event.category,
+      startDate: event.startDate,
+      endDate: event.endDate,
+      date: event.startDate, // For backward compatibility
+      venue: event.venue,
+      address: event.address,
+      coverImage: event.coverImage,
+      isFree: event.isFree,
+      ticketPrice: event.ticketPrice,
+      capacity: event.capacity,
+      attendeeCount: event.attendeeCount || 0,
+      attendees: event.attendeeCount || 0, // For backward compatibility
+      organizer: event.organizer,
       distance: calculateDistance(
         location.latitude,
         location.longitude,
         event.location.coordinates[1],
         event.location.coordinates[0]
-      )
+      ),
+      location: {
+        type: 'Point',
+        coordinates: event.location.coordinates
+      }
     }));
   } catch (error) {
     logger.error('Error in getEvents:', error);
@@ -321,8 +503,7 @@ exports.getFriends = async (userId, location, radius, filters = {}) => {
         .select('username displayName avatar isOnline location lastSeen')
         .limit(100)
         .lean(),
-      // Also look up Location model entries (which have GeoJSON + 2dsphere index)
-      Location.find({ user: { $in: friendIds } })
+      Location.find({ user: { $in: friendIds }, ghostMode: { $ne: true } })
         .sort({ createdAt: -1 })
         .lean()
     ]);
@@ -441,3 +622,93 @@ function calculateDistance(lat1, lng1, lat2, lng2) {
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return R * c;
 }
+
+/**
+ * Apply stable location blur for dating privacy.
+ * Deterministic per profile+day — prevents triangulation via repeated requests
+ * while allowing position updates when user actually moves (next day).
+ * Blur radius: ~500m-1km
+ */
+function applyStableBlur(profileId, lat, lng) {
+  const dayKey = new Date().toISOString().slice(0, 10);
+  const seed = simpleHash(`${profileId}:${dayKey}`);
+  const latOffset = ((seed % 1000) / 1000 - 0.5) * 2 * (1000 / 111000);
+  const lngOffset = (((seed >> 10) % 1000) / 1000 - 0.5) * 2 * (1000 / (111000 * Math.cos(lat * Math.PI / 180)));
+  return { lat: lat + latOffset, lng: lng + lngOffset };
+}
+
+function simpleHash(str) {
+  let hash = 5381;
+  for (let i = 0; i < str.length; i++) {
+    hash = ((hash << 5) + hash + str.charCodeAt(i)) & 0x7fffffff;
+  }
+  return hash;
+}
+
+
+/**
+ * Get map services by type from the unified MapService collection
+ * @param {String} serviceType - Service type (activities, marketplace, workspaces, health, culture, transport, food, entertainment)
+ * @param {Object} location - {latitude, longitude}
+ * @param {Number} radius - Search radius in km
+ * @param {Object} filters - Optional filters (minRating, category)
+ * @returns {Array} Array of map service items with distance
+ */
+exports.getMapServices = async (serviceType, location, radius, filters = {}) => {
+  try {
+    const query = {
+      serviceType,
+      'status.isActive': true,
+      location: {
+        $near: {
+          $geometry: {
+            type: 'Point',
+            coordinates: [location.longitude, location.latitude]
+          },
+          $maxDistance: radius * 1000
+        }
+      }
+    };
+
+    if (filters.minRating) query.rating = { $gte: filters.minRating };
+    if (filters.category) query.category = filters.category;
+
+    // Privacy: Exclude markers owned by ghost-mode users
+    if (filters.excludeGhostUsers && filters.excludeGhostUsers.length > 0) {
+      query.owner = { $nin: filters.excludeGhostUsers };
+    }
+
+    const results = await MapService.find(query)
+      .limit(50)
+      .lean();
+
+    return results.map(item => {
+      const result = {
+        ...item,
+        distance: calculateDistance(location.latitude, location.longitude, item.location.coordinates[1], item.location.coordinates[0])
+      };
+
+      // Privacy: Apply location blur if configured for this service type
+      if (filters.blurRadius && filters.blurRadius > 0) {
+        const blurMeters = filters.blurRadius * 1000;
+        const randomAngle = Math.random() * 2 * Math.PI;
+        const randomDist = Math.random() * blurMeters;
+        const earthRadius = 6371000;
+        const latOffset = (randomDist * Math.cos(randomAngle)) / earthRadius * (180 / Math.PI);
+        const lngOffset = (randomDist * Math.sin(randomAngle)) / (earthRadius * Math.cos(item.location.coordinates[1] * Math.PI / 180)) * (180 / Math.PI);
+        result.location = {
+          type: 'Point',
+          coordinates: [
+            item.location.coordinates[0] + lngOffset,
+            item.location.coordinates[1] + latOffset
+          ]
+        };
+      }
+
+      return result;
+    });
+  } catch (error) {
+    logger.error(`Error fetching ${serviceType} map services:`, error);
+    return [];
+  }
+};

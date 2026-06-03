@@ -2,6 +2,18 @@ const { Group, GroupMember, GroupMessage, User } = require('../models');
 const { NotFoundError, ForbiddenError, ValidationError } = require('../utils/errors');
 const logger = require('../utils/logger');
 
+/**
+ * Generate unique 8-character alphanumeric code for groups
+ */
+function generateUniqueCode() {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  let code = '';
+  for (let i = 0; i < 8; i++) {
+    code += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return code;
+}
+
 class GroupService {
     /**
      * Create a new group
@@ -13,11 +25,21 @@ class GroupService {
                 throw new NotFoundError('User not found');
             }
 
+            // Generate unique code
+            let uniqueCode;
+            let isUnique = false;
+            while (!isUnique) {
+                uniqueCode = generateUniqueCode();
+                const existing = await Group.findOne({ uniqueCode });
+                if (!existing) isUnique = true;
+            }
+
             // Create group
             const group = await Group.create({
                 name: data.name,
                 description: data.description,
                 avatar: data.avatar,
+                uniqueCode,
                 type: data.type || 'private',
                 owner: creatorId,
                 createdBy: creatorId,
@@ -35,10 +57,16 @@ class GroupService {
                 addedBy: creatorId
             });
 
+            // Emit WebSocket event for real-time updates
+            if (global.io) {
+                global.io.emit('group:created', { group });
+            }
+
             logger.info('Group created', {
                 groupId: group._id,
                 name: group.name,
-                createdBy: creatorId
+                createdBy: creatorId,
+                uniqueCode
             });
 
             return group;
@@ -424,6 +452,51 @@ class GroupService {
                 total,
                 pages: Math.ceil(total / limit)
             }
+        };
+    }
+
+    /**
+     * End group for all members (owner only)
+     */
+    async endGroupForAll(groupId, userId) {
+        const group = await Group.findById(groupId);
+        if (!group) {
+            throw new NotFoundError('Group not found');
+        }
+
+        // Only owner can end group
+        if (!group.owner.equals(userId)) {
+            throw new ForbiddenError('Only the group owner can end the group for all');
+        }
+
+        // Get all member IDs before clearing
+        const members = await GroupMember.find({ 
+            group: groupId, 
+            isActive: true 
+        }).select('user').lean();
+        const memberIds = members.map(m => m.user.toString());
+
+        // Mark group as ended
+        group.isActive = false;
+        group.isArchived = true;
+        group.archivedAt = new Date();
+        await group.save();
+
+        // Deactivate all members
+        await GroupMember.updateMany(
+            { group: groupId },
+            { isActive: false }
+        );
+
+        logger.info('Group ended for all', { 
+            groupId, 
+            userId, 
+            memberCount: memberIds.length 
+        });
+
+        return {
+            group,
+            memberIds // Return for WebSocket notification
         };
     }
 }

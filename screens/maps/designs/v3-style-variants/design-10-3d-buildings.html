@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Design 10: 3D Buildings on Map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Montserrat', sans-serif; overflow: hidden; background: #1e293b; color: #f1f5f9; }
+
+/* Layout */
+.container { display: flex; flex-direction: column; height: 100vh; }
+
+/* Top Bar */
+.top-bar { height: 64px; background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(20px); border-bottom: 1px solid rgba(148, 163, 184, 0.1); display: flex; align-items: center; padding: 0 24px; gap: 24px; z-index: 1000; }
+.logo { font-size: 18px; font-weight: 700; color: #38bdf8; }
+.view-mode { display: flex; gap: 8px; background: rgba(30, 41, 59, 0.8); padding: 4px; border-radius: 12px; }
+.view-btn { padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; border: none; background: transparent; color: #94a3b8; }
+.view-btn.active { background: #38bdf8; color: #0f172a; }
+.search-bar { flex: 1; max-width: 400px; padding: 10px 16px; background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; display: flex; align-items: center; gap: 10px; }
+.search-bar input { flex: 1; background: transparent; border: none; outline: none; color: #f1f5f9; font-size: 14px; }
+.search-bar input::placeholder { color: #64748b; }
+.top-actions { display: flex; gap: 12px; margin-left: auto; }
+.top-btn { padding: 8px 16px; background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; color: #f1f5f9; }
+.top-btn:hover { background: rgba(56, 189, 248, 0.1); border-color: #38bdf8; }
+
+/* Map */
+.map-container { flex: 1; position: relative; }
+#map { width: 100%; height: 100%; }
+
+/* 3D Controls */
+.controls-3d { position: absolute; top: 20px; right: 20px; z-index: 500; background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(20px); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 16px; padding: 16px; min-width: 200px; }
+.control-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; color: #94a3b8; }
+.control-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.control-row:last-child { margin-bottom: 0; }
+.control-label { font-size: 13px; color: #cbd5e1; }
+.control-value { font-size: 13px; font-weight: 600; color: #38bdf8; }
+.slider-container { margin-top: 8px; }
+.slider { width: 100%; height: 4px; background: rgba(148, 163, 184, 0.2); border-radius: 2px; position: relative; cursor: pointer; }
+.slider-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #0ea5e9); border-radius: 2px; width: 60%; }
+.slider-thumb { position: absolute; top: 50%; right: 0; transform: translate(50%, -50%); width: 14px; height: 14px; background: #38bdf8; border-radius: 50%; box-shadow: 0 2px 8px rgba(56, 189, 248, 0.4); }
+
+/* Building Info Panel */
+.building-info { position: absolute; bottom: 20px; left: 20px; z-index: 500; background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(20px); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 16px; padding: 20px; min-width: 320px; max-width: 400px; }
+.building-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.building-icon { width: 48px; height: 48px; border-radius: 12px; background: linear-gradient(135deg, #38bdf8, #0ea5e9); display: flex; align-items: center; justify-content: center; font-size: 24px; }
+.building-title { flex: 1; }
+.building-name { font-size: 18px; font-weight: 700; margin-bottom: 2px; }
+.building-type { font-size: 13px; color: #94a3b8; }
+.building-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+.stat { background: rgba(30, 41, 59, 0.6); border-radius: 10px; padding: 10px; text-align: center; }
+.stat-value { font-size: 18px; font-weight: 700; color: #38bdf8; margin-bottom: 2px; }
+.stat-label { font-size: 10px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; }
+.building-actions { display: flex; gap: 8px; }
+.action-btn { flex: 1; padding: 10px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; border: none; }
+.action-btn.primary { background: #38bdf8; color: #0f172a; }
+.action-btn.secondary { background: rgba(30, 41, 59, 0.8); color: #f1f5f9; border: 1px solid rgba(148, 163, 184, 0.2); }
+.action-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3); }
+
+/* Layer Toggle */
+.layer-toggle { position: absolute; top: 20px; left: 20px; z-index: 500; display: flex; flex-direction: column; gap: 8px; }
+.layer-btn { padding: 10px 14px; background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(20px); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; color: #94a3b8; display: flex; align-items: center; gap: 8px; }
+.layer-btn:hover { background: rgba(56, 189, 248, 0.1); border-color: #38bdf8; color: #38bdf8; }
+.layer-btn.active { background: #38bdf8; color: #0f172a; border-color: #38bdf8; }
+
+/* Compass */
+.compass { position: absolute; bottom: 20px; right: 20px; z-index: 500; width: 80px; height: 80px; background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(20px); border: 2px solid rgba(148, 163, 184, 0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; cursor: pointer; transition: all 0.2s; }
+.compass:hover { border-color: #38bdf8; box-shadow: 0 0 20px rgba(56, 189, 248, 0.3); }
+.compass-needle { position: absolute; width: 2px; height: 30px; background: linear-gradient(180deg, #ef4444, transparent); transform-origin: bottom; animation: rotate 8s linear infinite; }
+@keyframes rotate { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+/* Leaflet overrides */
+.leaflet-container { background: #1e293b !important; }
+.leaflet-control-zoom { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <div class="logo">3D CITY MAP</div>
+    <div class="view-mode">
+      <button class="view-btn">2D</button>
+      <button class="view-btn active">3D</button>
+      <button class="view-btn">Satellite</button>
+    </div>
+    <div class="search-bar">
+      <span>🔍</span>
+      <input type="text" placeholder="Search buildings, places...">
+    </div>
+    <div class="top-actions">
+      <button class="top-btn">📊 Analytics</button>
+      <button class="top-btn">⚙️ Settings</button>
+    </div>
+  </div>
+
+  <!-- Map Container -->
+  <div class="map-container">
+    <div id="map"></div>
+
+    <!-- Layer Toggle -->
+    <div class="layer-toggle">
+      <button class="layer-btn active">
+        <span>🏢</span>
+        <span>Buildings</span>
+      </button>
+      <button class="layer-btn">
+        <span>👥</span>
+        <span>People</span>
+      </button>
+      <button class="layer-btn">
+        <span>🎉</span>
+        <span>Events</span>
+      </button>
+      <button class="layer-btn">
+        <span>🚗</span>
+        <span>Traffic</span>
+      </button>
+    </div>
+
+    <!-- 3D Controls -->
+    <div class="controls-3d">
+      <div class="control-title">3D View Controls</div>
+      <div class="control-row">
+        <span class="control-label">Tilt</span>
+        <span class="control-value">45°</span>
+      </div>
+      <div class="slider-container">
+        <div class="slider">
+          <div class="slider-fill" style="width: 50%;"></div>
+          <div class="slider-thumb" style="right: 50%;"></div>
+        </div>
+      </div>
+      <div class="control-row" style="margin-top: 16px;">
+        <span class="control-label">Height</span>
+        <span class="control-value">1.5x</span>
+      </div>
+      <div class="slider-container">
+        <div class="slider">
+          <div class="slider-fill" style="width: 60%;"></div>
+          <div class="slider-thumb" style="right: 40%;"></div>
+        </div>
+      </div>
+      <div class="control-row" style="margin-top: 16px;">
+        <span class="control-label">Rotation</span>
+        <span class="control-value">0°</span>
+      </div>
+      <div class="slider-container">
+        <div class="slider">
+          <div class="slider-fill" style="width: 0%;"></div>
+          <div class="slider-thumb" style="right: 100%;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Building Info -->
+    <div class="building-info">
+      <div class="building-header">
+        <div class="building-icon">🏢</div>
+        <div class="building-title">
+          <div class="building-name">Tech Tower</div>
+          <div class="building-type">Commercial Building</div>
+        </div>
+      </div>
+      <div class="building-stats">
+        <div class="stat">
+          <div class="stat-value">24</div>
+          <div class="stat-label">Floors</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value">120m</div>
+          <div class="stat-label">Height</div>
+        </div>
+        <div class="stat">
+          <div class="stat-value">2018</div>
+          <div class="stat-label">Built</div>
+        </div>
+      </div>
+      <div class="building-actions">
+        <button class="action-btn primary">View Details</button>
+        <button class="action-btn secondary">Navigate</button>
+      </div>
+    </div>
+
+    <!-- Compass -->
+    <div class="compass">
+      <div class="compass-needle"></div>
+      <span>🧭</span>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// Initialize map
+const map = L.map('map', { zoomControl: false }).setView([28.4595, 77.0266], 15);
+
+// Dark tiles
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution: '© CARTO',
+  subdomains: 'abcd',
+  maxZoom: 20
+}).addTo(map);
+
+// Simulate 3D buildings with polygons
+const buildings = [
+  { coords: [[28.4595, 77.0266], [28.4600, 77.0266], [28.4600, 77.0272], [28.4595, 77.0272]], height: 80, color: '#38bdf8' },
+  { coords: [[28.4605, 77.0268], [28.4610, 77.0268], [28.4610, 77.0274], [28.4605, 77.0274]], height: 60, color: '#0ea5e9' },
+  { coords: [[28.4590, 77.0278], [28.4595, 77.0278], [28.4595, 77.0284], [28.4590, 77.0284]], height: 100, color: '#06b6d4' },
+  { coords: [[28.4600, 77.0280], [28.4605, 77.0280], [28.4605, 77.0286], [28.4600, 77.0286]], height: 70, color: '#0891b2' },
+  { coords: [[28.4585, 77.0260], [28.4590, 77.0260], [28.4590, 77.0266], [28.4585, 77.0266]], height: 90, color: '#0e7490' }
+];
+
+buildings.forEach(building => {
+  // Base
+  L.polygon(building.coords, {
+    color: building.color,
+    fillColor: building.color,
+    fillOpacity: 0.6,
+    weight: 2
+  }).addTo(map);
+  
+  // Shadow (offset polygon)
+  const shadowCoords = building.coords.map(coord => [coord[0] - 0.0002, coord[1] + 0.0002]);
+  L.polygon(shadowCoords, {
+    color: '#000',
+    fillColor: '#000',
+    fillOpacity: 0.3,
+    weight: 0
+  }).addTo(map);
+  
+  // Height indicator (line from center)
+  const centerLat = building.coords.reduce((sum, c) => sum + c[0], 0) / building.coords.length;
+  const centerLng = building.coords.reduce((sum, c) => sum + c[1], 0) / building.coords.length;
+  const heightOffset = building.height * 0.00001;
+  
+  L.polyline([[centerLat, centerLng], [centerLat + heightOffset, centerLng - heightOffset]], {
+    color: building.color,
+    weight: 3,
+    opacity: 0.8
+  }).addTo(map);
+});
+
+// Add markers for people/events
+const markers = [
+  { lat: 28.4598, lng: 77.0269, name: 'You', color: '#38bdf8', size: 36 },
+  { lat: 28.4603, lng: 77.0271, name: 'Friend', color: '#22d3ee', size: 32 },
+  { lat: 28.4593, lng: 77.0281, name: 'Event', color: '#f59e0b', size: 32 }
+];
+
+markers.forEach(m => {
+  const icon = L.divIcon({
+    html: `<div style="width:${m.size}px;height:${m.size}px;background:${m.color};border-radius:50%;border:3px solid rgba(255,255,255,0.3);box-shadow:0 4px 16px rgba(0,0,0,0.5),0 0 20px ${m.color}80;"></div>`,
+    className: '',
+    iconSize: [m.size, m.size],
+    iconAnchor: [m.size/2, m.size/2]
+  });
+  L.marker([m.lat, m.lng], { icon }).addTo(map).bindPopup(`<div style="color:#0f172a;font-weight:600;">${m.name}</div>`);
+});
+</script>
+
+</body>
+</html>

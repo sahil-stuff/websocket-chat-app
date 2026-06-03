@@ -21,7 +21,10 @@ function MapHUD({
   notificationCount = 0,
   notificationMessage = '',
   onDismissNotification = null,
-  showNotifications = false
+  showNotifications = false,
+  connected = true,
+  reconnecting = false,
+  pollingActive = false,
 }) {
   // Build stats array with colors matching mockup
   const stats = [
@@ -36,12 +39,14 @@ function MapHUD({
       {loading && (
         <div className="absolute inset-0 flex items-center justify-center z-[2000] pointer-events-none">
           <div style={{
-            background: 'rgba(30,30,50,0.85)',
-            backdropFilter: 'blur(12px)',
-            WebkitBackdropFilter: 'blur(12px)',
+            background: 'var(--mm-surface)',
+            backdropFilter: 'var(--mm-glass)',
+            WebkitBackdropFilter: 'var(--mm-glass)',
             borderRadius: '16px',
             padding: '24px 32px',
             textAlign: 'center',
+            border: '1px solid var(--mm-border-primary)',
+            transition: 'all 0.3s ease',
           }}>
             <div style={{
               width: '32px', height: '32px', border: '3px solid #6366f1',
@@ -49,7 +54,7 @@ function MapHUD({
               margin: '0 auto 8px',
               animation: 'spin 0.8s linear infinite',
             }} />
-            <p style={{ color: '#fff', fontSize: '13px' }}>Loading map...</p>
+            <p style={{ color: 'var(--mm-text-primary)', fontSize: '13px' }}>Loading map...</p>
           </div>
         </div>
       )}
@@ -82,22 +87,43 @@ function MapHUD({
         </div>
       )}
 
+      {/* Polling mode indicator */}
+      {pollingActive && (
+        <div style={{
+          position: 'absolute', top: '70px', left: '50%', transform: 'translateX(-50%)',
+          zIndex: 1900, maxWidth: '320px',
+        }}>
+          <div style={{
+            background: 'rgba(245,158,11,0.9)',
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
+            color: '#fff', padding: '8px 14px', borderRadius: '12px',
+            display: 'flex', alignItems: 'center', gap: '8px',
+            boxShadow: '0 4px 16px rgba(245,158,11,0.25)',
+            fontSize: '12px', fontWeight: 500,
+          }}>
+            <span>📡</span>
+            <span>Limited connectivity — updates every 30s</span>
+          </div>
+        </div>
+      )}
+
       {/* HUD Stats Bar — matches mockup exactly */}
       {!loading && stats.length > 0 && (
         <div style={{
-          background: 'rgba(30,30,50,0.85)',
-          backdropFilter: 'blur(20px)',
-          WebkitBackdropFilter: 'blur(20px)',
-          borderRadius: '12px',
+          background: 'var(--mm-surface)',
+          backdropFilter: 'var(--mm-glass)',
+          WebkitBackdropFilter: 'var(--mm-glass)',
+          borderRadius: 'var(--mm-radius)',
           padding: '6px 10px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-around',
-          border: '1px solid rgba(255,255,255,0.15)',
+          border: '1px solid var(--mm-border-primary)',
           fontSize: '11px',
           color: '#fff',
           gap: '0',
-          transition: 'all 0.2s ease',
+          transition: 'all 0.3s ease',
           maxWidth: '400px',
           margin: '0 auto'
         }}>
@@ -167,13 +193,14 @@ function MapHUD({
           width: '320px',
           maxHeight: '500px',
           zIndex: 2000,
-          background: 'rgba(30,30,50,0.95)',
-          backdropFilter: 'blur(20px)',
-          WebkitBackdropFilter: 'blur(20px)',
+          background: 'var(--mm-surface)',
+          backdropFilter: 'var(--mm-glass)',
+          WebkitBackdropFilter: 'var(--mm-glass)',
           borderRadius: '16px',
-          border: '1px solid rgba(255,255,255,0.1)',
-          boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
+          border: '1px solid var(--mm-border-primary)',
+          boxShadow: 'var(--mm-shadow-lg)',
           overflow: 'hidden',
+          transition: 'all 0.3s ease',
         }}>
           <div style={{
             padding: '16px',

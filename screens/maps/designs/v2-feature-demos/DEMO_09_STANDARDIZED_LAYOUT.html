@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Demo 9: Standardized Layout Template</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* ═══════════════════════════════════════════
+               LAYOUT CONSTANTS (STANDARDIZED)
+               ═══════════════════════════════════════════ */
+            --layout-header-height: 64px;
+            --layout-sidebar-left-width: 320px;
+            --layout-sidebar-right-width: 400px;
+            --layout-bottom-panel-height: 200px;
+            --layout-padding: 24px;
+            --layout-gap: 16px;
+            
+            /* Map Visibility Area */
+            --map-top: var(--layout-header-height);
+            --map-left: 0;
+            --map-right: 0;
+            --map-bottom: 0;
+            
+            /* ═══════════════════════════════════════════
+               DESIGN SYSTEM
+               ═══════════════════════════════════════════ */
+            --mm-bg: #09080f;
+            --mm-surface: rgba(16, 12, 30, 0.88);
+            --mm-surface-2: rgba(22, 17, 44, 0.82);
+            --mm-glass: blur(20px) saturate(2.1);
+            --mm-violet: #7c3aed;
+            --mm-neon: #c4b5fd;
+            --mm-cyan: #22d3ee;
+            --mm-rose: #f43f5e;
+            --mm-amber: #f59e0b;
+            --mm-emerald: #10b981;
+            --mm-text-primary: #f0eeff;
+            --mm-text-secondary: #9d97b8;
+            --mm-border-primary: rgba(124, 58, 237, 0.24);
+            --mm-shadow-md: 0 8px 32px rgba(0, 0, 0, 0.55);
+            --mm-shadow-violet: 0 0 24px rgba(124, 58, 237, 0.5);
+            --mm-font-primary: 'Outfit', -apple-system, sans-serif;
+            --mm-font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { 
+            width: 100%; 
+            height: 100%; 
+            overflow: hidden; 
+            font-family: var(--mm-font-primary); 
+            background: var(--mm-bg); 
+            color: var(--mm-text-primary); 
+        }
+
+        /* ═══════════════════════════════════════════
+           ANIMATIONS
+           ═══════════════════════════════════════════ */
+        @keyframes drop-in {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes slide-up {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes slide-left {
+            from { opacity: 0; transform: translateX(20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        @keyframes slide-right {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        /* ═══════════════════════════════════════════
+           GLASS COMPONENTS
+           ═══════════════════════════════════════════ */
+        .glass {
+            background: var(--mm-surface);
+            backdrop-filter: var(--mm-glass);
+            -webkit-backdrop-filter: var(--mm-glass);
+            border: 1px solid var(--mm-border-primary);
+            box-shadow: var(--mm-shadow-md);
+        }
+
+        /* ═══════════════════════════════════════════
+           LAYOUT STRUCTURE
+           ═══════════════════════════════════════════ */
+        
+        /* Header - Fixed at top */
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: var(--layout-header-height);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            padding: 0 var(--layout-padding);
+            gap: 20px;
+            animation: drop-in 0.6s ease;
+        }
+
+        .logo {
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--mm-violet), var(--mm-neon));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 12px;
+            margin-left: auto;
+        }
+
+        .header-btn {
+            padding: 10px 20px;
+            background: var(--mm-surface-2);
+            border: 1px solid var(--mm-border-primary);
+            border-radius: 100px;
+            color: var(--mm-text-primary);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .header-btn:hover {
+            background: var(--mm-surface);
+            border-color: var(--mm-violet);
+            transform: translateY(-2px);
+            box-shadow: var(--mm-shadow-violet);
+        }
+
+        /* Map Container - Respects all panels */
+        #map {
+            position: fixed;
+            top: var(--map-top);
+            left: var(--map-left);
+            right: var(--map-right);
+            bottom: var(--map-bottom);
+            z-index: 1;
+        }
+
+        .leaflet-container {
+            background: var(--mm-bg) !important;
+        }
+
+        /* ═══════════════════════════════════════════
+           SIDEBAR PANELS
+           ═══════════════════════════════════════════ */
+        
+        /* Left Sidebar */
+        .sidebar-left {
+            position: fixed;
+            left: var(--layout-padding);
+            top: calc(var(--layout-header-height) + var(--layout-padding));
+            width: var(--layout-sidebar-left-width);
+            max-height: calc(100vh - var(--layout-header-height) - var(--layout-padding) * 2);
+            z-index: 900;
+            padding: 20px;
+            overflow-y: auto;
+            animation: slide-right 0.6s ease 0.2s both;
+        }
+
+        /* Right Sidebar */
+        .sidebar-right {
+            position: fixed;
+            right: var(--layout-padding);
+            top: calc(var(--layout-header-height) + var(--layout-padding));
+            width: var(--layout-sidebar-right-width);
+            max-height: calc(100vh - var(--layout-header-height) - var(--layout-padding) * 2);
+            z-index: 900;
+            padding: 20px;
+            overflow-y: auto;
+            animation: slide-left 0.6s ease 0.2s both;
+        }
+
+        /* Bottom Panel */
+        .panel-bottom {
+            position: fixed;
+            left: var(--layout-padding);
+            right: var(--layout-padding);
+            bottom: var(--layout-padding);
+            height: var(--layout-bottom-panel-height);
+            z-index: 900;
+            padding: 20px;
+            overflow-y: auto;
+            animation: slide-up 0.6s ease 0.3s both;
+        }
+
+        /* ═══════════════════════════════════════════
+           PANEL CONTENT STYLES
+           ═══════════════════════════════════════════ */
+        
+        .panel-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--mm-violet);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .panel-section {
+            margin-bottom: 20px;
+        }
+
+        .section-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--mm-text-primary);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .info-card {
+            padding: 14px;
+            background: rgba(124, 58, 237, 0.08);
+            border: 1px solid rgba(124, 58, 237, 0.15);
+            border-radius: 12px;
+            margin-bottom: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .info-card:hover {
+            background: rgba(124, 58, 237, 0.15);
+            transform: translateX(4px);
+            box-shadow: 0 0 20px rgba(124, 58, 237, 0.3);
+        }
+
+        .info-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--mm-text-primary);
+            margin-bottom: 4px;
+        }
+
+        .info-text {
+            font-size: 12px;
+            color: var(--mm-text-secondary);
+        }
+
+        /* ═══════════════════════════════════════════
+           STATS DISPLAY
+           ═══════════════════════════════════════════ */
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .stat-box {
+            padding: 16px;
+            background: rgba(124, 58, 237, 0.08);
+            border: 1px solid rgba(124, 58, 237, 0.2);
+            border-radius: 12px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .stat-box:hover {
+            background: rgba(124, 58, 237, 0.15);
+            transform: translateY(-4px);
+            box-shadow: var(--mm-shadow-violet);
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: 700;
+            color: var(--mm-violet);
+            font-family: var(--mm-font-mono);
+            line-height: 1;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: var(--mm-text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 8px;
+        }
+
+        /* ═══════════════════════════════════════════
+           CUSTOM MARKERS
+           ═══════════════════════════════════════════ */
+        
+        .custom-marker {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .custom-marker:hover {
+            transform: scale(1.15);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7), var(--mm-shadow-violet);
+        }
+
+        .marker-dating { background: linear-gradient(135deg, #831843, #ec4899); }
+        .marker-events { background: linear-gradient(135deg, #92400e, #f59e0b); }
+        .marker-business { background: linear-gradient(135deg, #1e3a8a, #3b82f6); }
+        .marker-friends { background: linear-gradient(135deg, #0e7490, #22d3ee); }
+        .marker-groups { background: linear-gradient(135deg, #581c87, #a855f7); }
+
+        /* ═══════════════════════════════════════════
+           SCROLLBAR
+           ═══════════════════════════════════════════ */
+        
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--mm-border-primary);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        /* ═══════════════════════════════════════════
+           RESPONSIVE ADJUSTMENTS
+           ═══════════════════════════════════════════ */
+        
+        @media (max-width: 1400px) {
+            :root {
+                --layout-sidebar-left-width: 280px;
+                --layout-sidebar-right-width: 360px;
+            }
+        }
+
+        @media (max-width: 1200px) {
+            :root {
+                --layout-sidebar-left-width: 260px;
+                --layout-sidebar-right-width: 320px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .sidebar-left,
+            .sidebar-right {
+                display: none;
+            }
+            
+            .panel-bottom {
+                height: auto;
+                max-height: 50vh;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- ═══════════════════════════════════════════
+         HEADER
+         ═══════════════════════════════════════════ -->
+    <div class="header glass">
+        <div class="logo">📐 NEXUS LAYOUT</div>
+        <div class="header-actions">
+            <button class="header-btn">
+                <span>🎨</span>
+                <span>Standardized Layout</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════
+         MAP CONTAINER (Properly Bounded)
+         ═══════════════════════════════════════════ -->
+    <div id="map"></div>
+
+    <!-- ═══════════════════════════════════════════
+         LEFT SIDEBAR
+         ═══════════════════════════════════════════ -->
+    <div class="sidebar-left glass">
+        <div class="panel-title">
+            <span>📊</span>
+            <span>Left Panel</span>
+        </div>
+
+        <div class="panel-section">
+            <div class="section-title">Statistics</div>
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-value">24</div>
+                    <div class="stat-label">Nearby</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value">5</div>
+                    <div class="stat-label">Friends</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value">8</div>
+                    <div class="stat-label">Events</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value">12</div>
+                    <div class="stat-label">Places</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel-section">
+            <div class="section-title">Recent Activity</div>
+            <div class="info-card">
+                <div class="info-title">💕 New Match</div>
+                <div class="info-text">Sarah liked you • 2.5 km away</div>
+            </div>
+            <div class="info-card">
+                <div class="info-title">🎉 Event Starting</div>
+                <div class="info-text">Tech Meetup • 47 attending</div>
+            </div>
+            <div class="info-card">
+                <div class="info-title">🤝 Friend Nearby</div>
+                <div class="info-text">John is 1.2 km away</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════
+         RIGHT SIDEBAR
+         ═══════════════════════════════════════════ -->
+    <div class="sidebar-right glass">
+        <div class="panel-title">
+            <span>🗺️</span>
+            <span>Right Panel</span>
+        </div>
+
+        <div class="panel-section">
+            <div class="section-title">Map Controls</div>
+            <div class="info-card">
+                <div class="info-title">Layout Dimensions</div>
+                <div class="info-text">
+                    • Header: 64px<br>
+                    • Left Sidebar: 320px<br>
+                    • Right Sidebar: 400px<br>
+                    • Bottom Panel: 200px<br>
+                    • Padding: 24px
+                </div>
+            </div>
+        </div>
+
+        <div class="panel-section">
+            <div class="section-title">Map Visibility Area</div>
+            <div class="info-card">
+                <div class="info-title">Bounded Region</div>
+                <div class="info-text">
+                    Map respects all panel boundaries and never overlaps UI elements.
+                    Panels float above map with proper z-index layering.
+                </div>
+            </div>
+        </div>
+
+        <div class="panel-section">
+            <div class="section-title">Responsive Behavior</div>
+            <div class="info-card">
+                <div class="info-title">Breakpoints</div>
+                <div class="info-text">
+                    • Desktop: Full layout<br>
+                    • Tablet: Reduced sidebars<br>
+                    • Mobile: Bottom panel only
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════
+         BOTTOM PANEL
+         ═══════════════════════════════════════════ -->
+    <div class="panel-bottom glass">
+        <div class="panel-title">
+            <span>📍</span>
+            <span>Bottom Panel</span>
+        </div>
+
+        <div class="panel-section">
+            <div class="section-title">Layout Guidelines</div>
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;">
+                <div class="info-card">
+                    <div class="info-title">✅ Proper Spacing</div>
+                    <div class="info-text">24px padding around all panels</div>
+                </div>
+                <div class="info-card">
+                    <div class="info-title">✅ No Overlap</div>
+                    <div class="info-text">Map stays within bounds</div>
+                </div>
+                <div class="info-card">
+                    <div class="info-title">✅ Responsive</div>
+                    <div class="info-text">Adapts to screen size</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        function initMap() {
+            const map = L.map('map', { 
+                center: [28.4595, 77.0266], 
+                zoom: 13, 
+                zoomControl: false 
+            });
+            
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { 
+                attribution: '© CARTO', 
+                maxZoom: 20 
+            }).addTo(map);
+
+            // Add sample markers
+            const types = ['dating', 'events', 'business', 'friends', 'groups'];
+            const icons = { dating: '💕', events: '🎉', business: '🏪', friends: '🤝', groups: '👥' };
+            const baseLocation = { lat: 28.4595, lng: 77.0266 };
+
+            types.forEach((type, i) => {
+                for (let j = 0; j < 5; j++) {
+                    const angle = (i * 5 + j) * (360 / 25);
+                    const distance = 0.01 + Math.random() * 0.03;
+                    const lat = baseLocation.lat + distance * Math.cos(angle * Math.PI / 180);
+                    const lng = baseLocation.lng + distance * Math.sin(angle * Math.PI / 180);
+
+                    const html = `<div class="custom-marker marker-${type}">${icons[type]}</div>`;
+                    const icon = L.divIcon({ html, className: '', iconSize: [48, 48] });
+                    L.marker([lat, lng], { icon }).addTo(map);
+                }
+            });
+
+            console.log('✨ Standardized Layout Demo Loaded');
+            console.log('📐 Map properly bounded, no overlap with panels');
+        }
+
+        initMap();
+    </script>
+</body>
+</html>

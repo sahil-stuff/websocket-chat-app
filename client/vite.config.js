@@ -29,7 +29,9 @@ export default defineConfig(({ mode }) => {
         '@services': path.resolve(__dirname, './src/services'),
         '@assets': path.resolve(__dirname, './src/assets'),
         // Add shared folder alias for Vercel build
-        'shared': path.resolve(__dirname, '../shared')
+        'shared': path.resolve(__dirname, '../shared'),
+        // Force Vite to resolve dependencies from client/node_modules for shared files
+        'axios': path.resolve(__dirname, './node_modules/axios')
       }
     },
     server: {
@@ -75,10 +77,22 @@ export default defineConfig(({ mode }) => {
       },
       rollupOptions: {
         output: {
-          manualChunks: {
-            'react-vendor': ['react', 'react-dom', 'react-router-dom'],
-            'three-vendor': ['three', '@react-three/fiber', '@react-three/drei'],
-            'map-vendor': ['leaflet', 'react-leaflet']
+          manualChunks(id) {
+            if (id.includes('node_modules')) {
+              if (id.includes('node_modules/react/') ||
+                  id.includes('node_modules/react-dom/') ||
+                  id.includes('node_modules/react-router-dom/') ||
+                  id.includes('node_modules/react-router/') ||
+                  id.includes('node_modules/scheduler/')) {
+                return 'react-vendor';
+              }
+              if (id.includes('node_modules/three/')) {
+                return 'three-vendor';
+              }
+              if (id.includes('node_modules/leaflet/')) {
+                return 'map-vendor';
+              }
+            }
           }
         }
       }

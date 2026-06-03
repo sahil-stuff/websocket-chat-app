@@ -1,6 +1,6 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
-import { useEffect } from 'react'
+import { useEffect, lazy, Suspense } from 'react'
 import { Toaster } from 'react-hot-toast'
 import { LayoutProvider } from './contexts/LayoutContext'
 import { CallProvider } from './contexts/CallContext'
@@ -14,65 +14,65 @@ import 'leaflet.markercluster/dist/MarkerCluster.css'
 import 'leaflet.markercluster/dist/MarkerCluster.Default.css'
 import './styles/map.css'
 
-// Layouts
+// Layouts (keep static — needed on first paint)
 import MainLayout from './components/layouts/MainLayout'
 import AuthLayout from './components/layouts/AuthLayout'
 
-// Pages
-import Login from './pages/auth/Login'
-import Register from './pages/auth/Register'
-import ResetPassword from './pages/auth/ResetPassword'
-import Home from './pages/Home'
-import Chat from './pages/Chat'
-import Stories from './pages/Stories'
-import Vlogging from './pages/Vlogging'
-import Profile from './pages/Profile'
-import ProfileEdit from './pages/ProfileEdit'
-import SocialProfile from './pages/SocialProfile'
-import Settings from './pages/Settings'
-import Communities from './pages/Communities'
-import CommunityDetail from './pages/CommunityDetail'
-import CommunityChannel from './pages/CommunityChannel'
-import VideoCall from './pages/VideoCall'
-import VoiceCall from './pages/VoiceCall'
-import Friends from './pages/Friends'
-import Location from './pages/Location'
-import Groups from './pages/groups/Groups'
-import GroupChat from './pages/groups/GroupChat'
-import JoinGroup from './pages/groups/JoinGroup'
-import Channels from './pages/Channels'
-import Meeting from './pages/meetings/Meeting'
-import MeetingsLanding from './pages/meetings/MeetingsLanding'
-import MeetingsDiscovery from './pages/meetings/MeetingsDiscovery'
-import MeetingJoin from './pages/meetings/MeetingJoin'
-import BreakoutRoomSession from './pages/meetings/BreakoutRoomSession'
-import VoiceChannels from './pages/voice/VoiceChannels'
-import VoiceRoom from './pages/voice/VoiceRoom'
-import PreJoin from './pages/voice/PreJoin'
-import VoiceChannelsBrowse from './pages/voice-channels/VoiceChannelsBrowse'
-import VoiceChannelRoom from './pages/voice-channels/VoiceChannelRoom'
-import DiscoveryFeed from './pages/discovery/DiscoveryFeed'
-import Matches from './pages/discovery/Matches'
-import DatingLanding from './pages/dating/DatingLanding'
-import DatingProfileCreation from './pages/dating/DatingProfileCreation'
-import DatingProfileSettings from './pages/dating/DatingProfileSettings'
-import DatingProfile from './pages/dating/DatingProfile'
-import DatingLikes from './pages/dating/DatingLikes'
-import DatingProfileView from './pages/dating/DatingProfileView'
-import BusinessDiscover from './pages/business/BusinessDiscover'
-import BusinessDetail from './pages/business/BusinessDetail'
-import BusinessDashboard from './pages/business/BusinessDashboard'
-import EventsDiscover from './pages/events/EventsDiscover'
-import EventDetail from './pages/events/EventDetail'
-import CreateEvent from './pages/events/CreateEvent'
-import RoutePlanner from './pages/maps/RoutePlanner'
-import LocationBookmarks from './pages/maps/LocationBookmarks'
-import GeofenceManager from './pages/maps/GeofenceManager'
-import PrivacySettings from './pages/privacy/PrivacySettings'
-import LocationHistory from './pages/privacy/LocationHistory'
-import LocationAnalytics from './pages/analytics/LocationAnalytics'
-import Map from './pages/Map'
-import NotFound from './pages/NotFound'
+// Pages — lazy loaded
+const Login = lazy(() => import('./pages/auth/Login'))
+const Register = lazy(() => import('./pages/auth/Register'))
+const ResetPassword = lazy(() => import('./pages/auth/ResetPassword'))
+const Home = lazy(() => import('./pages/Home'))
+const Chat = lazy(() => import('./pages/Chat'))
+const Stories = lazy(() => import('./pages/Stories'))
+const Vlogging = lazy(() => import('./pages/Vlogging'))
+const Profile = lazy(() => import('./pages/Profile'))
+const ProfileEdit = lazy(() => import('./pages/ProfileEdit'))
+const SocialProfile = lazy(() => import('./pages/SocialProfile'))
+const Settings = lazy(() => import('./pages/Settings'))
+const Communities = lazy(() => import('./pages/Communities'))
+const CommunityDetail = lazy(() => import('./pages/CommunityDetail'))
+const CommunityChannel = lazy(() => import('./pages/CommunityChannel'))
+const VideoCall = lazy(() => import('./pages/VideoCall'))
+const VoiceCall = lazy(() => import('./pages/VoiceCall'))
+const Friends = lazy(() => import('./pages/Friends'))
+const Location = lazy(() => import('./pages/Location'))
+const Groups = lazy(() => import('./pages/groups/Groups'))
+const GroupChat = lazy(() => import('./pages/groups/GroupChat'))
+const JoinGroup = lazy(() => import('./pages/groups/JoinGroup'))
+const Channels = lazy(() => import('./pages/Channels'))
+const Meeting = lazy(() => import('./pages/meetings/Meeting'))
+const MeetingsLanding = lazy(() => import('./pages/meetings/MeetingsLanding'))
+const MeetingsDiscovery = lazy(() => import('./pages/meetings/MeetingsDiscovery'))
+const MeetingJoin = lazy(() => import('./pages/meetings/MeetingJoin'))
+const BreakoutRoomSession = lazy(() => import('./pages/meetings/BreakoutRoomSession'))
+const VoiceChannels = lazy(() => import('./pages/voice/VoiceChannels'))
+const VoiceRoom = lazy(() => import('./pages/voice/VoiceRoom'))
+const PreJoin = lazy(() => import('./pages/voice/PreJoin'))
+const VoiceChannelsBrowse = lazy(() => import('./pages/voice-channels/VoiceChannelsBrowse'))
+const VoiceChannelRoom = lazy(() => import('./pages/voice-channels/VoiceChannelRoom'))
+const DiscoveryFeed = lazy(() => import('./pages/discovery/DiscoveryFeed'))
+const Matches = lazy(() => import('./pages/discovery/Matches'))
+const DatingLanding = lazy(() => import('./pages/dating/DatingLanding'))
+const DatingProfileCreation = lazy(() => import('./pages/dating/DatingProfileCreation'))
+const DatingProfileSettings = lazy(() => import('./pages/dating/DatingProfileSettings'))
+const DatingProfile = lazy(() => import('./pages/dating/DatingProfile'))
+const DatingLikes = lazy(() => import('./pages/dating/DatingLikes'))
+const DatingProfileView = lazy(() => import('./pages/dating/DatingProfileView'))
+const BusinessDiscover = lazy(() => import('./pages/business/BusinessDiscover'))
+const BusinessDetail = lazy(() => import('./pages/business/BusinessDetail'))
+const BusinessDashboard = lazy(() => import('./pages/business/BusinessDashboard'))
+const EventsDiscover = lazy(() => import('./pages/events/EventsDiscover'))
+const EventDetail = lazy(() => import('./pages/events/EventDetail'))
+const CreateEvent = lazy(() => import('./pages/events/CreateEvent'))
+const RoutePlanner = lazy(() => import('./pages/maps/RoutePlanner'))
+const LocationBookmarks = lazy(() => import('./pages/maps/LocationBookmarks'))
+const GeofenceManager = lazy(() => import('./pages/maps/GeofenceManager'))
+const PrivacySettings = lazy(() => import('./pages/privacy/PrivacySettings'))
+const LocationHistory = lazy(() => import('./pages/privacy/LocationHistory'))
+const LocationAnalytics = lazy(() => import('./pages/analytics/LocationAnalytics'))
+const Map = lazy(() => import('./pages/Map'))
+const NotFound = lazy(() => import('./pages/NotFound'))
 
 // Protected Route Component
 function ProtectedRoute({ children }) {
@@ -109,8 +109,11 @@ function App() {
       console.log('[App] Connecting socket globally');
       socketService.connect(token);
       
-      // Initialize voice channel WebSocket
-      initializeVoiceChannelSocket(token);
+      // Initialize voice channel WebSocket (uses the same socket from socketService)
+      // Wait a bit for the main socket to connect first
+      setTimeout(() => {
+        initializeVoiceChannelSocket();
+      }, 500);
     }
 
     // Cleanup on unmount or logout
@@ -151,6 +154,7 @@ function App() {
       />
       <LayoutProvider>
         <CallProvider>
+          <Suspense fallback={<div style={{ width: '100%', height: '100vh', background: '#09080f' }} />}>
           <Routes>
         {/* Public Routes */}
         <Route path="/login" element={
@@ -539,6 +543,7 @@ function App() {
       {/* 404 */}
       <Route path="*" element={<NotFound />} />
     </Routes>
+          </Suspense>
       </CallProvider>
     </LayoutProvider>
     </ToastProvider>

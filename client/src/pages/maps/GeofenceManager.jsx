@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import MainLayout from '../../components/layouts/MainLayout';
-import LeafletMapContainer from '../../components/maps/LeafletMapContainer';
-import GeofenceEditor from '../../components/maps/GeofenceEditor';
+import LeafletMapContainer from '../../components/map/v2/SimpleMapContainer';
+import GeofenceEditor from '../../components/map/v2/GeofenceEditor';
 import GlassModal from '../../components/ui/GlassModal';
 import api from '../../services/api';
 import toast from 'react-hot-toast';

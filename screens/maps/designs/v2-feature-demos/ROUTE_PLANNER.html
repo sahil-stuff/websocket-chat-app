@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXUS Map - Route Planner</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --layout-header-height: 64px;
+            --layout-sidebar-left-width: 320px;
+            --layout-sidebar-right-width: 400px;
+            --layout-padding: 24px;
+            --mm-bg: #09080f;
+            --mm-surface: rgba(16, 12, 30, 0.88);
+            --mm-surface-2: rgba(22, 17, 44, 0.82);
+            --mm-surface-3: rgba(28, 22, 52, 0.72);
+            --mm-glass: blur(20px) saturate(2.1);
+            --mm-violet: #7c3aed;
+            --mm-violet-light: #a78bfa;
+            --mm-neon: #c4b5fd;
+            --mm-cyan: #22d3ee;
+            --mm-rose: #f43f5e;
+            --mm-amber: #f59e0b;
+            --mm-emerald: #10b981;
+            --mm-blue: #3b82f6;
+            --mm-text-primary: #f0eeff;
+            --mm-text-secondary: #9d97b8;
+            --mm-text-tertiary: #504b6e;
+            --mm-border-primary: rgba(124, 58, 237, 0.24);
+            --mm-border-secondary: rgba(124, 58, 237, 0.12);
+            --mm-shadow-md: 0 8px 32px rgba(0, 0, 0, 0.55);
+            --mm-shadow-violet: 0 0 24px rgba(124, 58, 237, 0.5);
+            --mm-shadow-violet-sm: 0 0 14px rgba(124, 58, 237, 0.4);
+            --mm-font-primary: 'Outfit', -apple-system, sans-serif;
+            --mm-font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html, body {
+            width: 100%; height: 100%; overflow: hidden;
+            font-family: var(--mm-font-primary);
+            background: var(--mm-bg);
+            color: var(--mm-text-primary);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        @keyframes sonar {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6); }
+            70% { box-shadow: 0 0 0 20px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(0.95); }
+        }
+        @keyframes drop-in {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes slide-up {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes glow-pulse {
+            0%, 100% { box-shadow: 0 0 20px rgba(124, 58, 237, 0.3), var(--mm-shadow-md); }
+            50% { box-shadow: 0 0 40px rgba(124, 58, 237, 0.8), var(--mm-shadow-md); }
+        }
+
+        .glass-panel {
+            background: rgba(16, 12, 30, 0.88);
+            backdrop-filter: blur(20px) saturate(2.1);
+            -webkit-backdrop-filter: blur(20px) saturate(2.1);
+            border: 1px solid rgba(124, 58, 237, 0.24);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+            border-radius: 12px;
+        }
+
+        .header {
+            position: fixed; top: 0; left: 0; right: 0;
+            height: 64px; z-index: 1000;
+            display: flex; align-items: center;
+            padding: 0 var(--layout-padding); gap: 20px;
+            animation: drop-in 0.6s ease;
+        }
+        .logo {
+            font-size: 24px; font-weight: 700;
+            background: linear-gradient(135deg, var(--mm-violet), var(--mm-neon));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+        }
+        .header-subtitle {
+            font-size: 13px; color: var(--mm-text-secondary);
+            font-weight: 400; margin-left: 4px;
+        }
+        .header-stats {
+            display: flex; gap: 16px; margin-left: auto; align-items: center;
+        }
+        .header-stat {
+            font-family: var(--mm-font-mono); font-size: 12px;
+            color: var(--mm-text-secondary); display: flex; align-items: center; gap: 6px;
+        }
+        .header-stat .dot {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: var(--mm-emerald); animation: sonar 2s infinite;
+        }
+
+        #map {
+            position: fixed; top: 64px; left: 0; right: 0; bottom: 0; z-index: 1;
+        }
+        .leaflet-container { background: var(--mm-bg) !important; font-family: var(--mm-font-primary) !important; }
+        .leaflet-control-zoom { display: none !important; }
+        .leaflet-control-attribution {
+            background: rgba(9, 8, 15, 0.8) !important;
+            color: var(--mm-text-tertiary) !important;
+            font-family: var(--mm-font-mono) !important;
+            font-size: 9px !important;
+            border: 1px solid var(--mm-border-secondary) !important;
+            border-radius: 8px 0 0 0 !important;
+            padding: 4px 8px !important;
+        }
+
+        .sidebar-left {
+            position: fixed; left: 24px; top: 88px;
+            width: 320px; z-index: 900;
+            max-height: calc(100vh - 112px);
+            padding: 20px; overflow-y: auto;
+            animation: slide-up 0.6s ease 0.2s both;
+        }
+        .sidebar-right {
+            position: fixed; right: 24px; top: 88px;
+            width: 400px; z-index: 900;
+            max-height: calc(100vh - 112px);
+            padding: 20px; overflow-y: auto;
+            animation: slide-up 0.6s ease 0.3s both;
+        }
+
+        .panel-title {
+            font-size: 16px; font-weight: 700; color: var(--mm-violet);
+            margin-bottom: 14px; display: flex; align-items: center; gap: 10px;
+        }
+        .section-title {
+            font-size: 11px; font-weight: 600; color: var(--mm-text-secondary);
+            text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; margin-top: 16px;
+        }
+
+        .waypoint-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+        .waypoint-empty {
+            text-align: center; padding: 24px 12px;
+            color: var(--mm-text-secondary); font-size: 13px;
+            border: 1px dashed var(--mm-border-primary); border-radius: 10px;
+        }
+        .waypoint-empty span { font-size: 28px; display: block; margin-bottom: 8px; }
+
+        .waypoint-card {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 12px; border-radius: 10px;
+            background: var(--mm-surface-2);
+            border: 1px solid var(--mm-border-secondary);
+            animation: slide-up 0.3s ease; transition: all 0.2s ease;
+        }
+        .waypoint-card:hover {
+            border-color: var(--mm-violet);
+            box-shadow: var(--mm-shadow-violet-sm);
+        }
+        .waypoint-num {
+            width: 26px; height: 26px; border-radius: 50%;
+            background: linear-gradient(135deg, var(--mm-violet), var(--mm-violet-light));
+            display: flex; align-items: center; justify-content: center;
+            font-size: 12px; font-weight: 700; flex-shrink: 0;
+        }
+        .waypoint-info { flex: 1; min-width: 0; }
+        .waypoint-name {
+            font-size: 13px; font-weight: 500; color: var(--mm-text-primary);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .waypoint-dist {
+            font-size: 11px; color: var(--mm-text-secondary);
+            font-family: var(--mm-font-mono);
+        }
+        .waypoint-actions { display: flex; gap: 4px; flex-shrink: 0; }
+        .wp-btn {
+            width: 24px; height: 24px; border-radius: 6px;
+            border: 1px solid var(--mm-border-secondary);
+            background: var(--mm-surface-3); color: var(--mm-text-secondary);
+            font-size: 12px; cursor: pointer; display: flex;
+            align-items: center; justify-content: center;
+            transition: all 0.2s ease; font-family: var(--mm-font-primary);
+        }
+        .wp-btn:hover {
+            border-color: var(--mm-violet); color: var(--mm-text-primary);
+            background: rgba(124, 58, 237, 0.2);
+        }
+        .wp-btn.remove:hover { border-color: var(--mm-rose); color: var(--mm-rose); }
+
+        .mode-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 4px;
+        }
+        .mode-btn {
+            padding: 10px 8px; border-radius: 10px;
+            border: 1px solid var(--mm-border-secondary);
+            background: var(--mm-surface-2); color: var(--mm-text-secondary);
+            font-size: 12px; font-weight: 500; cursor: pointer;
+            transition: all 0.3s ease; text-align: center;
+            font-family: var(--mm-font-primary);
+        }
+        .mode-btn:hover {
+            border-color: var(--mm-violet); color: var(--mm-text-primary);
+            transform: translateY(-2px);
+        }
+        .mode-btn.active {
+            border-color: var(--mm-violet);
+            background: rgba(124, 58, 237, 0.2);
+            color: var(--mm-text-primary);
+            box-shadow: var(--mm-shadow-violet-sm);
+            animation: glow-pulse 3s infinite;
+        }
+        .mode-btn .mode-emoji { font-size: 18px; display: block; margin-bottom: 4px; }
+
+        .action-btns { display: flex; gap: 8px; margin-top: 16px; }
+        .action-btn {
+            flex: 1; padding: 12px; border-radius: 10px;
+            border: 1px solid var(--mm-border-secondary);
+            background: var(--mm-surface-2); color: var(--mm-text-primary);
+            font-size: 13px; font-weight: 600; cursor: pointer;
+            transition: all 0.3s ease; font-family: var(--mm-font-primary);
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+        }
+        .action-btn:hover {
+            border-color: var(--mm-violet); transform: translateY(-2px);
+            box-shadow: var(--mm-shadow-violet-sm);
+        }
+        .action-btn.primary {
+            background: linear-gradient(135deg, var(--mm-violet), #9333ea);
+            border-color: var(--mm-violet);
+        }
+        .action-btn.primary:hover { box-shadow: var(--mm-shadow-violet); }
+        .action-btn.danger:hover { border-color: var(--mm-rose); color: var(--mm-rose); }
+
+        .summary-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px;
+        }
+        .summary-card {
+            padding: 14px; border-radius: 10px;
+            background: var(--mm-surface-2);
+            border: 1px solid var(--mm-border-secondary);
+            transition: all 0.2s ease;
+        }
+        .summary-card:hover { border-color: var(--mm-violet); }
+        .summary-value {
+            font-size: 22px; font-weight: 700; color: var(--mm-violet);
+            font-family: var(--mm-font-mono); line-height: 1;
+        }
+        .summary-label {
+            font-size: 11px; color: var(--mm-text-secondary);
+            text-transform: uppercase; letter-spacing: 0.5px; margin-top: 6px;
+        }
+        .summary-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+        .summary-tag {
+            padding: 6px 12px; border-radius: 100px;
+            background: rgba(124, 58, 237, 0.15);
+            border: 1px solid var(--mm-border-primary);
+            font-size: 11px; color: var(--mm-violet-light); font-weight: 500;
+        }
+
+        .directions-list { display: flex; flex-direction: column; gap: 8px; }
+        .direction-step {
+            display: flex; align-items: center; gap: 12px;
+            padding: 12px; border-radius: 10px;
+            background: var(--mm-surface-2);
+            border: 1px solid var(--mm-border-secondary);
+            transition: all 0.2s ease; animation: slide-up 0.3s ease;
+        }
+        .direction-step:hover { border-color: var(--mm-violet); }
+        .step-badge {
+            width: 28px; height: 28px; border-radius: 50%;
+            background: linear-gradient(135deg, var(--mm-violet), var(--mm-violet-light));
+            display: flex; align-items: center; justify-content: center;
+            font-size: 12px; font-weight: 700; flex-shrink: 0;
+        }
+        .step-info { flex: 1; }
+        .step-text { font-size: 13px; color: var(--mm-text-primary); font-weight: 500; }
+        .step-dist {
+            font-size: 11px; color: var(--mm-text-secondary);
+            font-family: var(--mm-font-mono); margin-top: 2px;
+        }
+
+        .no-route-msg {
+            text-align: center; padding: 30px 16px;
+            color: var(--mm-text-secondary); font-size: 13px;
+        }
+        .no-route-msg span { font-size: 36px; display: block; margin-bottom: 10px; }
+
+        .map-marker {
+            width: 40px; height: 40px; border-radius: 50%;
+            border: 2.5px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 18px; cursor: pointer; transition: transform 0.2s ease;
+        }
+        .map-marker:hover {
+            transform: scale(1.2);
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6), var(--mm-shadow-violet-sm);
+        }
+        .map-marker.in-route {
+            border-color: var(--mm-violet);
+            box-shadow: 0 0 16px rgba(124, 58, 237, 0.6);
+        }
+
+        .marker-popup {
+            font-family: var(--mm-font-primary); font-size: 13px;
+        }
+        .marker-popup .popup-name { font-weight: 600; margin-bottom: 4px; }
+        .marker-popup .popup-type { color: #666; font-size: 11px; }
+        .marker-popup .popup-action {
+            margin-top: 8px; padding: 6px 12px; border-radius: 6px;
+            background: var(--mm-violet); color: white; border: none;
+            font-size: 11px; font-weight: 600; cursor: pointer;
+            font-family: var(--mm-font-primary); transition: all 0.2s;
+        }
+        .marker-popup .popup-action:hover { background: #9333ea; }
+
+        .leaflet-popup-content-wrapper {
+            background: rgba(16, 12, 30, 0.95) !important;
+            border: 1px solid var(--mm-border-primary) !important;
+            border-radius: 10px !important; box-shadow: var(--mm-shadow-md) !important;
+            color: var(--mm-text-primary) !important;
+        }
+        .leaflet-popup-tip { background: rgba(16, 12, 30, 0.95) !important; }
+
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-thumb { background: var(--mm-border-primary); border-radius: 10px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+
+        @media (max-width: 768px) {
+            .sidebar-left, .sidebar-right { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header glass-panel">
+        <div class="logo">NEXUS</div>
+        <span class="header-subtitle">Route Planner</span>
+        <div class="header-stats">
+            <div class="header-stat"><div class="dot"></div> Live</div>
+            <div class="header-stat" id="markerCount">50 locations</div>
+        </div>
+    </div>
+
+    <div id="map"></div>
+
+    <div class="sidebar-left glass-panel" id="leftSidebar">
+        <div class="panel-title">🗺️ Route Planner</div>
+        <div class="waypoint-list" id="waypointList">
+            <div class="waypoint-empty" id="waypointEmpty">
+                <span>📍</span>
+                Click markers to add waypoints
+            </div>
+        </div>
+
+        <div class="section-title">Travel Mode</div>
+        <div class="mode-grid" id="travelModes">
+            <button class="mode-btn active" data-mode="driving" data-speed="50">
+                <span class="mode-emoji">🚗</span>Driving
+            </button>
+            <button class="mode-btn" data-mode="walking" data-speed="5">
+                <span class="mode-emoji">🚶</span>Walking
+            </button>
+            <button class="mode-btn" data-mode="cycling" data-speed="15">
+                <span class="mode-emoji">🚴</span>Cycling
+            </button>
+            <button class="mode-btn" data-mode="transit" data-speed="25">
+                <span class="mode-emoji">🚌</span>Transit
+            </button>
+        </div>
+
+        <div class="section-title">Optimization Strategy</div>
+        <div class="mode-grid" id="strategyModes">
+            <button class="mode-btn active" data-strategy="fastest">
+                <span class="mode-emoji">⚡</span>Fastest
+            </button>
+            <button class="mode-btn" data-strategy="shortest">
+                <span class="mode-emoji">📏</span>Shortest
+            </button>
+            <button class="mode-btn" data-strategy="scenic">
+                <span class="mode-emoji">🌄</span>Scenic
+            </button>
+            <button class="mode-btn" data-strategy="efficient">
+                <span class="mode-emoji">🎯</span>Efficient
+            </button>
+        </div>
+
+        <div class="action-btns">
+            <button class="action-btn danger" id="clearRouteBtn">🗑️ Clear</button>
+            <button class="action-btn primary" id="optimizeBtn">✨ Optimize</button>
+        </div>
+    </div>
+
+    <div class="sidebar-right glass-panel" id="rightSidebar">
+        <div class="panel-title">📊 Route Summary</div>
+        <div id="routeSummaryContent">
+            <div class="no-route-msg" id="noRouteMsg">
+                <span>🛣️</span>
+                Add at least 2 waypoints to see route details
+            </div>
+            <div id="routeDetails" style="display:none;">
+                <div class="summary-grid">
+                    <div class="summary-card">
+                        <div class="summary-value" id="totalDistance">0.0</div>
+                        <div class="summary-label">Distance (km)</div>
+                    </div>
+                    <div class="summary-card">
+                        <div class="summary-value" id="totalTime">0m</div>
+                        <div class="summary-label">Est. Time</div>
+                    </div>
+                    <div class="summary-card">
+                        <div class="summary-value" id="waypointCount">0</div>
+                        <div class="summary-label">Waypoints</div>
+                    </div>
+                    <div class="summary-card">
+                        <div class="summary-value" id="avgSpeed">50</div>
+                        <div class="summary-label">Avg km/h</div>
+                    </div>
+                </div>
+                <div class="summary-tags" id="summaryTags">
+                    <span class="summary-tag">🚗 Driving</span>
+                    <span class="summary-tag">⚡ Fastest</span>
+                </div>
+                <div class="section-title">Turn-by-Turn Directions</div>
+                <div class="directions-list" id="directionsList"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+    (function() {
+        'use strict';
+
+        // ═══════════════════════════════════════════════════════════════
+        // SERVICE TYPES
+        // ═══════════════════════════════════════════════════════════════
+        var SERVICE_TYPES = {
+            transport:     { emoji: '🚗', gradient: 'linear-gradient(135deg, #1e293b, #64748b)', label: 'Transport' },
+            food:          { emoji: '🍕', gradient: 'linear-gradient(135deg, #c2410c, #fb923c)', label: 'Food' },
+            business:      { emoji: '🏪', gradient: 'linear-gradient(135deg, #1e3a8a, #3b82f6)', label: 'Business' },
+            user_location: { emoji: '📍', gradient: 'linear-gradient(135deg, #0891b2, #22d3ee)', label: 'Location' }
+        };
+
+        // ═══════════════════════════════════════════════════════════════
+        // SAMPLE DATA - 50+ markers around [28.4595, 77.0266]
+        // ═══════════════════════════════════════════════════════════════
+        var CENTER_LAT = 28.4595, CENTER_LNG = 77.0266;
+
+        var PLACES = [
+            {id:"t01",type:"transport",name:"Metro Station Alpha",lat:28.4620,lng:77.0210},
+            {id:"t02",type:"transport",name:"Bus Terminal Central",lat:28.4550,lng:77.0300},
+            {id:"t03",type:"transport",name:"Taxi Stand East",lat:28.4630,lng:77.0340},
+            {id:"t04",type:"transport",name:"Auto Rickshaw Hub",lat:28.4510,lng:77.0230},
+            {id:"t05",type:"transport",name:"Railway Station",lat:28.4680,lng:77.0280},
+            {id:"t06",type:"transport",name:"Airport Shuttle Point",lat:28.4490,lng:77.0190},
+            {id:"t07",type:"transport",name:"Bike Rental Dock",lat:28.4570,lng:77.0350},
+            {id:"t08",type:"transport",name:"EV Charging Station",lat:28.4640,lng:77.0180},
+            {id:"t09",type:"transport",name:"Parking Complex A",lat:28.4530,lng:77.0260},
+            {id:"t10",type:"transport",name:"Ride Share Pickup",lat:28.4600,lng:77.0320},
+            {id:"t11",type:"transport",name:"Metro Station Beta",lat:28.4560,lng:77.0150},
+            {id:"t12",type:"transport",name:"Bus Stop 42",lat:28.4650,lng:77.0370},
+            {id:"t13",type:"transport",name:"Cab Stand West",lat:28.4480,lng:77.0280},
+            {id:"f01",type:"food",name:"Pizza Palace",lat:28.4610,lng:77.0250},
+            {id:"f02",type:"food",name:"Burger Junction",lat:28.4580,lng:77.0290},
+            {id:"f03",type:"food",name:"Sushi Express",lat:28.4540,lng:77.0220},
+            {id:"f04",type:"food",name:"Taco Corner",lat:28.4620,lng:77.0310},
+            {id:"f05",type:"food",name:"Noodle House",lat:28.4500,lng:77.0270},
+            {id:"f06",type:"food",name:"Cafe Mocha",lat:28.4660,lng:77.0240},
+            {id:"f07",type:"food",name:"Biryani Express",lat:28.4570,lng:77.0200},
+            {id:"f08",type:"food",name:"Dosa Corner",lat:28.4530,lng:77.0330},
+            {id:"f09",type:"food",name:"Ice Cream Parlor",lat:28.4590,lng:77.0360},
+            {id:"f10",type:"food",name:"Juice Bar Fresh",lat:28.4640,lng:77.0270},
+            {id:"f11",type:"food",name:"Bakery Bliss",lat:28.4510,lng:77.0310},
+            {id:"f12",type:"food",name:"Chai Point",lat:28.4670,lng:77.0200},
+            {id:"f13",type:"food",name:"Tandoori Nights",lat:28.4550,lng:77.0170},
+            {id:"b01",type:"business",name:"Tech Park Tower",lat:28.4600,lng:77.0240},
+            {id:"b02",type:"business",name:"Shopping Mall Central",lat:28.4560,lng:77.0280},
+            {id:"b03",type:"business",name:"Bank of Commerce",lat:28.4630,lng:77.0260},
+            {id:"b04",type:"business",name:"Coworking Space X",lat:28.4520,lng:77.0300},
+            {id:"b05",type:"business",name:"Pharmacy Plus",lat:28.4650,lng:77.0220},
+            {id:"b06",type:"business",name:"Supermarket Fresh",lat:28.4490,lng:77.0250},
+            {id:"b07",type:"business",name:"Electronics Hub",lat:28.4580,lng:77.0340},
+            {id:"b08",type:"business",name:"Fitness Center Pro",lat:28.4610,lng:77.0180},
+            {id:"b09",type:"business",name:"Hotel Grand View",lat:28.4540,lng:77.0310},
+            {id:"b10",type:"business",name:"Hospital Care",lat:28.4670,lng:77.0290},
+            {id:"b11",type:"business",name:"Library Central",lat:28.4500,lng:77.0200},
+            {id:"b12",type:"business",name:"Post Office Main",lat:28.4630,lng:77.0350},
+            {id:"b13",type:"business",name:"Gas Station Shell",lat:28.4460,lng:77.0260},
+            {id:"u01",type:"user_location",name:"Home",lat:28.4595,lng:77.0266},
+            {id:"u02",type:"user_location",name:"Office",lat:28.4620,lng:77.0290},
+            {id:"u03",type:"user_location",name:"Gym",lat:28.4570,lng:77.0240},
+            {id:"u04",type:"user_location",name:"Friend's Place",lat:28.4540,lng:77.0310},
+            {id:"u05",type:"user_location",name:"Park Favorite",lat:28.4650,lng:77.0230},
+            {id:"u06",type:"user_location",name:"School",lat:28.4510,lng:77.0280},
+            {id:"u07",type:"user_location",name:"Market Square",lat:28.4600,lng:77.0350},
+            {id:"u08",type:"user_location",name:"Temple Road",lat:28.4680,lng:77.0260},
+            {id:"u09",type:"user_location",name:"Lake View Point",lat:28.4470,lng:77.0220},
+            {id:"u10",type:"user_location",name:"Stadium Gate",lat:28.4560,lng:77.0370},
+            {id:"u11",type:"user_location",name:"Community Center",lat:28.4630,lng:77.0190},
+            {id:"u12",type:"user_location",name:"Dog Park",lat:28.4490,lng:77.0330}
+        ];
+
+        // ═══════════════════════════════════════════════════════════════
+        // STATE
+        // ═══════════════════════════════════════════════════════════════
+        var waypoints = [];
+        var currentMode = 'driving';
+        var currentSpeed = 50;
+        var currentStrategy = 'fastest';
+        var routePolyline = null;
+        var markers = [];
+
+        // ═══════════════════════════════════════════════════════════════
+        // MAP INIT
+        // ═══════════════════════════════════════════════════════════════
+        var map = L.map('map', {
+            center: [CENTER_LAT, CENTER_LNG],
+            zoom: 13,
+            zoomControl: false,
+            minZoom: 3,
+            maxZoom: 18
+        });
+
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; CARTO',
+            maxZoom: 20
+        }).addTo(map);
+
+        // ═══════════════════════════════════════════════════════════════
+        // HAVERSINE
+        // ═══════════════════════════════════════════════════════════════
+        function haversine(lat1, lng1, lat2, lng2) {
+            var R = 6371;
+            var dLat = (lat2 - lat1) * Math.PI / 180;
+            var dLng = (lng2 - lng1) * Math.PI / 180;
+            var a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180) * Math.cos(lat2*Math.PI/180) * Math.sin(dLng/2)**2;
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // MARKERS
+        // ═══════════════════════════════════════════════════════════════
+        function createMarkerIcon(place, inRoute) {
+            var svc = SERVICE_TYPES[place.type];
+            var extraClass = inRoute ? ' in-route' : '';
+            var html = '<div class="map-marker' + extraClass + '" style="background:' + svc.gradient + ';">' + svc.emoji + '</div>';
+            return L.divIcon({ html: html, className: '', iconSize: [40, 40], iconAnchor: [20, 20] });
+        }
+
+        function initMarkers() {
+            PLACES.forEach(function(place) {
+                var icon = createMarkerIcon(place, false);
+                var marker = L.marker([place.lat, place.lng], { icon: icon }).addTo(map);
+                marker.placeData = place;
+
+                marker.on('click', function() {
+                    addWaypoint(place);
+                });
+
+                var svc = SERVICE_TYPES[place.type];
+                marker.bindPopup(
+                    '<div class="marker-popup">' +
+                    '<div class="popup-name">' + place.name + '</div>' +
+                    '<div class="popup-type">' + svc.emoji + ' ' + svc.label + '</div>' +
+                    '<button class="popup-action" onclick="window._addWP(\'' + place.id + '\')">+ Add to Route</button>' +
+                    '</div>',
+                    { closeButton: false, className: '' }
+                );
+
+                markers.push(marker);
+            });
+        }
+
+        window._addWP = function(id) {
+            var place = PLACES.find(function(p) { return p.id === id; });
+            if (place) {
+                map.closePopup();
+                addWaypoint(place);
+            }
+        };
+
+        // ═══════════════════════════════════════════════════════════════
+        // WAYPOINT MANAGEMENT
+        // ═══════════════════════════════════════════════════════════════
+        function addWaypoint(place) {
+            if (waypoints.find(function(w) { return w.id === place.id; })) return;
+            waypoints.push(Object.assign({}, place));
+            updateUI();
+        }
+
+        function removeWaypoint(index) {
+            waypoints.splice(index, 1);
+            updateUI();
+        }
+
+        function moveWaypoint(index, direction) {
+            var newIndex = index + direction;
+            if (newIndex < 0 || newIndex >= waypoints.length) return;
+            var temp = waypoints[index];
+            waypoints[index] = waypoints[newIndex];
+            waypoints[newIndex] = temp;
+            updateUI();
+        }
+
+        function clearRoute() {
+            waypoints = [];
+            updateUI();
+        }
+
+        function optimizeRoute() {
+            if (waypoints.length < 3) return;
+            // Nearest-neighbor heuristic
+            var optimized = [waypoints[0]];
+            var remaining = waypoints.slice(1);
+            while (remaining.length > 0) {
+                var last = optimized[optimized.length - 1];
+                var nearestIdx = 0;
+                var nearestDist = Infinity;
+                for (var i = 0; i < remaining.length; i++) {
+                    var d = haversine(last.lat, last.lng, remaining[i].lat, remaining[i].lng);
+                    if (d < nearestDist) {
+                        nearestDist = d;
+                        nearestIdx = i;
+                    }
+                }
+                optimized.push(remaining[nearestIdx]);
+                remaining.splice(nearestIdx, 1);
+            }
+            waypoints = optimized;
+            updateUI();
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // UI UPDATE
+        // ═══════════════════════════════════════════════════════════════
+        function updateUI() {
+            renderWaypointList();
+            renderRoute();
+            renderSummary();
+            renderDirections();
+            updateMarkerStyles();
+        }
+
+        function renderWaypointList() {
+            var container = document.getElementById('waypointList');
+            var emptyEl = document.getElementById('waypointEmpty');
+
+            if (waypoints.length === 0) {
+                container.innerHTML = '';
+                container.appendChild(emptyEl || createEmptyEl());
+                return;
+            }
+
+            var html = '';
+            waypoints.forEach(function(wp, i) {
+                var dist = '';
+                if (i > 0) {
+                    var d = haversine(waypoints[i-1].lat, waypoints[i-1].lng, wp.lat, wp.lng);
+                    dist = d.toFixed(2) + ' km from prev';
+                } else {
+                    dist = 'Start point';
+                }
+                html += '<div class="waypoint-card">' +
+                    '<div class="waypoint-num">' + (i + 1) + '</div>' +
+                    '<div class="waypoint-info">' +
+                        '<div class="waypoint-name">' + wp.name + '</div>' +
+                        '<div class="waypoint-dist">' + dist + '</div>' +
+                    '</div>' +
+                    '<div class="waypoint-actions">' +
+                        '<button class="wp-btn" onclick="window._moveWP(' + i + ',-1)" title="Move up">↑</button>' +
+                        '<button class="wp-btn" onclick="window._moveWP(' + i + ',1)" title="Move down">↓</button>' +
+                        '<button class="wp-btn remove" onclick="window._removeWP(' + i + ')" title="Remove">×</button>' +
+                    '</div>' +
+                '</div>';
+            });
+            container.innerHTML = html;
+        }
+
+        function createEmptyEl() {
+            var el = document.createElement('div');
+            el.className = 'waypoint-empty';
+            el.id = 'waypointEmpty';
+            el.innerHTML = '<span>📍</span>Click markers to add waypoints';
+            return el;
+        }
+
+        window._moveWP = function(i, dir) { moveWaypoint(i, dir); };
+        window._removeWP = function(i) { removeWaypoint(i); };
+
+        function renderRoute() {
+            if (routePolyline) {
+                map.removeLayer(routePolyline);
+                routePolyline = null;
+            }
+            if (waypoints.length < 2) return;
+
+            var latlngs = waypoints.map(function(wp) { return [wp.lat, wp.lng]; });
+            var dashArray = currentMode === 'driving' ? null : '10, 8';
+
+            routePolyline = L.polyline(latlngs, {
+                color: '#7c3aed',
+                weight: 4,
+                opacity: 0.8,
+                dashArray: dashArray,
+                smoothFactor: 1.5,
+                lineJoin: 'round'
+            }).addTo(map);
+
+            map.fitBounds(routePolyline.getBounds().pad(0.1));
+        }
+
+        function renderSummary() {
+            var noMsg = document.getElementById('noRouteMsg');
+            var details = document.getElementById('routeDetails');
+
+            if (waypoints.length < 2) {
+                noMsg.style.display = 'block';
+                details.style.display = 'none';
+                return;
+            }
+
+            noMsg.style.display = 'none';
+            details.style.display = 'block';
+
+            var totalDist = 0;
+            for (var i = 1; i < waypoints.length; i++) {
+                totalDist += haversine(waypoints[i-1].lat, waypoints[i-1].lng, waypoints[i].lat, waypoints[i].lng);
+            }
+
+            var strategyMultiplier = 1;
+            if (currentStrategy === 'scenic') strategyMultiplier = 1.3;
+            else if (currentStrategy === 'shortest') strategyMultiplier = 0.9;
+            else if (currentStrategy === 'efficient') strategyMultiplier = 0.95;
+
+            var adjustedDist = totalDist * strategyMultiplier;
+            var timeHours = adjustedDist / currentSpeed;
+            var timeStr = '';
+            if (timeHours >= 1) {
+                timeStr = Math.floor(timeHours) + 'h ' + Math.round((timeHours % 1) * 60) + 'm';
+            } else {
+                timeStr = Math.round(timeHours * 60) + 'm';
+            }
+
+            document.getElementById('totalDistance').textContent = adjustedDist.toFixed(1);
+            document.getElementById('totalTime').textContent = timeStr;
+            document.getElementById('waypointCount').textContent = waypoints.length;
+            document.getElementById('avgSpeed').textContent = currentSpeed;
+
+            var modeLabels = { driving: '🚗 Driving', walking: '🚶 Walking', cycling: '🚴 Cycling', transit: '🚌 Transit' };
+            var stratLabels = { fastest: '⚡ Fastest', shortest: '📏 Shortest', scenic: '🌄 Scenic', efficient: '🎯 Efficient' };
+            document.getElementById('summaryTags').innerHTML =
+                '<span class="summary-tag">' + modeLabels[currentMode] + '</span>' +
+                '<span class="summary-tag">' + stratLabels[currentStrategy] + '</span>';
+        }
+
+        function renderDirections() {
+            var container = document.getElementById('directionsList');
+            if (waypoints.length < 2) {
+                container.innerHTML = '';
+                return;
+            }
+
+            var html = '';
+            waypoints.forEach(function(wp, i) {
+                var stepText = '';
+                var distText = '';
+                if (i === 0) {
+                    stepText = 'Start at ' + wp.name;
+                    distText = 'Origin';
+                } else {
+                    var d = haversine(waypoints[i-1].lat, waypoints[i-1].lng, wp.lat, wp.lng);
+                    stepText = 'Head to ' + wp.name;
+                    distText = d.toFixed(2) + ' km';
+                }
+                html += '<div class="direction-step">' +
+                    '<div class="step-badge">' + (i + 1) + '</div>' +
+                    '<div class="step-info">' +
+                        '<div class="step-text">' + stepText + '</div>' +
+                        '<div class="step-dist">' + distText + '</div>' +
+                    '</div>' +
+                '</div>';
+            });
+            container.innerHTML = html;
+        }
+
+        function updateMarkerStyles() {
+            var wpIds = waypoints.map(function(w) { return w.id; });
+            markers.forEach(function(marker) {
+                var inRoute = wpIds.indexOf(marker.placeData.id) !== -1;
+                marker.setIcon(createMarkerIcon(marker.placeData, inRoute));
+            });
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // EVENT LISTENERS
+        // ═══════════════════════════════════════════════════════════════
+        document.getElementById('travelModes').addEventListener('click', function(e) {
+            var btn = e.target.closest('.mode-btn');
+            if (!btn) return;
+            this.querySelectorAll('.mode-btn').forEach(function(b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            currentMode = btn.dataset.mode;
+            currentSpeed = parseInt(btn.dataset.speed, 10);
+            updateUI();
+        });
+
+        document.getElementById('strategyModes').addEventListener('click', function(e) {
+            var btn = e.target.closest('.mode-btn');
+            if (!btn) return;
+            this.querySelectorAll('.mode-btn').forEach(function(b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            currentStrategy = btn.dataset.strategy;
+            updateUI();
+        });
+
+        document.getElementById('clearRouteBtn').addEventListener('click', clearRoute);
+        document.getElementById('optimizeBtn').addEventListener('click', optimizeRoute);
+
+        // ═══════════════════════════════════════════════════════════════
+        // INIT
+        // ═══════════════════════════════════════════════════════════════
+        initMarkers();
+        document.getElementById('markerCount').textContent = PLACES.length + ' locations';
+
+    })();
+    </script>
+</body>
+</html>

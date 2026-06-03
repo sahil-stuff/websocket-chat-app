@@ -8,9 +8,20 @@ import L from 'leaflet';
 // Helper to get avatar URL (matches backend structure)
 const getAvatarUrl = (avatar) => {
   if (!avatar) return null;
-  if (avatar.startsWith('http')) return avatar;
-  if (avatar.startsWith('/uploads')) return avatar;
-  return `/uploads/avatars/${avatar}`;
+  
+  // Handle object with url property (from photos array)
+  if (typeof avatar === 'object' && avatar.url) {
+    avatar = avatar.url;
+  }
+  
+  // Handle string URLs
+  if (typeof avatar === 'string') {
+    if (avatar.startsWith('http')) return avatar;
+    if (avatar.startsWith('/uploads')) return avatar;
+    return `/uploads/avatars/${avatar}`;
+  }
+  
+  return null;
 };
 
 // Helper to create HTML for markers with profile photos
@@ -147,7 +158,31 @@ export const createFriendIcon = (friend, options = {}) => {
 // Dating profile marker (avatar with pink border)
 export const createDatingIcon = (profile) => {
   const emoji = '💁';
-  const avatarUrl = getAvatarUrl(profile.avatar || profile.mainProfile?.avatar || profile.photos?.[0]);
+  
+  // Try multiple sources for avatar in priority order
+  let avatarUrl = null;
+  
+  // 1. Try primary photo from photos array
+  if (profile.photos && profile.photos.length > 0) {
+    const primaryPhoto = profile.photos.find(p => p.isPrimary) || profile.photos[0];
+    avatarUrl = getAvatarUrl(primaryPhoto);
+  }
+  
+  // 2. Try primaryPhoto field
+  if (!avatarUrl && profile.primaryPhoto) {
+    avatarUrl = getAvatarUrl(profile.primaryPhoto);
+  }
+  
+  // 3. Try avatar field
+  if (!avatarUrl && profile.avatar) {
+    avatarUrl = getAvatarUrl(profile.avatar);
+  }
+  
+  // 4. Try mainProfile avatar
+  if (!avatarUrl && profile.mainProfile?.avatar) {
+    avatarUrl = getAvatarUrl(profile.mainProfile.avatar);
+  }
+  
   const isOnline = profile.isOnline || profile.mainProfile?.isOnline || false;
   
   return L.divIcon({

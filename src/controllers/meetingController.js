@@ -232,4 +232,17 @@ exports.rejectWaitingUser = async (req, res, next) => {
   }
 };
 
+/**
+ * End meeting for all
+ * POST /api/meetings/:id/end
+ */
+exports.endMeeting = async (req, res, next) => {
+  try {
+    const result = await meetingService.endMeetingForAll(req.params.id, req.user.id);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = exports;

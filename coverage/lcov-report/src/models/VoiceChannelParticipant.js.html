@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/9</span>
+                <span class='fraction'>6/6</span>
             </div>
         
             
@@ -37,16 +37,16 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>0/1</span>
+                <span class='fraction'>0/0</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/9</span>
+                <span class='fraction'>6/6</span>
             </div>
         
             
@@ -61,7 +61,7 @@
             </div>
         </template>
     </div>
-    <div class='status-line low'></div>
+    <div class='status-line high'></div>
     <pre><table class="coverage">
 <tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
 <a name='L2'></a><a href='#L2'>2</a>
@@ -190,11 +190,9 @@
 <a name='L125'></a><a href='#L125'>125</a>
 <a name='L126'></a><a href='#L126'>126</a>
 <a name='L127'></a><a href='#L127'>127</a>
-<a name='L128'></a><a href='#L128'>128</a>
-<a name='L129'></a><a href='#L129'>129</a>
-<a name='L130'></a><a href='#L130'>130</a>
-<a name='L131'></a><a href='#L131'>131</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L128'></a><a href='#L128'>128</a></td><td class="line-coverage quiet"><span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -202,9 +200,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -312,128 +308,129 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">/**
- * Voice Channel Participant Model
- * 
- * Tracks individual participant state in voice channels
- * Enterprise-level participant management
- * 
- * @module models/VoiceChannelParticipant
- */
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">const mongoose = require('mongoose');
 &nbsp;
-const mongoose = <span class="cstat-no" title="statement not covered" >require('mongoose');</span>
-&nbsp;
-const voiceChannelParticipantSchema = <span class="cstat-no" title="statement not covered" >new mongoose.Schema({</span>
+const voiceChannelParticipantSchema = new mongoose.Schema({
   channel: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'VoiceChannel',
-    required: true,
-    index: true
+    required: true
   },
+  
   user: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    required: true,
-    index: true
+    required: true
   },
+  
   displayName: {
     type: String,
-    required: true,
-    trim: true,
-    maxlength: 50
+    trim: true
   },
+  
+  // Role
   role: {
     type: String,
     enum: ['admin', 'moderator', 'participant'],
-    default: 'participant',
-    index: true
+    default: 'participant'
   },
+  
   // Status
   status: {
     type: String,
     enum: ['waiting', 'joined', 'left', 'kicked', 'banned'],
-    default: 'joined',
-    index: true
+    default: 'joined'
   },
+  
   joinedAt: {
     type: Date,
     default: Date.now
   },
+  
   leftAt: {
     type: Date
   },
-  // Audio/Video State
+  
+  // Media State
   audioEnabled: {
     type: Boolean,
     default: true
   },
+  
   videoEnabled: {
     type: Boolean,
     default: false
   },
+  
   screenSharing: {
     type: Boolean,
     default: false
   },
+  
   // Moderation
   isMuted: {
     type: Boolean,
     default: false
   },
+  
   isHandRaised: {
     type: Boolean,
     default: false
   },
+  
   handRaisedAt: {
     type: Date
   },
+  
   // Connection
   connectionQuality: {
     type: String,
     enum: ['excellent', 'good', 'fair', 'poor', 'disconnected'],
     default: 'good'
   },
+  
   peerId: {
-    type: String,
-    sparse: true
+    type: String
   },
-  // Activity Tracking
+  
+  // Activity
   lastActivity: {
     type: Date,
     default: Date.now
   },
+  
   speakingTime: {
     type: Number,
     default: 0
   },
+  
+  // Reactions
   reactions: [{
-    emoji: {
-      type: String,
-      required: true
-    },
+    emoji: String,
     timestamp: {
       type: Date,
       default: Date.now
     }
   }],
-  // Session Info
+  
+  // Session
   sessionId: {
     type: String
   },
+  
   ipAddress: {
     type: String
   },
+  
   userAgent: {
     type: String
   }
@@ -441,18 +438,12 @@ const voiceChannelParticipantSchema = <span class="cstat-no" title="statement no
   timestamps: true
 });
 &nbsp;
-// Compound indexes for efficient queries
-<span class="cstat-no" title="statement not covered" >voiceChannelParticipantSchema.index({ channel: 1, user: 1 });</span>
-<span class="cstat-no" title="statement not covered" >voiceChannelParticipantSchema.index({ channel: 1, status: 1 });</span>
-<span class="cstat-no" title="statement not covered" >voiceChannelParticipantSchema.index({ channel: 1, role: 1 });</span>
+// Indexes
+voiceChannelParticipantSchema.index({ channel: 1, user: 1 }, { unique: true });
+voiceChannelParticipantSchema.index({ channel: 1, status: 1 });
+voiceChannelParticipantSchema.index({ channel: 1, role: 1 });
 &nbsp;
-// Update lastActivity on save
-<span class="cstat-no" title="statement not covered" >voiceChannelParticipantSchema.pre('save', <span class="fstat-no" title="function not covered" >fu</span>nction(next) {</span>
-<span class="cstat-no" title="statement not covered" >  this.lastActivity = new Date();</span>
-<span class="cstat-no" title="statement not covered" >  next();</span>
-});
-&nbsp;
-<span class="cstat-no" title="statement not covered" >module.exports = mongoose.model('VoiceChannelParticipant', voiceChannelParticipantSchema);</span>
+module.exports = mongoose.model('VoiceChannelParticipant', voiceChannelParticipantSchema);
 &nbsp;</pre></td></tr></table></pre>
 
                 <div class='push'></div><!-- for sticky footer -->
@@ -460,7 +451,7 @@ const voiceChannelParticipantSchema = <span class="cstat-no" title="statement no
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-03-25T19:06:44.747Z
+                at 2026-04-28T11:44:16.613Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

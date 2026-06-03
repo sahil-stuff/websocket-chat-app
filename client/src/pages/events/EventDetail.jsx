@@ -23,15 +23,36 @@ export default function EventDetail() {
   const loadEventDetails = async () => {
     try {
       setLoading(true);
-      const response = await api.get(`/events/${eventId}`);
+      console.log('[EventDetail] Fetching event:', eventId);
       
-      if (response.success) {
-        setEvent(response.data.event);
-        setRsvpStatus(response.data.event.userRSVP || null);
+      const response = await api.get(`/events/${eventId}`);
+      console.log('[EventDetail] Response:', response);
+      
+      if (response && response.success) {
+        console.log('[EventDetail] Event data:', response.data);
+        setEvent(response.data);
+        setRsvpStatus(response.data.userRSVP || null);
+      } else {
+        console.error('[EventDetail] Invalid response format:', response);
+        toast.error('Failed to load event details');
       }
     } catch (error) {
-      console.error('Failed to load event:', error);
-      toast.error('Failed to load event details');
+      console.error('[EventDetail] Error:', error);
+      console.error('[EventDetail] Error response:', error.response?.data);
+      console.error('[EventDetail] Error status:', error.response?.status);
+      
+      // Show specific error message
+      const errorMessage = error.response?.data?.message || 
+                          error.response?.data?.error ||
+                          error.message ||
+                          'Failed to load event details';
+      
+      toast.error(errorMessage);
+      
+      // If 404, set event to null to show "not found" UI
+      if (error.response?.status === 404) {
+        setEvent(null);
+      }
     } finally {
       setLoading(false);
     }
@@ -145,16 +166,16 @@ export default function EventDetail() {
     );
   }
 
-  const isHost = user?._id === event.host?._id;
+  const isHost = user?._id === event.organizer?._id;
 
   return (
     <MainLayout>
       <div className="min-h-screen bg-background-light dark:bg-background-dark">
         {/* Hero Section */}
         <div className="relative h-96 bg-gradient-to-br from-slate-200 to-slate-300 dark:from-slate-700 dark:to-slate-800">
-          {event.image ? (
+          {event.coverImage ? (
             <img
-              src={event.image}
+              src={event.coverImage}
               alt={event.title}
               className="w-full h-full object-cover"
             />
@@ -183,7 +204,7 @@ export default function EventDetail() {
                 <span className="px-3 py-1 bg-blue-500 text-white rounded-full text-sm font-semibold capitalize">
                   {event.category}
                 </span>
-                {event.price === 0 && (
+                {event.isFree && (
                   <span className="px-3 py-1 bg-green-500 text-white rounded-full text-sm font-semibold">
                     Free
                   </span>
@@ -193,7 +214,7 @@ export default function EventDetail() {
               <div className="flex items-center gap-4 text-white/90">
                 <div className="flex items-center gap-2">
                   <span className="material-symbols-outlined">person</span>
-                  <span>Hosted by {event.host?.name}</span>
+                  <span>Hosted by {event.organizer?.name || event.organizer?.handle || 'Unknown'}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="material-symbols-outlined">group</span>
@@ -258,26 +279,26 @@ export default function EventDetail() {
                     <span className="material-symbols-outlined text-slate-400 text-2xl">location_on</span>
                     <div>
                       <p className="font-semibold text-slate-900 dark:text-white">
-                        {event.location?.name || 'Location TBD'}
+                        {event.venue || 'Location TBD'}
                       </p>
-                      {event.location?.address && (
+                      {event.address?.formatted && (
                         <p className="text-sm text-slate-600 dark:text-slate-400">
-                          {event.location.address}
+                          {event.address.formatted}
                         </p>
                       )}
                     </div>
                   </div>
 
                   {/* Price */}
-                  {event.price !== undefined && (
+                  {event.ticketPrice !== undefined && (
                     <div className="flex items-start gap-3">
                       <span className="material-symbols-outlined text-slate-400 text-2xl">payments</span>
                       <div>
                         <p className="font-semibold text-slate-900 dark:text-white">
-                          {event.price === 0 ? 'Free' : `$${event.price}`}
+                          {event.isFree ? 'Free' : `$${event.ticketPrice}`}
                         </p>
                         <p className="text-sm text-slate-600 dark:text-slate-400">
-                          {event.price === 0 ? 'No ticket required' : 'Per person'}
+                          {event.isFree ? 'No ticket required' : 'Per person'}
                         </p>
                       </div>
                     </div>

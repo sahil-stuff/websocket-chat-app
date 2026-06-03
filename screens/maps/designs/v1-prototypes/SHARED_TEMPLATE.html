@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXUS Map - Shared Template</title>
+    <!-- CDN Dependencies -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        /* ═══════════════════════════════════════════════════════════════
+           SHARED TEMPLATE - LAYOUT SYSTEM + DESIGN TOKENS
+           All demos embed this foundation inline.
+           ═══════════════════════════════════════════════════════════════ */
+
+        :root {
+            /* ── LAYOUT CONSTANTS ── */
+            --layout-header-height: 64px;
+            --layout-sidebar-left-width: 320px;
+            --layout-sidebar-right-width: 400px;
+            --layout-bottom-panel-height: 200px;
+            --layout-padding: 24px;
+
+            /* ── DESIGN TOKENS: BACKGROUNDS ── */
+            --mm-bg: #09080f;
+            --mm-surface: rgba(16, 12, 30, 0.88);
+            --mm-surface-2: rgba(22, 17, 44, 0.82);
+            --mm-surface-3: rgba(28, 22, 52, 0.72);
+
+            /* ── DESIGN TOKENS: GLASSMORPHISM ── */
+            --mm-glass: blur(20px) saturate(2.1);
+            --mm-glass-sm: blur(12px) saturate(1.8);
+
+            /* ── DESIGN TOKENS: COLORS ── */
+            --mm-violet: #7c3aed;
+            --mm-violet-light: #a78bfa;
+            --mm-neon: #c4b5fd;
+            --mm-cyan: #22d3ee;
+            --mm-rose: #f43f5e;
+            --mm-amber: #f59e0b;
+            --mm-emerald: #10b981;
+            --mm-purple: #a855f7;
+            --mm-pink: #ec4899;
+            --mm-blue: #3b82f6;
+
+            /* ── DESIGN TOKENS: TEXT ── */
+            --mm-text-primary: #f0eeff;
+            --mm-text-secondary: #9d97b8;
+            --mm-text-tertiary: #504b6e;
+
+            /* ── DESIGN TOKENS: BORDERS ── */
+            --mm-border-primary: rgba(124, 58, 237, 0.24);
+            --mm-border-secondary: rgba(124, 58, 237, 0.12);
+
+            /* ── DESIGN TOKENS: SHADOWS ── */
+            --mm-shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.4);
+            --mm-shadow-md: 0 8px 32px rgba(0, 0, 0, 0.55);
+            --mm-shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.6);
+            --mm-shadow-violet: 0 0 24px rgba(124, 58, 237, 0.5);
+            --mm-shadow-violet-sm: 0 0 14px rgba(124, 58, 237, 0.4);
+
+            /* ── DESIGN TOKENS: TYPOGRAPHY ── */
+            --mm-font-primary: 'Outfit', -apple-system, sans-serif;
+            --mm-font-mono: 'JetBrains Mono', monospace;
+        }
+
+        /* ── RESET ── */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: var(--mm-font-primary);
+            background: var(--mm-bg);
+            color: var(--mm-text-primary);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           MANDATORY ANIMATIONS
+           ═══════════════════════════════════════════════════════════════ */
+
+        @keyframes sonar {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6); }
+            70% { box-shadow: 0 0 0 20px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(0.95); }
+        }
+
+        @keyframes drop-in {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes slide-up {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes glow-pulse {
+            0%, 100% { box-shadow: 0 0 20px rgba(124, 58, 237, 0.3), var(--mm-shadow-md); }
+            50% { box-shadow: 0 0 40px rgba(124, 58, 237, 0.8), var(--mm-shadow-md); }
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           GLASSMORPHISM PANEL
+           ═══════════════════════════════════════════════════════════════ */
+
+        .glass-panel {
+            background: rgba(16, 12, 30, 0.88);
+            backdrop-filter: blur(20px) saturate(2.1);
+            -webkit-backdrop-filter: blur(20px) saturate(2.1);
+            border: 1px solid rgba(124, 58, 237, 0.24);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+            border-radius: 12px;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           HOVER EFFECTS
+           ═══════════════════════════════════════════════════════════════ */
+
+        .hover-lift { transition: all 0.3s ease; }
+        .hover-lift:hover { transform: translateY(-4px); box-shadow: var(--mm-shadow-violet); }
+
+        .hover-glow { transition: all 0.3s ease; }
+        .hover-glow:hover { box-shadow: 0 0 30px rgba(124, 58, 237, 0.6); }
+
+        .hover-scale { transition: all 0.3s ease; }
+        .hover-scale:hover { transform: scale(1.05); }
+
+        /* ═══════════════════════════════════════════════════════════════
+           LAYOUT: HEADER
+           ═══════════════════════════════════════════════════════════════ */
+
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: var(--layout-header-height);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            padding: 0 var(--layout-padding);
+            gap: 20px;
+            animation: drop-in 0.6s ease;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--mm-violet), var(--mm-neon));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 12px;
+            margin-left: auto;
+        }
+
+        .header-btn {
+            padding: 10px 20px;
+            background: var(--mm-surface-2);
+            border: 1px solid var(--mm-border-secondary);
+            border-radius: 100px;
+            color: var(--mm-text-primary);
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: var(--mm-font-primary);
+        }
+
+        .header-btn:hover {
+            background: var(--mm-surface);
+            border-color: var(--mm-violet);
+            transform: translateY(-2px);
+            box-shadow: var(--mm-shadow-violet-sm);
+        }
+
+        .header-btn.active {
+            background: rgba(124, 58, 237, 0.2);
+            border-color: var(--mm-violet);
+            box-shadow: var(--mm-shadow-violet-sm);
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           LAYOUT: MAP CONTAINER
+           ═══════════════════════════════════════════════════════════════ */
+
+        #map {
+            position: fixed;
+            top: var(--layout-header-height);
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1;
+        }
+
+        .leaflet-container {
+            background: var(--mm-bg) !important;
+            font-family: var(--mm-font-primary) !important;
+        }
+
+        .leaflet-control-zoom { display: none !important; }
+
+        .leaflet-control-attribution {
+            background: rgba(9, 8, 15, 0.8) !important;
+            color: var(--mm-text-tertiary) !important;
+            font-family: var(--mm-font-mono) !important;
+            font-size: 9px !important;
+            border: 1px solid var(--mm-border-secondary) !important;
+            border-radius: 8px 0 0 0 !important;
+            padding: 4px 8px !important;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           LAYOUT: SIDEBARS & BOTTOM PANEL
+           ═══════════════════════════════════════════════════════════════ */
+
+        .sidebar-left {
+            position: fixed;
+            left: var(--layout-padding);
+            top: calc(var(--layout-header-height) + var(--layout-padding));
+            width: var(--layout-sidebar-left-width);
+            max-height: calc(100vh - var(--layout-header-height) - var(--layout-padding) * 2);
+            z-index: 900;
+            padding: 20px;
+            overflow-y: auto;
+            animation: slide-up 0.6s ease 0.2s both;
+        }
+
+        .sidebar-right {
+            position: fixed;
+            right: var(--layout-padding);
+            top: calc(var(--layout-header-height) + var(--layout-padding));
+            width: var(--layout-sidebar-right-width);
+            max-height: calc(100vh - var(--layout-header-height) - var(--layout-padding) * 2);
+            z-index: 900;
+            padding: 20px;
+            overflow-y: auto;
+            animation: slide-up 0.6s ease 0.3s both;
+        }
+
+        .panel-bottom {
+            position: fixed;
+            left: var(--layout-padding);
+            right: var(--layout-padding);
+            bottom: var(--layout-padding);
+            height: var(--layout-bottom-panel-height);
+            z-index: 900;
+            padding: 20px;
+            overflow-y: auto;
+            animation: slide-up 0.6s ease 0.4s both;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           COMMON UI COMPONENTS
+           ═══════════════════════════════════════════════════════════════ */
+
+        .panel-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--mm-violet);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--mm-text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--mm-violet);
+            font-family: var(--mm-font-mono);
+            line-height: 1;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: var(--mm-text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 6px;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 12px 18px;
+            background: var(--mm-surface-2);
+            border: 1px solid var(--mm-border-secondary);
+            border-radius: 100px;
+            color: var(--mm-text-primary);
+            font-size: 14px;
+            font-family: var(--mm-font-primary);
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .search-input:focus {
+            border-color: var(--mm-violet);
+            box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1), var(--mm-shadow-violet-sm);
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           MARKERS
+           ═══════════════════════════════════════════════════════════════ */
+
+        .map-marker {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 2.5px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+            position: relative;
+        }
+
+        .map-marker:hover {
+            transform: scale(1.15);
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6), var(--mm-shadow-violet-sm);
+        }
+
+        .live-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            width: 14px;
+            height: 14px;
+            background: var(--mm-rose);
+            border: 2px solid var(--mm-bg);
+            border-radius: 50%;
+            animation: sonar 2s infinite;
+        }
+
+        /* ═══════════════════════════════════════════════════════════════
+           SCROLLBAR
+           ═══════════════════════════════════════════════════════════════ */
+
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-thumb { background: var(--mm-border-primary); border-radius: 10px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+
+        /* ═══════════════════════════════════════════════════════════════
+           RESPONSIVE
+           ═══════════════════════════════════════════════════════════════ */
+
+        @media (max-width: 1200px) {
+            :root {
+                --layout-sidebar-left-width: 280px;
+                --layout-sidebar-right-width: 360px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .sidebar-left, .sidebar-right { display: none; }
+            .panel-bottom { max-height: 50vh; height: auto; }
+        }
+    </style>
+</head>
+<body>
+    <!-- HEADER -->
+    <div class="header glass-panel">
+        <div class="logo">NEXUS</div>
+        <div class="header-actions">
+            <button class="header-btn">Template</button>
+        </div>
+    </div>
+
+    <!-- MAP -->
+    <div id="map"></div>
+
+    <!-- LEFT SIDEBAR -->
+    <div class="sidebar-left glass-panel">
+        <div class="panel-title">Left Panel</div>
+    </div>
+
+    <!-- RIGHT SIDEBAR -->
+    <div class="sidebar-right glass-panel">
+        <div class="panel-title">Right Panel</div>
+    </div>
+
+    <!-- BOTTOM PANEL -->
+    <div class="panel-bottom glass-panel">
+        <div class="panel-title">Bottom Panel</div>
+    </div>
+
+    <!-- SCRIPTS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+    <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+    <script>
+        /* ═══════════════════════════════════════════════════════════════
+           SHARED JAVASCRIPT FOUNDATION
+           ═══════════════════════════════════════════════════════════════ */
+
+        // Service Type Metadata (all 16 types)
+        const SERVICE_TYPES = {
+            dating:        { emoji: '💕', color: '#ec4899', gradient: 'linear-gradient(135deg, #831843, #ec4899)', label: 'Dating' },
+            events:        { emoji: '🎉', color: '#f59e0b', gradient: 'linear-gradient(135deg, #92400e, #f59e0b)', label: 'Events' },
+            business:      { emoji: '🏪', color: '#3b82f6', gradient: 'linear-gradient(135deg, #1e3a8a, #3b82f6)', label: 'Business' },
+            friends:       { emoji: '🤝', color: '#10b981', gradient: 'linear-gradient(135deg, #065f46, #10b981)', label: 'Friends' },
+            groups:        { emoji: '👥', color: '#8b5cf6', gradient: 'linear-gradient(135deg, #581c87, #8b5cf6)', label: 'Groups' },
+            activities:    { emoji: '🏃', color: '#06b6d4', gradient: 'linear-gradient(135deg, #0e7490, #06b6d4)', label: 'Activities' },
+            meetings:      { emoji: '🎤', color: '#6366f1', gradient: 'linear-gradient(135deg, #4338ca, #6366f1)', label: 'Meetings' },
+            voice:         { emoji: '🎙️', color: '#a855f7', gradient: 'linear-gradient(135deg, #7e22ce, #a855f7)', label: 'Voice' },
+            marketplace:   { emoji: '🛍️', color: '#f43f5e', gradient: 'linear-gradient(135deg, #9f1239, #f43f5e)', label: 'Marketplace' },
+            workspaces:    { emoji: '💼', color: '#14b8a6', gradient: 'linear-gradient(135deg, #115e59, #14b8a6)', label: 'Workspaces' },
+            health:        { emoji: '💊', color: '#22c55e', gradient: 'linear-gradient(135deg, #166534, #22c55e)', label: 'Health' },
+            culture:       { emoji: '🎨', color: '#e879f9', gradient: 'linear-gradient(135deg, #86198f, #e879f9)', label: 'Culture' },
+            transport:     { emoji: '🚗', color: '#64748b', gradient: 'linear-gradient(135deg, #1e293b, #64748b)', label: 'Transport' },
+            food:          { emoji: '🍕', color: '#fb923c', gradient: 'linear-gradient(135deg, #c2410c, #fb923c)', label: 'Food' },
+            entertainment: { emoji: '🎭', color: '#c084fc', gradient: 'linear-gradient(135deg, #7e22ce, #c084fc)', label: 'Entertainment' },
+            user_location: { emoji: '📍', color: '#22d3ee', gradient: 'linear-gradient(135deg, #0891b2, #22d3ee)', label: 'You' }
+        };
+
+        // Map Initialization
+        function initMap() {
+            const mapEl = document.getElementById('map');
+            if (!mapEl) {
+                console.error('[NEXUS] Map container #map not found in DOM');
+                return null;
+            }
+            const map = L.map('map', {
+                center: [28.4595, 77.0266],
+                zoom: 13,
+                zoomControl: false,
+                minZoom: 3,
+                maxZoom: 18
+            });
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '© CARTO',
+                maxZoom: 20
+            }).addTo(map);
+            return map;
+        }
+
+        // Marker Factory
+        function createMarker(entity, map) {
+            const svc = SERVICE_TYPES[entity.type];
+            if (!svc) return null;
+            const isLive = entity.live || entity.online || false;
+            const html = `
+                <div class="map-marker" style="background: ${svc.gradient};">
+                    ${svc.emoji}
+                    ${isLive ? '<div class="live-badge"></div>' : ''}
+                </div>
+            `;
+            const icon = L.divIcon({ html, className: '', iconSize: [44, 44], iconAnchor: [22, 22] });
+            const marker = L.marker([entity.lat, entity.lng], { icon });
+            marker.entityData = entity;
+            if (map) marker.addTo(map);
+            return marker;
+        }
+
+        // Sample Data Generator (generates N entities for a given type)
+        function generateSampleData(type, count, centerLat, centerLng) {
+            const svc = SERVICE_TYPES[type];
+            if (!svc) return [];
+            const data = [];
+            for (let i = 0; i < count; i++) {
+                const angle = (i / count) * 360 + Math.random() * 30;
+                const dist = 0.005 + Math.random() * 0.04;
+                data.push({
+                    id: `${type}_${String(i + 1).padStart(3, '0')}`,
+                    type: type,
+                    serviceType: svc.label,
+                    name: `${svc.label} ${i + 1}`,
+                    lat: centerLat + dist * Math.cos(angle * Math.PI / 180),
+                    lng: centerLng + dist * Math.sin(angle * Math.PI / 180),
+                    distance: parseFloat((dist * 111).toFixed(1)),
+                    rating: parseFloat((3.5 + Math.random() * 1.5).toFixed(1)),
+                    live: Math.random() > 0.75,
+                    online: Math.random() > 0.6
+                });
+            }
+            return data;
+        }
+
+        // Initialize
+        const map = initMap();
+    </script>
+</body>
+</html>

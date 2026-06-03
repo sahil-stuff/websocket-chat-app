@@ -1,0 +1,9 @@
+{
+  "name": "map-marker-stability-fix",
+  "displayName": "Map Marker Stability Fix",
+  "description": "Fix markers jumping when panning the map viewport",
+  "type": "bugfix",
+  "version": "1.0.0",
+  "created": "2026-04-28",
+  "status": "ready-for-implementation"
+}
