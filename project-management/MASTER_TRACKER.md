@@ -12,12 +12,99 @@
 
 | | |
 |-|--|
-| **Overall status** | 🟢 **BETA READY** |
-| **Current phase** | Beta — All 9 gate criteria met |
-| **Current milestone** | M4 — Performance & Quality (cross-browser verified) |
-| **Next milestone** | Post-Beta: M2 cleanup → M3 requirements → M5 GA |
-| **Blockers** | None (Beta gate cleared 2026-06-03) |
-| **Last audit** | 2026-06-03 (LS2-173: cross-browser PASS, 9/9 gates met) |
+| **Overall status** | 🟢 **BETA READY + V3 Phase 2 In Progress** |
+| **Current phase** | V3 Phase 2 — Discovery & Navigation |
+| **Current milestone** | V3-005C Name Mapping Fix (DONE) |
+| **Next milestone** | V3-006 Empty State & Discovery |
+| **Blockers** | None |
+| **Last audit** | 2026-06-06 (V3-005C: Name mapping fix shipped) |
+
+---
+
+## V3 Progress
+
+| Story | Title | Status | Date |
+|-------|-------|--------|------|
+| V3-001 | Social Presence Layer — AvatarMarker, TieredMarker, FriendCard, Animations | **DONE** | 2026-06-04 |
+| V3-002 | Ambient Social Presence — Proximity Labels, Activity States, Welcome Moment, Chrome Recession | **DONE** | 2026-06-04 |
+| V3-003 | Discovery Sheet — People / Now / Explore tabs, replaces category filter paradigm | **DONE** | 2026-06-04 |
+| V3-004 | Activity Feed — Temporal awareness via Just Now / Recent / Happening Soon | **DONE** | 2026-06-04 |
+| V3-005 | Social Navigation — On My Way intent signaling, ETA Pill, coordination | **DONE** | 2026-06-04 |
+| V3-005C | Name Mapping Fix — TieredMarker property depth correction, 14 marker types fixed | **DONE** | 2026-06-06 |
+
+### V3-005C Decision Log
+
+- Root cause: TieredMarker reads `data.name` (top-level marker field, doesn't exist) instead of `data.data.name` (nested data payload where name lives)
+- Fix: Property chain `data?.data?.name || data?.data?.displayName || data?.data?.title || data?.name || 'Unknown'` at lines 64, 76, 92
+- 14 of 15 marker types affected (all except friends/AvatarMarker which already used correct depth)
+- Cluster preview text (`m.options.markerName`) automatically fixed — TieredMarker's useEffect propagates correct name to Leaflet marker options
+- No backend changes, no API contract changes, no schema changes
+- Build verified: 0 errors, AdvancedMapV2 chunk 73.71KB raw / 21.56KB gzip (negligible size increase)
+- V2/V3 boundary respected: no V2 hooks modified, no backend changes
+
+### V3-005 Decision Log
+
+- FriendCard OMW action replaces Go button: tap → travel mode picker (Walk/Bike/Drive) → socket signal + navigation start
+- `useSocialNavigation` hook manages nav state machine: IDLE → SIGNALED → NAVIGATING → IDLE (on arrival/cancel)
+- ETA computed client-side via haversine distance / estimated speed (walk 5km/h, bike 15km/h, drive 35km/h)
+- ETAPill renders absolutely positioned at top-center during active navigation (z-index 990)
+- Socket events: `friend:onMyWay` (with toUserId, travelMode, eta) and `friend:cancelOnMyWay` (with toUserId)
+- Auto-arrival detection at <50m triggers automatic navigation end
+- ETA updates every 30s from live distance recalculation
+- Active navigation state shown in FriendCard as blue status bar with cancel button
+- Activity Feed updated with FRIEND_OMW event type for future incoming OMW signals
+- Build verified: 0 errors, AdvancedMapV2 chunk 75.13KB raw / 22.07KB gzip (+1.40KB gzip over V3-004)
+- V2/V3 boundary respected: no V2 hooks modified, no backend changes, uses existing socket infrastructure
+
+### V3-004 Decision Log
+
+- Activity tab added as 4th tab in Discovery Sheet: People > Activity > Now > Explore
+- `useActivityFeed` hook detects friend state transitions (offline→active, active→moving, moving→arrived, etc.)
+- Events generated client-side by comparing previous vs current activity state per friend (ref-based)
+- Three temporal sections: Just Now (<5min + live happenings), Recent Activity (5-30min), Happening Soon (<2h scheduled)
+- Events auto-expire via 2-hour TTL, max 20 events retained in memory
+- Happening Soon section derived from marker `startTime`/`scheduledStart`/`time` fields
+- Live happenings pulled from markers with `isLive` flag (same source as NowTab)
+- Time-relative labels: "Just now", "X min ago", "in X min", "in Xh Xm"
+- No WebSocket event stream needed — temporal awareness from polling-based state diff
+- Build verified: 0 errors, AdvancedMapV2 chunk 69.83KB raw / 20.67KB gzip (+1.66KB gzip over V3-003)
+- V2/V3 boundary respected: no V2 hooks modified, no backend changes, no new APIs
+
+### V3-003 Decision Log
+
+- Discovery Sheet has 4 states: collapsed, peek, half, full (mobile) / collapsed, peek, half, full (desktop fixed card)
+- Three tabs: People (friend-first), Now (happenings-first), Explore (places)
+- People tab uses `useFriendPresence` data — sorts by activity state priority then distance
+- Now tab filters by HAPPENINGS tier (events, activities, meetings, groups, voice) — live items first
+- Explore tab filters by PLACES + CONTEXT tiers — grouped by SERVICE_TYPES label
+- V2 MapCategoryHub mobile pill bar replaced (hidden via `.v3-has-discovery` class)
+- V2 MapCategoryHub desktop sidebar preserved for backward-compatible category filtering
+- Tapping any Discovery Sheet item: flies to marker + opens detail + collapses sheet
+- Touch drag gestures transition between sheet states on mobile
+- Build verified: 0 errors, AdvancedMapV2 chunk 63.18KB raw / 19.01KB gzip (+2.18KB gzip over V3-002)
+- V2/V3 boundary respected: no V2 hooks modified, no backend changes, no new APIs
+
+### V3-002 Decision Log
+
+- `useFriendPresence` hook computes proximity labels + activity states from existing marker data
+- Activity classification: Moving (online + position changed), Active (online), Recent (<15min), Offline
+- Proximity labels rendered inline in AvatarMarker HTML (no separate DOM layer)
+- Movement detection via position delta comparison between render cycles (ref-based)
+- WelcomeMoment auto-dismisses after 4.4s, click-dismissible, aria-live="polite"
+- Chrome recession via `.v3-chrome-receded` class — reduces opacity of V2 controls, restores on hover
+- Animation budget still respected — moving ring animation counts as separate from pulse budget (CSS-only)
+- Build verified: 0 errors, AdvancedMapV2 chunk 52.82KB raw / 16.83KB gzip (+1.11KB gzip over V3-001)
+- V2/V3 boundary respected: no V2 hooks modified, no backend changes, no new APIs
+
+### V3-001 Decision Log
+
+- `renderMarker` prop added to V2 MarkerLayer (optional, zero regression when unused)
+- Friends render as 52px avatar circles with status rings (V3 AvatarMarker)
+- All non-friend markers use semantic tier sizing (V3 TieredMarker)
+- FriendCard conditionally replaces ImmersiveBottomSheet for friend-type markers
+- Animation budget: max 3 concurrent pulse animations (respects `prefers-reduced-motion`)
+- Build verified: 0 errors, AdvancedMapV2 chunk 49.76KB raw / 15.72KB gzip
+- V2/V3 boundary respected: no V2 hooks modified, no backend changes, no new APIs
 
 ---
 

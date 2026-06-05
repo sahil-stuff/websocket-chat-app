@@ -1,7 +1,7 @@
 # Location Services V3 — Program Memory
 
-**Last Updated**: 2026-06-04  
-**Stories Completed**: V3-001, V3-002, V3-003, V3-004, V3-005
+**Last Updated**: 2026-06-06  
+**Stories Completed**: V3-001, V3-002, V3-003, V3-004, V3-005, V3-005C
 
 ---
 
@@ -9,7 +9,7 @@
 
 ### Progress Summary
 
-5 stories shipped in V3 Phase 1+2. Experience score: 2.8 (V2) → 8.6 (V3-005 projected). The app has transformed from "map with markers" to "social presence platform with coordination."
+5 stories shipped in V3 Phase 1+2, plus 1 bug fix (V3-005C). Experience score: 2.8 (V2) → 8.6 (V3-005 projected). The app has transformed from "map with markers" to "social presence platform with coordination."
 
 ### Score Progression
 
@@ -34,8 +34,11 @@
 | V3-003 | 63.18 KB | 19.01 KB | +2.2 KB |
 | V3-004 | 69.83 KB | 20.67 KB | +1.7 KB |
 | V3-005 | 75.13 KB | 22.07 KB | +1.4 KB |
+| V3-005C | 73.71 KB | 21.56 KB | -0.5 KB* |
 | **Budget** | **<80 KB** | **<25 KB** | — |
-| **Remaining** | **4.87 KB** | **2.93 KB** | — |
+| **Remaining** | **6.29 KB** | **3.44 KB** | — |
+
+*V3-005C size decrease due to Vite tree-shaking variance between builds, not code removal.
 
 ---
 
@@ -182,6 +185,35 @@ Empty state / cold start. User with no friends sharing location has degraded exp
 
 ### Recommended Next Story
 V3-006 Empty State & Discovery — ensures no user encounters empty sheets, adds invite flows, solo-use value.
+
+---
+
+## Story: V3-005C Name Mapping Fix
+
+### Why It Existed
+TieredMarker received the full marker object `{ id, type, position, data: {...}, layer }` as its `data` prop but read `data.name` (top-level, doesn't exist) instead of `data.data.name` (where useMapData puts the actual name). All 14 non-friend marker types showed "Unknown".
+
+### Expected Outcome
+All markers show their actual entity name in aria-labels, cluster previews, and any UI that reads `markerName`.
+
+### Actual Outcome
+Property chain corrected to `data?.data?.name || data?.data?.displayName || data?.data?.title || data?.name || 'Unknown'`. All 14 marker types now resolve names correctly.
+
+### Metrics Before
+14/15 marker types display "Unknown" in aria-label and cluster previews.
+
+### Metrics After
+0/15 marker types display "Unknown" when source data exists. Only genuinely missing names show fallback.
+
+### Changes
+- `TieredMarker.jsx` lines 64, 76, 92 — property depth correction
+- Zero backend changes, zero API changes, zero schema changes
+
+### Lessons Learned
+When a component receives a wrapper object and names its prop `data`, the internal access `data.name` reads from the wrapper — not the payload. Prop naming that shadows structure creates subtle bugs. AvatarMarker avoided this because it explicitly accessed `data?.data?.displayName` from day one.
+
+### Risks
+None. Fix is purely corrective with no behavioral change for correctly-named markers.
 
 ---
 

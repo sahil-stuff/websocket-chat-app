@@ -61,7 +61,7 @@ function TieredMarker({ serviceType, data, isSelected, onClick, onHover, zIndexO
         opacity: ${opacity};
         position: relative;
         transition: transform 0.2s ease, opacity 0.3s ease;
-      " role="button" aria-label="${config.label} marker: ${data?.name || data?.displayName || 'Unknown'}">
+      " role="button" aria-label="${config.label} marker: ${data?.data?.name || data?.data?.displayName || data?.data?.title || data?.name || 'Unknown'}">
         ${config.emoji}
         ${liveBadgeHtml}
       </div>
@@ -73,7 +73,7 @@ function TieredMarker({ serviceType, data, isSelected, onClick, onHover, zIndexO
       iconSize: [size, size],
       iconAnchor: [size / 2, size / 2],
     });
-  }, [serviceType, isSelected, isLive, config, size, opacity, data?.name, data?.displayName]);
+  }, [serviceType, isSelected, isLive, config, size, opacity, data?.data?.name, data?.data?.displayName, data?.data?.title, data?.name]);
 
   const handleClick = useCallback(() => {
     if (onClick) onClick({ serviceType, data, config });
@@ -89,7 +89,7 @@ function TieredMarker({ serviceType, data, isSelected, onClick, onHover, zIndexO
 
   if (!position) return null;
 
-  const markerName = data?.name || data?.displayName || 'Unknown';
+  const markerName = data?.data?.name || data?.data?.displayName || data?.data?.title || data?.name || 'Unknown';
   const markerId = data?._id || data?.id;
 
   useEffect(() => {

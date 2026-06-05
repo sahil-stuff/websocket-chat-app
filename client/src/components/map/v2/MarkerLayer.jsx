@@ -39,7 +39,7 @@ function createClusterIcon(cluster) {
   });
 }
 
-function MarkerLayer({ markers, activeLayers, viewportBounds, selectedMarkerId, onMarkerClick, onMarkerHover, onClusterPreview }) {
+function MarkerLayer({ markers, activeLayers, viewportBounds, selectedMarkerId, onMarkerClick, onMarkerHover, onClusterPreview, renderMarker }) {
   const visibleMarkers = useMemo(() => {
     return runMarkerPipeline(markers, { viewportBounds, activeLayers });
   }, [markers, activeLayers, viewportBounds]);
@@ -74,13 +74,19 @@ function MarkerLayer({ markers, activeLayers, viewportBounds, selectedMarkerId, 
       {visibleMarkers.map((marker) => {
         const markerType = marker.layer || marker.type || 'userLocation';
         const zIndexOffset = Z_INDEX_PRIORITY[markerType] || 400;
+        const isSelected = selectedMarkerId === (marker._id || marker.id);
+
+        if (renderMarker) {
+          const custom = renderMarker(marker, markerType, { zIndexOffset, isSelected, onMarkerClick, onMarkerHover });
+          if (custom) return custom;
+        }
 
         return (
           <ServiceMarkerV2
             key={marker._id || marker.id}
             serviceType={markerType}
             data={marker}
-            isSelected={selectedMarkerId === (marker._id || marker.id)}
+            isSelected={isSelected}
             onClick={onMarkerClick}
             onHover={onMarkerHover}
             zIndexOffset={zIndexOffset}
