@@ -1,0 +1,552 @@
+/* V3 Social Presence Layer */
+
+/* ─── AVATAR MARKER ──────────────────────────────────────────────────────── */
+
+.v3-avatar-marker {
+  position: relative;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.v3-avatar-marker:hover {
+  transform: scale(1.08);
+}
+
+.v3-avatar-selected {
+  transform: scale(1.12);
+}
+
+.v3-status-ring {
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 4px solid rgba(107, 114, 128, 0.6);
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.v3-avatar-inner {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: linear-gradient(135deg, #0e7490, #22d3ee);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.v3-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.v3-avatar-initials {
+  font-size: 20px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.v3-online-dot {
+  position: absolute;
+  bottom: 2px;
+  right: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #22d3a0;
+  border: 2px solid #111827;
+  box-shadow: 0 0 6px rgba(34, 211, 160, 0.6);
+}
+
+/* ─── AMBIENT PULSE ANIMATION ────────────────────────────────────────────── */
+
+.v3-avatar-pulse .v3-status-ring {
+  border-color: rgba(34, 211, 154, 0.9);
+  box-shadow: 0 0 12px rgba(34, 211, 154, 0.6), 0 0 24px rgba(34, 211, 154, 0.3);
+  animation: v3-glow-pulse 2.5s ease-in-out infinite;
+}
+
+@keyframes v3-glow-pulse {
+  0%, 100% {
+    box-shadow: 0 0 12px rgba(34, 211, 154, 0.6), 0 0 24px rgba(34, 211, 154, 0.3);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 20px rgba(34, 211, 154, 0.8), 0 0 40px rgba(34, 211, 154, 0.4);
+    transform: scale(1.03);
+  }
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .v3-avatar-pulse .v3-status-ring {
+    animation: none;
+  }
+  .v3-avatar-marker {
+    transition: none;
+  }
+  .v3-friend-card {
+    transition: none;
+  }
+}
+
+/* ─── TIERED MARKER ADJUSTMENTS ──────────────────────────────────────────── */
+
+.v3-tiered {
+  transition: transform 0.2s ease, opacity 0.3s ease;
+  animation: v3-marker-drop-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+
+.v3-marker-tier-happenings {
+  animation-delay: 150ms;
+}
+
+.v3-marker-tier-places {
+  animation-delay: 300ms;
+}
+
+.v3-marker-tier-context {
+  animation-delay: 450ms;
+}
+
+.v3-avatar-marker {
+  animation: v3-marker-drop-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+
+@keyframes v3-marker-drop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6) translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.v3-tiered:hover {
+  transform: scale(1.1) !important;
+  opacity: 1 !important;
+}
+
+/* ─── FRIEND CARD ────────────────────────────────────────────────────────── */
+
+.v3-friend-card {
+  position: absolute;
+  bottom: 24px;
+  left: 24px;
+  width: 340px;
+  background: rgba(17, 24, 39, 0.92);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  padding: 16px;
+  z-index: 1200;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  animation: v3-card-enter 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.v3-friend-card-mobile {
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  width: auto;
+}
+
+@keyframes v3-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.v3-friend-card-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.v3-friend-card-avatar {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  overflow: visible;
+  flex-shrink: 0;
+}
+
+.v3-friend-card-avatar-img {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+}
+
+.v3-friend-card-avatar.online .v3-friend-card-avatar-img,
+.v3-friend-card-avatar.online .v3-friend-card-initials {
+  border-color: rgba(34, 211, 154, 0.6);
+}
+
+.v3-friend-card-initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #0e7490, #22d3ee);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+}
+
+.v3-friend-card-status-dot {
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #22d3a0;
+  border: 2px solid rgba(17, 24, 39, 0.92);
+}
+
+.v3-friend-card-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.v3-friend-card-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #f3f4f6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v3-friend-card-meta {
+  font-size: 13px;
+  color: #9ca3af;
+  margin-top: 2px;
+}
+
+.v3-friend-card-close {
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 50%;
+  color: #9ca3af;
+  font-size: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s;
+}
+
+.v3-friend-card-close:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #f3f4f6;
+}
+
+/* ─── FRIEND CARD ACTIONS ────────────────────────────────────────────────── */
+
+.v3-friend-card-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.v3-friend-action {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 8px;
+  border: none;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+  min-height: 48px;
+}
+
+.v3-friend-action:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.v3-friend-action:active {
+  transform: scale(0.95);
+}
+
+.v3-action-go {
+  background: rgba(34, 211, 154, 0.12);
+}
+
+.v3-action-go:hover {
+  background: rgba(34, 211, 154, 0.22);
+}
+
+.v3-action-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.v3-action-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #d1d5db;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+/* ─── V3-002: PROXIMITY LABELS ──────────────────────────────────────────── */
+
+.v3-proximity-label {
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 600;
+  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.82);
+  padding: 2px 7px;
+  border-radius: 6px;
+  letter-spacing: 0.2px;
+  pointer-events: none;
+  opacity: 0.92;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+/* ─── V3-002: ACTIVITY BADGE ────────────────────────────────────────────── */
+
+.v3-activity-badge {
+  position: absolute;
+  bottom: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 9px;
+  font-weight: 700;
+  color: #fff;
+  padding: 1px 6px;
+  border-radius: 4px;
+  pointer-events: none;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+/* ─── V3-002: MOVING ANIMATION ──────────────────────────────────────────── */
+
+.v3-avatar-moving .v3-status-ring {
+  animation: v3-moving-ring 2s ease-in-out infinite;
+}
+
+@keyframes v3-moving-ring {
+  0%, 100% {
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.3);
+  }
+  50% {
+    border-color: #0ea5e9;
+    box-shadow: 0 0 8px 2px rgba(56, 189, 248, 0.2);
+  }
+}
+
+/* ─── V3-002: WELCOME MOMENT ────────────────────────────────────────────── */
+
+.v3-welcome-moment {
+  position: absolute;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(34, 211, 154, 0.25);
+  border-radius: 20px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  animation: v3-welcome-enter 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.v3-welcome-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22d3a0;
+  box-shadow: 0 0 6px rgba(34, 211, 154, 0.6);
+  animation: v3-welcome-pulse 2s ease-in-out infinite;
+}
+
+.v3-welcome-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f1f5f9;
+  letter-spacing: 0.1px;
+}
+
+@keyframes v3-welcome-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-8px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+}
+
+@keyframes v3-welcome-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(1.2); }
+}
+
+/* ─── V3-002: CHROME RECESSION ──────────────────────────────────────────── */
+
+.v3-chrome-receded .v2-category-hub {
+  opacity: 0.35;
+  transform: scale(0.94);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.v3-chrome-receded .v2-category-hub:hover {
+  opacity: 0.9;
+  transform: scale(1);
+}
+
+.v3-chrome-receded .v2-floating-controls-wrap {
+  opacity: 0.35;
+  transition: opacity 0.4s ease;
+}
+
+.v3-chrome-receded .v2-floating-controls-wrap:hover {
+  opacity: 1;
+}
+
+.v3-chrome-receded .v2-quick-actions {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+
+.v3-chrome-receded .v2-category-pill-bar {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+
+/* Reduced motion: disable V3-002 animations */
+@media (prefers-reduced-motion: reduce) {
+  .v3-avatar-moving .v3-status-ring {
+    animation: none;
+  }
+  .v3-welcome-moment {
+    animation: none;
+  }
+  .v3-welcome-dot {
+    animation: none;
+  }
+  .v3-tiered,
+  .v3-avatar-marker {
+    animation: none;
+  }
+  .v3-live-badge-dot {
+    animation: none;
+  }
+}
+
+/* ─── V3 WELCOME DISMISS BUTTON ────────────────────────────────────────── */
+
+.v3-welcome-dismiss {
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 16px;
+  cursor: pointer;
+  padding: 0 4px;
+  margin-left: 8px;
+  line-height: 1;
+}
+
+.v3-welcome-dismiss:hover {
+  color: #fff;
+}
+
+/* ─── V3 LIVE HAPPENINGS EDGE BADGE ───────────────────────────────────── */
+
+.v3-live-badge-edge {
+  position: absolute;
+  top: 72px;
+  right: 24px;
+  z-index: 1050;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(244, 63, 94, 0.3);
+  border-radius: 20px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  animation: v3-welcome-enter 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background 0.15s ease;
+}
+
+.v3-live-badge-edge:hover {
+  background: rgba(15, 23, 42, 0.95);
+  border-color: rgba(244, 63, 94, 0.5);
+}
+
+.v3-live-badge-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f43f5e;
+  animation: v3-now-live-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes v3-now-live-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.v3-live-badge-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: #f1f5f9;
+  letter-spacing: 0.2px;
+}
+
+/* ─── V3 MINIMAL CONTROLS STYLING ─────────────────────────────────────── */
+
+.v3-minimal-controls .v3-more-controls-btn {
+  font-size: 18px;
+  letter-spacing: 2px;
+}

@@ -1,0 +1,130 @@
+/* ─── V3-004: ACTIVITY FEED ────────────────────────────────────────────── */
+
+.v3-activity-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Section */
+.v3-activity-section {
+  margin-bottom: 14px;
+}
+
+.v3-activity-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin: 0 0 8px 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Pulse dot for "Just Now" */
+.v3-activity-pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22d3a0;
+  animation: v3-activity-pulse-anim 2s ease-in-out infinite;
+}
+
+@keyframes v3-activity-pulse-anim {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.85); }
+}
+
+.v3-activity-soon-icon {
+  font-size: 12px;
+}
+
+/* List */
+.v3-activity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Row */
+.v3-activity-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 8px;
+  border: none;
+  background: transparent;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.12s ease;
+  text-align: left;
+}
+
+.v3-activity-row:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.v3-activity-row-emoji {
+  font-size: 18px;
+  width: 28px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.v3-activity-row-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.v3-activity-row-text {
+  font-size: 13px;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v3-activity-row-subject {
+  font-weight: 600;
+  color: #f1f5f9;
+}
+
+.v3-activity-row-verb {
+  font-weight: 400;
+  color: #9ca3af;
+}
+
+.v3-activity-row-time {
+  font-size: 11px;
+  color: #6b7280;
+}
+
+.v3-activity-row-time-soon {
+  color: #fbbf24;
+}
+
+.v3-activity-row-distance {
+  font-size: 11px;
+  color: #9ca3af;
+  flex-shrink: 0;
+}
+
+/* "Happening Soon" row subtle highlight */
+.v3-activity-row-soon {
+  border-left: 2px solid rgba(251, 191, 36, 0.3);
+  padding-left: 6px;
+}
+
+/* ─── REDUCED MOTION ───────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .v3-activity-pulse {
+    animation: none;
+  }
+}

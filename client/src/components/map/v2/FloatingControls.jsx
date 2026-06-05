@@ -17,7 +17,7 @@ function FloatingControls({
   };
 
   return (
-    <div className="v2-floating-controls-wrap">
+    <div className="v2-floating-controls-wrap v3-minimal-controls">
       <div className="v2-floating-controls">
         <button
           type="button"
@@ -45,25 +45,29 @@ function FloatingControls({
         </button>
         <button
           type="button"
-          className="v2-floating-control-btn"
+          className="v2-floating-control-btn v3-more-controls-btn"
           onClick={toggleLayersMenu}
-          aria-label="Toggle layers menu"
+          aria-label="More controls"
           aria-expanded={layersOpen}
         >
-          🗺️
-        </button>
-        <button
-          type="button"
-          className={`v2-floating-control-btn${heatmapEnabled ? ' active' : ''}`}
-          onClick={onToggleHeatmap}
-          aria-label="Toggle heatmap"
-        >
-          🔥
+          ⋯
         </button>
       </div>
 
       {layersOpen && (
         <div className="v2-layers-popover" role="menu" aria-label="Map layers">
+          <button
+            type="button"
+            className={`v2-layer-item${heatmapEnabled ? ' active' : ''}`}
+            onClick={onToggleHeatmap}
+            role="menuitemcheckbox"
+            aria-checked={heatmapEnabled}
+            aria-label="Toggle heatmap"
+          >
+            <span className="v2-layer-item-emoji" aria-hidden="true">🔥</span>
+            <span className="v2-layer-item-label">Heatmap</span>
+            <span className="v2-layer-item-check" aria-hidden="true">{heatmapEnabled ? '✓' : ''}</span>
+          </button>
           {Object.entries(SERVICE_TYPES).map(([layerKey, config]) => {
             const checked = activeLayers.includes(layerKey);
             return (

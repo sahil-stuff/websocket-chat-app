@@ -2068,5 +2068,199 @@
       "M5": 6
     },
     "total_effort_estimate": "45-60 working days + 14-day monitoring"
-  }
+  },
+  "v3_stories": [
+    {
+      "id": "V3-001",
+      "title": "Social Presence Layer — Phase 1 MVP",
+      "priority": "P0",
+      "status": "done",
+      "phase": "V3-Phase1",
+      "effort": "M",
+      "description": "Implement V3 social presence layer: AvatarMarker for friends, semantic tier sizing, status rings, ambient pulse animation, FriendCard with Go/Chat/Wave actions, renderMarker prop extensibility in MarkerLayer",
+      "completed_date": "2026-06-04",
+      "acceptance_criteria": [
+        "Friend markers render as avatar circles (52px) with profile photos",
+        "Status ring shows online (green) / offline (gray)",
+        "Semantic sizing: friends 52px, events 40px, places 32px, context 24px",
+        "Ambient pulse animation on active friends (max 3 concurrent)",
+        "FriendCard opens on friend marker click with Go/Chat/Wave",
+        "Go action reuses V2 handleNavigate",
+        "Existing marker types unchanged (TieredMarker wraps ServiceMarkerV2 pattern)",
+        "Build passes cleanly (0 errors)",
+        "No Lighthouse regression (map chunk 49.76KB raw, 15.72KB gzip)"
+      ],
+      "files_created": [
+        "client/src/components/map/v3/AvatarMarker.jsx",
+        "client/src/components/map/v3/TieredMarker.jsx",
+        "client/src/components/map/v3/FriendCard.jsx",
+        "client/src/components/map/v3/TierConfig.js",
+        "client/src/components/map/v3/useAnimationBudget.js",
+        "client/src/components/map/v3/useV3MarkerRenderer.jsx",
+        "client/src/components/map/v3/v3-social-presence.css"
+      ],
+      "files_modified": [
+        "client/src/components/map/v2/MarkerLayer.jsx",
+        "client/src/components/map/v2/AdvancedMapV2.jsx"
+      ]
+    },
+    {
+      "id": "V3-002",
+      "title": "Ambient Social Presence — Proximity Labels, Activity States, Welcome Moment, Chrome Recession",
+      "priority": "P0",
+      "status": "done",
+      "phase": "V3-Phase1",
+      "effort": "M",
+      "description": "Transform first-open experience from 'Map with options' to 'Your friends are here' via proximity labels on friend markers, activity state indicators (Active/Moving/Recent/Offline), contextual welcome moment summary, ambient motion signals, and chrome recession when friends are present.",
+      "completed_date": "2026-06-04",
+      "acceptance_criteria": [
+        "Friend markers display proximity labels (Right here / Nearby / Xm away / Xkm away)",
+        "Friend markers show activity state badges (Active now / Moving / Recently active)",
+        "Moving friends have distinct ring animation (blue pulsing border)",
+        "Welcome moment displays 'X friends nearby · Y active' on first open for 4.4s",
+        "V2 chrome (category hub, floating controls, quick actions, pill bar) recedes when friends present",
+        "Chrome recession restores on hover (interactive)",
+        "Animation budget still respected (max 3 concurrent)",
+        "prefers-reduced-motion disables all V3-002 animations",
+        "Build passes cleanly (0 errors)",
+        "No Lighthouse regression (map chunk 52.82KB raw, 16.83KB gzip)"
+      ],
+      "files_created": [
+        "client/src/components/map/v3/ActivityState.js",
+        "client/src/components/map/v3/useFriendPresence.js",
+        "client/src/components/map/v3/WelcomeMoment.jsx"
+      ],
+      "files_modified": [
+        "client/src/components/map/v3/AvatarMarker.jsx",
+        "client/src/components/map/v3/useV3MarkerRenderer.jsx",
+        "client/src/components/map/v3/v3-social-presence.css",
+        "client/src/components/map/v2/AdvancedMapV2.jsx"
+      ]
+    },
+    {
+      "id": "V3-003",
+      "title": "Discovery Sheet — People / Now / Explore tabs replacing category filter paradigm",
+      "priority": "P0",
+      "status": "done",
+      "phase": "V3-Phase2",
+      "effort": "L",
+      "description": "Replace V2 MapCategoryHub mobile pill bar with a social-first Discovery Sheet. Three tabs: People (friend list sorted by activity/distance with quick actions), Now (events/voice/groups/live activity sorted by proximity), Explore (businesses/places by category and distance). Swipe-up expandable with 4 states (collapsed/peek/half/full). Desktop adaptation as fixed sidebar card.",
+      "completed_date": "2026-06-04",
+      "acceptance_criteria": [
+        "Discovery Sheet renders with 3 tabs: People, Now, Explore",
+        "People tab shows friends sorted by activity state then distance with Go action",
+        "Now tab shows happenings (events, activities, meetings, groups, voice) with live indicator",
+        "Explore tab shows places/businesses grouped by category with distance",
+        "Sheet has 4 states: collapsed, peek, half, full",
+        "Swipe up/down gestures transition between states on mobile",
+        "Tap outside collapses sheet",
+        "Desktop renders as fixed left-side card (380px)",
+        "V2 category pill bar hidden (replaced by Discovery Sheet)",
+        "V2 MapCategoryHub desktop sidebar preserved for category filtering",
+        "Tapping any item flies to marker on map and opens detail",
+        "prefers-reduced-motion disables sheet transition and live dot animation",
+        "Build passes cleanly (0 errors)",
+        "No Lighthouse regression (map chunk 63.18KB raw, 19.01KB gzip, within 25KB gzip budget)"
+      ],
+      "files_created": [
+        "client/src/components/map/v3/DiscoverySheet.jsx",
+        "client/src/components/map/v3/PeopleTab.jsx",
+        "client/src/components/map/v3/NowTab.jsx",
+        "client/src/components/map/v3/ExploreTab.jsx",
+        "client/src/components/map/v3/v3-discovery-sheet.css"
+      ],
+      "files_modified": [
+        "client/src/components/map/v2/AdvancedMapV2.jsx"
+      ]
+    },
+    {
+      "id": "V3-004",
+      "title": "Activity Feed — Temporal awareness via Just Now / Recent / Happening Soon event stream",
+      "priority": "P0",
+      "status": "done",
+      "phase": "V3-Phase2",
+      "effort": "M",
+      "description": "Introduce temporal awareness into V3 Discovery Sheet. New Activity tab surfaces state-change events (friend became active, started moving, stopped nearby) and time-based happenings (events starting soon, live now). Three sections: Just Now (live events + recent friend state changes), Recent Activity (older friend events), Happening Soon (upcoming scheduled events). No backend changes — all events derived from client-side state change detection.",
+      "completed_date": "2026-06-04",
+      "acceptance_criteria": [
+        "Activity tab appears as 4th tab in Discovery Sheet (People > Activity > Now > Explore)",
+        "Just Now section shows live happenings and friend state changes < 5 minutes old",
+        "Recent Activity section shows friend state changes 5-30 minutes old",
+        "Happening Soon section shows events with scheduled start within 2 hours",
+        "Friend state change detection: moving, arrived, became active, nearby",
+        "Time-relative labels: 'Just now', 'X min ago', 'in X min'",
+        "Tapping any activity row flies to marker on map and opens detail",
+        "Events auto-expire after 2 hours (TTL cleanup)",
+        "prefers-reduced-motion disables pulse animation on Just Now section",
+        "No backend changes, no API changes",
+        "Build passes cleanly (0 errors)",
+        "No Lighthouse regression (map chunk 69.83KB raw, 20.67KB gzip, within 25KB gzip budget)"
+      ],
+      "files_created": [
+        "client/src/components/map/v3/useActivityFeed.js",
+        "client/src/components/map/v3/ActivityTab.jsx",
+        "client/src/components/map/v3/v3-activity-feed.css"
+      ],
+      "files_modified": [
+        "client/src/components/map/v3/DiscoverySheet.jsx",
+        "client/src/components/map/v2/AdvancedMapV2.jsx"
+      ]
+    },
+    {
+      "id": "V3-005",
+      "title": "Social Navigation — On My Way intent signaling, ETA Pill, coordination primitive",
+      "priority": "P0",
+      "status": "done",
+      "phase": "V3-Phase2",
+      "effort": "M",
+      "description": "Introduce the first social 'write' primitive: On My Way signal. FriendCard gains OMW action with travel mode picker, dispatches socket signal to friend, shows live ETA. ETAPill renders persistent navigation indicator with real-time distance/ETA updates. Transforms the experience from observational to communicative.",
+      "completed_date": "2026-06-04",
+      "acceptance_criteria": [
+        "FriendCard shows 'OMW' action button replacing 'Go' when not navigating",
+        "Tapping OMW shows travel mode picker (Walk / Bike / Drive)",
+        "Selecting mode dispatches friend:onMyWay socket event with ETA",
+        "FriendCard shows active navigation status bar when navigating to that friend",
+        "ETAPill renders at top of screen during active social navigation",
+        "ETAPill shows: travel mode emoji + friend name + ETA + distance",
+        "ETAPill cancel button terminates navigation and sends cancelOnMyWay signal",
+        "ETA updates every 30s based on current distance",
+        "Auto-arrival detection at <50m cancels navigation state",
+        "Activity Feed gains FRIEND_OMW event type for incoming OMW signals",
+        "prefers-reduced-motion disables pulse animations",
+        "No backend changes, no API changes (uses existing socket infrastructure)",
+        "Build passes cleanly (0 errors)",
+        "No Lighthouse regression (map chunk 75.13KB raw, 22.07KB gzip, within 25KB budget)"
+      ],
+      "files_created": [
+        "client/src/components/map/v3/useSocialNavigation.js",
+        "client/src/components/map/v3/ETAPill.jsx",
+        "client/src/components/map/v3/v3-social-navigation.css"
+      ],
+      "files_modified": [
+        "client/src/components/map/v3/FriendCard.jsx",
+        "client/src/components/map/v3/useActivityFeed.js",
+        "client/src/components/map/v2/AdvancedMapV2.jsx"
+      ]
+    },
+    {
+      "id": "V3-005A",
+      "title": "Social Signal Delivery — Backend relay for friend:wave and friend:onMyWay",
+      "priority": "P1",
+      "status": "backlog",
+      "phase": "V3-Phase3",
+      "effort": "M",
+      "description": "Implement actual delivery of friend:wave, friend:onMyWay, and friend:cancelOnMyWay socket events between users. Currently these events are emitted by the frontend but no backend handler exists to relay them to the recipient. This completes the coordination loop introduced by V3-005.",
+      "rationale": "V3-005 audit identified that social signals are fire-and-forget into the void. The sender-side UX works but the receiving friend is never notified. This story adds backend WebSocket handlers to relay signals to the target user's socket room.",
+      "acceptance_criteria": [
+        "Backend handler for friend:wave relays wave notification to target user socket room",
+        "Backend handler for friend:onMyWay relays OMW signal (with travelMode, eta) to target user",
+        "Backend handler for friend:cancelOnMyWay relays cancellation to target user",
+        "Receiving frontend listens for incoming OMW signal and generates FRIEND_OMW activity feed event",
+        "Authentication required — only authenticated users can emit signals",
+        "Rate limiting — max 5 signals per minute per user to prevent spam"
+      ],
+      "depends_on": ["V3-005"],
+      "audit_ref": "architecture/AUDIT_V3-005.md"
+    }
+  ]
 }

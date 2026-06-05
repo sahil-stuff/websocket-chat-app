@@ -31,11 +31,27 @@ import useMapState from '../../../hooks/useMapState';
 import useRealTimeUpdates from '../../../hooks/useRealTimeUpdates';
 import useMarkerSearch from '../../../hooks/useMarkerSearch';
 import useGeolocation from '../../../hooks/useGeolocation';
-import QuickActions from './QuickActions';
+// QuickActions removed — V3 chrome recession hides FAB
 import CreateMeetingModal from '../../meetings/CreateMeetingModal';
+import FriendCard from '../v3/FriendCard';
+import { useV3MarkerRenderer } from '../v3/useV3MarkerRenderer.jsx';
+import { useFriendPresence } from '../v3/useFriendPresence';
+import WelcomeMoment from '../v3/WelcomeMoment';
+import DiscoverySheet, { SHEET_STATES } from '../v3/DiscoverySheet';
+import PeopleTab from '../v3/PeopleTab';
+import NowTab from '../v3/NowTab';
+import ExploreTab from '../v3/ExploreTab';
+import ActivityTab from '../v3/ActivityTab';
+import { useActivityFeed } from '../v3/useActivityFeed';
+import { useSocialNavigation } from '../v3/useSocialNavigation';
+import ETAPill from '../v3/ETAPill';
 import api from '../../../services/api';
 import toast from 'react-hot-toast';
 import './advancedMapV2.css';
+import '../v3/v3-social-presence.css';
+import '../v3/v3-discovery-sheet.css';
+import '../v3/v3-activity-feed.css';
+import '../v3/v3-social-navigation.css';
 
 const HeatmapOverlay = lazy(() => import('./HeatmapOverlay'));
 const RouteOverlay = lazy(() => import('./RouteOverlay'));
@@ -93,6 +109,7 @@ function AdvancedMapV2({ fullScreen = true }) {
   const [selectedCategoryId, setSelectedCategoryId] = useState('all');
   const [ghostModeLoading, setGhostModeLoading] = useState(false);
   const [viewportBounds, setViewportBounds] = useState(null);
+  const [discoverySheetState, setDiscoverySheetState] = useState(SHEET_STATES.PEEK);
   const rootRef = useRef(null);
 
   // ─── GEOLOCATION ────────────────────────────────────────────────────────
@@ -183,6 +200,17 @@ function AdvancedMapV2({ fullScreen = true }) {
 
     return filteredMarkers.filter((marker) => mapCategoryIncludesMarker(marker, selectedCategory));
   }, [filteredMarkers, selectedCategoryId]);
+
+  // V3 Social Presence Layer
+  const { friendPresence, summary: friendSummary, presenceMap } = useFriendPresence(categoryFilteredMarkers, userLocation);
+  const v3RenderMarker = useV3MarkerRenderer(presenceMap);
+  const hasFriendsNearby = friendSummary.nearbyCount > 0;
+  const activityFeed = useActivityFeed(friendPresence, categoryFilteredMarkers, userLocation);
+  const socialNav = useSocialNavigation(userLocation);
+
+  const liveCount = useMemo(() => {
+    return categoryFilteredMarkers.filter((m) => m.data?.isLive || m.status?.isLive).length;
+  }, [categoryFilteredMarkers]);
 
   const onlineCount = useMemo(() => {
     return categoryFilteredMarkers.filter((m) => m.data?.isOnline === true).length;
@@ -388,6 +416,18 @@ function AdvancedMapV2({ fullScreen = true }) {
     refetch();
   }, [mapInstance, userLocation, refetch]);
 
+  const handleDiscoverySelect = useCallback(
+    (marker) => {
+      handleMarkerClick(marker);
+      const position = marker?.position || marker?.data?.position;
+      if (mapInstance && position) {
+        mapInstance.flyTo([position.lat, position.lng], 16);
+      }
+      setDiscoverySheetState(SHEET_STATES.COLLAPSED);
+    },
+    [handleMarkerClick, mapInstance]
+  );
+
   const handleRemoveWaypoint = useCallback(
     (index) => {
       dispatch({ type: ACTIONS.REMOVE_WAYPOINT, payload: index });
@@ -450,7 +490,7 @@ function AdvancedMapV2({ fullScreen = true }) {
   }, [categoryFilteredMarkers, state.heatmapEnabled]);
 
   // ─── RENDER ──────────────────────────────────────────────────────────────
-  const rootClassName = `map-v2${state.highContrastMode ? ' high-contrast' : ''}`;
+  const rootClassName = `map-v2 v3-has-discovery v3-chrome-receded${state.highContrastMode ? ' high-contrast' : ''}`;
 
   return (
     <div
@@ -467,6 +507,31 @@ function AdvancedMapV2({ fullScreen = true }) {
       {/* Ghost Mode Banner */}
       <GhostModeBanner isActive={ghostMode} isLoading={ghostModeLoading} />
 
+      {/* V3 Welcome Moment */}
+      <WelcomeMoment summary={friendSummary} visible={!loading && !ghostMode} />
+
+      {/* V3 ETA Pill (social navigation active) */}
+      <ETAPill
+        socialNav={socialNav}
+        onTap={() => {
+          if (socialNav.target?.marker) handleMarkerClick(socialNav.target.marker);
+        }}
+        onCancel={() => socialNav.cancelNavigation()}
+      />
+
+      {/* V3 Live Happenings Badge */}
+      {liveCount > 0 && (
+        <button
+          type="button"
+          className="v3-live-badge-edge"
+          onClick={() => setDiscoverySheetState(SHEET_STATES.HALF)}
+          aria-label={`${liveCount} live happenings`}
+        >
+          <span className="v3-live-badge-dot" />
+          <span className="v3-live-badge-text">{liveCount} live</span>
+        </button>
+      )}
+
       {/* Floating Search */}
       <FloatingSearch
         markers={categoryFilteredMarkers}
@@ -477,12 +542,46 @@ function AdvancedMapV2({ fullScreen = true }) {
         onNavigate={handleNavigate}
       />
 
-      <MapCategoryHub
-        markers={filteredMarkers}
-        selectedCategoryId={selectedCategoryId}
-        onSelectCategory={setSelectedCategoryId}
+      {/* V3: Hide category hub on mobile — Discovery Sheet replaces it */}
+      {!state.isMobile && (
+        <MapCategoryHub
+          markers={filteredMarkers}
+          selectedCategoryId={selectedCategoryId}
+          onSelectCategory={setSelectedCategoryId}
+          isMobile={state.isMobile}
+        />
+      )}
+
+      {/* V3 Discovery Sheet (replaces mobile pill bar) */}
+      <DiscoverySheet
         isMobile={state.isMobile}
-      />
+        sheetState={discoverySheetState}
+        onSheetStateChange={setDiscoverySheetState}
+      >
+        <PeopleTab
+          tabId="people"
+          friendPresence={friendPresence}
+          onFriendSelect={handleDiscoverySelect}
+          onNavigate={handleNavigate}
+        />
+        <ActivityTab
+          tabId="activity"
+          feed={activityFeed}
+          onItemSelect={handleDiscoverySelect}
+        />
+        <NowTab
+          tabId="now"
+          markers={categoryFilteredMarkers}
+          userLocation={userLocation}
+          onMarkerSelect={handleDiscoverySelect}
+        />
+        <ExploreTab
+          tabId="explore"
+          markers={categoryFilteredMarkers}
+          userLocation={userLocation}
+          onMarkerSelect={handleDiscoverySelect}
+        />
+      </DiscoverySheet>
 
       {/* HUD */}
       <MapHUD
@@ -514,6 +613,7 @@ function AdvancedMapV2({ fullScreen = true }) {
             onMarkerClick={handleMarkerClick}
             onMarkerHover={handleMarkerHover}
             onClusterPreview={handleClusterPreview}
+            renderMarker={v3RenderMarker}
           />
 
           {/* Heatmap Overlay (lazy) */}
@@ -550,26 +650,29 @@ function AdvancedMapV2({ fullScreen = true }) {
         onToggleLayer={toggleLayer}
       />
 
-      {/* Quick Actions FAB */}
-      <QuickActions
-        isSharing={state.isSharing}
-        ghostMode={ghostMode}
-        onToggleSharing={handleShareToggle}
-        onToggleGhostMode={handleGhostModeToggle}
-        onCreateEvent={handleCreateEvent}
-        onFindNearby={handleFindNearby}
-      />
+      {/* Quick Actions FAB — hidden in V3 (absorbed into Discovery Sheet + chrome recession) */}
 
-      {/* Immersive Detail Panel */}
-      <ImmersiveBottomSheet
-        isMobile={state.isMobile}
-        selectedMarker={state.selectedMarker}
-        markers={categoryFilteredMarkers}
-        userLocation={userLocation}
-        onClose={handleCloseDetail}
-        onNavigate={handleNavigate}
-        onSelectMarker={handleSearchSelect}
-      />
+      {/* V3 Friend Card (social-first detail) or V2 Immersive Detail Panel */}
+      {state.selectedMarker && (state.selectedMarker.layer === 'friends' || state.selectedMarker.type === 'friends') ? (
+        <FriendCard
+          marker={state.selectedMarker}
+          userLocation={userLocation}
+          onNavigate={handleNavigate}
+          onClose={handleCloseDetail}
+          isMobile={state.isMobile}
+          socialNav={socialNav}
+        />
+      ) : (
+        <ImmersiveBottomSheet
+          isMobile={state.isMobile}
+          selectedMarker={state.selectedMarker}
+          markers={categoryFilteredMarkers}
+          userLocation={userLocation}
+          onClose={handleCloseDetail}
+          onNavigate={handleNavigate}
+          onSelectMarker={handleSearchSelect}
+        />
+      )}
 
       {/* Marker Tooltip (desktop only) */}
       {!state.isMobile && state.hoveredMarker && (

@@ -1,0 +1,240 @@
+/* ─── V3-005: SOCIAL NAVIGATION ────────────────────────────────────────── */
+
+/* ─── OMW ACTION ───────────────────────────────────────────────────────── */
+
+.v3-action-omw {
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.v3-action-omw:hover {
+  background: rgba(56, 189, 248, 0.22);
+}
+
+.v3-action-active {
+  background: rgba(34, 211, 154, 0.2);
+  border: 1px solid rgba(34, 211, 154, 0.3);
+}
+
+/* ─── FRIEND CARD NAV STATUS ───────────────────────────────────────────── */
+
+.v3-friend-card-navigating {
+  border: 1px solid rgba(56, 189, 248, 0.2);
+}
+
+.v3-friend-card-nav-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin: 8px 0;
+  background: rgba(56, 189, 248, 0.08);
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.15);
+}
+
+.v3-nav-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #38bdf8;
+  animation: v3-nav-dot-pulse 1.5s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+@keyframes v3-nav-dot-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.v3-nav-status-text {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  color: #38bdf8;
+}
+
+.v3-nav-cancel-btn {
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: #9ca3af;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.v3-nav-cancel-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #f3f4f6;
+}
+
+/* ─── OMW CONFIRMATION ─────────────────────────────────────────────────── */
+
+.v3-omw-confirm {
+  padding: 12px 0 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.v3-omw-confirm-text {
+  font-size: 13px;
+  color: #d1d5db;
+  margin: 0;
+  text-align: center;
+}
+
+.v3-omw-modes {
+  display: flex;
+  gap: 8px;
+}
+
+.v3-omw-mode {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 8px;
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  background: rgba(56, 189, 248, 0.06);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.v3-omw-mode:hover {
+  background: rgba(56, 189, 248, 0.15);
+  border-color: rgba(56, 189, 248, 0.4);
+}
+
+.v3-omw-mode-icon {
+  font-size: 22px;
+}
+
+.v3-omw-mode-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.v3-omw-dismiss {
+  border: none;
+  background: none;
+  color: #6b7280;
+  font-size: 12px;
+  padding: 6px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.v3-omw-dismiss:hover {
+  color: #9ca3af;
+}
+
+/* ─── ETA PILL ─────────────────────────────────────────────────────────── */
+
+.v3-eta-pill {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 990;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  background: rgba(15, 23, 42, 0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 24px;
+  padding: 0;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  max-width: calc(100% - 48px);
+}
+
+.v3-eta-pill-body {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.v3-eta-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #38bdf8;
+  animation: v3-nav-dot-pulse 1.5s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+.v3-eta-pill-mode {
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.v3-eta-pill-destination {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f1f5f9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v3-eta-pill-separator {
+  color: #4b5563;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.v3-eta-pill-time {
+  font-size: 13px;
+  font-weight: 700;
+  color: #38bdf8;
+  flex-shrink: 0;
+}
+
+.v3-eta-pill-distance {
+  font-size: 12px;
+  color: #9ca3af;
+  flex-shrink: 0;
+}
+
+.v3-eta-pill-cancel {
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 50%;
+  color: #6b7280;
+  font-size: 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 4px;
+  flex-shrink: 0;
+  transition: background 0.12s;
+}
+
+.v3-eta-pill-cancel:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #f3f4f6;
+}
+
+/* ─── REDUCED MOTION ───────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .v3-nav-status-dot,
+  .v3-eta-pill-dot {
+    animation: none;
+  }
+}
