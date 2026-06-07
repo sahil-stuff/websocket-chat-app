@@ -143,6 +143,8 @@
   bottom: 24px;
   left: 24px;
   width: 340px;
+  max-height: calc(100% - 90px);
+  overflow-y: auto;
   background: rgba(17, 24, 39, 0.92);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -159,6 +161,7 @@
   right: 12px;
   bottom: 12px;
   width: auto;
+  max-height: calc(100% - 80px);
 }
 
 @keyframes v3-card-enter {

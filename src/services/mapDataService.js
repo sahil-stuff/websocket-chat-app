@@ -429,7 +429,7 @@ exports.getEvents = async (location, radius, filters = {}) => {
     }
 
     const events = await Event.find(query)
-      .populate('organizer', 'username avatar displayName')
+      .populate('organizer', 'name handle avatar')
       .limit(100)
       .lean();
 
@@ -500,7 +500,7 @@ exports.getFriends = async (userId, location, radius, filters = {}) => {
 
     const [friends, friendLocations] = await Promise.all([
       User.find(userQuery)
-        .select('username displayName avatar isOnline location lastSeen')
+        .select('name handle avatar isOnline location lastSeen')
         .limit(100)
         .lean(),
       Location.find({ user: { $in: friendIds }, ghostMode: { $ne: true } })
@@ -547,8 +547,10 @@ exports.getFriends = async (userId, location, radius, filters = {}) => {
         id: friend._id,
         latitude: lat,
         longitude: lng,
-        username: friend.username,
-        displayName: friend.displayName || friend.username,
+        name: friend.name,
+        handle: friend.handle,
+        displayName: friend.name,
+        username: friend.handle,
         avatar: friend.avatar,
         isOnline: friend.isOnline || false,
         lastSeen: friend.lastSeen,

@@ -5,10 +5,12 @@ function FloatingControls({
   onZoomIn,
   onZoomOut,
   onCenterOnMe,
+  onRefreshLocation,
   onToggleHeatmap,
   heatmapEnabled,
   activeLayers,
   onToggleLayer,
+  isCoarseLocation,
 }) {
   const [layersOpen, setLayersOpen] = useState(false);
 
@@ -37,9 +39,11 @@ function FloatingControls({
         </button>
         <button
           type="button"
-          className="v2-floating-control-btn"
+          className={`v2-floating-control-btn${isCoarseLocation ? ' v2-coarse-location' : ''}`}
           onClick={onCenterOnMe}
-          aria-label="Center on me"
+          onDoubleClick={onRefreshLocation}
+          aria-label={isCoarseLocation ? 'Location approximate — tap to refresh' : 'Center on me'}
+          title={isCoarseLocation ? 'Location approximate' : 'Center on my location'}
         >
           📍
         </button>

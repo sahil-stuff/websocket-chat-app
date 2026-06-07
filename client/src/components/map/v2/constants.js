@@ -162,23 +162,28 @@ export const DETAIL_ACTIONS = {
     { id: 'like', label: 'Like', emoji: '❤️', style: 'primary' },
     { id: 'message', label: 'Message', emoji: '💬', style: 'secondary' },
     { id: 'navigate', label: 'Navigate', emoji: '🧭', style: 'secondary' },
+    { id: 'view', label: 'View', emoji: '👁️', style: 'secondary' },
   ],
   events: [
     { id: 'rsvp', label: 'RSVP', emoji: '✅', style: 'primary' },
     { id: 'navigate', label: 'Navigate', emoji: '🧭', style: 'secondary' },
+    { id: 'view', label: 'View', emoji: '👁️', style: 'secondary' },
   ],
   businesses: [
     { id: 'navigate', label: 'Navigate', emoji: '🧭', style: 'primary' },
     { id: 'call', label: 'Call', emoji: '📞', style: 'secondary' },
     { id: 'website', label: 'Website', emoji: '🌐', style: 'secondary' },
+    { id: 'view', label: 'View', emoji: '👁️', style: 'secondary' },
   ],
   friends: [
     { id: 'message', label: 'Message', emoji: '💬', style: 'primary' },
     { id: 'navigate', label: 'Route', emoji: '🧭', style: 'secondary' },
+    { id: 'view', label: 'View', emoji: '👁️', style: 'secondary' },
   ],
   userLocation: [
     { id: 'message', label: 'Message', emoji: '💬', style: 'primary' },
     { id: 'navigate', label: 'Route', emoji: '🧭', style: 'secondary' },
+    { id: 'view', label: 'View', emoji: '👁️', style: 'secondary' },
   ],
   groups: [
     { id: 'join', label: 'Join', emoji: '👥', style: 'primary' },
@@ -188,40 +193,50 @@ export const DETAIL_ACTIONS = {
   activities: [
     { id: 'join', label: 'Join', emoji: '🎤', style: 'primary' },
     { id: 'navigate', label: 'Navigate', emoji: '🧭', style: 'secondary' },
+    { id: 'view', label: 'View', emoji: '👁️', style: 'secondary' },
   ],
   meetings: [
     { id: 'join', label: 'Join', emoji: '🎤', style: 'primary' },
     { id: 'navigate', label: 'Navigate', emoji: '🧭', style: 'secondary' },
+    { id: 'view', label: 'View', emoji: '👁️', style: 'secondary' },
   ],
   voice: [
     { id: 'join', label: 'Join', emoji: '🎤', style: 'primary' },
     { id: 'navigate', label: 'Navigate', emoji: '🧭', style: 'secondary' },
+    { id: 'view', label: 'View', emoji: '👁️', style: 'secondary' },
   ],
   marketplace: [
     { id: 'buy', label: 'Buy', emoji: '🛍️', style: 'primary' },
     { id: 'navigate', label: 'Navigate', emoji: '🧭', style: 'secondary' },
+    { id: 'view', label: 'View', emoji: '👁️', style: 'secondary' },
   ],
   workspaces: [
     { id: 'book', label: 'Book', emoji: '💼', style: 'primary' },
     { id: 'navigate', label: 'Navigate', emoji: '🧭', style: 'secondary' },
+    { id: 'view', label: 'View', emoji: '👁️', style: 'secondary' },
   ],
   food: [
     { id: 'navigate', label: 'Navigate', emoji: '🧭', style: 'primary' },
     { id: 'call', label: 'Call', emoji: '📞', style: 'secondary' },
+    { id: 'view', label: 'View', emoji: '👁️', style: 'secondary' },
   ],
   entertainment: [
     { id: 'navigate', label: 'Navigate', emoji: '🧭', style: 'primary' },
     { id: 'call', label: 'Call', emoji: '📞', style: 'secondary' },
+    { id: 'view', label: 'View', emoji: '👁️', style: 'secondary' },
   ],
   culture: [
     { id: 'navigate', label: 'Navigate', emoji: '🧭', style: 'primary' },
     { id: 'call', label: 'Call', emoji: '📞', style: 'secondary' },
+    { id: 'view', label: 'View', emoji: '👁️', style: 'secondary' },
   ],
   health: [
     { id: 'navigate', label: 'Navigate', emoji: '🧭', style: 'primary' },
+    { id: 'view', label: 'View', emoji: '👁️', style: 'secondary' },
   ],
   transport: [
     { id: 'navigate', label: 'Navigate', emoji: '🧭', style: 'primary' },
+    { id: 'view', label: 'View', emoji: '👁️', style: 'secondary' },
   ],
 };
 

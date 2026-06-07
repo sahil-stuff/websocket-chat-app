@@ -13,6 +13,7 @@ import React, { useMemo, useCallback, useRef, useEffect } from 'react';
 import { Marker } from 'react-leaflet';
 import L from 'leaflet';
 import { SERVICE_TYPES } from './constants';
+import { resolveMarkerName } from '../../../utils/markerLabelUtils';
 
 /**
  * ServiceMarkerV2 component
@@ -74,7 +75,7 @@ function ServiceMarkerV2({ serviceType, data, isSelected, onClick, onHover, zInd
         font-size: 20px;
         cursor: pointer;
         position: relative;
-      " role="button" aria-label="${config.label} marker: ${data?.name || data?.displayName || 'Unknown'}">
+      " role="button" aria-label="${config.label} marker: ${resolveMarkerName(data)}">
         ${config.emoji}
         ${liveBadgeHtml}
         ${onlineDotHtml}
@@ -87,7 +88,7 @@ function ServiceMarkerV2({ serviceType, data, isSelected, onClick, onHover, zInd
       iconSize: [size, size],
       iconAnchor: [size / 2, size / 2],
     });
-  }, [serviceType, isSelected, isLive, isOnline, config, data?.name, data?.displayName]);
+  }, [serviceType, isSelected, isLive, isOnline, config, data?.data?.name, data?.data?.displayName, data?.name, data?.displayName]);
 
   // Event handlers
   const handleClick = useCallback(() => {
@@ -114,7 +115,7 @@ function ServiceMarkerV2({ serviceType, data, isSelected, onClick, onHover, zInd
   }
 
   const markerRef = useRef(null);
-  const markerName = data?.name || data?.displayName || 'Unknown';
+  const markerName = resolveMarkerName(data);
   const markerId = data?._id || data?.id;
 
   useEffect(() => {

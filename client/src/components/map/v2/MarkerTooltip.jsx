@@ -11,6 +11,7 @@
 import React from 'react';
 import { SERVICE_TYPES } from './constants';
 import { haversineDistance, formatDistance } from '../../../utils/distanceUtils';
+import { resolveMarkerName } from '../../../utils/markerLabelUtils';
 
 function computeDistance(point1, point2) {
   const km = haversineDistance(point1, point2);
@@ -45,7 +46,7 @@ function MarkerTooltip({ marker, userLocation }) {
 
   const { serviceType, data, config } = marker;
   const typeConfig = config || SERVICE_TYPES[serviceType] || SERVICE_TYPES.userLocation;
-  const name = data?.name || data?.displayName || data?.title || 'Unknown';
+  const name = resolveMarkerName({ data });
   const markerPos = getMarkerPosition(data);
   const distance = computeDistance(userLocation, markerPos);
   const descriptor = typeConfig.label || serviceType;

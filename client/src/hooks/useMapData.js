@@ -478,7 +478,9 @@ function transformItemToMarker(type, item, previousPositionsRef) {
         data: {
           ...item,
           _id: item._id || item.id,
-          displayName: item.username || item.displayName,
+          displayName: item.name || item.displayName || item.username || item.handle,
+          name: item.name || item.displayName,
+          handle: item.handle || item.username,
           avatar: item.avatar,
           isOnline: item.isOnline || false,
           distance: item.distance,

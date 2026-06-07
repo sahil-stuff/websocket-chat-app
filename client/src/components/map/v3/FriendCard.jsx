@@ -3,15 +3,19 @@ import { getAvatarUrl, getUserInitials } from '../../../utils/avatarUtils';
 import { haversineDistance } from '../../../utils/distanceUtils';
 import { NAV_STATES } from './useSocialNavigation';
 
-function formatDistance(km) {
+function formatDistance(km, confidence) {
   if (km === null || km === undefined) return '';
-  if (km < 1) return `${Math.round(km * 1000)}m away`;
-  return `${km.toFixed(1)}km away`;
+  const prefix = confidence === 'low' ? '~' : '';
+  if (km < 1) return `${prefix}${Math.round(km * 1000)}m away`;
+  return `${prefix}${km.toFixed(1)}km away`;
 }
 
-function FriendCard({ marker, userLocation, onNavigate, onClose, isMobile, socialNav }) {
+function FriendCard({ marker, userLocation, onNavigate, onClose, isMobile, socialNav, locationConfidence }) {
   const friendData = marker?.data || marker;
-  const displayName = friendData?.displayName || friendData?.username || marker?.name || 'Friend';
+  const rawLabel = marker?.label;
+  const displayName = (rawLabel && rawLabel !== 'Unknown' ? rawLabel : null)
+    || friendData?.name || friendData?.displayName || friendData?.username
+    || friendData?.handle || marker?.name || 'Friend';
   const avatarField = friendData?.avatar;
   const isOnline = friendData?.isOnline || false;
   const lastSeen = friendData?.lastSeen;
@@ -83,6 +87,14 @@ function FriendCard({ marker, userLocation, onNavigate, onClose, isMobile, socia
     }
   };
 
+  const handleViewProfile = () => {
+    const handle = friendData?.handle || friendData?.username;
+    const friendId = friendData?._id || friendData?.id || marker?._id || marker?.id;
+    if (handle || friendId) {
+      window.location.href = `/profile/${handle || friendId}`;
+    }
+  };
+
   return (
     <section className={`v3-friend-card${isMobile ? ' v3-friend-card-mobile' : ''}${isNavigatingToThis ? ' v3-friend-card-navigating' : ''}`} aria-label={`Friend card: ${displayName}`}>
       <div className="v3-friend-card-header">
@@ -96,7 +108,7 @@ function FriendCard({ marker, userLocation, onNavigate, onClose, isMobile, socia
         <div className="v3-friend-card-info">
           <div className="v3-friend-card-name">{displayName}</div>
           <div className="v3-friend-card-meta">
-            {formatDistance(distance)}
+            {formatDistance(distance, locationConfidence)}
             {distance != null && ' · '}
             {statusText}
           </div>
@@ -164,6 +176,10 @@ function FriendCard({ marker, userLocation, onNavigate, onClose, isMobile, socia
           <button type="button" className="v3-friend-action v3-action-wave" onClick={handleWave} aria-label="Wave at friend">
             <span className="v3-action-icon">👋</span>
             <span className="v3-action-label">Wave</span>
+          </button>
+          <button type="button" className="v3-friend-action v3-action-view" onClick={handleViewProfile} aria-label="View profile">
+            <span className="v3-action-icon">👁️</span>
+            <span className="v3-action-label">Profile</span>
           </button>
         </div>
       )}

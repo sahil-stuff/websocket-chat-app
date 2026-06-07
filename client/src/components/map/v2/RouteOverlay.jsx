@@ -112,85 +112,44 @@ function RouteOverlay({ waypoints, travelMode = 'walking', onRemoveWaypoint, onR
   }
 
   return (
-    <div
-      style={{
-        position: 'absolute',
-        top: 80,
-        left: '50%',
-        transform: 'translateX(-50%)',
-        zIndex: 1100,
-        background: 'rgba(17,24,39,0.85)',
-        backdropFilter: 'blur(12px)',
-        borderRadius: 14,
-        border: '1px solid rgba(255,255,255,0.2)',
-        padding: '10px 16px',
-        color: '#fff',
-        fontSize: 13,
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        pointerEvents: 'auto',
-        flexWrap: 'wrap',
-        maxWidth: '90vw',
-      }}
-    >
-      {/* Travel mode selector */}
-      <div style={{ display: 'flex', gap: 4 }}>
+    <div className="v2-route-chip" role="status" aria-label="Route summary">
+      <div className="v2-route-chip-modes">
         {Object.entries(TRAVEL_MODES).map(([mode, config]) => (
           <button
             key={mode}
             type="button"
+            className={`v2-route-chip-mode${mode === travelMode ? ' active' : ''}`}
             onClick={() => onTravelModeChange && onTravelModeChange(mode)}
             aria-label={config.label}
             aria-pressed={mode === travelMode}
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: 8,
-              border: mode === travelMode ? '2px solid #a78bfa' : '1px solid rgba(255,255,255,0.2)',
-              background: mode === travelMode ? 'rgba(167,139,250,0.25)' : 'rgba(255,255,255,0.08)',
-              color: '#fff',
-              fontSize: 16,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
           >
             {config.emoji}
           </button>
         ))}
       </div>
 
-      <span style={{ opacity: 0.3 }}>│</span>
+      <span className="v2-route-chip-sep" aria-hidden="true" />
 
-      {/* Route summary */}
-      {loading ? (
-        <span style={{ opacity: 0.7 }}>Calculating...</span>
-      ) : (
-        <>
-          <span style={{ fontWeight: 600 }}>{totalDistanceKm.toFixed(1)} km</span>
-          <span style={{ opacity: 0.5 }}>•</span>
-          <span style={{ fontWeight: 600 }}>{estimatedMinutes} min</span>
-          {!hasApiRoute && <span style={{ opacity: 0.4, fontSize: 11 }}>(approx)</span>}
-        </>
-      )}
+      <div className="v2-route-chip-summary">
+        {loading ? (
+          <span className="v2-route-chip-loading">Calculating&hellip;</span>
+        ) : (
+          <>
+            <span className="v2-route-chip-value">{totalDistanceKm.toFixed(1)} km</span>
+            <span className="v2-route-chip-dot">&middot;</span>
+            <span className="v2-route-chip-value">{estimatedMinutes} min</span>
+            {!hasApiRoute && <span className="v2-route-chip-approx">(approx)</span>}
+          </>
+        )}
+      </div>
 
       <button
         type="button"
+        className="v2-route-chip-close"
         onClick={onClose}
-        style={{
-          marginLeft: 4,
-          background: 'rgba(255,255,255,0.15)',
-          border: '1px solid rgba(255,255,255,0.25)',
-          borderRadius: 8,
-          color: '#fff',
-          padding: '4px 10px',
-          cursor: 'pointer',
-          fontSize: 12,
-        }}
+        aria-label="Close route"
       >
-        ✕
+        &#10005;
       </button>
     </div>
   );

@@ -19,6 +19,8 @@ function normalizeMarkerLabel(marker) {
     marker?.displayName ||
     marker?.data?.name ||
     marker?.data?.displayName ||
+    marker?.data?.title ||
+    marker?.title ||
     'Unknown'
   );
 }
@@ -45,10 +47,11 @@ function markerPosition(marker) {
   return null;
 }
 
-function formatDistance(km) {
+function formatDistance(km, confidence) {
   if (km === null || km === undefined) return '';
-  if (km < 1) return `${Math.round(km * 1000)}m`;
-  return `${km.toFixed(1)}km`;
+  const prefix = confidence === 'low' ? '~' : '';
+  if (km < 1) return `${prefix}${Math.round(km * 1000)}m`;
+  return `${prefix}${km.toFixed(1)}km`;
 }
 
 function highlightMatch(text, query) {
@@ -77,7 +80,7 @@ function truncateAddress(name) {
   return result;
 }
 
-function FloatingSearch({ markers, onSearchSelect, onSearchChange, onToggleFilters, userLocation, onNavigate }) {
+function FloatingSearch({ markers, onSearchSelect, onSearchChange, onToggleFilters, userLocation, onNavigate, locationConfidence }) {
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
@@ -170,6 +173,9 @@ function FloatingSearch({ markers, onSearchSelect, onSearchChange, onToggleFilte
   };
 
   const handleSelect = (marker) => {
+    const selectedName = normalizeMarkerLabel(marker);
+    setQuery(selectedName);
+    setDebouncedQuery(selectedName);
     if (onSearchSelect) {
       onSearchSelect(marker);
     }
@@ -177,6 +183,9 @@ function FloatingSearch({ markers, onSearchSelect, onSearchChange, onToggleFilte
   };
 
   const handleGeocodeSelect = (place) => {
+    const placeName = truncateAddress(place.name) || '';
+    setQuery(placeName);
+    setDebouncedQuery(placeName);
     if (onSearchSelect) {
       onSearchSelect({
         id: `geocode-${place.lat}-${place.lng}`,
@@ -281,7 +290,7 @@ function FloatingSearch({ markers, onSearchSelect, onSearchChange, onToggleFilte
                       <span className="v2-floating-search-item-emoji" aria-hidden="true">{config.emoji}</span>
                       <span className="v2-floating-search-item-label">{highlightMatch(label, debouncedQuery)}</span>
                       {distance !== null && (
-                        <span className="v2-floating-search-item-distance">{formatDistance(distance)}</span>
+                        <span className="v2-floating-search-item-distance">{formatDistance(distance, locationConfidence)}</span>
                       )}
                     </button>
                   );
@@ -316,7 +325,7 @@ function FloatingSearch({ markers, onSearchSelect, onSearchChange, onToggleFilte
                         {highlightMatch(truncateAddress(place.name), debouncedQuery)}
                       </span>
                       {distance !== null && (
-                        <span className="v2-floating-search-item-distance">{formatDistance(distance)}</span>
+                        <span className="v2-floating-search-item-distance">{formatDistance(distance, locationConfidence)}</span>
                       )}
                     </button>
                     {onNavigate && (

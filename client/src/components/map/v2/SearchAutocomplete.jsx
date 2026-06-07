@@ -11,6 +11,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { FILTER_GROUPS, SERVICE_TYPES, SEARCH_DEBOUNCE_MS } from './constants';
 import { haversineDistance } from '../../../utils/distanceUtils';
+import { resolveMarkerName } from '../../../utils/markerLabelUtils';
 import './advancedMapV2.css';
 
 
@@ -104,7 +105,7 @@ function SearchAutocomplete({ markers, onSelect, userLocation }) {
 
     const q = debouncedQuery.toLowerCase();
     return markers.filter((marker) => {
-      const name = (marker.name || marker.displayName || '').toLowerCase();
+      const name = resolveMarkerName(marker).toLowerCase();
       const category = (marker.category || marker.type || marker.layer || '').toLowerCase();
       const tags = Array.isArray(marker.tags)
         ? marker.tags.join(' ').toLowerCase()
@@ -293,7 +294,7 @@ function SearchAutocomplete({ markers, onSelect, userLocation }) {
                             whiteSpace: 'nowrap',
                           }}
                         >
-                        {highlightMatch(marker.name || marker.displayName || 'Unknown', debouncedQuery)}
+                        {highlightMatch(resolveMarkerName(marker), debouncedQuery)}
                         </div>
                         <div
                           style={{

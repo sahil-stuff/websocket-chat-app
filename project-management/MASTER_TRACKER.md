@@ -14,10 +14,10 @@
 |-|--|
 | **Overall status** | 🟢 **BETA READY + V3 Phase 2 In Progress** |
 | **Current phase** | V3 Phase 2 — Discovery & Navigation |
-| **Current milestone** | V3-005C Name Mapping Fix (DONE) |
-| **Next milestone** | V3-006 Empty State & Discovery |
+| **Current milestone** | V3-016 Marker Normalization (DONE) |
+| **Next milestone** | V3-008B Notification Bell |
 | **Blockers** | None |
-| **Last audit** | 2026-06-06 (V3-005C: Name mapping fix shipped) |
+| **Last audit** | 2026-06-07 (V3-016: canonical normalizeMarker, Unknown label elimination) |
 
 ---
 
@@ -31,6 +31,95 @@
 | V3-004 | Activity Feed — Temporal awareness via Just Now / Recent / Happening Soon | **DONE** | 2026-06-04 |
 | V3-005 | Social Navigation — On My Way intent signaling, ETA Pill, coordination | **DONE** | 2026-06-04 |
 | V3-005C | Name Mapping Fix — TieredMarker property depth correction, 14 marker types fixed | **DONE** | 2026-06-06 |
+| V3-008A | Universal View Actions — View button on all 15 marker types, routes to full pages | **DONE** | 2026-06-06 |
+| QF-S1 | Quick Fix Sprint 1 — Search populate, Unknown labels, viewport overflow | **DONE** | 2026-06-06 |
+| V3-009 | Discovery Surface Accordion — Unified accordion replaces overlapping surfaces | **DONE** | 2026-06-06 |
+| V3-012 | Live Location Refresh — watchPosition, accuracy validation, coarse indicator | **DONE** | 2026-06-06 |
+| V3-013 | Location Confidence UX — confidence tiers, warning banner, ~ prefix on distances | **DONE** | 2026-06-06 |
+| V3-014 | Runtime Polish — scrollbar fix, viewport-aware cards, discovery surface state machine | **DONE** | 2026-06-06 |
+| V3-015 | UI Redesign Pass — route chip, detail card, search polish, design tokens, consistency | **DONE** | 2026-06-06 |
+| V3-016 | Marker Normalization — canonical normalizeMarker(), Unknown label elimination, all dispatch paths fixed | **DONE** | 2026-06-07 |
+
+### QF-S1 Decision Log (Quick Fix Sprint 1)
+
+- Source: V3_RUNTIME_ISSUES_ROUND_2.md tester observations
+- Fix 1 (Search populate): `handleSelect()` and `handleGeocodeSelect()` now update `query` state with selected name before closing dropdown
+- Fix 2 (Unknown labels): Added `data?.title` and `title` to property chains in ImmersiveBottomSheet, FloatingSearch, ExploreTab (2), NowTab (2) — 6 functions total now aligned with TieredMarker
+- Fix 3 (Viewport overflow): Changed `100vh` to `100dvh` in Map.jsx wrapper + AdvancedMapV2 root. Added `overflow: hidden` to `.map-v2` CSS class. Triple-layer protection against page scroll.
+- Build verified: 0 errors, AdvancedMapV2 chunk 75.13KB raw / 21.87KB gzip (+0.04KB gzip)
+- No new components, no backend changes, no navigation logic changes
+
+### V3-009 Decision Log (Discovery Surface Accordion)
+
+- Problem: 3 left-side surfaces (MapCategoryHub z:880, ImmersiveBottomSheet z:900, DiscoverySheet z:1000) using absolute positioning at overlapping positions
+- Solution: Unified MapAccordion component with 3 collapsible sections replacing all 3 surfaces
+- Sections: Map Hub (category grid), Nearby Places (NowTab + ExploreTab), People & Activity (PeopleTab + ActivityTab)
+- Mutual exclusion: only one section expanded at a time, controlled state lifted to AdvancedMapV2
+- MapCategoryHub: added `embedded` prop for accordion-friendly rendering (grid only, no wrapper)
+- DiscoverySheet: removed from render tree (component preserved for future use)
+- Animation: CSS grid-template-rows transition (0fr → 1fr), 300ms, prefers-reduced-motion respected
+- Desktop: single sidebar panel (top: 66px, left: 16px, width: 350px, z-index: 900)
+- Mobile: bottom panel (full-width, max-height: 70vh)
+- Build verified: 0 errors, AdvancedMapV2 chunk 74.87KB raw / 21.74KB gzip (-0.13KB gzip — smaller!)
+- 1 new component (MapAccordion.jsx), 1 new CSS file (map-accordion.css), zero backend changes
+
+### V3-012 Decision Log (Live Location Refresh)
+
+- Problem: `getCurrentPosition()` called once with `maximumAge: 60000`, producing stale route origins (26.3 km vs actual ~2 km)
+- Root cause: identified in V3_CURRENT_LOCATION_AUDIT.md — one-shot frozen location, no continuous tracking
+- Solution: Replace `getCurrentPosition()` with `watchPosition()` + smart debounce
+- Hook rewrite: `useGeolocation.js` — added watchPosition auto-start, accuracy state, isCoarse detection, refresh(), 10m distance threshold
+- `maximumAge` reduced: 60000ms → 5000ms (stale cache window now 5s not 60s)
+- Accuracy threshold: 200m defines coarse vs fine (exposed as `isCoarse` boolean)
+- Debounce: position updates suppressed unless moved ≥10m OR accuracy improved >30%
+- Manual refresh: `handleCenterOnMe` now calls `refreshLocation()` (zero-cache forced fix)
+- Coarse indicator: 📍 button pulses orange when accuracy > 200m, with prefers-reduced-motion
+- First-fix behavior: `setDataCenter`/`setViewportCenter`/`flyTo` only on first position (prevents map jumping)
+- Cleanup: `clearWatch()` in useEffect cleanup (no memory leaks)
+- Build verified: 0 errors, AdvancedMapV2 chunk 75.78KB raw / 22.09KB gzip (+0.35KB gzip)
+- Zero new components, zero backend changes
+
+### V3-013 Decision Log (Location Confidence UX)
+
+- Problem: IP-based geolocation returns accuracy >2000m, distances shown as precise when they're wildly inaccurate
+- Root cause: V3-012 fixes staleness but doesn't surface when initial fix is poor quality (IP-based)
+- Solution: Confidence tier system with visual feedback for degraded accuracy
+- Tiers: HIGH (≤200m GPS), MEDIUM (≤500m WiFi), LOW (>500m IP-based)
+- Warning banner: amber glassmorphism alert when `confidence === 'low'` with Refresh action
+- Distance prefix: all distance displays show "~" prefix when low confidence (7 components updated)
+- Components updated: useGeolocation, AdvancedMapV2, ImmersiveBottomSheet, NowTab, ExploreTab, FriendCard, FloatingSearch
+- CSS: `.v2-location-warning` banner styles, mobile responsive
+- Prop threading: `locationConfidence={confidence}` from AdvancedMapV2 to all distance-displaying children
+- Auto-dismiss: banner disappears when watchPosition delivers better accuracy (no user action needed beyond waiting)
+- Build verified: 0 errors, AdvancedMapV2 chunk 76.98KB raw / 22.40KB gzip (+0.31KB gzip)
+- Zero new components, zero backend changes
+
+### V3-014 Decision Log (Runtime Polish)
+
+- Problem: Page scrollbar visible on map, detail cards can overflow viewport, Discovery Surface always visible (clutters map when user is interacting)
+- Solution: Triple-layer viewport lock + computed `showDiscoverySurface` state machine
+- Scrollbar fix: `useEffect` sets `html/body overflow: hidden` on map mount, container uses `position: fixed; inset: 0`
+- Discovery Surface state: Hidden when `selectedMarker || routeWaypoints >= 2 || searchQuery >= 2 chars`
+- Discovery Surface restore: Shown when none of the above (browsing/home state)
+- Detail card rendering: Changed from always-render to conditional — only when `selectedMarker` truthy
+- Removed redundant "Nearby Places" list from ImmersiveBottomSheet no-selection mode (accordion handles this now)
+- Viewport-aware cards: `max-height: calc(100% - 90px)` on desktop cards, `max-height: 70vh` on mobile expanded
+- FriendCard: added `overflow-y: auto` + max-height constraints for both desktop and mobile
+- Build verified: 0 errors, AdvancedMapV2 chunk 77.12KB raw / 22.45KB gzip (+0.05KB gzip)
+- Zero new components, zero backend changes
+
+### V3-008A Decision Log
+
+- Story source: V3_PRODUCT_SURFACE_ROADMAP.md, Rank #1, Score 5.00
+- Problem: Users trapped in mini-cards with no way to navigate to full content pages ("card jail")
+- Solution: Add `{ id: 'view', label: 'View', emoji: '👁️', style: 'secondary' }` to all 15 DETAIL_ACTIONS entries in constants.js
+- Route mapping: VIEW_ROUTES dict in ImmersiveBottomSheet maps marker type → URL pattern (dating→/dating/profile/:id, events→/events/:id, etc.)
+- FriendCard: Added 4th action button "👁️ Profile" → /profile/:handle (falls back to :id)
+- Navigation method: `window.location.href` (full page nav, consistent with existing FriendCard chat action)
+- ID resolution: `marker?.id || marker?._id || marker?.data?._id || marker?.data?.id`
+- Handle resolution: `marker?.data?.handle || marker?.data?.username || marker?.handle || marker?.username`
+- Build verified: 0 errors, AdvancedMapV2 chunk 74.82KB raw / 21.83KB gzip (+0.27KB gzip)
+- V2/V3 boundary respected: no V2 hooks modified, no backend changes, zero new components
 
 ### V3-005C Decision Log
 

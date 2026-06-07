@@ -20,6 +20,14 @@ export default function Location() {
   const navigate = useNavigate();
   const [viewMode, setViewMode] = useState('2d'); // '2d' | '3d' | 'legacy'
 
+  useEffect(() => {
+    const main = document.querySelector('main');
+    if (main) {
+      main.style.overflow = 'hidden';
+      return () => { main.style.overflow = ''; };
+    }
+  }, []);
+
   // 2D Map View (default) — full-screen map matching mockup
   if (viewMode === '2d') {
     return (
@@ -28,7 +36,9 @@ export default function Location() {
           console.error('[Location] Map error:', error, errorInfo);
         }}
       >
-        <AdvancedMapV2 fullScreen={true} />
+        <div style={{ width: '100%', height: '100%', overflow: 'hidden', position: 'relative' }}>
+          <AdvancedMapV2 fullScreen={false} />
+        </div>
       </ErrorBoundary>
     );
   }

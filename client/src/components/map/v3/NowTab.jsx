@@ -2,8 +2,9 @@ import React, { useMemo, memo } from 'react';
 import { SERVICE_TYPES } from '../v2/constants';
 import { classifyTier, TIERS } from './TierConfig';
 import { haversineDistance } from '../../../utils/distanceUtils';
+import { normalizeMarker } from '../../../utils/normalizeMarker';
 
-function NowTab({ tabId, markers, userLocation, onMarkerSelect }) {
+function NowTab({ tabId, markers, userLocation, onMarkerSelect, locationConfidence }) {
   const happenings = useMemo(() => {
     if (!markers) return [];
     return markers
@@ -49,7 +50,7 @@ function NowTab({ tabId, markers, userLocation, onMarkerSelect }) {
           </h3>
           <div className="v3-now-cards">
             {live.slice(0, 6).map((h) => (
-              <NowCard key={h.marker._id || h.marker.id} item={h} onSelect={onMarkerSelect} />
+              <NowCard key={h.marker._id || h.marker.id} item={h} onSelect={onMarkerSelect} locationConfidence={locationConfidence} />
             ))}
           </div>
         </div>
@@ -59,7 +60,7 @@ function NowTab({ tabId, markers, userLocation, onMarkerSelect }) {
           <h3 className="v3-now-section-title">Nearby</h3>
           <div className="v3-now-list">
             {upcoming.slice(0, 10).map((h) => (
-              <NowRow key={h.marker._id || h.marker.id} item={h} onSelect={onMarkerSelect} />
+              <NowRow key={h.marker._id || h.marker.id} item={h} onSelect={onMarkerSelect} locationConfidence={locationConfidence} />
             ))}
           </div>
         </div>
@@ -68,9 +69,10 @@ function NowTab({ tabId, markers, userLocation, onMarkerSelect }) {
   );
 }
 
-function NowCard({ item, onSelect }) {
-  const name = item.marker.data?.name || item.marker.name || item.config.label;
+function NowCard({ item, onSelect, locationConfidence }) {
+  const name = normalizeMarker(item.marker).label;
   const handleClick = () => onSelect?.(item.marker);
+  const prefix = locationConfidence === 'low' ? '~' : '';
 
   return (
     <button type="button" className="v3-now-card" onClick={handleClick} aria-label={`${name}, ${item.config.label}`}>
@@ -80,16 +82,17 @@ function NowCard({ item, onSelect }) {
       <span className="v3-now-card-name">{name}</span>
       {item.distance != null && (
         <span className="v3-now-card-distance">
-          {item.distance < 1 ? `${Math.round(item.distance * 1000)}m` : `${item.distance.toFixed(1)}km`}
+          {item.distance < 1 ? `${prefix}${Math.round(item.distance * 1000)}m` : `${prefix}${item.distance.toFixed(1)}km`}
         </span>
       )}
     </button>
   );
 }
 
-function NowRow({ item, onSelect }) {
-  const name = item.marker.data?.name || item.marker.name || item.config.label;
+function NowRow({ item, onSelect, locationConfidence }) {
+  const name = normalizeMarker(item.marker).label;
   const handleClick = () => onSelect?.(item.marker);
+  const prefix = locationConfidence === 'low' ? '~' : '';
 
   return (
     <button type="button" className="v3-now-row" onClick={handleClick} aria-label={`${name}, ${item.config.label}`}>
@@ -100,7 +103,7 @@ function NowRow({ item, onSelect }) {
       </span>
       {item.distance != null && (
         <span className="v3-now-row-distance">
-          {item.distance < 1 ? `${Math.round(item.distance * 1000)}m` : `${item.distance.toFixed(1)}km`}
+          {item.distance < 1 ? `${prefix}${Math.round(item.distance * 1000)}m` : `${prefix}${item.distance.toFixed(1)}km`}
         </span>
       )}
     </button>

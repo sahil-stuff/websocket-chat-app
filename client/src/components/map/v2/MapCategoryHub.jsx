@@ -70,6 +70,7 @@ function MapCategoryHub({
   selectedCategoryId,
   onSelectCategory,
   isMobile,
+  embedded,
 }) {
   const [collapsed, setCollapsed] = useState(false);
 
@@ -84,6 +85,31 @@ function MapCategoryHub({
   const selectedCategory = useMemo(() => {
     return MAP_HUB_CATEGORIES.find((c) => c.id === selectedCategoryId) || MAP_HUB_CATEGORIES[0];
   }, [selectedCategoryId]);
+
+  if (embedded) {
+    return (
+      <div className="v2-category-hub-grid">
+        {MAP_HUB_CATEGORIES.map((category) => {
+          const selected = category.id === selectedCategory.id;
+          return (
+            <button
+              key={category.id}
+              type="button"
+              className={`v2-category-card${selected ? ' active' : ''}`}
+              onClick={() => onSelectCategory(category.id)}
+            >
+              <span className="v2-category-card-icon">{category.icon}</span>
+              <span className="v2-category-card-main">
+                <span className="v2-category-card-label">{category.label}</span>
+                <span className="v2-category-card-subtitle">{category.subtitle}</span>
+              </span>
+              <span className="v2-category-card-count">{counts[category.id] || 0}</span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
 
   return (
     <>

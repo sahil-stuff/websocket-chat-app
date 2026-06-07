@@ -26,7 +26,7 @@ function getPosition(data) {
 function AvatarMarker({ data, isSelected, onClick, onHover, zIndexOffset, canAnimate, onAnimationStart, onAnimationEnd, proximityLabel, activityState }) {
   const markerRef = useRef(null);
   const isOnline = data?.data?.isOnline || data?.isOnline || false;
-  const displayName = data?.data?.displayName || data?.data?.username || data?.name || data?.displayName || 'Friend';
+  const displayName = data?.data?.name || data?.data?.displayName || data?.data?.username || data?.data?.handle || data?.name || data?.displayName || 'Friend';
   const avatarField = data?.data?.avatar || data?.avatar;
   const markerId = data?._id || data?.id || data?.data?._id || data?.data?.id;
 

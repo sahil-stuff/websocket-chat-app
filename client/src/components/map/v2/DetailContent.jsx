@@ -10,6 +10,7 @@
 import React from 'react';
 import { SERVICE_TYPES } from './constants';
 import { haversineDistance } from '../../../utils/distanceUtils';
+import { normalizeMarker } from '../../../utils/normalizeMarker';
 
 /**
  * Format distance for display.
@@ -52,9 +53,10 @@ function DetailContent({ marker, userLocation }) {
     : null;
   const distance = haversineDistance(userLocation, markerLatLng);
 
-  const name = marker.name || marker.displayName || 'Unknown';
-  const rating = marker.rating || marker.data?.rating;
-  const photo = marker.photo || marker.image || marker.data?.photo;
+  const normalized = normalizeMarker(marker);
+  const name = marker?.label || normalized.label;
+  const rating = marker?.rating ?? normalized.rating;
+  const photo = marker.photo || marker.image || marker.data?.photo || normalized.avatar;
 
   return (
     <div style={{ padding: '20px 16px' }}>

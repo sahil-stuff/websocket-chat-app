@@ -2,8 +2,9 @@ import React, { useMemo, memo } from 'react';
 import { SERVICE_TYPES } from '../v2/constants';
 import { classifyTier, TIERS } from './TierConfig';
 import { haversineDistance } from '../../../utils/distanceUtils';
+import { normalizeMarker } from '../../../utils/normalizeMarker';
 
-function ExploreTab({ tabId, markers, userLocation, onMarkerSelect }) {
+function ExploreTab({ tabId, markers, userLocation, onMarkerSelect, locationConfidence }) {
   const places = useMemo(() => {
     if (!markers) return [];
     return markers
@@ -55,7 +56,7 @@ function ExploreTab({ tabId, markers, userLocation, onMarkerSelect }) {
         <h3 className="v3-explore-section-title">Nearest to you</h3>
         <div className="v3-explore-list">
           {nearest.map((p) => (
-            <ExploreRow key={p.marker._id || p.marker.id} item={p} onSelect={onMarkerSelect} />
+            <ExploreRow key={p.marker._id || p.marker.id} item={p} onSelect={onMarkerSelect} locationConfidence={locationConfidence} />
           ))}
         </div>
       </div>
@@ -66,7 +67,7 @@ function ExploreTab({ tabId, markers, userLocation, onMarkerSelect }) {
           <h3 className="v3-explore-section-title">{category}</h3>
           <div className="v3-explore-cards">
             {items.slice(0, 4).map((p) => (
-              <ExploreCard key={p.marker._id || p.marker.id} item={p} onSelect={onMarkerSelect} />
+              <ExploreCard key={p.marker._id || p.marker.id} item={p} onSelect={onMarkerSelect} locationConfidence={locationConfidence} />
             ))}
           </div>
         </div>
@@ -75,9 +76,10 @@ function ExploreTab({ tabId, markers, userLocation, onMarkerSelect }) {
   );
 }
 
-function ExploreRow({ item, onSelect }) {
-  const name = item.marker.data?.name || item.marker.name || item.config.label;
+function ExploreRow({ item, onSelect, locationConfidence }) {
+  const name = normalizeMarker(item.marker).label;
   const handleClick = () => onSelect?.(item.marker);
+  const prefix = locationConfidence === 'low' ? '~' : '';
 
   return (
     <button type="button" className="v3-explore-row" onClick={handleClick} aria-label={`${name}`}>
@@ -91,16 +93,17 @@ function ExploreRow({ item, onSelect }) {
       </span>
       {item.distance != null && (
         <span className="v3-explore-row-distance">
-          {item.distance < 1 ? `${Math.round(item.distance * 1000)}m` : `${item.distance.toFixed(1)}km`}
+          {item.distance < 1 ? `${prefix}${Math.round(item.distance * 1000)}m` : `${prefix}${item.distance.toFixed(1)}km`}
         </span>
       )}
     </button>
   );
 }
 
-function ExploreCard({ item, onSelect }) {
-  const name = item.marker.data?.name || item.marker.name || item.config.label;
+function ExploreCard({ item, onSelect, locationConfidence }) {
+  const name = normalizeMarker(item.marker).label;
   const handleClick = () => onSelect?.(item.marker);
+  const prefix = locationConfidence === 'low' ? '~' : '';
 
   return (
     <button type="button" className="v3-explore-card" onClick={handleClick} aria-label={`${name}`}>
@@ -110,7 +113,7 @@ function ExploreCard({ item, onSelect }) {
       <span className="v3-explore-card-name">{name}</span>
       {item.distance != null && (
         <span className="v3-explore-card-distance">
-          {item.distance < 1 ? `${Math.round(item.distance * 1000)}m` : `${item.distance.toFixed(1)}km`}
+          {item.distance < 1 ? `${prefix}${Math.round(item.distance * 1000)}m` : `${prefix}${item.distance.toFixed(1)}km`}
         </span>
       )}
     </button>

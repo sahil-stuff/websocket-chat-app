@@ -37,7 +37,7 @@ import FriendCard from '../v3/FriendCard';
 import { useV3MarkerRenderer } from '../v3/useV3MarkerRenderer.jsx';
 import { useFriendPresence } from '../v3/useFriendPresence';
 import WelcomeMoment from '../v3/WelcomeMoment';
-import DiscoverySheet, { SHEET_STATES } from '../v3/DiscoverySheet';
+import MapAccordion from '../v3/MapAccordion';
 import PeopleTab from '../v3/PeopleTab';
 import NowTab from '../v3/NowTab';
 import ExploreTab from '../v3/ExploreTab';
@@ -46,6 +46,8 @@ import { useActivityFeed } from '../v3/useActivityFeed';
 import { useSocialNavigation } from '../v3/useSocialNavigation';
 import ETAPill from '../v3/ETAPill';
 import api from '../../../services/api';
+import { resolveMarkerName } from '../../../utils/markerLabelUtils';
+import { normalizeMarker } from '../../../utils/normalizeMarker';
 import toast from 'react-hot-toast';
 import './advancedMapV2.css';
 import '../v3/v3-social-presence.css';
@@ -109,26 +111,29 @@ function AdvancedMapV2({ fullScreen = true }) {
   const [selectedCategoryId, setSelectedCategoryId] = useState('all');
   const [ghostModeLoading, setGhostModeLoading] = useState(false);
   const [viewportBounds, setViewportBounds] = useState(null);
-  const [discoverySheetState, setDiscoverySheetState] = useState(SHEET_STATES.PEEK);
+  const [accordionExpanded, setAccordionExpanded] = useState('hub');
   const rootRef = useRef(null);
 
-  // ─── GEOLOCATION ────────────────────────────────────────────────────────
-  const { position: geoPosition, getCurrentPosition: requestGeolocation } = useGeolocation();
+  // ─── GEOLOCATION (continuous via watchPosition) ─────────────────────────
+  const { position: geoPosition, watchPosition, clearWatch, refresh: refreshLocation, accuracy, isCoarse, confidence } = useGeolocation();
   const [userLocation, setUserLocation] = useState(null);
   const hasAutoCentered = useRef(false);
 
   useEffect(() => {
-    requestGeolocation();
-  }, [requestGeolocation]);
+    watchPosition();
+    return () => clearWatch();
+  }, [watchPosition, clearWatch]);
 
   useEffect(() => {
     if (geoPosition) {
       setUserLocation(geoPosition);
-      setDataCenter(geoPosition);
-      setViewportCenter(geoPosition);
-      if (!hasAutoCentered.current && mapInstance) {
-        mapInstance.flyTo([geoPosition.lat, geoPosition.lng], 14, { duration: 1.2 });
-        hasAutoCentered.current = true;
+      if (!hasAutoCentered.current) {
+        setDataCenter(geoPosition);
+        setViewportCenter(geoPosition);
+        if (mapInstance) {
+          mapInstance.flyTo([geoPosition.lat, geoPosition.lng], 14, { duration: 1.2 });
+          hasAutoCentered.current = true;
+        }
       }
     }
   }, [geoPosition, setDataCenter, setViewportCenter, mapInstance]);
@@ -239,31 +244,40 @@ function AdvancedMapV2({ fullScreen = true }) {
   const handleMarkerClick = useCallback(
     (marker) => {
       if (marker?.serviceType && marker?.data) {
-        const resolvedPosition = marker.data?.latitude && marker.data?.longitude
-          ? { lat: marker.data.latitude, lng: marker.data.longitude }
-          : marker.data?.location?.coordinates
-            ? { lat: marker.data.location.coordinates[1], lng: marker.data.location.coordinates[0] }
-            : marker.data?.lat && marker.data?.lng
-              ? { lat: marker.data.lat, lng: marker.data.lng }
-              : null;
-
+        const normalized = normalizeMarker(marker.data);
         dispatch({
           type: ACTIONS.SELECT_MARKER,
           payload: {
-            id: marker.data?._id || marker.data?.id,
-            _id: marker.data?._id || marker.data?.id,
+            id: normalized.id,
+            _id: normalized.id,
             layer: marker.serviceType,
             type: marker.serviceType,
-            position: resolvedPosition,
-            name: marker.data?.name || marker.data?.displayName,
-            rating: marker.data?.rating,
+            position: normalized.position,
+            label: normalized.label,
+            name: normalized.label,
+            rating: normalized.rating,
+            avatar: normalized.avatar,
+            distance: normalized.distance,
+            status: normalized.status,
             data: marker.data,
           },
         });
         return;
       }
 
-      dispatch({ type: ACTIONS.SELECT_MARKER, payload: marker });
+      const normalized = normalizeMarker(marker);
+      dispatch({
+        type: ACTIONS.SELECT_MARKER,
+        payload: {
+          ...marker,
+          label: normalized.label,
+          name: normalized.label,
+          avatar: normalized.avatar,
+          rating: normalized.rating,
+          distance: normalized.distance,
+          status: normalized.status,
+        },
+      });
     },
     [dispatch]
   );
@@ -305,7 +319,7 @@ function AdvancedMapV2({ fullScreen = true }) {
       const destination = {
         lat: position.lat,
         lng: position.lng,
-        name: marker?.name || marker?.data?.name || marker?.data?.displayName || 'Destination',
+        name: marker?.label || marker?.name || marker?.data?.name || marker?.data?.displayName || 'Destination',
       };
 
       if (userLocation) {
@@ -369,10 +383,11 @@ function AdvancedMapV2({ fullScreen = true }) {
   }, [dispatch]);
 
   const handleCenterOnMe = useCallback(() => {
+    refreshLocation();
     if (mapInstance && userLocation) {
       mapInstance.flyTo([userLocation.lat, userLocation.lng], 15);
     }
-  }, [mapInstance, userLocation]);
+  }, [mapInstance, userLocation, refreshLocation]);
 
   const handleZoomIn = useCallback(() => {
     if (mapInstance) {
@@ -392,7 +407,19 @@ function AdvancedMapV2({ fullScreen = true }) {
 
   const handleSearchSelect = useCallback(
     (marker) => {
-      dispatch({ type: ACTIONS.SELECT_MARKER, payload: marker });
+      const normalized = normalizeMarker(marker);
+      dispatch({
+        type: ACTIONS.SELECT_MARKER,
+        payload: {
+          ...marker,
+          label: normalized.label,
+          name: normalized.label,
+          avatar: normalized.avatar,
+          rating: normalized.rating,
+          distance: normalized.distance,
+          status: normalized.status,
+        },
+      });
       // Fly to the selected marker
       const position = marker?.position || marker?.data?.position;
       if (mapInstance && position) {
@@ -423,7 +450,7 @@ function AdvancedMapV2({ fullScreen = true }) {
       if (mapInstance && position) {
         mapInstance.flyTo([position.lat, position.lng], 16);
       }
-      setDiscoverySheetState(SHEET_STATES.COLLAPSED);
+      setAccordionExpanded(null);
     },
     [handleMarkerClick, mapInstance]
   );
@@ -489,6 +516,11 @@ function AdvancedMapV2({ fullScreen = true }) {
       }));
   }, [categoryFilteredMarkers, state.heatmapEnabled]);
 
+  const isNavigating = state.routeWaypoints.length >= 2;
+  const hasSelection = !!state.selectedMarker;
+  const hasSearch = !!(state.searchQuery && state.searchQuery.length >= 2);
+  const showDiscoverySurface = !hasSelection && !isNavigating && !hasSearch;
+
   // ─── RENDER ──────────────────────────────────────────────────────────────
   const rootClassName = `map-v2 v3-has-discovery v3-chrome-receded${state.highContrastMode ? ' high-contrast' : ''}`;
 
@@ -498,7 +530,7 @@ function AdvancedMapV2({ fullScreen = true }) {
       className={rootClassName}
       style={{
         width: '100%',
-        height: fullScreen ? '100vh' : '100%',
+        height: fullScreen ? '100dvh' : '100%',
         position: 'relative',
         background: '#09080f',
         overflow: 'hidden',
@@ -524,7 +556,7 @@ function AdvancedMapV2({ fullScreen = true }) {
         <button
           type="button"
           className="v3-live-badge-edge"
-          onClick={() => setDiscoverySheetState(SHEET_STATES.HALF)}
+          onClick={() => setAccordionExpanded('places')}
           aria-label={`${liveCount} live happenings`}
         >
           <span className="v3-live-badge-dot" />
@@ -540,48 +572,69 @@ function AdvancedMapV2({ fullScreen = true }) {
         onToggleFilters={() => dispatch({ type: ACTIONS.TOGGLE_SEARCH_OPEN, payload: !state.searchOpen })}
         userLocation={userLocation}
         onNavigate={handleNavigate}
+        locationConfidence={confidence}
       />
 
-      {/* V3: Hide category hub on mobile — Discovery Sheet replaces it */}
-      {!state.isMobile && (
-        <MapCategoryHub
-          markers={filteredMarkers}
-          selectedCategoryId={selectedCategoryId}
-          onSelectCategory={setSelectedCategoryId}
-          isMobile={state.isMobile}
-        />
+      {/* V3-015: Compact Location Accuracy Pill */}
+      {confidence === 'low' && (
+        <div className="v2-accuracy-pill" role="status">
+          <button
+            type="button"
+            className="v2-accuracy-pill-btn"
+            onClick={refreshLocation}
+            aria-label="Location accuracy is low — click to refresh"
+          >
+            <span className="v2-accuracy-pill-icon">&#9888;</span>
+            <span className="v2-accuracy-pill-label">Low Accuracy</span>
+          </button>
+          <div className="v2-accuracy-pill-tooltip">
+            <p>Location accuracy is low.</p>
+            <p>Nearby results and navigation may be inaccurate.</p>
+            <button type="button" className="v2-accuracy-pill-refresh" onClick={refreshLocation}>
+              Refresh Location
+            </button>
+          </div>
+        </div>
       )}
 
-      {/* V3 Discovery Sheet (replaces mobile pill bar) */}
-      <DiscoverySheet
-        isMobile={state.isMobile}
-        sheetState={discoverySheetState}
-        onSheetStateChange={setDiscoverySheetState}
-      >
-        <PeopleTab
-          tabId="people"
-          friendPresence={friendPresence}
-          onFriendSelect={handleDiscoverySelect}
-          onNavigate={handleNavigate}
-        />
-        <ActivityTab
-          tabId="activity"
-          feed={activityFeed}
-          onItemSelect={handleDiscoverySelect}
-        />
-        <NowTab
-          tabId="now"
-          markers={categoryFilteredMarkers}
-          userLocation={userLocation}
-          onMarkerSelect={handleDiscoverySelect}
-        />
-        <ExploreTab
-          tabId="explore"
-          markers={categoryFilteredMarkers}
-          userLocation={userLocation}
-          onMarkerSelect={handleDiscoverySelect}
-        />
-      </DiscoverySheet>
+      {/* V3-009: Unified Accordion — replaces MapCategoryHub + DiscoverySheet */}
+      {showDiscoverySurface && (
+        <MapAccordion isMobile={state.isMobile} expanded={accordionExpanded} onExpandChange={setAccordionExpanded}>
+          <div sectionId="hub">
+            <MapCategoryHub
+              markers={filteredMarkers}
+              selectedCategoryId={selectedCategoryId}
+              onSelectCategory={setSelectedCategoryId}
+              embedded
+            />
+          </div>
+          <div sectionId="places">
+            <NowTab
+              markers={categoryFilteredMarkers}
+              userLocation={userLocation}
+              onMarkerSelect={handleDiscoverySelect}
+              locationConfidence={confidence}
+            />
+            <ExploreTab
+              markers={categoryFilteredMarkers}
+              userLocation={userLocation}
+              onMarkerSelect={handleDiscoverySelect}
+              locationConfidence={confidence}
+            />
+          </div>
+          <div sectionId="people">
+            <PeopleTab
+              friendPresence={friendPresence}
+              onFriendSelect={handleDiscoverySelect}
+              onNavigate={handleNavigate}
+            />
+            <ActivityTab
+              feed={activityFeed}
+              onItemSelect={handleDiscoverySelect}
+            />
+          </div>
+        </MapAccordion>
+      )}
 
       {/* HUD */}
       <MapHUD
@@ -644,15 +697,17 @@ function AdvancedMapV2({ fullScreen = true }) {
         onZoomIn={handleZoomIn}
         onZoomOut={handleZoomOut}
         onCenterOnMe={handleCenterOnMe}
+        onRefreshLocation={refreshLocation}
         onToggleHeatmap={handleToggleHeatmap}
         heatmapEnabled={state.heatmapEnabled}
         activeLayers={activeLayers}
         onToggleLayer={toggleLayer}
+        isCoarseLocation={isCoarse}
       />
 
       {/* Quick Actions FAB — hidden in V3 (absorbed into Discovery Sheet + chrome recession) */}
 
-      {/* V3 Friend Card (social-first detail) or V2 Immersive Detail Panel */}
+      {/* V3 Friend Card (social-first detail) or V2 Immersive Detail Panel — only when marker selected */}
       {state.selectedMarker && (state.selectedMarker.layer === 'friends' || state.selectedMarker.type === 'friends') ? (
         <FriendCard
           marker={state.selectedMarker}
@@ -661,8 +716,9 @@ function AdvancedMapV2({ fullScreen = true }) {
           onClose={handleCloseDetail}
           isMobile={state.isMobile}
           socialNav={socialNav}
+          locationConfidence={confidence}
         />
-      ) : (
+      ) : state.selectedMarker ? (
         <ImmersiveBottomSheet
           isMobile={state.isMobile}
           selectedMarker={state.selectedMarker}
@@ -671,8 +727,9 @@ function AdvancedMapV2({ fullScreen = true }) {
           onClose={handleCloseDetail}
           onNavigate={handleNavigate}
           onSelectMarker={handleSearchSelect}
+          locationConfidence={confidence}
         />
-      )}
+      ) : null}
 
       {/* Marker Tooltip (desktop only) */}
       {!state.isMobile && state.hoveredMarker && (
