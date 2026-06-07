@@ -16,38 +16,34 @@ const { errorHandler, notFound, apiLimiter } = require('./middleware');
 // Create Express app
 const app = express();
 
-// Security middleware
-app.use(helmet()); // Set security headers
-
-// CORS configuration - support multiple origins
+// CORS configuration - MUST be before helmet
 const allowedOrigins = [
     'http://localhost:5173',
     'http://localhost:3000',
     'http://localhost:4000',
     'https://websocket-chat-app-x7xr.onrender.com',
     'https://run.pinggy-free.link',
-    'https://*.vercel.app',  // Allow all Vercel deployments
+    'https://*.vercel.app',
     process.env.CORS_ORIGIN,
     process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null
 ].filter(Boolean);
 
 app.use(cors({
     origin: function (origin, callback) {
-        // Allow requests with no origin (like mobile apps or curl requests)
         if (!origin) return callback(null, true);
-        
-        // Check if origin matches any allowed pattern
+
+        if (process.env.CORS_ORIGIN === '*') return callback(null, true);
+
         const isAllowed = allowedOrigins.some(allowed => {
             if (allowed === '*') return true;
             if (allowed.includes('*')) {
-                // Handle wildcard patterns like https://*.vercel.app
                 const pattern = allowed.replace(/\*/g, '.*');
                 return new RegExp(pattern).test(origin);
             }
             return allowed === origin;
         });
-        
-        if (isAllowed || process.env.CORS_ORIGIN === '*') {
+
+        if (isAllowed) {
             callback(null, true);
         } else {
             callback(new Error('Not allowed by CORS'));
@@ -56,6 +52,12 @@ app.use(cors({
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization']
+}));
+
+// Security middleware - after CORS
+app.use(helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    crossOriginOpenerPolicy: { policy: 'unsafe-none' }
 }));
 
 app.use(mongoSanitize()); // Prevent NoSQL injection
