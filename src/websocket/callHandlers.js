@@ -145,8 +145,8 @@ module.exports = (io, socket) => {
             // Check for simultaneous calls (glare handling)
             const existingCall = await CallLog.findOne({
                 $or: [
-                    { caller: userId, receiver: recipientId, status: 'ringing' },
-                    { caller: recipientId, receiver: userId, status: 'ringing' }
+                    { caller: userId, receiver: recipientId, status: { $in: ['ringing', 'answered', 'ongoing'] } },
+                    { caller: recipientId, receiver: userId, status: { $in: ['ringing', 'answered', 'ongoing'] } }
                 ]
             }).sort({ createdAt: -1 });
 

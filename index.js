@@ -43,17 +43,18 @@ const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/websoc
 // MIDDLEWARE SETUP
 // ==========================================
 
-// CORS - Allow localhost, ngrok, and Render domains
+// CORS - Allow localhost, ngrok, Render, and Vercel domains
 app.use(cors({
   origin: [
     "http://localhost:5173",
-    "http://localhost:5174",  // Vite dev server alternate port
+    "http://localhost:5174",
     "http://localhost:3000",
-    /^https:\/\/[a-z0-9-]+\.ngrok-free\.app$/,  // ngrok URLs
-    /^https:\/\/[a-z0-9\-]+\.trycloudflare\.com$/,  // Cloudflare tunnels (escaped hyphen)
-    /^https:\/\/[a-z0-9-]+\.onrender\.com$/     // Render domains
+    /^https:\/\/[a-z0-9-]+\.ngrok-free\.app$/,
+    /^https:\/\/[a-z0-9\-]+\.trycloudflare\.com$/,
+    /^https:\/\/[a-z0-9-]+\.onrender\.com$/,
+    /^https:\/\/[a-z0-9-]+(-[a-z0-9]+)*\.vercel\.app$/
   ],
-  methods: ['GET', 'POST', 'DELETE', 'PUT', 'PATCH'],
+  methods: ['GET', 'POST', 'DELETE', 'PUT', 'PATCH', 'OPTIONS'],
   credentials: true
 }));
 

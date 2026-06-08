@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">5.67% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/141</span>
+                <span class='fraction'>8/141</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">5.83% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/137</span>
+                <span class='fraction'>8/137</span>
             </div>
         
             
@@ -406,13 +406,13 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -704,7 +704,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -721,14 +721,14 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -741,13 +741,13 @@
  * @module utils/cache
  */
 &nbsp;
-const { getRedisClient, isRedisConnected } = <span class="cstat-no" title="statement not covered" >require('../config/redis');</span>
-const logger = <span class="cstat-no" title="statement not covered" >require('./logger');</span>
+const { getRedisClient, isRedisConnected } = require('../config/redis');
+const logger = require('./logger');
 &nbsp;
 // In-memory cache fallback with LRU eviction
-const MAX_MEMORY_CACHE_SIZE = <span class="cstat-no" title="statement not covered" >1000;</span>
-const memoryCache = <span class="cstat-no" title="statement not covered" >new Map();</span>
-const DEFAULT_TTL = <span class="cstat-no" title="statement not covered" >3600;</span> // 1 hour in seconds
+const MAX_MEMORY_CACHE_SIZE = 1000;
+const memoryCache = new Map();
+const DEFAULT_TTL = 3600; // 1 hour in seconds
 &nbsp;
 /**
  * Evict oldest entries when memory cache exceeds max size
@@ -1039,7 +1039,7 @@ class Cache {
 /**
  * Cache key generators
  */
-const CacheKeys = <span class="cstat-no" title="statement not covered" >{</span>
+const CacheKeys = {
     user: <span class="fstat-no" title="function not covered" >(u</span>serId) =&gt; <span class="cstat-no" title="statement not covered" >`user:${userId}`,</span>
     userProfile: <span class="fstat-no" title="function not covered" >(u</span>serId) =&gt; <span class="cstat-no" title="statement not covered" >`user:profile:${userId}`,</span>
     userChats: <span class="fstat-no" title="function not covered" >(u</span>serId) =&gt; <span class="cstat-no" title="statement not covered" >`user:chats:${userId}`,</span>
@@ -1056,14 +1056,14 @@ const CacheKeys = <span class="cstat-no" title="statement not covered" >{</span>
 /**
  * Cache TTL constants (in seconds)
  */
-const CacheTTL = <span class="cstat-no" title="statement not covered" >{</span>
+const CacheTTL = {
     SHORT: 300,      // 5 minutes
     MEDIUM: 1800,    // 30 minutes
     LONG: 3600,      // 1 hour
     VERY_LONG: 86400 // 24 hours
 };
 &nbsp;
-<span class="cstat-no" title="statement not covered" >module.exports = {</span>
+module.exports = {
     Cache,
     CacheKeys,
     CacheTTL
@@ -1075,7 +1075,7 @@ const CacheTTL = <span class="cstat-no" title="statement not covered" >{</span>
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-04-28T11:44:16.613Z
+                at 2026-06-08T09:59:14.440Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

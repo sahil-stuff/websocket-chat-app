@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import socketService from '../services/socketService';
 import IncomingCall from '../components/call/IncomingCall';
@@ -27,6 +27,7 @@ export const CallProvider = ({ children }) => {
   const [incomingCall, setIncomingCall] = useState(null);
   const [activeCall, setActiveCall] = useState(null);
   const [socketReady, setSocketReady] = useState(false);
+  const isInitiatingRef = useRef(false);
 
   // Log after hooks
   console.log('[CallProvider] ===== AFTER HOOKS =====');
@@ -199,6 +200,12 @@ export const CallProvider = ({ children }) => {
       return;
     }
 
+    // Prevent double-click initiating multiple calls
+    if (isInitiatingRef.current || activeCall) {
+      return;
+    }
+    isInitiatingRef.current = true;
+
     console.log('[CallContext] Initiating call:', { recipientId, callType, recipientInfo });
 
     socketService.emit('call:initiate', {
@@ -213,6 +220,9 @@ export const CallProvider = ({ children }) => {
       callType,
       status: 'calling'
     });
+
+    // Reset guard after response window
+    setTimeout(() => { isInitiatingRef.current = false; }, 3000);
   };
 
   const acceptCall = (call) => {

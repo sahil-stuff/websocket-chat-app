@@ -129,34 +129,36 @@ export function useChatRoom(chatId) {
 
     retryCountRef.current = 0
 
-    // Wait for socket to be connected before joining
     const joinRoom = () => {
       if (socketService.socket && socketService.connected) {
         console.log(`[useChatRoom] Joining chat room: ${chatId}`)
         socketService.joinChat(chatId)
-        retryCountRef.current = 0 // Reset on success
+        retryCountRef.current = 0
       } else {
         retryCountRef.current++
-        
+
         if (retryCountRef.current >= maxRetries) {
-          console.error(`[useChatRoom] Failed to join chat after ${maxRetries} attempts. Socket not connected.`)
-          console.error('[useChatRoom] Please check:')
-          console.error('  1. Backend is running on port 4000')
-          console.error('  2. VITE_SOCKET_URL is set correctly in client/.env')
-          console.error('  3. Frontend was restarted after .env changes')
-          console.error('  4. No CORS or network errors')
+          console.error(`[useChatRoom] Failed to join chat after ${maxRetries} attempts.`)
           return
         }
-        
+
         console.warn(`[useChatRoom] Socket not connected, retrying in 1s... (attempt ${retryCountRef.current}/${maxRetries})`)
-        // Retry after 1 second
         setTimeout(joinRoom, 1000)
       }
     }
 
     joinRoom()
 
+    // Re-join on reconnection (C1-003 fix)
+    const handleReconnect = () => {
+      console.log(`[useChatRoom] Reconnected — rejoining chat: ${chatId}`)
+      retryCountRef.current = 0
+      joinRoom()
+    }
+    window.addEventListener('socket:reconnected', handleReconnect)
+
     return () => {
+      window.removeEventListener('socket:reconnected', handleReconnect)
       if (chatId && socketService.socket && socketService.connected) {
         console.log(`[useChatRoom] Leaving chat room: ${chatId}`)
         socketService.leaveChat(chatId)

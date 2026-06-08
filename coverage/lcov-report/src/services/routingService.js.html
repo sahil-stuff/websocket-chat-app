@@ -23,30 +23,30 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">14.7% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/68</span>
+                <span class='fraction'>10/68</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">3.33% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>0/30</span>
+                <span class='fraction'>1/30</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">8.33% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>0/12</span>
+                <span class='fraction'>1/12</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">14.7% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/68</span>
+                <span class='fraction'>10/68</span>
             </div>
         
             
@@ -320,12 +320,12 @@
 <a name='L255'></a><a href='#L255'>255</a>
 <a name='L256'></a><a href='#L256'>256</a>
 <a name='L257'></a><a href='#L257'>257</a>
-<a name='L258'></a><a href='#L258'>258</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<a name='L258'></a><a href='#L258'>258</a></td><td class="line-coverage quiet"><span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -334,12 +334,12 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -576,13 +576,13 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">const axios = <span class="cstat-no" title="statement not covered" >require('axios');</span>
-const NodeCache = <span class="cstat-no" title="statement not covered" >require('node-cache');</span>
-const logger = <span class="cstat-no" title="statement not covered" >require('../utils/logger');</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">const axios = require('axios');
+const NodeCache = require('node-cache');
+const logger = require('../utils/logger');
 &nbsp;
 // Cache routes for 1 hour (3600 seconds)
-const cache = <span class="cstat-no" title="statement not covered" >new NodeCache({ stdTTL: 3600, checkperiod: 600 });</span>
+const cache = new NodeCache({ stdTTL: 3600, checkperiod: 600 });
 &nbsp;
 /**
  * OpenRouteService API
@@ -590,13 +590,13 @@ const cache = <span class="cstat-no" title="statement not covered" >new NodeCach
  * Docs: https://openrouteservice.org/dev/#/api-docs
  */
 class RoutingService {
-<span class="fstat-no" title="function not covered" >  co</span>nstructor() {
-<span class="cstat-no" title="statement not covered" >    this.apiKey = process.env.ORS_API_KEY;</span>
-<span class="cstat-no" title="statement not covered" >    this.baseUrl = 'https://api.openrouteservice.org/v2';</span>
-<span class="cstat-no" title="statement not covered" >    this.enabled = !!this.apiKey;</span>
+  constructor() {
+    this.apiKey = process.env.ORS_API_KEY;
+    this.baseUrl = 'https://api.openrouteservice.org/v2';
+    this.enabled = !!this.apiKey;
     
-<span class="cstat-no" title="statement not covered" >    if (!this.enabled) {</span>
-<span class="cstat-no" title="statement not covered" >      logger.warn('OpenRouteService API key not configured. Routing will be limited.');</span>
+    <span class="missing-if-branch" title="else path not taken" >E</span>if (!this.enabled) {
+      logger.warn('OpenRouteService API key not configured. Routing will be limited.');
     }
   }
 &nbsp;
@@ -833,7 +833,7 @@ class RoutingService {
   }
 }
 &nbsp;
-<span class="cstat-no" title="statement not covered" >module.exports = new RoutingService();</span>
+module.exports = new RoutingService();
 &nbsp;</pre></td></tr></table></pre>
 
                 <div class='push'></div><!-- for sticky footer -->
@@ -841,7 +841,7 @@ class RoutingService {
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-04-28T11:44:16.613Z
+                at 2026-06-08T09:59:14.440Z
             </div>
         <script src="../../prettify.js"></script>
         <script>
