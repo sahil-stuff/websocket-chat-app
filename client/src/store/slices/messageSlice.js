@@ -52,15 +52,21 @@ const messageSlice = createSlice({
   initialState,
   reducers: {
     addMessage: (state, action) => {
-      console.log('[messageSlice] addMessage action:', action.payload)
       const { chatId, message } = action.payload
       if (!state.messages[chatId]) {
-        console.log('[messageSlice] Creating new message array for chatId:', chatId)
         state.messages[chatId] = []
       }
-      console.log('[messageSlice] Adding message to chatId:', chatId, 'message:', message)
+      // Dedup: skip if message with same _id already exists
+      if (message._id && state.messages[chatId].some(m => m._id === message._id)) {
+        return
+      }
       state.messages[chatId].push(message)
-      console.log('[messageSlice] Total messages for chatId:', chatId, 'count:', state.messages[chatId].length)
+      // Maintain chronological order
+      if (message.createdAt) {
+        state.messages[chatId].sort((a, b) =>
+          new Date(a.createdAt) - new Date(b.createdAt)
+        )
+      }
     },
     updateMessage: (state, action) => {
       const { chatId, messageId, updates } = action.payload
@@ -119,26 +125,18 @@ const messageSlice = createSlice({
         console.log('[messageSlice] sendMessage.pending')
       })
       .addCase(sendMessage.fulfilled, (state, action) => {
-        console.log('[messageSlice] sendMessage.fulfilled payload:', action.payload);
-        
-        // Extract chatId from the response (we added it in the thunk)
         const chatId = action.payload.chatId;
-        // Extract message from response structure: { success, data: { message }, chatId }
         const message = action.payload.data?.message;
-        
-        console.log('[messageSlice] chatId:', chatId);
-        console.log('[messageSlice] message:', message);
-        
+
         if (chatId && message) {
           if (!state.messages[chatId]) {
-            console.log('[messageSlice] Creating new message array for chatId:', chatId)
             state.messages[chatId] = []
           }
-          console.log('[messageSlice] Adding sent message to state')
+          // Dedup: skip if message already exists (may have arrived via socket)
+          if (message._id && state.messages[chatId].some(m => m._id === message._id)) {
+            return
+          }
           state.messages[chatId].push(message)
-          console.log('[messageSlice] Message added to state, total messages:', state.messages[chatId].length);
-        } else {
-          console.error('[messageSlice] Missing chatId or message:', { chatId, message, payload: action.payload });
         }
       })
       .addCase(sendMessage.rejected, (state, action) => {

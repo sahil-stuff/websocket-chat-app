@@ -117,22 +117,23 @@ module.exports = (io, socket) => {
     /**
      * Send message (real-time)
      */
-    socket.on('chat:message', async (data) => {
+    socket.on('chat:message', async (data, ack) => {
         try {
             const { chatId, content, type = 'text', media, replyTo } = data;
-            
+
             logger.info(`[ChatHandlers] User ${userId} sending message to chat ${chatId}`);
-            logger.info(`[ChatHandlers] Message content:`, content);
 
             // Verify access
             const chat = await Chat.findById(chatId);
             if (!chat) {
                 logger.error(`[ChatHandlers] Chat not found: ${chatId}`);
+                if (typeof ack === 'function') ack({ success: false, error: 'Chat not found' });
                 return socket.emit('error', { message: 'Chat not found' });
             }
-            
+
             if (!chat.isParticipant(userId)) {
                 logger.error(`[ChatHandlers] User ${userId} not authorized for chat ${chatId}`);
+                if (typeof ack === 'function') ack({ success: false, error: 'Not authorized' });
                 return socket.emit('error', { message: 'Not authorized' });
             }
 
@@ -155,15 +156,16 @@ module.exports = (io, socket) => {
             chat.lastMessageAt = new Date();
             await chat.save();
 
-            logger.info(`[ChatHandlers] Broadcasting message to chat:${chatId}`);
-
             // Broadcast to chat room
             io.to(`chat:${chatId}`).emit('chat:message', {
                 chatId,
                 message
             });
 
-            logger.info(`[ChatHandlers] Message broadcast complete`);
+            // Acknowledge successful delivery to sender
+            if (typeof ack === 'function') {
+                ack({ success: true, messageId: message._id });
+            }
 
             // Send notification to offline users
             const onlineUsers = await getOnlineUsersInChat(chatId);
@@ -171,13 +173,13 @@ module.exports = (io, socket) => {
                 p => !onlineUsers.includes(p.toString())
             );
 
-            logger.info(`[ChatHandlers] Online users in chat:`, onlineUsers.length);
             logger.info(`[ChatHandlers] Offline participants:`, offlineParticipants.length);
 
             // TODO: Send push notifications to offline users
 
         } catch (error) {
             logger.error(`[ChatHandlers] Error sending message:`, error);
+            if (typeof ack === 'function') ack({ success: false, error: error.message });
             socket.emit('error', { message: error.message });
         }
     });
@@ -190,9 +192,14 @@ module.exports = (io, socket) => {
             const { messageId, chatId } = data;
 
             const message = await Message.findById(messageId);
-            
+
             if (!message) {
                 return socket.emit('error', { message: 'Message not found' });
+            }
+
+            const chat = await Chat.findById(message.chat);
+            if (!chat || !chat.isParticipant(userId)) {
+                return socket.emit('error', { message: 'Not authorized' });
             }
 
             await message.markAsRead(userId);
@@ -217,9 +224,14 @@ module.exports = (io, socket) => {
             const { messageId, chatId, emoji } = data;
 
             const message = await Message.findById(messageId);
-            
+
             if (!message) {
                 return socket.emit('error', { message: 'Message not found' });
+            }
+
+            const chat = await Chat.findById(message.chat);
+            if (!chat || !chat.isParticipant(userId)) {
+                return socket.emit('error', { message: 'Not authorized' });
             }
 
             await message.addReaction(userId, emoji);
@@ -245,9 +257,14 @@ module.exports = (io, socket) => {
             const { messageId, chatId } = data;
 
             const message = await Message.findById(messageId);
-            
+
             if (!message) {
                 return socket.emit('error', { message: 'Message not found' });
+            }
+
+            const chat = await Chat.findById(message.chat);
+            if (!chat || !chat.isParticipant(userId)) {
+                return socket.emit('error', { message: 'Not authorized' });
             }
 
             if (message.sender.toString() !== userId) {

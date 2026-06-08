@@ -107,10 +107,12 @@ const useWebRTCEnhanced = (callId, options = {}) => {
   // Initialize call
   useEffect(() => {
     initializeCall();
-    setupNetworkMonitoring();
-    setupVisibilityHandling();
-    
+    const cleanupNetwork = setupNetworkMonitoring();
+    const cleanupVisibility = setupVisibilityHandling();
+
     return () => {
+      if (cleanupNetwork) cleanupNetwork();
+      if (cleanupVisibility) cleanupVisibility();
       cleanup();
     };
   }, [callId]);

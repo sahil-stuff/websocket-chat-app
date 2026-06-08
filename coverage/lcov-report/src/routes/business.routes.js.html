@@ -25,7 +25,7 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/17</span>
+                <span class='fraction'>0/19</span>
             </div>
         
             
@@ -37,16 +37,16 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">100% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>0/0</span>
+                <span class='fraction'>0/1</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/17</span>
+                <span class='fraction'>0/19</span>
             </div>
         
             
@@ -108,43 +108,38 @@
 <a name='L43'></a><a href='#L43'>43</a>
 <a name='L44'></a><a href='#L44'>44</a>
 <a name='L45'></a><a href='#L45'>45</a>
-<a name='L46'></a><a href='#L46'>46</a>
-<a name='L47'></a><a href='#L47'>47</a>
-<a name='L48'></a><a href='#L48'>48</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L46'></a><a href='#L46'>46</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -154,56 +149,55 @@
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">/**
  * Business Routes
  * 
- * Defines API endpoints for business operations including promotions
- * 
- * @module routes/business
+ * Handles all business-related endpoints:
+ * - CRUD operations
+ * - Search and filtering
+ * - Promotions
+ * - Reviews
+ * - Check-ins
  */
 &nbsp;
 const express = <span class="cstat-no" title="statement not covered" >require('express');</span>
 const router = <span class="cstat-no" title="statement not covered" >express.Router();</span>
 const businessController = <span class="cstat-no" title="statement not covered" >require('../controllers/businessController');</span>
-const { authenticate } = <span class="cstat-no" title="statement not covered" >require('../middleware/auth');</span>
-const { createRateLimiter } = <span class="cstat-no" title="statement not covered" >require('../middleware/rateLimiter');</span>
 &nbsp;
-// Public routes
-<span class="cstat-no" title="statement not covered" >router.get('/nearby', businessController.getNearbyBusinesses);</span>
-<span class="cstat-no" title="statement not covered" >router.get('/:id', businessController.getBusinessById);</span>
-<span class="cstat-no" title="statement not covered" >router.get('/:id/promotions', businessController.getPromotions);</span>
+<span class="cstat-no" title="statement not covered" >module.exports = <span class="fstat-no" title="function not covered" >(a</span>pp) =&gt; {</span>
+  const authenticate = <span class="cstat-no" title="statement not covered" >app.locals.authenticate;</span>
+  const optionalAuth = <span class="cstat-no" title="statement not covered" >app.locals.optionalAuth;</span>
 &nbsp;
-// Protected routes (require authentication)
-<span class="cstat-no" title="statement not covered" >router.use(authenticate);</span>
+  // Public routes (no auth required)
+<span class="cstat-no" title="statement not covered" >  router.get('/', optionalAuth, businessController.listBusinesses);</span>
+<span class="cstat-no" title="statement not covered" >  router.get('/nearby', optionalAuth, businessController.getNearbyBusinesses);</span>
+<span class="cstat-no" title="statement not covered" >  router.get('/:id', optionalAuth, businessController.getBusinessById);</span>
 &nbsp;
-// Business CRUD
-<span class="cstat-no" title="statement not covered" >router.post('/', </span>
-  createRateLimiter({ windowMs: 60 * 60 * 1000, max: 5 }), // 5 per hour
-  businessController.createBusiness
-);
+  // Protected routes (auth required)
+<span class="cstat-no" title="statement not covered" >  router.post('/', authenticate, businessController.createBusiness);</span>
+<span class="cstat-no" title="statement not covered" >  router.put('/:id', authenticate, businessController.updateBusiness);</span>
+<span class="cstat-no" title="statement not covered" >  router.delete('/:id', authenticate, businessController.deleteBusiness);</span>
 &nbsp;
-<span class="cstat-no" title="statement not covered" >router.put('/:id', businessController.updateBusiness);</span>
-<span class="cstat-no" title="statement not covered" >router.delete('/:id', businessController.deleteBusiness);</span>
+  // Promotions
+<span class="cstat-no" title="statement not covered" >  router.post('/:id/promotions', authenticate, businessController.addPromotion);</span>
+<span class="cstat-no" title="statement not covered" >  router.post('/:id/promotions/:promoId/redeem', authenticate, businessController.redeemPromotion);</span>
 &nbsp;
-// Promotion management
-<span class="cstat-no" title="statement not covered" >router.post('/:id/promotions',</span>
-  createRateLimiter({ windowMs: 60 * 60 * 1000, max: 10 }), // 10 per hour
-  businessController.addPromotion
-);
+  // Reviews
+<span class="cstat-no" title="statement not covered" >  router.post('/:id/review', authenticate, businessController.addReview);</span>
+<span class="cstat-no" title="statement not covered" >  router.get('/:id/reviews', businessController.getReviews);</span>
 &nbsp;
-<span class="cstat-no" title="statement not covered" >router.put('/:id/promotions/:promotionId', businessController.updatePromotion);</span>
-<span class="cstat-no" title="statement not covered" >router.delete('/:id/promotions/:promotionId', businessController.deletePromotion);</span>
+  // Check-ins
+<span class="cstat-no" title="statement not covered" >  router.post('/:id/checkin', authenticate, businessController.checkIn);</span>
 &nbsp;
-// Promotion redemption
-<span class="cstat-no" title="statement not covered" >router.post('/:id/promotions/:promotionId/redeem',</span>
-  createRateLimiter({ windowMs: 60 * 60 * 1000, max: 20 }), // 20 per hour
-  businessController.redeemPromotion
-);
+  // Stats
+<span class="cstat-no" title="statement not covered" >  router.post('/:id/view', businessController.incrementView);</span>
 &nbsp;
-<span class="cstat-no" title="statement not covered" >module.exports = router;</span>
+<span class="cstat-no" title="statement not covered" >  return router;</span>
+};
 &nbsp;</pre></td></tr></table></pre>
 
                 <div class='push'></div><!-- for sticky footer -->
@@ -211,7 +205,7 @@ const { createRateLimiter } = <span class="cstat-no" title="statement not covere
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-04-28T11:44:16.613Z
+                at 2026-06-08T09:59:14.440Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

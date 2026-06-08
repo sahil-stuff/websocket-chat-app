@@ -54,6 +54,7 @@ class SocketService {
     this.socketUrlInitialized = false
     this.lastPresenceBroadcast = 0
     this.PRESENCE_DEBOUNCE = 5000 // 5 seconds debounce for presence updates
+    this.pendingMessages = [] // Queue for unacknowledged messages
   }
 
   async connect(token) {
@@ -120,6 +121,8 @@ class SocketService {
       if (this.wasDisconnected) {
         console.log('[SocketService] Reconnected after disconnect')
         this.wasDisconnected = false
+        // Flush any messages that failed during disconnect
+        this.flushPendingMessages()
         // Trigger reconnection event for components to rejoin rooms
         window.dispatchEvent(new CustomEvent('socket:reconnected'))
       }
@@ -198,6 +201,24 @@ class SocketService {
     // Listen for chat leave confirmation
     this.socket.on('chat:left', (data) => {
       console.log('[SocketService] Successfully left chat:', data)
+    })
+
+    // Handle token expiry from server
+    this.socket.on('auth:token-expired', () => {
+      console.warn('[SocketService] Token expired — attempting refresh')
+      const token = localStorage.getItem('token')
+      if (token) {
+        this.socket.emit('auth:refresh', { token })
+      } else {
+        console.error('[SocketService] No token available for refresh — disconnecting')
+        this.socket.disconnect()
+        window.dispatchEvent(new CustomEvent('auth:session-expired'))
+      }
+    })
+
+    // Handle successful token refresh
+    this.socket.on('auth:refreshed', () => {
+      console.log('[SocketService] Token refreshed successfully')
     })
   }
 
@@ -524,10 +545,35 @@ class SocketService {
   sendMessage(messageData) {
     if (this.socket && this.connected) {
       console.log('[SocketService] Sending message via socket:', messageData)
-      this.socket.emit('chat:message', messageData)
+      this.socket.emit('chat:message', messageData, (response) => {
+        if (response && response.success) {
+          console.log('[SocketService] Message acknowledged:', response.messageId)
+        } else {
+          console.warn('[SocketService] Message not acknowledged, queuing for retry')
+          this.pendingMessages.push(messageData)
+        }
+      })
+      // Timeout fallback: if no ack in 5 seconds, queue for retry
+      const timeoutId = setTimeout(() => {
+        // Only queue if still no ack (check by content match)
+        if (this.pendingMessages.indexOf(messageData) === -1) {
+          this.pendingMessages.push(messageData)
+        }
+      }, 5000)
+      // Clear timeout if ack arrives (handled in callback above)
+      this.socket.once('chat:message', () => clearTimeout(timeoutId))
     } else {
-      console.error('[SocketService] Cannot send message - socket not connected')
+      console.warn('[SocketService] Socket not connected — queuing message for retry')
+      this.pendingMessages.push(messageData)
     }
+  }
+
+  flushPendingMessages() {
+    if (!this.pendingMessages.length) return
+    console.log(`[SocketService] Flushing ${this.pendingMessages.length} pending messages`)
+    const messages = [...this.pendingMessages]
+    this.pendingMessages = []
+    messages.forEach(msg => this.sendMessage(msg))
   }
 
   // ==================== Group Methods ====================

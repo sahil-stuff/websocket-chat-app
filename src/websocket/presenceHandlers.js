@@ -75,6 +75,14 @@ module.exports = (io, socket) => {
             // Set a grace period timer (30 seconds)
             const timer = setTimeout(async () => {
                 try {
+                    // Check if user has reconnected on another socket
+                    const userRoom = io.sockets.adapter.rooms.get(`user:${userId}`);
+                    if (userRoom && userRoom.size > 0) {
+                        disconnectTimers.delete(userId);
+                        logger.debug(`[Presence] User ${userId} still has active sockets — skipping offline`);
+                        return;
+                    }
+
                     // Update database
                     await User.findByIdAndUpdate(userId, {
                         'presence.status': 'offline',

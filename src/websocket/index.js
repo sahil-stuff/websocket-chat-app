@@ -136,9 +136,19 @@ function initializeWebSocket(server) {
     });
 
     // Rate limiting for WebSocket events
-    const socketRateLimit = new Map(); // socketId → { count, resetTime }
-    const WS_RATE_LIMIT = 100; // max events per second
+    const socketRateLimit = new Map(); // socketId → { count, resetTime, events }
+    const WS_RATE_LIMIT = 100; // max events per second (global)
     const WS_RATE_WINDOW = 1000; // 1 second window
+
+    // Per-event-type rate limits
+    const EVENT_RATE_LIMITS = {
+        'chat:typing': { max: 1, window: 2000 },
+        'message:react': { max: 5, window: 1000 },
+        'chat:message': { max: 10, window: 1000 },
+        'message:read': { max: 10, window: 1000 },
+        'message:delete': { max: 5, window: 1000 },
+        'presence:heartbeat': { max: 1, window: 5000 },
+    };
 
     // Connection handler
     io.on('connection', (socket) => {
@@ -155,14 +165,33 @@ function initializeWebSocket(server) {
             const now = Date.now();
             let bucket = socketRateLimit.get(socket.id);
             if (!bucket || now > bucket.resetTime) {
-                bucket = { count: 0, resetTime: now + WS_RATE_WINDOW };
+                bucket = { count: 0, resetTime: now + WS_RATE_WINDOW, events: new Map() };
                 socketRateLimit.set(socket.id, bucket);
             }
             bucket.count++;
             if (bucket.count > WS_RATE_LIMIT) {
                 logger.warn('WebSocket rate limit exceeded', { userId: socket.userId, socketId: socket.id });
-                return; // Drop the event
+                return;
             }
+
+            // Per-event-type rate limiting
+            const eventName = packet.data && packet.data[0];
+            const eventLimit = EVENT_RATE_LIMITS[eventName];
+            if (eventLimit) {
+                let eventBucket = bucket.events.get(eventName);
+                if (!eventBucket || now > eventBucket.resetTime) {
+                    eventBucket = { count: 0, resetTime: now + eventLimit.window };
+                    bucket.events.set(eventName, eventBucket);
+                }
+                eventBucket.count++;
+                if (eventBucket.count > eventLimit.max) {
+                    logger.warn('Per-event rate limit exceeded', {
+                        userId: socket.userId, socketId: socket.id, event: eventName
+                    });
+                    return;
+                }
+            }
+
             originalOnEvent.call(socket, packet);
         };
 
@@ -198,8 +227,47 @@ function initializeWebSocket(server) {
             io.datingHandlersInitialized = true;
         }
 
+        // Periodic token re-validation (every 15 minutes)
+        const tokenCheckInterval = setInterval(() => {
+            try {
+                const token = socket.handshake.auth.token;
+                if (!token) {
+                    socket.emit('auth:token-expired');
+                    clearInterval(tokenCheckInterval);
+                    setTimeout(() => socket.disconnect(true), 5000);
+                    return;
+                }
+                jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
+            } catch (error) {
+                logger.warn('Socket token expired', { userId: socket.userId, socketId: socket.id });
+                socket.emit('auth:token-expired');
+                clearInterval(tokenCheckInterval);
+                setTimeout(() => socket.disconnect(true), 5000);
+            }
+        }, 15 * 60 * 1000);
+
+        // Handle token refresh from client
+        socket.on('auth:refresh', (data) => {
+            try {
+                if (!data || !data.token) {
+                    socket.emit('auth:token-expired');
+                    return;
+                }
+                const decoded = jwt.verify(data.token, process.env.JWT_SECRET || 'your-secret-key');
+                socket.handshake.auth.token = data.token;
+                socket.userId = decoded.id;
+                logger.info('Socket token refreshed', { userId: decoded.id, socketId: socket.id });
+                socket.emit('auth:refreshed');
+            } catch (error) {
+                logger.warn('Socket token refresh failed', { userId: socket.userId, socketId: socket.id });
+                socket.emit('auth:token-expired');
+                socket.disconnect(true);
+            }
+        });
+
         // Disconnect handler
         socket.on('disconnect', (reason) => {
+            clearInterval(tokenCheckInterval);
             socketRateLimit.delete(socket.id);
             logger.info('User disconnected from WebSocket', {
                 userId: socket.userId,
