@@ -16,45 +16,22 @@ const { errorHandler, notFound, apiLimiter } = require('./middleware');
 // Create Express app
 const app = express();
 
-// CORS configuration - MUST be before helmet
-const allowedOrigins = [
-    'http://localhost:5173',
-    'http://localhost:3000',
-    'http://localhost:4000',
-    'https://websocket-chat-app-x7xr.onrender.com',
-    'https://run.pinggy-free.link',
-    'https://*.vercel.app',
-    process.env.CORS_ORIGIN,
-    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null
-].filter(Boolean);
+// CORS - manual headers first as absolute safety net
+app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Access-Control-Allow-Credentials', 'true');
+        res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,PATCH,OPTIONS');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+    }
+    if (req.method === 'OPTIONS') {
+        return res.sendStatus(204);
+    }
+    next();
+});
 
-app.use(cors({
-    origin: function (origin, callback) {
-        if (!origin) return callback(null, true);
-
-        if (process.env.CORS_ORIGIN === '*') return callback(null, true);
-
-        const isAllowed = allowedOrigins.some(allowed => {
-            if (allowed === '*') return true;
-            if (allowed.includes('*')) {
-                const pattern = allowed.replace(/\*/g, '.*');
-                return new RegExp(pattern).test(origin);
-            }
-            return allowed === origin;
-        });
-
-        if (isAllowed) {
-            callback(null, true);
-        } else {
-            callback(new Error('Not allowed by CORS'));
-        }
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization']
-}));
-
-// Security middleware - after CORS
+// Security middleware
 app.use(helmet({
     crossOriginResourcePolicy: { policy: 'cross-origin' },
     crossOriginOpenerPolicy: { policy: 'unsafe-none' }
