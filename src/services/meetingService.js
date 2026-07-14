@@ -296,7 +296,8 @@ async function joinMeeting(meetingId, userId, displayName) {
   );
 
   if (isParticipant) {
-    throw new ValidationError('Already in this meeting');
+    logger.info('User already in meeting, returning meeting data', { meetingId, userId });
+    return meeting;
   }
 
   // Check if meeting is full

@@ -2,11 +2,12 @@ import api from './api'
 
 const messageService = {
   // Get chat messages - backend uses /api/messages/:chatId
-  getChatMessages: async (chatId) => {
-    console.log('[messageService] getChatMessages - chatId:', chatId)
-    const response = await api.get(`/messages/${chatId}`)
+  getChatMessages: async (chatId, before = null) => {
+    console.log('[messageService] getChatMessages - chatId:', chatId, 'before:', before)
+    const url = before ? `/messages/${chatId}?before=${before}` : `/messages/${chatId}`;
+    const response = await api.get(url)
     console.log('[messageService] getChatMessages - response:', response)
-    console.log('[messageService] getChatMessages - messages count:', response.messages?.length || 0)
+    console.log('[messageService] getChatMessages - messages count:', response.data?.length || response.messages?.length || 0)
     return response
   },
 

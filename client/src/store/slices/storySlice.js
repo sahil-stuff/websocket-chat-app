@@ -7,7 +7,7 @@ export const fetchStories = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       const response = await storyService.getStories()
-      return response.data.stories
+      return response.data?.stories || response.stories || []
     } catch (error) {
       return rejectWithValue(error.response?.data?.message || 'Failed to fetch stories')
     }

@@ -10,10 +10,10 @@ const initialState = {
 // Async thunks
 export const fetchMessages = createAsyncThunk(
   'message/fetchMessages',
-  async (chatId, { rejectWithValue }) => {
+  async ({ chatId, before }, { rejectWithValue }) => {
     try {
-      console.log('[fetchMessages] Fetching messages for chatId:', chatId)
-      const data = await messageService.getChatMessages(chatId)
+      console.log('[fetchMessages] Fetching messages for chatId:', chatId, 'before:', before)
+      const data = await messageService.getChatMessages(chatId, before)
       console.log('[fetchMessages] Response data:', data)
       console.log('[fetchMessages] Response data.data:', data.data)
       
@@ -22,7 +22,7 @@ export const fetchMessages = createAsyncThunk(
       const messages = Array.isArray(data.data) ? data.data : []
       console.log('[fetchMessages] Messages count:', messages.length)
       
-      return { chatId, messages }
+      return { chatId, messages, isLoadMore: !!before }
     } catch (error) {
       console.error('[fetchMessages] Error:', error)
       return rejectWithValue(error.response?.data?.message || 'Failed to fetch messages')
@@ -109,9 +109,17 @@ const messageSlice = createSlice({
       .addCase(fetchMessages.fulfilled, (state, action) => {
         console.log('[messageSlice] fetchMessages.fulfilled - payload:', action.payload)
         state.isLoading = false
-        const { chatId, messages } = action.payload
-        console.log('[messageSlice] Setting messages for chatId:', chatId, 'count:', messages?.length || 0)
-        state.messages[chatId] = messages
+        const { chatId, messages, isLoadMore } = action.payload
+        console.log('[messageSlice] Setting messages for chatId:', chatId, 'count:', messages?.length || 0, 'isLoadMore:', isLoadMore)
+        
+        if (isLoadMore) {
+          if (!state.messages[chatId]) state.messages[chatId] = [];
+          const existingIds = new Set(state.messages[chatId].map(m => m._id));
+          const newMessages = messages.filter(m => !existingIds.has(m._id));
+          state.messages[chatId] = [...newMessages, ...state.messages[chatId]];
+        } else {
+          state.messages[chatId] = messages;
+        }
         console.log('[messageSlice] Messages state after update:', state.messages)
       })
       .addCase(fetchMessages.rejected, (state, action) => {

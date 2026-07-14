@@ -105,7 +105,7 @@ exports.createPost = async (req, res) => {
         const postData = {
             author: author._id,
             content: content || '',
-            privacy: privacy || 'public'
+            visibility: privacy || 'public'
         };
         
         if (req.file) {

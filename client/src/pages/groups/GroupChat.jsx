@@ -11,6 +11,7 @@ import GroupInviteModal from '../../components/groups/GroupInviteModal'
 import AddMembersModal from '../../components/groups/AddMembersModal'
 import MuteGroupModal from '../../components/groups/MuteGroupModal'
 import GroupCallModal from '../../components/groups/GroupCallModal'
+import GroupOutgoingCall from '../../components/groups/GroupOutgoingCall'
 import { getAvatarUrl } from '../../utils/avatarUtils'
 import GroupPermissions from '../../utils/groupPermissions'
 import toast from 'react-hot-toast'
@@ -20,6 +21,7 @@ export default function GroupChat() {
   const navigate = useNavigate()
   const messagesEndRef = useRef(null)
   const typingTimeoutRef = useRef(null)
+  const currentUserRef = useRef(null) // stable ref so WS effect doesn't need currentUser as dep
   
   // State
   const [group, setGroup] = useState(null)
@@ -30,6 +32,7 @@ export default function GroupChat() {
   const [typingUsers, setTypingUsers] = useState([])
   const [currentUser, setCurrentUser] = useState(null)
   const [replyTo, setReplyTo] = useState(null)
+  const [editingMessage, setEditingMessage] = useState(null)
   const [showSettings, setShowSettings] = useState(false)
   const [showMemberManagement, setShowMemberManagement] = useState(false)
   const [showInviteModal, setShowInviteModal] = useState(false)
@@ -39,6 +42,8 @@ export default function GroupChat() {
   const [pendingMessages, setPendingMessages] = useState(new Map()) // Track message delivery status
   const [showCallModal, setShowCallModal] = useState(false)
   const [callType, setCallType] = useState(null) // 'voice' or 'video'
+  const [activeCallId, setActiveCallId] = useState(null) // callId assigned by backend
+  const [outgoingCall, setOutgoingCall] = useState(null) // { callType, joinedCount }
 
   // Scroll to bottom helper
   const scrollToBottom = () => {
@@ -50,12 +55,46 @@ export default function GroupChat() {
     const userStr = localStorage.getItem('user')
     if (userStr) {
       try {
-        setCurrentUser(JSON.parse(userStr))
+        const parsed = JSON.parse(userStr)
+        setCurrentUser(parsed)
+        currentUserRef.current = parsed
       } catch (e) {
         console.error('Error parsing user:', e)
       }
     }
   }, [])
+
+  // Check if this page was opened because user accepted a group call ring
+  // OR because user refreshed the page while in an active call
+  useEffect(() => {
+    // Case 1: user navigated here by accepting a ring
+    const pendingRaw = sessionStorage.getItem('pendingGroupCall')
+    if (pendingRaw) {
+      try {
+        const pending = JSON.parse(pendingRaw)
+        if (pending.groupId === groupId) {
+          sessionStorage.removeItem('pendingGroupCall')
+          setCallType(pending.callType)
+          setActiveCallId(pending.callId)
+          setShowCallModal(true)
+          return
+        }
+      } catch (_) {}
+    }
+
+    // Case 2: user refreshed the page while already in a call (rejoin)
+    const activeRaw = sessionStorage.getItem('activeGroupCall')
+    if (activeRaw) {
+      try {
+        const active = JSON.parse(activeRaw)
+        if (active.groupId === groupId) {
+          setCallType(active.callType)
+          setActiveCallId(active.callId)
+          setShowCallModal(true)
+        }
+      } catch (_) {}
+    }
+  }, [groupId])
 
   // Fetch group data
   useEffect(() => {
@@ -66,16 +105,31 @@ export default function GroupChat() {
 
   // WebSocket integration
   useEffect(() => {
-    if (!groupId || !socketService.isConnected()) return
+    if (!groupId) return
 
-    // Join group room
-    socketService.joinGroup(groupId)
+    // Join group room — retry until connected
+    const tryJoinGroup = () => {
+      if (socketService.isConnected()) {
+        socketService.joinGroup(groupId)
+      } else {
+        // Retry in 500ms if socket isn't ready yet
+        const t = setTimeout(tryJoinGroup, 500)
+        return t
+      }
+    }
+    const retryTimeout = tryJoinGroup()
+
+    // Also re-join on reconnect
+    const handleReconnect = () => socketService.joinGroup(groupId)
+    window.addEventListener('socket:reconnected', handleReconnect)
 
     // Listen for new messages
     const handleNewMessage = (event) => {
       const data = event.detail
       if (data.groupId === groupId) {
         setMessages(prev => {
+          // Deduplicate: skip if message with this _id already exists
+          if (prev.some(m => m._id === data.message._id)) return prev
           const updated = [...prev, data.message]
           // Keep messages sorted by createdAt
           updated.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
@@ -88,7 +142,7 @@ export default function GroupChat() {
     // Listen for typing
     const handleTyping = (event) => {
       const data = event.detail
-      if (data.groupId === groupId && data.userId !== currentUser?._id) {
+      if (data.groupId === groupId && data.userId !== currentUserRef.current?._id) {
         if (data.isTyping) {
           setTypingUsers(prev => {
             const filtered = prev.filter(u => u.userId !== data.userId)
@@ -117,21 +171,91 @@ export default function GroupChat() {
       }
     }
 
+    const handleReaction = (event) => {
+      const data = event.detail
+      if (data.groupId === groupId) {
+        setMessages(prev => prev.map(m => {
+          if (m._id === data.messageId) {
+            const reactions = m.reactions ? [...m.reactions] : []
+            if (data.action === 'add') {
+              const existing = reactions.find(r => r.emoji === data.emoji)
+              if (existing) existing.count += 1
+              else reactions.push({ emoji: data.emoji, count: 1 })
+            } else if (data.action === 'remove') {
+              const existing = reactions.find(r => r.emoji === data.emoji)
+              if (existing) {
+                existing.count -= 1
+                if (existing.count <= 0) return { ...m, reactions: reactions.filter(r => r.emoji !== data.emoji) }
+              }
+            }
+            return { ...m, reactions }
+          }
+          return m
+        }))
+      }
+    }
+
+    // ── Group call socket events (for the caller) ──
+    const handleCallInitiated = (event) => {
+      const data = event.detail
+      if (data.groupId === groupId) {
+        setActiveCallId(data.callId)
+        setOutgoingCall({ callType: data.callType, joinedCount: 0 })
+      }
+    }
+
+    const handleMemberJoined = (event) => {
+      const data = event.detail
+      if (data.groupId === groupId) {
+        setOutgoingCall(prev => prev ? { ...prev, joinedCount: data.participantCount - 1 } : null)
+        toast(`${data.userName} joined the call`, { icon: '📞' })
+      }
+    }
+
+    const handleMemberDeclined = (event) => {
+      const data = event.detail
+      if (data.groupId === groupId) {
+        toast(`${data.userName} declined the call`, { icon: '❌' })
+      }
+    }
+
+    // When this user (receiver) accepted the ring, open the call modal
+    const handleAcceptLocal = (event) => {
+      const data = event.detail
+      if (data.groupId === groupId) {
+        setCallType(data.callType)
+        setActiveCallId(data.callId)
+        setShowCallModal(true)
+      }
+    }
+
     // Register listeners
     window.addEventListener('group:message:new', handleNewMessage)
     window.addEventListener('group:typing', handleTyping)
     window.addEventListener('group:member:added', handleMemberAdded)
     window.addEventListener('group:member:removed', handleMemberRemoved)
+    window.addEventListener('group:message:reaction', handleReaction)
+    window.addEventListener('group:call:initiated', handleCallInitiated)
+    window.addEventListener('group:call:member-joined', handleMemberJoined)
+    window.addEventListener('group:call:member-declined', handleMemberDeclined)
+    window.addEventListener('group:call:accept-local', handleAcceptLocal)
 
     // Cleanup
     return () => {
+      if (retryTimeout) clearTimeout(retryTimeout)
+      window.removeEventListener('socket:reconnected', handleReconnect)
       socketService.leaveGroup(groupId)
       window.removeEventListener('group:message:new', handleNewMessage)
       window.removeEventListener('group:typing', handleTyping)
       window.removeEventListener('group:member:added', handleMemberAdded)
       window.removeEventListener('group:member:removed', handleMemberRemoved)
+      window.removeEventListener('group:message:reaction', handleReaction)
+      window.removeEventListener('group:call:initiated', handleCallInitiated)
+      window.removeEventListener('group:call:member-joined', handleMemberJoined)
+      window.removeEventListener('group:call:member-declined', handleMemberDeclined)
+      window.removeEventListener('group:call:accept-local', handleAcceptLocal)
     }
-  }, [groupId, currentUser])
+  }, [groupId])
 
   const fetchGroupData = async () => {
     setLoading(true)
@@ -141,7 +265,9 @@ export default function GroupChat() {
       console.log('[GroupChat] Group response:', groupRes)
       // Response is already unwrapped: { success: true, data: {...} }
       if (groupRes.data) {
-        setGroup(groupRes.data)
+        // Backend returns either { group: {...} } or just the group object
+        const groupData = groupRes.data.group || groupRes.data
+        setGroup(groupData)
       }
 
       // Fetch members
@@ -196,6 +322,21 @@ export default function GroupChat() {
   }
 
   const handleSendMessage = async (data) => {
+    // If we are editing, send edit request instead
+    if (editingMessage) {
+      try {
+        await groupService.editMessage(groupId, editingMessage._id, data.content)
+        toast.success('Message edited')
+        setEditingMessage(null)
+        // Optimistic update
+        setMessages(prev => prev.map(m => m._id === editingMessage._id ? { ...m, content: data.content, isEdited: true } : m))
+      } catch (error) {
+        console.error('Error editing message:', error)
+        toast.error('Failed to edit message')
+      }
+      return
+    }
+
     const tempMessageId = data.tempMessageId || `temp_${Date.now()}`
     
     // Create optimistic message for immediate UI update
@@ -227,12 +368,19 @@ export default function GroupChat() {
       const response = await groupService.sendGroupMessage(groupId, data)
       console.log('[GroupChat] Send message response:', response)
 
-      // Response is already unwrapped: { success: true, data: <message> }
+      // Response is already unwrapped: { success: true, data: { message: <message> } }
       if (response.data) {
+        const realMessage = response.data.message || response.data;
+        
         // Replace optimistic message with real message
         setMessages(prev => {
+          // If socket already added this message, just remove the optimistic one
+          if (prev.some(m => m._id === realMessage._id)) {
+            return prev.filter(m => m._id !== tempMessageId);
+          }
+          
           const filtered = prev.filter(m => m._id !== tempMessageId)
-          const updated = [...filtered, { ...response.data, deliveryStatus: 'sent' }]
+          const updated = [...filtered, { ...realMessage, deliveryStatus: 'sent' }]
           updated.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
           return updated
         })
@@ -284,6 +432,7 @@ export default function GroupChat() {
 
   const handleCancelReply = () => {
     setReplyTo(null)
+    setEditingMessage(null)
   }
 
   const handleDeleteMessage = async (messageId) => {
@@ -294,6 +443,31 @@ export default function GroupChat() {
       console.error('Error deleting message:', error)
       toast.error('Failed to delete message')
     }
+  }
+
+  const handleReactMessage = async (messageId, emoji) => {
+    try {
+      // Optimistic update
+      setMessages(prev => prev.map(m => {
+        if (m._id === messageId) {
+          const reactions = m.reactions ? [...m.reactions] : []
+          const existing = reactions.find(r => r.emoji === emoji)
+          if (existing) existing.count += 1
+          else reactions.push({ emoji, count: 1 })
+          return { ...m, reactions }
+        }
+        return m
+      }))
+      await groupService.reactToMessage(groupId, messageId, { emoji })
+    } catch (error) {
+      console.error('Error reacting to message:', error)
+      toast.error('Failed to add reaction')
+      // Revert optimistic update can be done here if needed
+    }
+  }
+
+  const handleEditMessage = async (message) => {
+    setEditingMessage(message)
   }
 
   const getGroupAvatar = () => {
@@ -422,6 +596,9 @@ export default function GroupChat() {
             {/* Voice Call Button */}
             <button 
               onClick={() => {
+                // Emit to backend which rings all members
+                socketService.emit('group:call:initiate', { groupId, callType: 'voice' })
+                // Caller opens their own modal immediately
                 setCallType('voice')
                 setShowCallModal(true)
               }}
@@ -434,6 +611,7 @@ export default function GroupChat() {
             {/* Video Call Button */}
             <button 
               onClick={() => {
+                socketService.emit('group:call:initiate', { groupId, callType: 'video' })
                 setCallType('video')
                 setShowCallModal(true)
               }}
@@ -461,6 +639,8 @@ export default function GroupChat() {
           currentUserRole={getCurrentUserRole()}
           onReply={handleReply}
           onDelete={handleDeleteMessage}
+          onReact={handleReactMessage}
+          onEdit={handleEditMessage}
           onPin={async (messageId) => {
             try {
               const message = messages.find(m => m._id === messageId)
@@ -492,6 +672,7 @@ export default function GroupChat() {
         <GroupMessageInput
           groupId={groupId}
           replyTo={replyTo}
+          editingMessage={editingMessage}
           onSend={handleSendMessage}
           onTyping={handleTyping}
           onCancelReply={handleCancelReply}
@@ -699,11 +880,34 @@ export default function GroupChat() {
           groupId={groupId}
           groupName={group?.name || 'Group'}
           callType={callType}
+          callId={activeCallId}
           members={members}
           currentUser={currentUser}
           onClose={() => {
+            // When caller closes / ends call, cancel any pending rings
+            if (activeCallId) {
+              socketService.emit('group:call:end', { groupId, callId: activeCallId })
+            }
             setShowCallModal(false)
             setCallType(null)
+            setActiveCallId(null)
+            setOutgoingCall(null)
+          }}
+        />
+      )}
+
+      {/* Outgoing call ringing overlay (shown to the caller before anyone joins) */}
+      {outgoingCall && !showCallModal && (
+        <GroupOutgoingCall
+          groupName={group?.name || 'Group'}
+          callType={outgoingCall.callType}
+          joinedCount={outgoingCall.joinedCount}
+          onCancel={() => {
+            if (activeCallId) {
+              socketService.emit('group:call:end', { groupId, callId: activeCallId })
+            }
+            setOutgoingCall(null)
+            setActiveCallId(null)
           }}
         />
       )}

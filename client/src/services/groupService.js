@@ -135,13 +135,13 @@ const groupService = {
   },
 
   // React to message
-  reactToMessage: async (groupId, messageId, emoji) => {
-    return api.post(`/groups/${groupId}/messages/${messageId}/reactions`, { emoji })
+  reactToMessage: async (groupId, messageId, data) => {
+    return api.post(`/groups/${groupId}/messages/${messageId}/react`, data)
   },
 
   // Remove reaction
   removeReaction: async (groupId, messageId, emoji) => {
-    return api.delete(`/groups/${groupId}/messages/${messageId}/reactions/${emoji}`)
+    return api.delete(`/groups/${groupId}/messages/${messageId}/react`, { data: { emoji } })
   },
 
   // Pin message
@@ -194,6 +194,11 @@ const groupService = {
   // Join via invite code
   joinViaInvite: async (code) => {
     return api.post(`/groups/invites/${code}/join`)
+  },
+  
+  // Join group directly
+  joinGroup: async (groupId) => {
+    return api.post(`/groups/${groupId}/join`)
   },
 
   // ==================== Join Request Operations ====================

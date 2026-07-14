@@ -18,7 +18,7 @@ async function getChannels(req, res, next) {
  */
 async function createChannel(req, res, next) {
   try {
-    const userId = req.user._id;
+    const userId = req.user.id;
     const channel = await voiceChannelService.createVoiceChannel(userId, req.body);
     res.status(201).json({ success: true, data: channel });
   } catch (error) {
@@ -45,7 +45,7 @@ async function getChannel(req, res, next) {
 async function updateChannel(req, res, next) {
   try {
     const { id } = req.params;
-    const userId = req.user._id;
+    const userId = req.user.id;
     const channel = await voiceChannelService.updateVoiceChannel(id, userId, req.body);
     res.json({ success: true, data: channel });
   } catch (error) {
@@ -59,7 +59,7 @@ async function updateChannel(req, res, next) {
 async function deleteChannel(req, res, next) {
   try {
     const { id } = req.params;
-    const userId = req.user._id;
+    const userId = req.user.id;
     await voiceChannelService.deleteVoiceChannel(id, userId);
     res.json({ success: true, message: 'Channel deleted successfully' });
   } catch (error) {
@@ -73,7 +73,7 @@ async function deleteChannel(req, res, next) {
 async function joinChannel(req, res, next) {
   try {
     const { id } = req.params;
-    const userId = req.user._id;
+    const userId = req.user.id;
     const channel = await voiceChannelService.joinVoiceChannel(id, userId);
     res.json({ success: true, data: channel });
   } catch (error) {
@@ -87,7 +87,7 @@ async function joinChannel(req, res, next) {
 async function leaveChannel(req, res, next) {
   try {
     const { id } = req.params;
-    const userId = req.user._id;
+    const userId = req.user.id;
     const channel = await voiceChannelService.leaveVoiceChannel(id, userId);
     res.json({ success: true, data: channel });
   } catch (error) {
@@ -101,7 +101,7 @@ async function leaveChannel(req, res, next) {
 async function joinByCode(req, res, next) {
   try {
     const { code } = req.body;
-    const userId = req.user._id;
+    const userId = req.user.id;
     const channel = await voiceChannelService.joinByCode(code, userId);
     res.json({ success: true, data: channel });
   } catch (error) {
@@ -116,7 +116,7 @@ async function inviteUser(req, res, next) {
   try {
     const { id } = req.params;
     const { userId: inviteeId } = req.body;
-    const inviterId = req.user._id;
+    const inviterId = req.user.id;
     const invitation = await voiceChannelService.createInvitation(id, inviterId, inviteeId);
     res.json({ success: true, data: invitation });
   } catch (error) {
@@ -129,7 +129,7 @@ async function inviteUser(req, res, next) {
  */
 async function getInvitations(req, res, next) {
   try {
-    const userId = req.user._id;
+    const userId = req.user.id;
     const invitations = await voiceChannelService.getInvitations(userId);
     res.json({ success: true, data: invitations });
   } catch (error) {
@@ -143,7 +143,7 @@ async function getInvitations(req, res, next) {
 async function acceptInvitation(req, res, next) {
   try {
     const { id } = req.params;
-    const userId = req.user._id;
+    const userId = req.user.id;
     const channel = await voiceChannelService.acceptInvitation(id, userId);
     res.json({ success: true, data: channel });
   } catch (error) {
@@ -157,7 +157,7 @@ async function acceptInvitation(req, res, next) {
 async function declineInvitation(req, res, next) {
   try {
     const { id } = req.params;
-    const userId = req.user._id;
+    const userId = req.user.id;
     await voiceChannelService.declineInvitation(id, userId);
     res.json({ success: true, message: 'Invitation declined' });
   } catch (error) {
@@ -171,7 +171,7 @@ async function declineInvitation(req, res, next) {
 async function bookmarkChannel(req, res, next) {
   try {
     const { id } = req.params;
-    const userId = req.user._id;
+    const userId = req.user.id;
     const bookmark = await voiceChannelService.bookmarkChannel(id, userId);
     res.json({ success: true, data: bookmark });
   } catch (error) {
@@ -185,7 +185,7 @@ async function bookmarkChannel(req, res, next) {
 async function unbookmarkChannel(req, res, next) {
   try {
     const { id } = req.params;
-    const userId = req.user._id;
+    const userId = req.user.id;
     await voiceChannelService.unbookmarkChannel(id, userId);
     res.json({ success: true, message: 'Bookmark removed' });
   } catch (error) {
@@ -198,7 +198,7 @@ async function unbookmarkChannel(req, res, next) {
  */
 async function getBookmarks(req, res, next) {
   try {
-    const userId = req.user._id;
+    const userId = req.user.id;
     const channels = await voiceChannelService.getBookmarkedChannels(userId);
     res.json({ success: true, data: channels });
   } catch (error) {
@@ -213,7 +213,7 @@ async function moderateUser(req, res, next) {
   try {
     const { id } = req.params;
     const { action, userId: targetUserId, reason } = req.body;
-    const moderatorId = req.user._id;
+    const moderatorId = req.user.id;
     const channel = await voiceChannelService.moderateUser(id, moderatorId, targetUserId, action, reason);
     res.json({ success: true, data: channel });
   } catch (error) {
@@ -227,7 +227,7 @@ async function moderateUser(req, res, next) {
 async function getActivity(req, res, next) {
   try {
     const { id } = req.params;
-    const userId = req.user._id;
+    const userId = req.user.id;
     const filters = req.query;
     const activities = await voiceChannelService.getChannelActivity(id, userId, filters);
     res.json({ success: true, data: activities });
@@ -268,7 +268,7 @@ async function searchByTags(req, res, next) {
  */
 async function getOnlineFriends(req, res, next) {
   try {
-    const userId = req.user._id;
+    const userId = req.user.id;
     const friends = await voiceChannelService.getOnlineFriends(userId);
     res.json({ success: true, data: friends });
   } catch (error) {
@@ -282,7 +282,7 @@ async function getOnlineFriends(req, res, next) {
 async function endChannel(req, res, next) {
   try {
     const { id } = req.params;
-    const userId = req.user._id;
+    const userId = req.user.id;
     const result = await voiceChannelService.endChannelForAll(id, userId);
     res.json({ 
       success: true, 

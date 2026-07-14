@@ -379,8 +379,8 @@ const Meeting = () => {
       // Interceptor returns: response.data (the object above)
       // So we receive: { success: true, data: { channel: {...} } }
       
-      // Check both possible structures for compatibility
-      const channel = response.channel || response.data?.channel;
+      // Check for 'meeting' (new API structure) or 'channel' (legacy structure)
+      const channel = response.meeting || response.data?.meeting || response.channel || response.data?.channel;
       
       if (channel) {
         console.log('[Meeting] Setting meeting info:', {
@@ -414,7 +414,7 @@ const Meeting = () => {
       }
     } catch (error) {
       console.error('Error fetching messages:', error);
-      toast.error('Failed to load chat messages');
+      // Silently fail as meeting messages may be ephemeral and the endpoint may not exist
     } finally {
       setLoadingMessages(false);
     }

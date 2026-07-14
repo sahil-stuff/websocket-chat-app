@@ -15,7 +15,7 @@ const logger = require('../utils/logger');
  */
 async function verifyGroupCode(req, res, next) {
   try {
-    const { id: groupId } = req.params;
+    const groupId = req.params.groupId || req.params.id;
     const { code } = req.body;
     
     // Find group
@@ -40,7 +40,7 @@ async function verifyGroupCode(req, res, next) {
     if (code.toUpperCase() !== group.uniqueCode) {
       logger.warn('Invalid group code attempt', { 
         groupId, 
-        userId: req.user._id,
+        userId: req.user.id,
         attemptedCode: code.toUpperCase()
       });
       throw new ForbiddenError('Invalid group code');
@@ -48,7 +48,7 @@ async function verifyGroupCode(req, res, next) {
     
     logger.info('Group code verified successfully', { 
       groupId, 
-      userId: req.user._id 
+      userId: req.user.id 
     });
     
     next();

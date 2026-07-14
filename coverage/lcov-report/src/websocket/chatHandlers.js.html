@@ -25,14 +25,14 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/119</span>
+                <span class='fraction'>0/123</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>0/42</span>
+                <span class='fraction'>0/50</span>
             </div>
         
             
@@ -46,7 +46,7 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/118</span>
+                <span class='fraction'>0/119</span>
             </div>
         
             
@@ -356,7 +356,9 @@
 <a name='L291'></a><a href='#L291'>291</a>
 <a name='L292'></a><a href='#L292'>292</a>
 <a name='L293'></a><a href='#L293'>293</a>
-<a name='L294'></a><a href='#L294'>294</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L294'></a><a href='#L294'>294</a>
+<a name='L295'></a><a href='#L295'>295</a>
+<a name='L296'></a><a href='#L296'>296</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -480,9 +482,9 @@
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -492,6 +494,7 @@
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -511,8 +514,6 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -521,20 +522,23 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -768,22 +772,23 @@ const logger = <span class="cstat-no" title="statement not covered" >require('..
     /**
      * Send message (real-time)
      */
-<span class="cstat-no" title="statement not covered" >    socket.on('chat:message', <span class="fstat-no" title="function not covered" >as</span>ync (data) =&gt; {</span>
+<span class="cstat-no" title="statement not covered" >    socket.on('chat:message', <span class="fstat-no" title="function not covered" >as</span>ync (data, ack) =&gt; {</span>
 <span class="cstat-no" title="statement not covered" >        try {</span>
             const { chatId, content, type = <span class="branch-0 cbranch-no" title="branch not covered" >'text',</span> media, replyTo } = <span class="cstat-no" title="statement not covered" >data;</span>
-            
+&nbsp;
 <span class="cstat-no" title="statement not covered" >            logger.info(`[ChatHandlers] User ${userId} sending message to chat ${chatId}`);</span>
-<span class="cstat-no" title="statement not covered" >            logger.info(`[ChatHandlers] Message content:`, content);</span>
 &nbsp;
             // Verify access
             const chat = <span class="cstat-no" title="statement not covered" >await Chat.findById(chatId);</span>
 <span class="cstat-no" title="statement not covered" >            if (!chat) {</span>
 <span class="cstat-no" title="statement not covered" >                logger.error(`[ChatHandlers] Chat not found: ${chatId}`);</span>
+<span class="cstat-no" title="statement not covered" >                if (typeof ack === 'function') <span class="cstat-no" title="statement not covered" >ack({ success: false, error: 'Chat not found' });</span></span>
 <span class="cstat-no" title="statement not covered" >                return socket.emit('error', { message: 'Chat not found' });</span>
             }
-            
+&nbsp;
 <span class="cstat-no" title="statement not covered" >            if (!chat.isParticipant(userId)) {</span>
 <span class="cstat-no" title="statement not covered" >                logger.error(`[ChatHandlers] User ${userId} not authorized for chat ${chatId}`);</span>
+<span class="cstat-no" title="statement not covered" >                if (typeof ack === 'function') <span class="cstat-no" title="statement not covered" >ack({ success: false, error: 'Not authorized' });</span></span>
 <span class="cstat-no" title="statement not covered" >                return socket.emit('error', { message: 'Not authorized' });</span>
             }
 &nbsp;
@@ -806,15 +811,16 @@ const logger = <span class="cstat-no" title="statement not covered" >require('..
 <span class="cstat-no" title="statement not covered" >            chat.lastMessageAt = new Date();</span>
 <span class="cstat-no" title="statement not covered" >            await chat.save();</span>
 &nbsp;
-<span class="cstat-no" title="statement not covered" >            logger.info(`[ChatHandlers] Broadcasting message to chat:${chatId}`);</span>
-&nbsp;
             // Broadcast to chat room
 <span class="cstat-no" title="statement not covered" >            io.to(`chat:${chatId}`).emit('chat:message', {</span>
                 chatId,
                 message
             });
 &nbsp;
-<span class="cstat-no" title="statement not covered" >            logger.info(`[ChatHandlers] Message broadcast complete`);</span>
+            // Acknowledge successful delivery to sender
+<span class="cstat-no" title="statement not covered" >            if (typeof ack === 'function') {</span>
+<span class="cstat-no" title="statement not covered" >                ack({ success: true, messageId: message._id });</span>
+            }
 &nbsp;
             // Send notification to offline users
             const onlineUsers = <span class="cstat-no" title="statement not covered" >await getOnlineUsersInChat(chatId);</span>
@@ -822,13 +828,13 @@ const logger = <span class="cstat-no" title="statement not covered" >require('..
 <span class="fstat-no" title="function not covered" >                p </span>=&gt; <span class="cstat-no" title="statement not covered" >!onlineUsers.includes(p.toString())</span>
             );
 &nbsp;
-<span class="cstat-no" title="statement not covered" >            logger.info(`[ChatHandlers] Online users in chat:`, onlineUsers.length);</span>
 <span class="cstat-no" title="statement not covered" >            logger.info(`[ChatHandlers] Offline participants:`, offlineParticipants.length);</span>
 &nbsp;
             // TODO: Send push notifications to offline users
 &nbsp;
         } catch (error) {
 <span class="cstat-no" title="statement not covered" >            logger.error(`[ChatHandlers] Error sending message:`, error);</span>
+<span class="cstat-no" title="statement not covered" >            if (typeof ack === 'function') <span class="cstat-no" title="statement not covered" >ack({ success: false, error: error.message });</span></span>
 <span class="cstat-no" title="statement not covered" >            socket.emit('error', { message: error.message });</span>
         }
     });
@@ -949,7 +955,7 @@ async function <span class="fstat-no" title="function not covered" >getOnlineUse
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-06-08T09:59:14.440Z
+                at 2026-07-06T08:57:26.584Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

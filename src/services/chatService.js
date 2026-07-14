@@ -84,6 +84,10 @@ exports.getOrCreateIndividualChat = async (currentUserId, targetUserId, particip
             creator: currentUserId
         });
         isNewChat = true;
+        
+        // Invalidate cache for both participants so the new chat shows up immediately
+        await Cache.del(`${CacheKeys.userChats(currentUserId)}:active`);
+        await Cache.del(`${CacheKeys.userChats(finalTargetUserId)}:active`);
     }
     
     await chat.populate([

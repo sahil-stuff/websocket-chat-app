@@ -56,8 +56,7 @@ const storySchema = new mongoose.Schema({
     // ===== TEXT STORY FIELDS =====
     backgroundColor: {
         type: String,
-        default: '#000000',
-        match: [/^#[0-9A-Fa-f]{6}$/, 'Invalid color format']
+        default: '#000000'
     },
     
     textColor: {

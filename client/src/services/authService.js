@@ -1,24 +1,46 @@
 import api from './api'
 
 const authService = {
-  // Register  
+  // Register — uses native fetch to guarantee Content-Type: application/json
+  // Axios auto-detects file inputs on the page and switches to multipart/form-data
   register: async (userData) => {
-    // Prepare data for backend
-    const registerData = {
+    const payload = {
       handle: userData.handle,
       name: userData.name,
       email: userData.email,
       password: userData.password,
-      dateOfBirth: userData.dateOfBirth
+      dateOfBirth: userData.dateOfBirth,
+      ...(userData.gender            && { gender: userData.gender }),
+      ...(userData.avatar            && { avatar: userData.avatar }),
+      ...(userData.securityQuestions && { securityQuestions: userData.securityQuestions }),
     }
-    
-    // Add optional fields if provided
-    if (userData.gender) registerData.gender = userData.gender
-    if (userData.avatar) registerData.avatar = userData.avatar
-    if (userData.securityQuestions) registerData.securityQuestions = userData.securityQuestions
-    
-    return api.post('/auth/register', registerData)
+
+    console.log('[authService.register] fetch payload:', payload)
+
+    // Resolve the backend base URL (same logic as api.js)
+    const envUrl = import.meta.env.VITE_API_URL || 'http://localhost:4000/api'
+    const url = `${envUrl}/auth/register`
+
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      credentials: 'include',
+    })
+
+    const data = await res.json()
+
+    if (!res.ok) {
+      // Mirror Axios error shape so authSlice catch block works unchanged
+      const err = new Error(data.message || 'Registration failed')
+      err.response = { data }
+      throw err
+    }
+
+    // Mirror Axios interceptor: return the server JSON directly
+    return data
   },
+
 
   // Login - backend expects {email, password}
   login: async (credentials) => {

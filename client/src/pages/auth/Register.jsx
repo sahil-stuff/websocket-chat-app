@@ -26,26 +26,26 @@ export default function Register() {
   const [selectedAvatar, setSelectedAvatar] = useState('')
   const [uploadedPhoto, setUploadedPhoto] = useState(null)
 
-  // Avatar lists by gender
+  // Avatars filtered by gender
   const avatars = {
-    male: ['man1.png', 'man2.png', 'man3.png', 'man4.png'],
+    male:   ['man1.png', 'man2.png', 'man3.png', 'man4.png'],
     female: ['woman1.png', 'woman2.png', 'woman3.png', 'woman4.png', 'woman5.png'],
-    other: ['man1.png', 'man2.png', 'woman1.png', 'woman2.png']
+    other:  ['man1.png', 'man2.png', 'man3.png', 'man4.png', 'woman1.png', 'woman2.png', 'woman3.png', 'woman4.png', 'woman5.png']
   }
 
   const handleChange = (e) => {
     const { name, value } = e.target
-    setFormData({
-      ...formData,
-      [name]: value,
+    // Merge update atomically to avoid stale closure overwrite
+    setFormData(prev => {
+      const updated = { ...prev, [name]: value }
+      // Clear avatar when gender changes
+      if (name === 'gender') {
+        setSelectedAvatar('')
+        setUploadedPhoto(null)
+        return { ...updated, avatar: '' }
+      }
+      return updated
     })
-    
-    // Clear avatar selection when gender changes
-    if (name === 'gender') {
-      setSelectedAvatar('')
-      setUploadedPhoto(null)
-      setFormData(prev => ({ ...prev, avatar: '' }))
-    }
   }
 
   const handleAvatarSelect = (avatar) => {
@@ -67,32 +67,55 @@ export default function Register() {
     e.preventDefault()
     dispatch(clearError())
 
-    if (formData.password !== formData.confirmPassword) {
+    // Read values from DOM elements directly — handles browser autofill which
+    // sets DOM values without firing React onChange events (formData would be empty)
+    const els = e.target.elements
+    const name          = els['name']?.value          || formData.name
+    const email         = els['email']?.value         || formData.email
+    const handle        = els['handle']?.value        || formData.handle
+    const password      = els['password']?.value      || formData.password
+    const confirmPwd    = els['confirmPassword']?.value || formData.confirmPassword
+    const dateOfBirth   = els['dateOfBirth']?.value   || formData.dateOfBirth
+    const gender        = els['gender']?.value        || formData.gender
+    const securityQ1    = els['securityQuestion1']?.value || formData.securityQuestion1
+    const securityA1    = els['securityAnswer1']?.value   || formData.securityAnswer1
+    const securityQ2    = els['securityQuestion2']?.value || formData.securityQuestion2
+    const securityA2    = els['securityAnswer2']?.value   || formData.securityAnswer2
+
+    console.log('[Register] Resolved values at submit:', { name, email, handle, dateOfBirth, gender, password: password?.length })
+
+    if (password !== confirmPwd) {
       alert('Passwords do not match')
       return
     }
 
-    if (!formData.securityQuestion1 || !formData.securityAnswer1 || !formData.securityQuestion2 || !formData.securityAnswer2) {
+    if (!securityQ1 || !securityA1 || !securityQ2 || !securityA2) {
       alert('Please answer both security questions')
       return
     }
 
-    const { confirmPassword, securityQuestion1, securityAnswer1, securityQuestion2, securityAnswer2, avatar, ...baseData } = formData
-    
     const registerData = {
-      ...baseData,
-      avatar: avatar || 'avatars/default.png', // Use selected avatar or default
+      name,
+      email,
+      handle,
+      password,
+      dateOfBirth,
+      gender,
+      avatar: formData.avatar || 'avatars/default.png',
       securityQuestions: [
-        { question: securityQuestion1, answer: securityAnswer1 },
-        { question: securityQuestion2, answer: securityAnswer2 }
+        { question: securityQ1, answer: securityA1 },
+        { question: securityQ2, answer: securityA2 }
       ]
     }
-    
+
+    console.log('[Register] Dispatching registerData:', registerData)
+
     const result = await dispatch(register(registerData))
     if (result.type === 'auth/register/fulfilled') {
       navigate('/')
     }
   }
+
 
   return (
     <div className="px-4 sm:px-0 max-h-[85vh] overflow-y-auto">
@@ -191,7 +214,7 @@ export default function Register() {
               <div>
                 <p className="text-xs text-gray-600 dark:text-gray-400 mb-2">Choose an avatar:</p>
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-3">
-                  {avatars[formData.gender]?.map((avatar) => (
+                  {(avatars[formData.gender] ?? []).map((avatar) => (
                     <button
                       key={avatar}
                       type="button"

@@ -194,10 +194,11 @@ export default function Profile() {
   const loadStories = async () => {
     try {
       const response = await storyService.getStories()
-      if (response.data.success) {
+      if (response.success) {
         // Filter stories for this profile user
         const targetHandle = userId || currentUser.handle
-        const userStories = response.data.stories.filter(
+        const storiesData = response.data?.stories || []
+        const userStories = storiesData.filter(
           story => story.user.handle === targetHandle
         )
         
@@ -227,7 +228,7 @@ export default function Profile() {
       // api.get() from utils/api.js returns data directly
       // Backend returns { success: true, data: [...friends] }
       if (friendsResponse && friendsResponse.success) {
-        const friendsList = friendsResponse.data || []
+        const friendsList = friendsResponse.data?.friends || friendsResponse.data || []
         
         // Check if the profile user is in the friends list
         const friendData = friendsList.find(
@@ -254,7 +255,7 @@ export default function Profile() {
       // If profile user sent request to current user → Show "Accept Request" button
       const receivedRequestsResponse = await api.get('/friends/requests?type=received')
       if (receivedRequestsResponse && receivedRequestsResponse.success) {
-        const receivedRequests = receivedRequestsResponse.data || []
+        const receivedRequests = receivedRequestsResponse.data?.requests || receivedRequestsResponse.data || []
         const hasReceivedRequest = receivedRequests.some(
           req => req.sender?.handle === userId
         )
@@ -269,7 +270,7 @@ export default function Profile() {
       // If current user sent request to profile user → Show "Request Sent" button
       const sentRequestsResponse = await api.get('/friends/requests?type=sent')
       if (sentRequestsResponse && sentRequestsResponse.success) {
-        const sentRequests = sentRequestsResponse.data || []
+        const sentRequests = sentRequestsResponse.data?.requests || sentRequestsResponse.data || []
         const hasSentRequest = sentRequests.some(
           req => req.receiver?.handle === userId
         )
@@ -317,7 +318,7 @@ export default function Profile() {
       }
       
       if (friendsRes.status === 'fulfilled' && friendsRes.value.success) {
-        const friendsData = friendsRes.value.data || friendsRes.value.friends || []
+        const friendsData = friendsRes.value.data?.friends || friendsRes.value.data || []
         // Filter friends to show only the target user's friends
         // Note: /api/friends returns current user's friends, need different logic for other users
         if (userId && userId !== currentUser.handle) {
@@ -575,7 +576,9 @@ export default function Profile() {
                     <span className="text-slate-600 dark:text-slate-400 ml-1">Posts</span>
                   </div>
                   <div>
-                    <span className="font-bold text-slate-900 dark:text-white">{friends.length}</span>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      {isOwn ? friends.length : (profileData?.friends?.length || 0)}
+                    </span>
                     <span className="text-slate-600 dark:text-slate-400 ml-1">Friends</span>
                   </div>
                   <div>

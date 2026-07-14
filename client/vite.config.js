@@ -62,10 +62,6 @@ export default defineConfig(({ mode }) => {
         '/uploads': {
           target: 'http://localhost:4000',
           changeOrigin: true
-        },
-        '/avatars': {
-          target: 'http://localhost:4000',
-          changeOrigin: true
         }
       } : undefined
     },

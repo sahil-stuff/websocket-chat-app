@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import toast from 'react-hot-toast'
 
 /**
@@ -8,6 +8,7 @@ import toast from 'react-hot-toast'
 export default function GroupMessageInput({
   groupId,
   replyTo,
+  editingMessage,
   onSend,
   onTyping,
   onCancelReply,
@@ -23,6 +24,14 @@ export default function GroupMessageInput({
 
   // Common emojis for quick access
   const quickEmojis = ['😊', '😂', '❤️', '👍', '🎉', '🔥', '💯', '🙏']
+
+  // Update input if editingMessage changes
+  useEffect(() => {
+    if (editingMessage) {
+      setMessage(editingMessage.content)
+      textareaRef.current?.focus()
+    }
+  }, [editingMessage])
 
   // Handle text change
   const handleChange = (e) => {
@@ -182,21 +191,21 @@ export default function GroupMessageInput({
 
   return (
     <div className="flex-shrink-0 border-t border-white/10 bg-background-dark p-4">
-      {/* Reply Indicator */}
-      {replyTo && (
+      {/* Reply or Edit Indicator */}
+      {(replyTo || editingMessage) && (
         <div className="mb-2 p-2 bg-white/5 rounded-lg flex items-center justify-between">
           <div className="flex-1 min-w-0">
             <div className="text-xs text-slate-400">
-              Replying to {replyTo.sender?.name}
+              {editingMessage ? 'Editing message' : `Replying to ${replyTo?.sender?.name}`}
             </div>
             <div className="text-sm text-white truncate">
-              {replyTo.content}
+              {editingMessage ? editingMessage.content : replyTo?.content}
             </div>
           </div>
           <button
             onClick={onCancelReply}
             className="flex-shrink-0 p-1 rounded hover:bg-white/10"
-            aria-label="Cancel reply"
+            aria-label="Cancel"
           >
             <span className="material-symbols-outlined text-sm text-slate-400">
               close

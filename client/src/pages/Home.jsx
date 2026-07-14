@@ -223,7 +223,8 @@ export default function Home() {
 
         // Load and group stories
         if (storiesRes.status === 'fulfilled' && storiesRes.value.success) {
-          const storyGroups = groupStoriesByUser(storiesRes.value.stories || [])
+          const storiesData = storiesRes.value.data?.stories || []
+          const storyGroups = groupStoriesByUser(storiesData)
           setStories(storyGroups)
         }
 
@@ -301,20 +302,24 @@ export default function Home() {
     const userStory = []
 
     storiesArray.forEach(story => {
-      const userId = story.user._id
-      if (userId === user._id) {
+      if (!story || !story.user) return
+      
+      const userId = story.user?._id || story.user
+      const storyUser = typeof story.user === 'object' ? story.user : { _id: story.user }
+      
+      if (String(userId) === String(user._id)) {
         userStory.push(story)
       } else {
         if (!grouped[userId]) {
           grouped[userId] = {
-            user: story.user,
+            user: storyUser,
             stories: [],
             hasUnviewed: false
           }
         }
         grouped[userId].stories.push(story)
         // Check if any story is unviewed
-        if (!story.viewedBy?.some(v => v.user === user._id)) {
+        if (!story.viewedBy?.some(v => String(v.user) === String(user._id))) {
           grouped[userId].hasUnviewed = true
         }
       }
@@ -351,8 +356,9 @@ export default function Home() {
     const loadStories = async () => {
       try {
         const response = await storyService.getStories()
-        if (response.data.success) {
-          const storyGroups = groupStoriesByUser(response.data.stories || [])
+        if (response.success) {
+          const storiesData = response.data?.stories || []
+          const storyGroups = groupStoriesByUser(storiesData)
           setStories(storyGroups)
         }
       } catch (error) {

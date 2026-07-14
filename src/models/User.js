@@ -620,6 +620,9 @@ userSchema.methods.canSeeProfile = function(viewerId) {
     // Owner can always see own profile
     if (this._id.equals(viewerId)) return true;
     
+    // Check if viewer is blocked
+    if (this.isBlocked(viewerId)) return false;
+    
     const visibility = this.privacySettings.profileVisibility;
     
     if (visibility === 'public') return true;

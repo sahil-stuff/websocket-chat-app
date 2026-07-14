@@ -106,7 +106,7 @@ const MeetingsDiscovery = () => {
       // Verify code by attempting to join
       const response = await meetingsAPI.joinMeeting(selectedMeeting._id, { code });
       
-      if (response.data?.success) {
+      if (response.success || response.data?.success || response.data?.meeting || response.meeting) {
         setShowCodeModal(false);
         navigate(`/meetings/${selectedMeeting._id}/join`);
       }

@@ -43,7 +43,7 @@ async function verifyChannelCode(req, res, next) {
     if (code.toUpperCase() !== channel.uniqueCode) {
       logger.warn('Invalid channel code attempt', { 
         channelId, 
-        userId: req.user._id,
+        userId: req.user.id,
         attemptedCode: code.toUpperCase()
       });
       throw new ForbiddenError('Invalid channel code');
@@ -51,7 +51,7 @@ async function verifyChannelCode(req, res, next) {
     
     logger.info('Channel code verified successfully', { 
       channelId, 
-      userId: req.user._id 
+      userId: req.user.id 
     });
     
     next();

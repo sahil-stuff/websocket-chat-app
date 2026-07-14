@@ -158,6 +158,17 @@ exports.acceptFriendRequest = async (fromHandle, toHandle) => {
     friendRequest.status = 'accepted';
     await friendRequest.save();
     
+    // Add to each other's friends arrays
+    if (!fromUser.friends.includes(toUser._id)) {
+        fromUser.friends.push(toUser._id);
+        await fromUser.save();
+    }
+    
+    if (!toUser.friends.includes(fromUser._id)) {
+        toUser.friends.push(fromUser._id);
+        await toUser.save();
+    }
+    
     // Create notification for BOTH users
     try {
         // Notification for sender (original requester): "toHandle started following you"
@@ -374,6 +385,13 @@ exports.removeFriend = async (userHandle, friendHandle) => {
     }
     
     await friendship.deleteOne();
+    
+    // Remove from each other's friends arrays
+    user.friends.pull(friend._id);
+    await user.save();
+    
+    friend.friends.pull(user._id);
+    await friend.save();
     
     // Notify the other user
     if (global.io) {

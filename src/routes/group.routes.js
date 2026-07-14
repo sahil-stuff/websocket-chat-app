@@ -14,18 +14,44 @@ router.post('/', groupController.createGroup);
 router.get('/', groupController.getUserGroups);
 
 // Get specific group
+router.get('/discover', groupController.discoverGroups);
 router.get('/:groupId', groupController.getGroup);
+
+// Get group members
+router.get('/:groupId/members', groupController.getMembers);
+
+// Join group directly
+router.post('/:groupId/join', groupController.joinGroup);
 
 // Add member to group (with code verification for private groups)
 router.post('/:groupId/members', verifyGroupCode, groupController.addMember);
 
 // Remove member from group
-router.delete('/:groupId/members/:handle', groupController.removeMember);
+router.delete('/:groupId/members/:identifier', groupController.removeMember);
 
 // Get group messages
 router.get('/:groupId/messages', groupController.getMessages);
+router.post('/:groupId/messages', groupController.sendMessage);
+
+// Message options
+router.patch('/:groupId/messages/:messageId', groupController.editMessage);
+router.delete('/:groupId/messages/:messageId', groupController.deleteMessage);
+router.post('/:groupId/messages/:messageId/react', groupController.reactToMessage);
+router.delete('/:groupId/messages/:messageId/react', groupController.removeReaction);
+
+// Update group settings
+router.patch('/:groupId/settings', groupController.updateSettings);
 
 // End group for all members (owner only)
 router.post('/:groupId/end', groupController.endGroup);
+
+// Invite routes
+router.post('/:groupId/invites', groupController.createInvite);
+router.get('/:groupId/invites', groupController.getInvites);
+router.delete('/:groupId/invites/:inviteId', groupController.revokeInvite);
+
+// Invite link resolution routes
+router.get('/invites/:code/validate', groupController.validateInvite);
+router.post('/invites/:code/join', groupController.joinViaInvite);
 
 module.exports = router;

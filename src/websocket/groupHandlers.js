@@ -1,6 +1,14 @@
 const { GroupMember, GroupMessage } = require('../models');
 const groupMessageService = require('../services/groupMessageService');
 const logger = require('../utils/logger');
+const { v4: uuidv4 } = require('uuid');
+
+// In-memory store for active group calls: callId -> { groupId, callerId, callerName, callType, participants: Map<userId, {name,avatar}> }
+const activeGroupCalls = new Map();
+// groupId -> callId reverse index for quick lookup
+const activeCallByGroup = new Map();
+// Grace-period timers: socketId -> { timer, userId, callId, groupId }
+const disconnectTimers = new Map();
 
 /**
  * Group WebSocket Handlers
@@ -130,6 +138,7 @@ module.exports = (io, socket) => {
             socket.to(`group:${groupId}`).emit('group:typing', {
                 groupId,
                 userId,
+                userName: socket.user?.name || socket.user?.handle || 'User',
                 isTyping: true
             });
         } catch (error) {
@@ -147,6 +156,7 @@ module.exports = (io, socket) => {
             socket.to(`group:${groupId}`).emit('group:typing', {
                 groupId,
                 userId,
+                userName: socket.user?.name || socket.user?.handle || 'User',
                 isTyping: false
             });
         } catch (error) {
@@ -279,59 +289,256 @@ module.exports = (io, socket) => {
     });
 
     /**
-     * Handle disconnect
+     * Handle disconnect — grace period before removing from call
      */
     socket.on('disconnect', () => {
-        // User will be marked offline by presence handlers
         logger.info('User disconnected from groups', { userId });
+
+        // Check if user was in any active call
+        for (const [callId, call] of activeGroupCalls.entries()) {
+            if (call.participants.has(userId)) {
+                const { groupId } = call;
+                logger.info(`[GroupHandlers] User ${userId} disconnected during call ${callId}, starting 30s grace period`);
+
+                const timer = setTimeout(() => {
+                    disconnectTimers.delete(socket.id);
+                    const liveCall = activeGroupCalls.get(callId);
+                    if (!liveCall) return;
+
+                    const participant = liveCall.participants.get(userId);
+                    liveCall.participants.delete(userId);
+
+                    // If no participants left, clean up the call
+                    if (liveCall.participants.size === 0) {
+                        activeGroupCalls.delete(callId);
+                        activeCallByGroup.delete(groupId);
+                        return;
+                    }
+
+                    // Notify remaining participants that this user truly left
+                    io.to(`group:${groupId}:call`).emit('group:call:user-left', {
+                        groupId,
+                        userId,
+                        userName: participant?.name || 'User'
+                    });
+                }, 30000); // 30-second grace period
+
+                disconnectTimers.set(socket.id, { timer, userId, callId, groupId });
+                break;
+            }
+        }
     });
+
     // ==================== Group Call Events ====================
-    
-    // Join group call
-    socket.on('group:call:join', async (data) => {
+
+    /**
+     * Initiate a group call — rings all online members
+     */
+    socket.on('group:call:initiate', async (data) => {
         try {
-            const { groupId, callType, userId, userName } = data;
-            
-            logger.info(`[GroupHandlers] User ${userId} joining ${callType} call in group ${groupId}`);
-            
-            // Join the call room
-            socket.join(`group:${groupId}:call`);
-            
-            // Notify other participants
-            socket.to(`group:${groupId}:call`).emit('group:call:user-joined', {
+            const { groupId, callType } = data;
+
+            // Verify caller is a member
+            const isMember = await GroupMember.isMember(groupId, userId);
+            if (!isMember) {
+                socket.emit('error', { message: 'You are not a member of this group' });
+                return;
+            }
+
+            const callId = uuidv4();
+            const callerName = socket.user?.name || socket.user?.handle || 'Someone';
+            const callerAvatar = socket.user?.avatar || null;
+
+            // participants: Map<userId, { name, avatar }>
+            const participants = new Map();
+            participants.set(userId, { name: callerName, avatar: callerAvatar });
+
+            // Store active call
+            activeGroupCalls.set(callId, {
+                callId,
                 groupId,
-                userId,
-                userName,
-                callType
+                callerId: userId,
+                callerName,
+                callerAvatar,
+                callType,
+                participants,
+                startedAt: Date.now()
+            });
+            activeCallByGroup.set(groupId, callId);
+
+            // Get all group members except caller
+            const members = await GroupMember.find({ 
+                group: groupId, 
+                isActive: true, 
+                isBanned: false 
+            })
+                .select('user')
+                .lean();
+
+            const otherMemberIds = members
+                .map(m => m.user?.toString())
+                .filter(id => id && id !== userId);
+
+            const ringPayload = {
+                callId,
+                groupId,
+                callType,
+                callerId: userId,
+                callerName,
+                callerAvatar
+            };
+
+            // Ring each member on their personal room
+            otherMemberIds.forEach(memberId => {
+                io.to(`user:${memberId}`).emit('group:call:incoming', ringPayload);
             });
 
-            socket.emit('group:call:joined', { groupId, callType });
-            
+            // Confirm to caller
+            socket.emit('group:call:initiated', { callId, groupId, callType });
+
+            // Join caller into the call room
+            socket.join(`group:${groupId}:call`);
+
+            logger.info(`[GroupHandlers] Group ${callType} call initiated`, { callId, groupId, userId, ringing: otherMemberIds.length });
+        } catch (error) {
+            logger.error('[GroupHandlers] group:call:initiate error:', error);
+            socket.emit('error', { message: error.message });
+        }
+    });
+
+    /**
+     * Member declined the incoming group call
+     */
+    socket.on('group:call:decline', async (data) => {
+        try {
+            const { callId } = data;
+            const declinerName = socket.user?.name || socket.user?.handle || 'Someone';
+
+            const call = activeGroupCalls.get(callId);
+            if (!call) return;
+
+            // Notify the caller
+            io.to(`user:${call.callerId}`).emit('group:call:member-declined', {
+                callId,
+                groupId: call.groupId,
+                userId,
+                userName: declinerName
+            });
+
+            logger.info(`[GroupHandlers] ${declinerName} declined group call ${callId}`);
+        } catch (error) {
+            logger.error('[GroupHandlers] group:call:decline error:', error);
+        }
+    });
+
+    // Join group call (called when member accepts incoming ring OR rejoins after refresh)
+    socket.on('group:call:join', async (data) => {
+        try {
+            const { groupId, callId, callType } = data;
+            const userName = socket.user?.name || socket.user?.handle || 'User';
+            const userAvatar = socket.user?.avatar || null;
+            const isRejoin = !!data.rejoin;
+
+            logger.info(`[GroupHandlers] User ${userId} ${isRejoin ? 're' : ''}joining call in group ${groupId}`);
+
+            // Cancel any pending grace-period disconnect timer for this user
+            for (const [sid, entry] of disconnectTimers.entries()) {
+                if (entry.userId === userId && entry.groupId === groupId) {
+                    clearTimeout(entry.timer);
+                    disconnectTimers.delete(sid);
+                    logger.info(`[GroupHandlers] Cancelled grace-period timer for ${userId} (rejoin)`);
+                    break;
+                }
+            }
+
+            // Resolve callId — either from payload or from group index
+            const resolvedCallId = callId || activeCallByGroup.get(groupId);
+            const call = resolvedCallId ? activeGroupCalls.get(resolvedCallId) : null;
+
+            // Track participant in in-memory store
+            const isNewParticipant = !call?.participants?.has(userId);
+            if (call) {
+                call.participants.set(userId, { name: userName, avatar: userAvatar });
+            }
+
+            // Join the socket room
+            socket.join(`group:${groupId}:call`);
+
+            // Send the new joiner the FULL current participant roster
+            const rosterEntries = call
+                ? [...call.participants.entries()]
+                    .filter(([uid]) => uid !== userId)
+                    .map(([uid, info]) => ({ userId: uid, userName: info.name, userAvatar: info.avatar }))
+                : [];
+
+            socket.emit('group:call:participants', {
+                groupId,
+                callId: resolvedCallId,
+                callType: call?.callType || callType,
+                participants: rosterEntries
+            });
+
+            // Only emit join event to room if this is truly a new participant (not a rejoin)
+            if (isNewParticipant && !isRejoin) {
+                socket.to(`group:${groupId}:call`).emit('group:call:user-joined', {
+                    groupId,
+                    userId,
+                    userName,
+                    userAvatar,
+                    callType: call?.callType || callType
+                });
+
+                // Notify the call initiator about the new member count
+                if (call) {
+                    io.to(`user:${call.callerId}`).emit('group:call:member-joined', {
+                        callId: resolvedCallId,
+                        groupId,
+                        userId,
+                        userName,
+                        userAvatar,
+                        participantCount: call.participants.size
+                    });
+                }
+            }
+
+            socket.emit('group:call:joined', { groupId, callId: resolvedCallId, callType: call?.callType || callType });
+
         } catch (error) {
             logger.error('[GroupHandlers] Join group call error:', error);
             socket.emit('error', { message: error.message });
         }
     });
 
-    // Leave group call
+    // Leave group call (intentional — no grace period)
     socket.on('group:call:leave', async (data) => {
         try {
-            const { groupId, userId } = data;
-            
-            logger.info(`[GroupHandlers] User ${userId} leaving call in group ${groupId}`);
-            
-            // Leave the call room
+            const { groupId, callId } = data;
+            const userName = socket.user?.name || socket.user?.handle || 'User';
+
+            logger.info(`[GroupHandlers] User ${userId} intentionally leaving call in group ${groupId}`);
+
+            // Remove from participants immediately (intentional leave)
+            if (callId && activeGroupCalls.has(callId)) {
+                const call = activeGroupCalls.get(callId);
+                call.participants.delete(userId);
+                if (call.participants.size === 0) {
+                    activeGroupCalls.delete(callId);
+                    activeCallByGroup.delete(groupId);
+                }
+            }
+
+            // Leave the socket room
             socket.leave(`group:${groupId}:call`);
-            
+
             // Notify other participants
             socket.to(`group:${groupId}:call`).emit('group:call:user-left', {
                 groupId,
                 userId,
-                userName: socket.user?.name || 'User'
+                userName
             });
 
             socket.emit('group:call:left', { groupId });
-            
+
         } catch (error) {
             logger.error('[GroupHandlers] Leave group call error:', error);
             socket.emit('error', { message: error.message });
@@ -364,19 +571,29 @@ module.exports = (io, socket) => {
         });
     });
 
-    // End group call (admin only)
+    // End group call
     socket.on('group:call:end', async (data) => {
         try {
-            const { groupId } = data;
-            
+            const { groupId, callId } = data;
+
             logger.info(`[GroupHandlers] User ${userId} ending call in group ${groupId}`);
-            
-            // Notify all participants
+
+            // Remove from active calls store
+            if (callId) activeGroupCalls.delete(callId);
+
+            // Notify all participants in the call room
             io.to(`group:${groupId}:call`).emit('group:call:ended', {
                 groupId,
+                callId,
                 endedBy: userId
             });
-            
+
+            // Also dismiss pending rings for members who haven't answered yet
+            io.to(`group:${groupId}`).emit('group:call:ring-cancelled', {
+                callId,
+                groupId
+            });
+
         } catch (error) {
             logger.error('[GroupHandlers] End group call error:', error);
             socket.emit('error', { message: error.message });

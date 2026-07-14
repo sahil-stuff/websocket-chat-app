@@ -13,6 +13,10 @@ const logger = require('../utils/logger');
 // Call ring timeout management
 const CALL_RING_TIMEOUT_MS = 60000; // 60 seconds
 const activeCallTimers = new Map(); // callId → timeoutId
+// Grace-period timers for page refresh: socketId → { timer, userId, callId }
+const callDisconnectTimers = new Map();
+// Active call rooms: callId → Set<userId>
+const activeCallRooms = new Map();
 
 function clearCallTimer(callId) {
     const timer = activeCallTimers.get(callId);
@@ -31,17 +35,35 @@ module.exports = (io, socket) => {
     socket.on('call:join', async (data) => {
         try {
             const { callId } = data;
+            const userName = socket.user?.name || socket.user?.handle || 'User';
             
             logger.info(`[CallHandlers] User ${userId} joining call ${callId}`);
+
+            // Cancel any grace-period timer for this user in this call
+            for (const [sid, entry] of callDisconnectTimers.entries()) {
+                if (entry.userId === userId && entry.callId === callId) {
+                    clearTimeout(entry.timer);
+                    callDisconnectTimers.delete(sid);
+                    logger.info(`[CallHandlers] Cancelled grace-period for ${userId} in call ${callId}`);
+                    break;
+                }
+            }
             
-            // Join the call room
+            // Track room membership
+            if (!activeCallRooms.has(callId)) activeCallRooms.set(callId, new Set());
+            const isNew = !activeCallRooms.get(callId).has(userId);
+            activeCallRooms.get(callId).add(userId);
+
+            // Join the socket room
             socket.join(`call:${callId}`);
-            
-            // Notify other participants
-            socket.to(`call:${callId}`).emit('call:user-joined', {
-                userId,
-                userName: socket.user?.name || socket.user?.handle || 'User'
-            });
+
+            // Only notify others if this is a genuinely new join (not a rejoin)
+            if (isNew) {
+                socket.to(`call:${callId}`).emit('call:user-joined', {
+                    userId,
+                    userName
+                });
+            }
 
             socket.emit('call:joined', { callId });
             
@@ -52,20 +74,27 @@ module.exports = (io, socket) => {
     });
 
     /**
-     * Leave call room
+     * Leave call room (intentional)
      */
     socket.on('call:leave', async (data) => {
         try {
             const { callId } = data;
             
-            logger.info(`[CallHandlers] User ${userId} leaving call ${callId}`);
+            logger.info(`[CallHandlers] User ${userId} intentionally leaving call ${callId}`);
+
+            // Remove from room tracking
+            if (activeCallRooms.has(callId)) {
+                activeCallRooms.get(callId).delete(userId);
+                if (activeCallRooms.get(callId).size === 0) activeCallRooms.delete(callId);
+            }
             
-            // Leave the call room
+            // Leave the socket room
             socket.leave(`call:${callId}`);
             
             // Notify other participants
             socket.to(`call:${callId}`).emit('call:user-left', {
-                userId
+                userId,
+                userName: socket.user?.name || socket.user?.handle || 'User'
             });
 
             socket.emit('call:left', { callId });
@@ -73,6 +102,30 @@ module.exports = (io, socket) => {
         } catch (error) {
             logger.error('[CallHandlers] Leave call error:', error);
             socket.emit('error', { message: error.message });
+        }
+    });
+
+    /**
+     * Disconnect — grace period before announcing leave for 1:1 calls
+     */
+    socket.on('disconnect', () => {
+        for (const [callId, members] of activeCallRooms.entries()) {
+            if (members.has(userId)) {
+                logger.info(`[CallHandlers] User ${userId} disconnected from call ${callId}, 30s grace period`);
+                const timer = setTimeout(() => {
+                    callDisconnectTimers.delete(socket.id);
+                    const room = activeCallRooms.get(callId);
+                    if (!room) return;
+                    room.delete(userId);
+                    if (room.size === 0) activeCallRooms.delete(callId);
+                    io.to(`call:${callId}`).emit('call:user-left', {
+                        userId,
+                        userName: socket.user?.name || socket.user?.handle || 'User'
+                    });
+                }, 30000);
+                callDisconnectTimers.set(socket.id, { timer, userId, callId });
+                break;
+            }
         }
     });
 

@@ -1,5 +1,5 @@
 import { io } from 'socket.io-client'
-import store from '../store'
+import { store } from '../store'
 import { addMessage, updateMessage } from '../store/slices/messageSlice'
 import { incrementUnread, updateChat, setTyping } from '../store/slices/chatSlice'
 import { addNotification, markAsRead, updateUnreadCount } from '../store/slices/notificationSlice'
@@ -362,16 +362,16 @@ class SocketService {
 
     this.socket.on('group:user-joined', (data) => {
       const { groupId } = data
-      store.dispatch(updateChat({ 
-        chatId: groupId, 
+      store.dispatch(updateChat({
+        chatId: groupId,
         updates: { lastActivity: new Date().toISOString() }
       }))
     })
 
     this.socket.on('group:user-left', (data) => {
       const { groupId } = data
-      store.dispatch(updateChat({ 
-        chatId: groupId, 
+      store.dispatch(updateChat({
+        chatId: groupId,
         updates: { lastActivity: new Date().toISOString() }
       }))
     })
@@ -398,14 +398,14 @@ class SocketService {
     // Presence events - REAL-TIME ONLINE STATUS
     this.socket.on('user:online', (data) => {
       console.log('[SocketService] User came online:', data)
-      // Dispatch custom event for components to listen
-      window.dispatchEvent(new CustomEvent('user:online', { detail: data }))
+      // Dispatch directly to Redux store for reliable state update
+      store.dispatch({ type: 'presence/setUserOnline', payload: data.userId })
     })
 
     this.socket.on('user:offline', (data) => {
       console.log('[SocketService] User went offline:', data)
-      // Dispatch custom event for components to listen
-      window.dispatchEvent(new CustomEvent('user:offline', { detail: data }))
+      // Dispatch directly to Redux store for reliable state update
+      store.dispatch({ type: 'presence/setUserOffline', payload: { userId: data.userId, lastSeen: data.lastSeen } })
     })
 
     // Follow/Unfollow events - REAL-TIME FOLLOWER UPDATES
@@ -457,6 +457,69 @@ class SocketService {
       console.log('[SocketService] ICE candidate received:', data)
       window.dispatchEvent(new CustomEvent('call:ice-candidate', { detail: data }))
     })
+
+    // ==================== Group Call Events ====================
+
+    // Incoming group call ring (sent to all members when someone initiates)
+    this.socket.on('group:call:incoming', (data) => {
+      console.log('[SocketService] 📞 Incoming group call:', data)
+      window.dispatchEvent(new CustomEvent('group:call:incoming', { detail: data }))
+    })
+
+    // Confirmed to the caller that their call was initiated and callId assigned
+    this.socket.on('group:call:initiated', (data) => {
+      console.log('[SocketService] ✅ Group call initiated:', data)
+      window.dispatchEvent(new CustomEvent('group:call:initiated', { detail: data }))
+    })
+
+    // A member accepted and joined the call (sent to caller)
+    this.socket.on('group:call:member-joined', (data) => {
+      console.log('[SocketService] 👤 Group call member joined:', data)
+      window.dispatchEvent(new CustomEvent('group:call:member-joined', { detail: data }))
+    })
+
+    // A member declined the ring (sent to caller)
+    this.socket.on('group:call:member-declined', (data) => {
+      console.log('[SocketService] ❌ Group call member declined:', data)
+      window.dispatchEvent(new CustomEvent('group:call:member-declined', { detail: data }))
+    })
+
+    // Call ended / ring cancelled (dismiss pending incoming ring modals)
+    this.socket.on('group:call:ring-cancelled', (data) => {
+      console.log('[SocketService] 🔕 Group call ring cancelled:', data)
+      window.dispatchEvent(new CustomEvent('group:call:ring-cancelled', { detail: data }))
+    })
+
+    // Full participant roster sent after joining/rejoining a call
+    this.socket.on('group:call:participants', (data) => {
+      console.log('[SocketService] 👥 Group call roster received:', data)
+      window.dispatchEvent(new CustomEvent('group:call:participants', { detail: data }))
+    })
+
+    // In-call participant events (dispatched to window for GroupCallModal)
+    this.socket.on('group:call:user-joined', (data) => {
+      console.log('[SocketService] 📞 User joined group call:', data)
+      window.dispatchEvent(new CustomEvent('group:call:user-joined', { detail: data }))
+    })
+
+    this.socket.on('group:call:user-left', (data) => {
+      console.log('[SocketService] 📵 User left group call:', data)
+      window.dispatchEvent(new CustomEvent('group:call:user-left', { detail: data }))
+    })
+
+    this.socket.on('group:call:audio-toggled', (data) => {
+      window.dispatchEvent(new CustomEvent('group:call:audio-toggled', { detail: data }))
+    })
+
+    this.socket.on('group:call:video-toggled', (data) => {
+      window.dispatchEvent(new CustomEvent('group:call:video-toggled', { detail: data }))
+    })
+
+    this.socket.on('group:call:ended', (data) => {
+      console.log('[SocketService] 📵 Group call ended:', data)
+      window.dispatchEvent(new CustomEvent('group:call:ended', { detail: data }))
+    })
+
 
     // Dating events - REAL-TIME DATING NOTIFICATIONS
     this.socket.on('dating:like_received', (data) => {

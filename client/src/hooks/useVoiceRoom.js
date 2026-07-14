@@ -1404,6 +1404,8 @@ const useVoiceRoom = (channelId) => {
   };
 
   /**
+   * Handle screen share stopped by another user
+   */
   const handleScreenShareStopped = ({ userId }) => {
     console.log('[useVoiceRoom] 🖥️ Screen share stopped by:', userId);
     if (screenShareUserId === userId) {

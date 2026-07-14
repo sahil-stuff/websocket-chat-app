@@ -71,6 +71,41 @@ class GroupMemberService {
         // Increment member count
         await group.incrementMemberCount();
 
+        // Send notification and create system message if added by someone else
+        if (addedBy && addedBy.toString() !== userId.toString()) {
+            const adder = await User.findById(addedBy);
+            const addedUser = await User.findById(userId);
+            if (adder && addedUser) {
+                // Send notification
+                const notificationService = require('./notificationService');
+                await notificationService.createGroupAddedNotification(
+                    userId.toString(),
+                    addedBy.toString(),
+                    adder.handle || adder.name,
+                    groupId.toString(),
+                    group.name
+                ).catch(err => logger.error('Failed to create group added notification:', err));
+
+                // Create system message
+                const GroupMessage = require('../models/GroupMessage');
+                const sysMessage = await GroupMessage.create({
+                    group: groupId,
+                    sender: addedBy,
+                    tenant: user.tenant,
+                    content: `${adder.name || adder.handle} added ${addedUser.name || addedUser.handle}`,
+                    type: 'system'
+                });
+
+                // Emit system message via WebSocket
+                if (global.io) {
+                    global.io.to(`group:${groupId}`).emit('group:message:new', {
+                        groupId: groupId.toString(),
+                        message: sysMessage
+                    });
+                }
+            }
+        }
+
         logger.info('Member added to group', {
             groupId,
             userId,

@@ -25,14 +25,14 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/123</span>
+                <span class='fraction'>0/133</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>0/62</span>
+                <span class='fraction'>0/66</span>
             </div>
         
             
@@ -46,7 +46,7 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/123</span>
+                <span class='fraction'>0/133</span>
             </div>
         
             
@@ -474,7 +474,25 @@
 <a name='L409'></a><a href='#L409'>409</a>
 <a name='L410'></a><a href='#L410'>410</a>
 <a name='L411'></a><a href='#L411'>411</a>
-<a name='L412'></a><a href='#L412'>412</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L412'></a><a href='#L412'>412</a>
+<a name='L413'></a><a href='#L413'>413</a>
+<a name='L414'></a><a href='#L414'>414</a>
+<a name='L415'></a><a href='#L415'>415</a>
+<a name='L416'></a><a href='#L416'>416</a>
+<a name='L417'></a><a href='#L417'>417</a>
+<a name='L418'></a><a href='#L418'>418</a>
+<a name='L419'></a><a href='#L419'>419</a>
+<a name='L420'></a><a href='#L420'>420</a>
+<a name='L421'></a><a href='#L421'>421</a>
+<a name='L422'></a><a href='#L422'>422</a>
+<a name='L423'></a><a href='#L423'>423</a>
+<a name='L424'></a><a href='#L424'>424</a>
+<a name='L425'></a><a href='#L425'>425</a>
+<a name='L426'></a><a href='#L426'>426</a>
+<a name='L427'></a><a href='#L427'>427</a>
+<a name='L428'></a><a href='#L428'>428</a>
+<a name='L429'></a><a href='#L429'>429</a>
+<a name='L430'></a><a href='#L430'>430</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -636,9 +654,20 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -846,9 +875,16 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1044,6 +1080,17 @@ const logger = <span class="cstat-no" title="statement not covered" >require('..
     // Update request status
 <span class="cstat-no" title="statement not covered" >    friendRequest.status = 'accepted';</span>
 <span class="cstat-no" title="statement not covered" >    await friendRequest.save();</span>
+    
+    // Add to each other's friends arrays
+<span class="cstat-no" title="statement not covered" >    if (!fromUser.friends.includes(toUser._id)) {</span>
+<span class="cstat-no" title="statement not covered" >        fromUser.friends.push(toUser._id);</span>
+<span class="cstat-no" title="statement not covered" >        await fromUser.save();</span>
+    }
+    
+<span class="cstat-no" title="statement not covered" >    if (!toUser.friends.includes(fromUser._id)) {</span>
+<span class="cstat-no" title="statement not covered" >        toUser.friends.push(fromUser._id);</span>
+<span class="cstat-no" title="statement not covered" >        await toUser.save();</span>
+    }
     
     // Create notification for BOTH users
 <span class="cstat-no" title="statement not covered" >    try {</span>
@@ -1262,6 +1309,13 @@ const logger = <span class="cstat-no" title="statement not covered" >require('..
     
 <span class="cstat-no" title="statement not covered" >    await friendship.deleteOne();</span>
     
+    // Remove from each other's friends arrays
+<span class="cstat-no" title="statement not covered" >    user.friends.pull(friend._id);</span>
+<span class="cstat-no" title="statement not covered" >    await user.save();</span>
+    
+<span class="cstat-no" title="statement not covered" >    friend.friends.pull(user._id);</span>
+<span class="cstat-no" title="statement not covered" >    await friend.save();</span>
+    
     // Notify the other user
 <span class="cstat-no" title="statement not covered" >    if (global.io) {</span>
 <span class="cstat-no" title="statement not covered" >        global.io.to(`user:${friend._id}`).emit('friend:removed', {</span>
@@ -1303,7 +1357,7 @@ const logger = <span class="cstat-no" title="statement not covered" >require('..
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-06-08T09:59:14.440Z
+                at 2026-07-06T08:57:26.584Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

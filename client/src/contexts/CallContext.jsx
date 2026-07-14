@@ -1,7 +1,8 @@
-import { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import socketService from '../services/socketService';
 import IncomingCall from '../components/call/IncomingCall';
+import GroupIncomingCall from '../components/groups/GroupIncomingCall';
 import toast from 'react-hot-toast';
 
 // Module-level log to verify file is loaded
@@ -25,6 +26,7 @@ export const CallProvider = ({ children }) => {
   
   const { user, isAuthenticated } = useSelector((state) => state.auth);
   const [incomingCall, setIncomingCall] = useState(null);
+  const [incomingGroupCall, setIncomingGroupCall] = useState(null); // group ring
   const [activeCall, setActiveCall] = useState(null);
   const [socketReady, setSocketReady] = useState(false);
   const isInitiatingRef = useRef(false);
@@ -110,26 +112,15 @@ export const CallProvider = ({ children }) => {
     // };
     // socketService.socket.onAny(anyEventHandler);
 
-    // Listen for incoming calls
-    const handleIncomingCall = (data) => {
+    // Listen for incoming calls (1-on-1)
+    const handleIncomingCall = (e) => {
+      const data = e.detail;
       console.log('[CallContext] ===== INCOMING CALL EVENT =====');
-      console.log('[CallContext] Incoming call data:', data);
-      console.log('[CallContext] Current activeCall:', activeCall);
-      
-      // Don't show if already in a call
       if (activeCall) {
-        console.log('[CallContext] Already in a call, rejecting with busy');
-        socketService.emit('call:reject', {
-          callId: data.callId,
-          reason: 'busy'
-        });
+        socketService.emit('call:reject', { callId: data.callId, reason: 'busy' });
         return;
       }
-
-      console.log('[CallContext] Setting incoming call state');
       setIncomingCall(data);
-      
-      // Play notification sound
       try {
         const audio = new Audio('/sounds/incoming-call.mp3');
         audio.play().catch(err => console.log('Audio play failed:', err));
@@ -138,15 +129,37 @@ export const CallProvider = ({ children }) => {
       }
     };
 
+    // Listen for incoming GROUP calls
+    const handleIncomingGroupCall = (data) => {
+      console.log('[CallContext] ===== INCOMING GROUP CALL =====', data);
+      if (activeCall) {
+        // Already in a call — silently decline
+        socketService.emit('group:call:decline', { callId: data.callId });
+        return;
+      }
+      setIncomingGroupCall(data);
+    };
+
+    // Ring cancelled (caller ended before anyone answered)
+    const handleGroupRingCancelled = (data) => {
+      console.log('[CallContext] Group ring cancelled', data);
+      setIncomingGroupCall(prev => {
+        if (prev?.callId === data.callId) return null;
+        return prev;
+      });
+    };
+
     // Listen for call accepted
-    const handleCallAccepted = (data) => {
+    const handleCallAccepted = (e) => {
+      const data = e.detail;
       console.log('[CallContext] Call accepted:', data);
       setActiveCall(data);
       toast.success('Call connected');
     };
 
     // Listen for call rejected
-    const handleCallRejected = (data) => {
+    const handleCallRejected = (e) => {
+      const data = e.detail;
       console.log('[CallContext] Call rejected:', data);
       setIncomingCall(null);
       setActiveCall(null);
@@ -154,11 +167,11 @@ export const CallProvider = ({ children }) => {
     };
 
     // Listen for call ended
-    const handleCallEnded = (data) => {
+    const handleCallEnded = (e) => {
+      const data = e.detail;
       console.log('[CallContext] Call ended:', data);
       setIncomingCall(null);
       setActiveCall(null);
-      
       if (data.duration) {
         toast.success(`Call ended. Duration: ${formatDuration(data.duration)}`);
       } else {
@@ -167,25 +180,28 @@ export const CallProvider = ({ children }) => {
     };
 
     // Listen for missed call
-    const handleMissedCall = (data) => {
+    const handleMissedCall = (e) => {
+      const data = e.detail;
       console.log('[CallContext] Missed call:', data);
-      toast.error(`Missed call from ${data.callerName}`);
+      toast.error(`Missed call from ${data.callerName || 'User'}`);
     };
 
     socketService.socket.on('call:incoming', handleIncomingCall);
+    socketService.socket.on('group:call:incoming', handleIncomingGroupCall);
+    socketService.socket.on('group:call:ring-cancelled', handleGroupRingCancelled);
     socketService.socket.on('call:accepted', handleCallAccepted);
     socketService.socket.on('call:rejected', handleCallRejected);
     socketService.socket.on('call:ended', handleCallEnded);
     socketService.socket.on('call:missed', handleMissedCall);
 
     console.log('[CallContext] ✅ All event listeners registered successfully');
-    console.log('[CallContext] Listening for: call:incoming, call:accepted, call:rejected, call:ended, call:missed');
 
     return () => {
       console.log('[CallContext] Cleaning up event listeners');
-      if (socketService.socket) {
-        // anyEventHandler was disabled, so don't try to remove it
+      if (socketService && socketService.socket) {
         socketService.socket.off('call:incoming', handleIncomingCall);
+        socketService.socket.off('group:call:incoming', handleIncomingGroupCall);
+        socketService.socket.off('group:call:ring-cancelled', handleGroupRingCancelled);
         socketService.socket.off('call:accepted', handleCallAccepted);
         socketService.socket.off('call:rejected', handleCallRejected);
         socketService.socket.off('call:ended', handleCallEnded);
@@ -258,6 +274,38 @@ export const CallProvider = ({ children }) => {
     setActiveCall(null);
   };
 
+  // ── Group call helpers ──────────────────────────────────────────
+  const acceptGroupCall = (call) => {
+    console.log('[CallContext] Accepting group call:', call);
+    // Join the socket call room
+    socketService.emit('group:call:join', {
+      groupId: call.groupId,
+      callId: call.callId,
+      callType: call.callType
+    });
+    // Dismiss the incoming ring modal
+    setIncomingGroupCall(null);
+
+    // Check if the user is already on the group page
+    const isOnGroupPage = window.location.pathname === `/groups/${call.groupId}`;
+
+    if (isOnGroupPage) {
+      // Dispatch local event — GroupChat will open its modal immediately
+      window.dispatchEvent(new CustomEvent('group:call:accept-local', { detail: call }));
+    } else {
+      // Store in sessionStorage, then navigate — GroupChat will read it on mount
+      sessionStorage.setItem('pendingGroupCall', JSON.stringify(call));
+      window.location.href = `/groups/${call.groupId}`;
+    }
+  };
+
+  const declineGroupCall = (call, reason = 'declined') => {
+    console.log('[CallContext] Declining group call:', call, reason);
+    socketService.emit('group:call:decline', { callId: call.callId });
+    setIncomingGroupCall(null);
+  };
+  // ────────────────────────────────────────────────────────────────
+
   const formatDuration = (seconds) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
@@ -281,21 +329,33 @@ export const CallProvider = ({ children }) => {
     <CallContext.Provider
       value={{
         incomingCall,
+        incomingGroupCall,
         activeCall,
         initiateCall,
         acceptCall,
         declineCall,
+        acceptGroupCall,
+        declineGroupCall,
         endCall
       }}
     >
       {children}
-      
-      {/* Incoming Call Modal */}
+
+      {/* 1-on-1 Incoming Call Modal */}
       {incomingCall && (
         <IncomingCall
           call={incomingCall}
           onAccept={acceptCall}
           onDecline={declineCall}
+        />
+      )}
+
+      {/* Group Incoming Call Modal */}
+      {incomingGroupCall && (
+        <GroupIncomingCall
+          call={incomingGroupCall}
+          onAccept={acceptGroupCall}
+          onDecline={declineGroupCall}
         />
       )}
     </CallContext.Provider>

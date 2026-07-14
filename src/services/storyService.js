@@ -61,7 +61,7 @@ exports.getStories = async (userId, filter = 'all') => {
         const friendIds = user.friends || [];
         
         query.$or = [
-            { user: { $in: friendIds }, visibility: { $in: ['everyone', 'friends'] } },
+            { user: { $in: friendIds }, visibility: { $in: ['public', 'friends'] } },
             { user: userId }
         ];
     } else if (userId) {
@@ -69,13 +69,13 @@ exports.getStories = async (userId, filter = 'all') => {
         const friendIds = user.friends || [];
         
         query.$or = [
-            { user: { $in: friendIds }, visibility: { $in: ['everyone', 'friends'] } },
+            { user: { $in: friendIds }, visibility: { $in: ['public', 'friends'] } },
             { user: userId },
-            { visibility: 'everyone' },
+            { visibility: 'public' },
             { visibility: 'custom', allowedViewers: userId }
         ];
     } else {
-        query.visibility = 'everyone';
+        query.visibility = 'public';
     }
     
     const stories = await Story.find(query)
@@ -120,7 +120,7 @@ exports.getUserStories = async (userIdOrHandle, currentUserId) => {
         if (currentUserId) {
             const canView = await story.isVisibleTo(currentUserId);
             if (canView) visibleStories.push(story);
-        } else if (story.visibility === 'everyone') {
+        } else if (story.visibility === 'public') {
             visibleStories.push(story);
         }
     }

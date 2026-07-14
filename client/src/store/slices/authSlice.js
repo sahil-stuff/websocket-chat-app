@@ -65,7 +65,7 @@ export const register = createAsyncThunk(
   async (userData, { rejectWithValue }) => {
     try {
       const response = await authService.register(userData)
-      // Axios interceptor returns response.data directly
+      // fetch returns raw server JSON: { success, message, data: { user, token, refreshToken } }
       const { user, token, refreshToken } = response.data
       localStorage.setItem('user', JSON.stringify(user))
       localStorage.setItem('token', token)
@@ -74,7 +74,15 @@ export const register = createAsyncThunk(
       }
       return { user, token, refreshToken }
     } catch (error) {
-      return rejectWithValue(error.response?.data?.message || 'Registration failed')
+      const errorData = error.response?.data;
+      if (errorData?.errors && Array.isArray(errorData.errors)) {
+        const messages = errorData.errors.map(err => {
+          if (typeof err === 'string') return err;
+          return err.message || err.msg || 'Invalid value';
+        });
+        return rejectWithValue(messages.join(', '));
+      }
+      return rejectWithValue(errorData?.message || 'Registration failed')
     }
   }
 )

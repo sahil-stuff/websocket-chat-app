@@ -287,10 +287,52 @@ export default function GroupMessageList({
     return renderTextMessage(message)
   }
 
+  // Format date for system messages
+  const formatSystemDate = (date) => {
+    try {
+      const messageDate = new Date(date)
+      const now = new Date()
+      
+      const isToday = messageDate.getDate() === now.getDate() && 
+                      messageDate.getMonth() === now.getMonth() && 
+                      messageDate.getFullYear() === now.getFullYear()
+      
+      const yesterday = new Date(now)
+      yesterday.setDate(yesterday.getDate() - 1)
+      const isYesterday = messageDate.getDate() === yesterday.getDate() && 
+                          messageDate.getMonth() === yesterday.getMonth() && 
+                          messageDate.getFullYear() === yesterday.getFullYear()
+
+      if (isToday) return 'Today'
+      if (isYesterday) return 'Yesterday'
+      
+      const diffInDays = Math.floor((now - messageDate) / (1000 * 60 * 60 * 24))
+      if (diffInDays < 7) {
+        return format(messageDate, 'EEEE') // Weekday
+      }
+      
+      return format(messageDate, 'MMM d, yyyy') // Date
+    } catch (e) {
+      return ''
+    }
+  }
+
   // Render single message
   const renderMessage = (message, index) => {
+    if (message.type === 'system') {
+      return (
+        <div key={message._id || index} className="flex justify-center my-4">
+          <div className="bg-white/5 text-slate-400 text-xs px-4 py-1.5 rounded-full border border-white/10 flex items-center gap-2">
+            <span className="font-semibold text-slate-300">{formatSystemDate(message.createdAt)}</span>
+            <span>{' • '}</span>
+            <span>{message.content}</span>
+          </div>
+        </div>
+      )
+    }
+
     const isOwn = isOwnMessage(message)
-    const showAvatar = index === 0 || messages[index - 1]?.sender?._id !== message.sender?._id
+    const showAvatar = index === 0 || messages[index - 1]?.sender?._id !== message.sender?._id || messages[index - 1]?.type === 'system'
 
     return (
       <div
@@ -407,6 +449,18 @@ export default function GroupMessageList({
         {/* Message Actions */}
         <div className="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
           <div className="flex flex-col gap-1">
+            {onReact && (
+              <button
+                onClick={() => onReact(message._id, '👍')}
+                className="p-1 rounded hover:bg-white/10"
+                aria-label="React"
+                title="React 👍"
+              >
+                <span className="material-symbols-outlined text-sm text-slate-400">
+                  thumb_up
+                </span>
+              </button>
+            )}
             {onReply && (
               <button
                 onClick={() => onReply(message)}

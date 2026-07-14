@@ -46,6 +46,10 @@ const VoiceCall = () => {
   const [chatIdFromCall, setChatIdFromCall] = useState(null);
   const [connectionError, setConnectionError] = useState(null);
 
+  // Local reconnect attempt counter — mirrors internal hook logic for display purposes.
+  // useWebRTC.enhanced.js tracks this internally but does not export it.
+  const reconnectAttemptsRef = useRef(0);
+
   // Fetch call details first to get chatId and other info
   useEffect(() => {
     const fetchCallDetails = async () => {
@@ -128,14 +132,19 @@ const VoiceCall = () => {
     }
   }, [remoteStream]);
 
-  // Monitor WebRTC status for errors
+  // Monitor WebRTC status for errors and track reconnect attempt count for display
   useEffect(() => {
     if (webrtcStatus === 'failed') {
       setConnectionError('Connection failed. Please check your internet and try again.');
-    } else if (webrtcStatus === 'disconnected' || webrtcStatus === 'reconnecting') {
+      reconnectAttemptsRef.current = 0;
+    } else if (webrtcStatus === 'disconnected') {
+      setConnectionError('Connection lost. Reconnecting...');
+    } else if (webrtcStatus === 'reconnecting') {
+      reconnectAttemptsRef.current += 1;
       setConnectionError('Connection lost. Reconnecting...');
     } else if (webrtcStatus === 'connected') {
       setConnectionError(null);
+      reconnectAttemptsRef.current = 0;
     }
   }, [webrtcStatus]);
 
@@ -265,7 +274,7 @@ const VoiceCall = () => {
             <div className="flex-1">
               <p className="font-medium">{connectionError}</p>
               {webrtcStatus === 'reconnecting' && (
-                <p className="text-sm opacity-90 mt-1">Attempt {reconnectAttempts.current || 1} of 5</p>
+                <p className="text-sm opacity-90 mt-1">Attempt {reconnectAttemptsRef.current || 1} of 5</p>
               )}
             </div>
             {webrtcStatus === 'failed' && (

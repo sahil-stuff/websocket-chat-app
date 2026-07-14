@@ -528,6 +528,30 @@ exports.createMentionNotification = async (recipientId, senderId, senderHandle, 
 };
 
 /**
+ * Create group added notification
+ * @param {string} recipientId - Added user ID
+ * @param {string} senderId - Adder user ID
+ * @param {string} senderHandle - Adder handle
+ * @param {string} groupId - Group ID
+ * @param {string} groupName - Group name
+ * @returns {Promise<Object>} Created notification
+ */
+exports.createGroupAddedNotification = async (recipientId, senderId, senderHandle, groupId, groupName) => {
+    return exports.createNotification({
+        recipient: recipientId,
+        sender: senderId,
+        type: 'group_invite',
+        title: 'Added to Group',
+        message: `${senderHandle} added you to ${groupName}`,
+        actionUrl: `/groups/${groupId}`,
+        actionType: 'navigate',
+        priority: 'normal',
+        icon: 'users',
+        color: '#6366f1'
+    });
+};
+
+/**
  * Create voice channel join notification
  * @param {string} recipientId - Channel member user ID
  * @param {string} senderId - Joiner user ID

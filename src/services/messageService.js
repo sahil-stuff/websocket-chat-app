@@ -93,11 +93,15 @@ exports.sendMessage = async (chatId, userId, messageData) => {
     // Update chat's last message
     await chat.updateLastMessage(message._id);
     
+    const { Cache, CacheKeys } = require('../utils/cache');
+    
     // Increment unread count for other participants
     for (const participantId of chat.participants) {
         if (!participantId.equals(userId)) {
             await chat.incrementUnreadCount(participantId);
         }
+        // Invalidate cache for all participants so the sidebar updates
+        await Cache.del(`${CacheKeys.userChats(participantId.toString())}:active`);
     }
     
     // Broadcast message via WebSocket

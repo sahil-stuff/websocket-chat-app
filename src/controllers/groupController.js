@@ -8,7 +8,8 @@ const Message = require('../models/Message');
 exports.createGroup = async (req, res) => {
     try {
         const { name, description, members } = req.body;
-        const createdBy = req.user.handle;
+        const groupService = require('../services/groupService');
+        const userId = req.user.id;
         
         if (!name) {
             return res.status(400).json({ 
@@ -17,23 +18,7 @@ exports.createGroup = async (req, res) => {
             });
         }
         
-        const group = new Group({
-            name,
-            description,
-            creator: createdBy,
-            members: [createdBy],
-            admins: [createdBy]
-        });
-        
-        if (members && Array.isArray(members)) {
-            members.forEach(member => {
-                if (!group.members.includes(member)) {
-                    group.members.push(member);
-                }
-            });
-        }
-        
-        await group.save();
+        const group = await groupService.createGroup(userId, req.body);
         
         res.json({ 
             success: true, 
@@ -55,15 +40,14 @@ exports.createGroup = async (req, res) => {
  */
 exports.getUserGroups = async (req, res) => {
     try {
-        const handle = req.user.handle;
+        const groupService = require('../services/groupService');
+        const userId = req.user.id;
         
-        const groups = await Group.find({ 
-            members: handle 
-        }).sort({ createdAt: -1 });
+        const result = await groupService.listGroups(userId);
         
         res.json({ 
             success: true, 
-            data: { groups } 
+            data: { groups: result.groups } 
         });
     } catch (error) {
         console.error('Error getting groups:', error);
@@ -75,14 +59,44 @@ exports.getUserGroups = async (req, res) => {
 };
 
 /**
+ * Discover public groups
+ * GET /api/groups/discover
+ */
+exports.discoverGroups = async (req, res) => {
+    try {
+        const groupService = require('../services/groupService');
+        const filters = req.query;
+        const pagination = {
+            page: parseInt(req.query.page) || 1,
+            limit: parseInt(req.query.limit) || 20
+        };
+        
+        const result = await groupService.discoverGroups(filters, pagination, req.user.id);
+        
+        res.json({ 
+            success: true, 
+            data: result 
+        });
+    } catch (error) {
+        console.error('Error discovering groups:', error);
+        res.status(500).json({ 
+            success: false, 
+            message: 'Failed to discover groups' 
+        });
+    }
+};
+
+/**
  * Get specific group
  * GET /api/groups/:groupId
  */
 exports.getGroup = async (req, res) => {
     try {
         const { groupId } = req.params;
+        const groupService = require('../services/groupService');
+        const userId = req.user.id;
         
-        const group = await Group.findById(groupId);
+        const group = await groupService.getGroup(groupId, userId);
         if (!group) {
             return res.status(404).json({ 
                 success: false, 
@@ -104,90 +118,199 @@ exports.getGroup = async (req, res) => {
 };
 
 /**
+ * Get group members
+ * GET /api/groups/:groupId/members
+ */
+exports.getMembers = async (req, res) => {
+    try {
+        const { groupId } = req.params;
+        const groupMemberService = require('../services/groupMemberService');
+        const filters = req.query;
+        const pagination = {
+            page: parseInt(req.query.page) || 1,
+            limit: parseInt(req.query.limit) || 50
+        };
+        
+        const result = await groupMemberService.listMembers(groupId, filters, pagination);
+        
+        res.json({ 
+            success: true, 
+            data: { members: result.members, pagination: result.pagination }
+        });
+    } catch (error) {
+        console.error('Error getting group members:', error);
+        res.status(500).json({ 
+            success: false, 
+            message: 'Failed to get group members' 
+        });
+    }
+};
+
+/**
+ * Join group directly (public groups)
+ * POST /api/groups/:groupId/join
+ */
+exports.joinGroup = async (req, res) => {
+    try {
+        const { groupId } = req.params;
+        const userId = req.user.id;
+        
+        const Group = require('../models/Group');
+        const GroupMember = require('../models/GroupMember');
+        
+        const group = await Group.findById(groupId);
+        if (!group) {
+            return res.status(404).json({ success: false, message: 'Group not found' });
+        }
+        
+        if (group.type !== 'public') {
+            return res.status(403).json({ success: false, message: 'Cannot join private group directly' });
+        }
+        
+        // Check if already a member
+        let member = await GroupMember.findOne({ group: groupId, user: userId });
+        
+        if (member) {
+            if (member.isActive) {
+                return res.status(400).json({ success: false, message: 'Already a member' });
+            }
+            // Reactivate
+            member.isActive = true;
+            member.joinedAt = new Date();
+            await member.save();
+            await group.incrementMemberCount();
+        } else {
+            member = await GroupMember.create({
+                group: groupId,
+                user: userId,
+                role: 'member',
+                addedBy: userId
+            });
+            await group.incrementMemberCount();
+        }
+        
+        res.json({ success: true, data: { member } });
+    } catch (error) {
+        console.error('Error joining group:', error);
+        res.status(500).json({ success: false, message: 'Failed to join group' });
+    }
+};
+
+/**
  * Add member to group
  * POST /api/groups/:groupId/members
  */
 exports.addMember = async (req, res) => {
     try {
         const { groupId } = req.params;
-        const { handle } = req.body;
-        const adminHandle = req.user.handle;
+        const { userId, handle } = req.body;
+        const addedBy = req.user.id;
         
-        const group = await Group.findById(groupId);
-        if (!group) {
-            return res.status(404).json({ 
-                success: false, 
-                message: 'Group not found' 
+        const User = require('../models/User');
+        let userToAdd;
+        
+        if (userId) {
+            userToAdd = await User.findById(userId);
+        } else if (handle) {
+            userToAdd = await User.findOne({ handle });
+        }
+        
+        if (!userToAdd) {
+            return res.status(404).json({
+                success: false,
+                message: 'User not found'
             });
         }
         
-        if (!group.admins.includes(adminHandle)) {
-            return res.status(403).json({ 
-                success: false, 
-                message: 'Only admins can add members' 
-            });
-        }
-        
-        if (group.members.includes(handle)) {
-            return res.status(400).json({ 
-                success: false, 
-                message: 'User already in group' 
-            });
-        }
-        
-        group.members.push(handle);
-        await group.save();
+        const groupMemberService = require('../services/groupMemberService');
+        const member = await groupMemberService.addMember(groupId, userToAdd._id, addedBy);
         
         res.json({ 
             success: true, 
-            data: { group } 
+            data: { member } 
         });
     } catch (error) {
         console.error('Error adding member:', error);
-        res.status(500).json({ 
+        const statusCode = error.name === 'NotFoundError' ? 404 : 
+                           error.name === 'ForbiddenError' ? 403 : 
+                           error.name === 'ValidationError' ? 400 : 500;
+        res.status(statusCode).json({ 
             success: false, 
-            message: 'Failed to add member' 
+            message: error.message || 'Failed to add member' 
         });
     }
 };
 
 /**
  * Remove member from group
- * DELETE /api/groups/:groupId/members/:handle
+ * DELETE /api/groups/:groupId/members/:identifier
  */
 exports.removeMember = async (req, res) => {
     try {
-        const { groupId, handle } = req.params;
-        const adminHandle = req.user.handle;
+        const { groupId, identifier } = req.params;
+        const removedBy = req.user.id;
         
-        const group = await Group.findById(groupId);
-        if (!group) {
-            return res.status(404).json({ 
-                success: false, 
-                message: 'Group not found' 
+        const User = require('../models/User');
+        const mongoose = require('mongoose');
+        
+        let userToRemove;
+        if (mongoose.Types.ObjectId.isValid(identifier)) {
+            userToRemove = await User.findById(identifier);
+        } else {
+            userToRemove = await User.findOne({ handle: identifier });
+        }
+        
+        if (!userToRemove) {
+            return res.status(404).json({
+                success: false,
+                message: 'User not found'
             });
         }
         
-        if (!group.admins.includes(adminHandle)) {
-            return res.status(403).json({ 
-                success: false, 
-                message: 'Only admins can remove members' 
-            });
-        }
+        const groupMemberService = require('../services/groupMemberService');
+        const result = await groupMemberService.removeMember(groupId, userToRemove._id, removedBy);
         
-        group.members = group.members.filter(m => m !== handle);
-        group.admins = group.admins.filter(a => a !== handle);
-        await group.save();
+        res.json({ 
+            success: true, 
+            message: result.message 
+        });
+    } catch (error) {
+        console.error('Error removing member:', error);
+        const statusCode = error.name === 'NotFoundError' ? 404 : 
+                           error.name === 'ForbiddenError' ? 403 : 
+                           error.name === 'ValidationError' ? 400 : 500;
+        res.status(statusCode).json({ 
+            success: false, 
+            message: error.message || 'Failed to remove member' 
+        });
+    }
+};
+
+/**
+ * Update group settings
+ * PATCH /api/groups/:groupId/settings
+ */
+exports.updateSettings = async (req, res) => {
+    try {
+        const { groupId } = req.params;
+        const userId = req.user.id;
+        const settings = req.body;
+        
+        const groupService = require('../services/groupService');
+        const group = await groupService.updateGroupSettings(groupId, userId, settings);
         
         res.json({ 
             success: true, 
             data: { group } 
         });
     } catch (error) {
-        console.error('Error removing member:', error);
-        res.status(500).json({ 
+        console.error('Error updating settings:', error);
+        const statusCode = error.name === 'NotFoundError' ? 404 : 
+                           error.name === 'ForbiddenError' ? 403 : 
+                           error.name === 'ValidationError' ? 400 : 500;
+        res.status(statusCode).json({ 
             success: false, 
-            message: 'Failed to remove member' 
+            message: error.message || 'Failed to update settings' 
         });
     }
 };
@@ -199,17 +322,19 @@ exports.removeMember = async (req, res) => {
 exports.getMessages = async (req, res) => {
     try {
         const { groupId } = req.params;
+        const userId = req.user.id;
         const limit = parseInt(req.query.limit) || 50;
-        const skip = parseInt(req.query.skip) || 0;
+        const cursor = req.query.cursor;
         
-        const messages = await Message.find({ groupId })
-            .sort({ timestamp: -1 })
-            .limit(limit)
-            .skip(skip);
+        const groupMessageService = require('../services/groupMessageService');
+        const result = await groupMessageService.getMessages(groupId, userId, { 
+            limit, 
+            cursor 
+        });
         
         res.json({ 
             success: true, 
-            data: { messages } 
+            data: result 
         });
     } catch (error) {
         console.error('Error getting messages:', error);
@@ -221,13 +346,228 @@ exports.getMessages = async (req, res) => {
 };
 
 /**
+ * Send group message
+ * POST /api/groups/:groupId/messages
+ */
+exports.sendMessage = async (req, res) => {
+    try {
+        const { groupId } = req.params;
+        const userId = req.user.id;
+        const data = req.body;
+        
+        const groupMessageService = require('../services/groupMessageService');
+        const message = await groupMessageService.sendMessage(groupId, userId, data);
+        
+        // Broadcast via WebSocket if available
+        if (global.io) {
+            global.io.to(`group:${groupId}`).emit('group:message:new', {
+                groupId,
+                message
+            });
+            
+            // Handle mentions
+            if (data.mentions && data.mentions.length > 0) {
+                data.mentions.forEach(mentionedUserId => {
+                    global.io.to(`user:${mentionedUserId}`).emit('group:message:mention', {
+                        groupId,
+                        messageId: message._id,
+                        sender: message.sender
+                    });
+                });
+            }
+            
+            if (data.mentionsAll) {
+                global.io.to(`group:${groupId}`).emit('group:message:mention-all', {
+                    groupId,
+                    messageId: message._id,
+                    sender: message.sender
+                });
+            }
+        }
+        
+        res.status(201).json({ 
+            success: true, 
+            data: message 
+        });
+    } catch (error) {
+        console.error('Error sending message:', error);
+        const statusCode = error.name === 'NotFoundError' ? 404 : 
+                           error.name === 'ForbiddenError' ? 403 : 
+                           error.name === 'ValidationError' ? 400 : 500;
+        res.status(statusCode).json({ 
+            success: false, 
+            message: error.message || 'Failed to send message' 
+        });
+    }
+};
+
+/**
+ * Edit group message
+ * PATCH /api/groups/:groupId/messages/:messageId
+ */
+exports.editMessage = async (req, res) => {
+    try {
+        const { messageId } = req.params;
+        const { content } = req.body;
+        const userId = req.user.id;
+        
+        const groupMessageService = require('../services/groupMessageService');
+        const message = await groupMessageService.editMessage(messageId, userId, content);
+        
+        // Broadcast via WebSocket
+        if (global.io) {
+            global.io.to(`group:${message.group}`).emit('group:message:edited', {
+                groupId: message.group,
+                messageId,
+                content: message.content,
+                isEdited: true,
+                editedAt: message.editedAt
+            });
+        }
+        
+        res.json({ 
+            success: true, 
+            message: 'Message edited successfully',
+            data: { message } 
+        });
+    } catch (error) {
+        console.error('Error editing message:', error);
+        const statusCode = error.name === 'NotFoundError' ? 404 : 
+                           error.name === 'ForbiddenError' ? 403 : 
+                           error.name === 'ValidationError' ? 400 : 500;
+        res.status(statusCode).json({ 
+            success: false, 
+            message: error.message || 'Failed to edit message' 
+        });
+    }
+};
+
+/**
+ * Delete group message
+ * DELETE /api/groups/:groupId/messages/:messageId
+ */
+exports.deleteMessage = async (req, res) => {
+    try {
+        const { messageId } = req.params;
+        const userId = req.user.id;
+        
+        const groupMessageService = require('../services/groupMessageService');
+        const message = await groupMessageService.getMessage(messageId, userId);
+        const groupId = message.group;
+        
+        await groupMessageService.deleteMessage(messageId, userId);
+        
+        // Broadcast via WebSocket
+        if (global.io) {
+            global.io.to(`group:${groupId}`).emit('group:message:deleted', {
+                groupId: groupId,
+                messageId
+            });
+        }
+        
+        res.json({ 
+            success: true, 
+            message: 'Message deleted successfully' 
+        });
+    } catch (error) {
+        console.error('Error deleting message:', error);
+        const statusCode = error.name === 'NotFoundError' ? 404 : 
+                           error.name === 'ForbiddenError' ? 403 : 500;
+        res.status(statusCode).json({ 
+            success: false, 
+            message: error.message || 'Failed to delete message' 
+        });
+    }
+};
+
+/**
+ * React to group message
+ * POST /api/groups/:groupId/messages/:messageId/react
+ */
+exports.reactToMessage = async (req, res) => {
+    try {
+        const { messageId } = req.params;
+        const { emoji } = req.body;
+        const userId = req.user.id;
+        
+        const groupMessageService = require('../services/groupMessageService');
+        const message = await groupMessageService.reactToMessage(messageId, userId, emoji);
+        
+        // Broadcast via WebSocket
+        if (global.io) {
+            global.io.to(`group:${message.group}`).emit('group:message:reaction', {
+                groupId: message.group,
+                messageId,
+                userId,
+                emoji,
+                action: 'add'
+            });
+        }
+        
+        res.json({ 
+            success: true, 
+            message: 'Reaction added successfully',
+            data: { message } 
+        });
+    } catch (error) {
+        console.error('Error reacting to message:', error);
+        const statusCode = error.name === 'NotFoundError' ? 404 : 
+                           error.name === 'ForbiddenError' ? 403 : 500;
+        res.status(statusCode).json({ 
+            success: false, 
+            message: error.message || 'Failed to react to message' 
+        });
+    }
+};
+
+/**
+ * Remove reaction from group message
+ * DELETE /api/groups/:groupId/messages/:messageId/react
+ */
+exports.removeReaction = async (req, res) => {
+    try {
+        const { messageId } = req.params;
+        const { emoji } = req.body;
+        const userId = req.user.id;
+        
+        const groupMessageService = require('../services/groupMessageService');
+        const message = await groupMessageService.removeReaction(messageId, userId, emoji);
+        
+        // Broadcast via WebSocket
+        if (global.io) {
+            global.io.to(`group:${message.group}`).emit('group:message:reaction', {
+                groupId: message.group,
+                messageId,
+                userId,
+                emoji,
+                action: 'remove'
+            });
+        }
+        
+        res.json({ 
+            success: true, 
+            message: 'Reaction removed successfully',
+            data: { message } 
+        });
+    } catch (error) {
+        console.error('Error removing reaction:', error);
+        const statusCode = error.name === 'NotFoundError' ? 404 : 
+                           error.name === 'ForbiddenError' ? 403 : 500;
+        res.status(statusCode).json({ 
+            success: false, 
+            message: error.message || 'Failed to remove reaction' 
+        });
+    }
+};
+
+/**
  * End group for all members
  * POST /api/groups/:groupId/end
  */
 exports.endGroup = async (req, res) => {
     try {
         const { groupId } = req.params;
-        const userId = req.user._id;
+        const userId = req.user.id;
         
         const groupService = require('../services/groupService');
         const result = await groupService.endGroupForAll(groupId, userId);
@@ -244,6 +584,140 @@ exports.endGroup = async (req, res) => {
         res.status(statusCode).json({ 
             success: false, 
             message: error.message || 'Failed to end group' 
+        });
+    }
+};
+
+/**
+ * Create group invite
+ * POST /api/groups/:groupId/invites
+ */
+exports.createInvite = async (req, res) => {
+    try {
+        const { groupId } = req.params;
+        const userId = req.user.id;
+        const options = req.body;
+        
+        const groupInviteService = require('../services/groupInviteService');
+        const invite = await groupInviteService.createInvite(groupId, userId, options);
+        
+        res.status(201).json({ 
+            success: true, 
+            data: { invite } 
+        });
+    } catch (error) {
+        console.error('Error creating invite:', error);
+        const statusCode = error.name === 'NotFoundError' ? 404 : 
+                           error.name === 'ForbiddenError' ? 403 : 400;
+        res.status(statusCode).json({ 
+            success: false, 
+            message: error.message || 'Failed to create invite' 
+        });
+    }
+};
+
+/**
+ * Get group invites
+ * GET /api/groups/:groupId/invites
+ */
+exports.getInvites = async (req, res) => {
+    try {
+        const { groupId } = req.params;
+        const userId = req.user.id;
+        
+        const groupInviteService = require('../services/groupInviteService');
+        const invites = await groupInviteService.getInvites(groupId, userId);
+        
+        res.json({ 
+            success: true, 
+            data: { invites } 
+        });
+    } catch (error) {
+        console.error('Error getting invites:', error);
+        const statusCode = error.name === 'NotFoundError' ? 404 : 
+                           error.name === 'ForbiddenError' ? 403 : 500;
+        res.status(statusCode).json({ 
+            success: false, 
+            message: error.message || 'Failed to get invites' 
+        });
+    }
+};
+
+/**
+ * Revoke invite
+ * DELETE /api/groups/:groupId/invites/:inviteId
+ */
+exports.revokeInvite = async (req, res) => {
+    try {
+        const { inviteId } = req.params;
+        const userId = req.user.id;
+        
+        const groupInviteService = require('../services/groupInviteService');
+        const result = await groupInviteService.revokeInvite(inviteId, userId);
+        
+        res.json({ 
+            success: true, 
+            message: result.message 
+        });
+    } catch (error) {
+        console.error('Error revoking invite:', error);
+        const statusCode = error.name === 'NotFoundError' ? 404 : 
+                           error.name === 'ForbiddenError' ? 403 : 500;
+        res.status(statusCode).json({ 
+            success: false, 
+            message: error.message || 'Failed to revoke invite' 
+        });
+    }
+};
+
+/**
+ * Validate invite code
+ * GET /api/groups/invites/:code/validate
+ */
+exports.validateInvite = async (req, res) => {
+    try {
+        const { code } = req.params;
+        
+        const groupInviteService = require('../services/groupInviteService');
+        const result = await groupInviteService.validateInvite(code);
+        
+        res.json({ 
+            success: true, 
+            data: result 
+        });
+    } catch (error) {
+        console.error('Error validating invite:', error);
+        const statusCode = error.name === 'NotFoundError' ? 404 : 400;
+        res.status(statusCode).json({ 
+            success: false, 
+            message: error.message || 'Failed to validate invite' 
+        });
+    }
+};
+
+/**
+ * Join group via invite code
+ * POST /api/groups/invites/:code/join
+ */
+exports.joinViaInvite = async (req, res) => {
+    try {
+        const { code } = req.params;
+        const userId = req.user.id;
+        
+        const groupInviteService = require('../services/groupInviteService');
+        const result = await groupInviteService.joinViaInvite(code, userId);
+        
+        res.json({ 
+            success: true, 
+            data: result 
+        });
+    } catch (error) {
+        console.error('Error joining via invite:', error);
+        const statusCode = error.name === 'NotFoundError' ? 404 : 
+                           error.name === 'ValidationError' ? 400 : 500;
+        res.status(statusCode).json({ 
+            success: false, 
+            message: error.message || 'Failed to join group' 
         });
     }
 };

@@ -182,7 +182,7 @@ exports.likeComment = async (req, res) => {
         }
         
         // Toggle like
-        const likeIndex = comment.likes.indexOf(userId);
+        const likeIndex = comment.likes.findIndex(id => id.toString() === userId.toString());
         if (likeIndex > -1) {
             comment.likes.splice(likeIndex, 1);
         } else {

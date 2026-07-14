@@ -31,20 +31,14 @@ export default function Stories() {
       // Handle different response structures
       let storiesArray = []
       
-      if (response.data) {
-        if (response.data.success) {
-          // Structure: {success: true, data: {stories: [...], count: 10}}
-          storiesArray = response.data.data?.stories || response.data.stories || []
-        } else if (response.data.stories) {
-          // Structure: {stories: [...], count: 10}
-          storiesArray = response.data.stories
-        } else if (Array.isArray(response.data)) {
-          // Structure: [...]
-          storiesArray = response.data
-        }
+      if (response.success) {
+        // Structure: {success: true, data: {stories: [...], count: 10}}
+        storiesArray = response.data?.stories || []
       } else if (response.stories) {
-        // Direct stories array
+        // Direct stories array in some cases
         storiesArray = response.stories
+      } else if (Array.isArray(response)) {
+        storiesArray = response
       }
       
       console.log('[Stories] Extracted stories array:', storiesArray.length, 'stories')

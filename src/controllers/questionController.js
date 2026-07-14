@@ -14,7 +14,7 @@ async function submitQuestion(req, res, next) {
   try {
     const { meetingId } = req.params;
     const { question } = req.body;
-    const userId = req.user._id;
+    const userId = req.user.id;
 
     const newQuestion = await questionService.submitQuestion(meetingId, userId, question);
 
@@ -63,7 +63,7 @@ async function getQuestions(req, res, next) {
 async function upvoteQuestion(req, res, next) {
   try {
     const { questionId } = req.params;
-    const userId = req.user._id;
+    const userId = req.user.id;
 
     const question = await questionService.upvoteQuestion(questionId, userId);
 
@@ -93,7 +93,7 @@ async function upvoteQuestion(req, res, next) {
 async function downvoteQuestion(req, res, next) {
   try {
     const { questionId } = req.params;
-    const userId = req.user._id;
+    const userId = req.user.id;
 
     const question = await questionService.downvoteQuestion(questionId, userId);
 
@@ -124,7 +124,7 @@ async function answerQuestion(req, res, next) {
   try {
     const { questionId } = req.params;
     const { answer } = req.body;
-    const userId = req.user._id;
+    const userId = req.user.id;
 
     const question = await questionService.answerQuestion(questionId, userId, answer);
 
@@ -153,7 +153,7 @@ async function answerQuestion(req, res, next) {
 async function pinQuestion(req, res, next) {
   try {
     const { questionId } = req.params;
-    const userId = req.user._id;
+    const userId = req.user.id;
 
     const question = await questionService.pinQuestion(questionId, userId);
 
@@ -183,7 +183,7 @@ async function pinQuestion(req, res, next) {
 async function deleteQuestion(req, res, next) {
   try {
     const { questionId } = req.params;
-    const userId = req.user._id;
+    const userId = req.user.id;
 
     await questionService.deleteQuestion(questionId, userId);
 

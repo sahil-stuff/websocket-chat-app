@@ -121,10 +121,10 @@ const Groups = () => {
       const response = await groupService.createGroup(formData)
       console.log('[Groups] Create response (already unwrapped by interceptor):', response)
       
-      // Backend returns: { success: true, data: <group_object> }
-      // After interceptor: response = { success: true, data: <group_object> }
-      // The actual group is in response.data
-      const newGroup = response.data
+      // Backend returns: { success: true, data: { group: <group_object> } }
+      // After interceptor: response = { success: true, data: { group: <group_object> } }
+      // The actual group is in response.data.group (or response.data if structure varies)
+      const newGroup = response.data?.group || response.data
       console.log('[Groups] Extracted group:', newGroup)
       
       // Close modal immediately
@@ -148,7 +148,7 @@ const Groups = () => {
   // Handle join group
   const handleJoinGroup = async (groupId) => {
     try {
-      const response = await groupService.joinViaInvite(groupId)
+      const response = await groupService.joinGroup(groupId)
       
       if (response.data?.success) {
         toast.success('Joined group successfully!')
@@ -157,7 +157,8 @@ const Groups = () => {
       }
     } catch (error) {
       console.error('Error joining group:', error)
-      toast.error(error.response?.data?.error?.message || 'Failed to join group')
+      const errorMsg = error.response?.data?.message || error.response?.data?.error?.message || 'Failed to join group'
+      toast.error(errorMsg)
     }
   }
   

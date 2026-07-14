@@ -99,10 +99,21 @@ exports.register = async (req, res) => {
         // Add optional fields if provided
         if (gender) userData.gender = gender;
         if (avatar) userData.avatar = avatar;
-        if (securityQuestions && Array.isArray(securityQuestions)) {
-            // Hash security question answers
+        // Parse securityQuestions — may arrive as:
+        //   Array         (from application/json request)  → use directly
+        //   JSON string   (from fetch/stringified)         → JSON.parse
+        //   '[object Object],[object Object]' (multipart)  → skip gracefully
+        let parsedSQ = securityQuestions;
+        if (typeof parsedSQ === 'string') {
+            if (parsedSQ.trim().startsWith('[') || parsedSQ.trim().startsWith('{')) {
+                try { parsedSQ = JSON.parse(parsedSQ); } catch (_) { parsedSQ = null; }
+            } else {
+                parsedSQ = null; // un-parseable multipart artefact — skip
+            }
+        }
+        if (parsedSQ && Array.isArray(parsedSQ) && parsedSQ.length > 0) {
             userData.securityQuestions = await Promise.all(
-                securityQuestions.map(async (sq) => ({
+                parsedSQ.map(async (sq) => ({
                     question: sq.question,
                     answerHash: await bcrypt.hash(sq.answer.toLowerCase().trim(), 10)
                 }))

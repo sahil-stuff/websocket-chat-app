@@ -9,11 +9,26 @@
 const express = require('express');
 const router = express.Router();
 const { body } = require('express-validator');
+const multer = require('multer');
 const authController = require('../controllers/authController');
 const { authenticate, validate, authLimiter } = require('../middleware');
 
+// Parse multipart/form-data fields (no file storage) — used when browser
+// sends registration as multipart instead of JSON due to <input type="file">
+const parseFormFields = multer().none();
+
+// Middleware that runs multer only for multipart requests, skips for JSON
+const acceptJsonOrMultipart = (req, res, next) => {
+    const ct = req.headers['content-type'] || '';
+    if (ct.includes('multipart/form-data')) {
+        return parseFormFields(req, res, next);
+    }
+    next();
+};
+
 // Registration
 router.post('/register',
+    acceptJsonOrMultipart,
     // authLimiter, // Temporarily disabled for development
     [
         body('email').isEmail().normalizeEmail().withMessage('Valid email required'),

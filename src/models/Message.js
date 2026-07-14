@@ -488,17 +488,19 @@ messageSchema.methods.isVisibleTo = function(userId) {
 
 // ===== STATIC METHODS =====
 
-messageSchema.statics.getChatMessages = function(chatId, limit = 50, before = null) {
+messageSchema.statics.getChatMessages = async function(chatId, limit = 50, before = null) {
     const query = { chat: chatId, deletedForEveryone: false };
     if (before) {
         query.createdAt = { $lt: before };
     }
     
-    return this.find(query)
-        .sort({ createdAt: 1 })  // Changed to 1 for ascending order (oldest first)
+    const messages = await this.find(query)
+        .sort({ createdAt: -1 })  // Fetch newest first
         .limit(limit)
         .populate('sender', 'handle name avatar')
         .populate('replyTo', 'content sender type');
+        
+    return messages.reverse();
 };
 
 messageSchema.statics.searchMessages = function(chatId, query, limit = 50) {

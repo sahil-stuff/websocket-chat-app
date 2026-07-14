@@ -15,9 +15,13 @@ const CONFIG_JS_FILE = path.join(__dirname, 'public', 'config.js');
 console.log('🚀 Starting Cloudflare Tunnel & WebSocket Server...\n');
 
 let tunnelUrl = '';
-let serverStarted = false;
 
-// Start cloudflared tunnel
+// Start the Node.js server immediately so local development is never blocked
+let serverProcess;
+startServer();
+
+// Start cloudflared tunnel in the background
+console.log('⏳ Establishing Cloudflare tunnel...');
 const cloudflared = spawn('cloudflared', ['tunnel', '--url', 'http://localhost:4000'], {
     stdio: ['ignore', 'pipe', 'pipe']
 });
@@ -47,12 +51,6 @@ if (typeof module !== 'undefined' && module.exports) {
 `;
         
         fs.writeFileSync(CONFIG_JS_FILE, configContent);
-        
-        // Start the Node.js server after tunnel is ready
-        if (!serverStarted) {
-            serverStarted = true;
-            startServer();
-        }
     }
 });
 
@@ -78,38 +76,30 @@ if (typeof module !== 'undefined' && module.exports) {
 `;
         
         fs.writeFileSync(CONFIG_JS_FILE, configContent);
-        
-        if (!serverStarted) {
-            serverStarted = true;
-            startServer();
-        }
     }
     
     // Only show critical errors, ignore warnings and cert-related messages
     if ((output.includes('ERR') || output.includes('fatal') || output.includes('FATAL')) 
         && !output.includes('certificate path') 
         && !output.includes('origincert')) {
-        console.error('❌ Critical Error:', output);
+        console.error('❌ Cloudflare Tunnel Error:', output.trim());
     }
 });
 
-// Handle tunnel exit
+// Handle tunnel exit (non-blocking)
 cloudflared.on('close', (code) => {
-    console.log(`\n⚠️  Cloudflare tunnel exited with code ${code}`);
+    console.log(`\n⚠️  Cloudflare tunnel exited with code ${code}. Local development is still active on http://localhost:4000`);
     if (fs.existsSync(TUNNEL_URL_FILE)) {
         fs.unlinkSync(TUNNEL_URL_FILE);
     }
-    process.exit(code);
 });
-
-let serverProcess;
 
 function startServer() {
     console.log('🔧 Starting WebSocket server...\n');
     
     serverProcess = spawn('node', ['index.js'], {
         stdio: 'inherit',
-        env: { ...process.env, TUNNEL_URL: tunnelUrl }
+        env: { ...process.env }
     });
     
     serverProcess.on('close', (code) => {
@@ -131,5 +121,3 @@ process.on('SIGTERM', () => {
     if (serverProcess) serverProcess.kill('SIGTERM');
     cloudflared.kill('SIGTERM');
 });
-
-console.log('⏳ Establishing tunnel...\n');

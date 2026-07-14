@@ -9,20 +9,21 @@ const envApiUrl = import.meta.env.VITE_API_URL
 // CRITICAL: Use absolute URL if VITE_API_URL is set to external URL (not localhost)
 // This allows using ngrok frontend with Render backend
 const getBaseURL = () => {
-  // If VITE_API_URL is set and NOT localhost, use it (even in dev mode)
-  if (envApiUrl && !envApiUrl.includes('localhost')) {
-    console.log('[API] Using external backend:', envApiUrl)
+  // If VITE_API_URL is explicitly set, always use it directly
+  // (bypasses Vite proxy which drops POST bodies from browser requests)
+  if (envApiUrl) {
+    console.log('[API] Using backend URL from env:', envApiUrl)
     return envApiUrl
   }
   
-  // In development with localhost, use relative URLs for Vite proxy
+  // In development without explicit VITE_API_URL, fall back to relative proxy
   if (isDevelopment) {
     console.log('[API] Development mode: using relative URLs for Vite proxy')
     return '/api'
   }
   
-  // In production, use environment variable or fallback to production URL
-  return envApiUrl || 'https://websocket-chat-app-x7xr.onrender.com/api'
+  // In production, fallback to production URL
+  return 'https://websocket-chat-app-x7xr.onrender.com/api'
 }
 
 const API_URL = getBaseURL()

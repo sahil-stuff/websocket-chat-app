@@ -391,7 +391,7 @@ class GroupService {
     /**
      * Discover public groups
      */
-    async discoverGroups(filters = {}, pagination = {}) {
+    async discoverGroups(filters = {}, pagination = {}, userId = null) {
         const { page = 1, limit = 20 } = pagination;
         const skip = (page - 1) * limit;
 
@@ -430,6 +430,16 @@ class GroupService {
                 break;
             default:
                 sort = { lastActivity: -1 };
+        }
+
+        // Exclude groups the user is already a member of
+        if (userId) {
+            const GroupMember = require('../models/GroupMember');
+            const userMemberships = await GroupMember.find({ user: userId, isActive: true }).select('group');
+            const joinedGroupIds = userMemberships.map(m => m.group);
+            if (joinedGroupIds.length > 0) {
+                query._id = { $nin: joinedGroupIds };
+            }
         }
 
         // Execute query

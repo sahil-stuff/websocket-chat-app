@@ -14,6 +14,7 @@ export default function GroupCallModal({
   groupId,
   groupName,
   callType, // 'voice' or 'video'
+  callId,   // assigned by backend when call was initiated
   members = [],
   currentUser,
   onClose
@@ -29,13 +30,14 @@ export default function GroupCallModal({
   const peerConnectionsRef = useRef(new Map())
   const callStartTimeRef = useRef(null)
   const durationIntervalRef = useRef(null)
+  const callListenersCleanupRef = useRef(null)
 
   // Initialize call
   useEffect(() => {
     initializeCall()
     
     return () => {
-      endCall()
+      cleanupCall()
     }
   }, [])
 
@@ -76,30 +78,33 @@ export default function GroupCallModal({
         localVideoRef.current.srcObject = stream
       }
 
-      // Join call room
+      // Persist call state so page refresh can rejoin
+      sessionStorage.setItem('activeGroupCall', JSON.stringify({ callId, groupId, callType }))
+
+      // Join call room (backend will send roster + notify others)
       socketService.emit('group:call:join', {
         groupId,
+        callId,
         callType,
-        userId: currentUser._id,
-        userName: currentUser.name
       })
 
       // Set up WebSocket listeners
-      setupCallListeners()
+      callListenersCleanupRef.current = setupCallListeners()
 
       setCallStatus('active')
       toast.success(`${callType === 'video' ? 'Video' : 'Voice'} call started`)
     } catch (error) {
       console.error('Error initializing call:', error)
-      toast.error('Failed to access camera/microphone')
-      onClose()
+      toast.error('Failed to access camera/microphone: ' + error.message)
+      setCallStatus('error')
     }
   }
 
   const setupCallListeners = () => {
     // User joined call
-    socketService.on('group:call:user-joined', (data) => {
-      console.log('User joined call:', data)
+    const onUserJoined = (e) => {
+      const data = e.detail
+      if (data.groupId !== groupId) return
       setParticipants(prev => {
         if (prev.find(p => p.userId === data.userId)) return prev
         return [...prev, {
@@ -109,48 +114,76 @@ export default function GroupCallModal({
           isVideoOff: false
         }]
       })
-      toast(`${data.userName} joined the call`, { icon: '👋' })
-    })
+      // Toast is shown by GroupChat.jsx — don't duplicate here
+    }
 
     // User left call
-    socketService.on('group:call:user-left', (data) => {
-      console.log('User left call:', data)
+    const onUserLeft = (e) => {
+      const data = e.detail
+      if (data.groupId !== groupId) return
       setParticipants(prev => prev.filter(p => p.userId !== data.userId))
       toast(`${data.userName} left the call`, { icon: '👋' })
-      
-      // Clean up peer connection
-      const peerConnection = peerConnectionsRef.current.get(data.userId)
-      if (peerConnection) {
-        peerConnection.close()
-        peerConnectionsRef.current.delete(data.userId)
-      }
-    })
+      const pc = peerConnectionsRef.current.get(data.userId)
+      if (pc) { pc.close(); peerConnectionsRef.current.delete(data.userId) }
+    }
 
     // Audio toggled
-    socketService.on('group:call:audio-toggled', (data) => {
+    const onAudioToggled = (e) => {
+      const data = e.detail
+      if (data.groupId !== groupId) return
       setParticipants(prev => prev.map(p =>
-        p.userId === data.userId
-          ? { ...p, isMuted: !data.enabled }
-          : p
+        p.userId === data.userId ? { ...p, isMuted: !data.enabled } : p
       ))
-    })
+    }
 
     // Video toggled
-    socketService.on('group:call:video-toggled', (data) => {
+    const onVideoToggled = (e) => {
+      const data = e.detail
+      if (data.groupId !== groupId) return
       setParticipants(prev => prev.map(p =>
-        p.userId === data.userId
-          ? { ...p, isVideoOff: !data.enabled }
-          : p
+        p.userId === data.userId ? { ...p, isVideoOff: !data.enabled } : p
       ))
-    })
+    }
 
-    // Call ended
-    socketService.on('group:call:ended', (data) => {
-      console.log('Call ended:', data)
+    // Call ended by owner
+    const onCallEnded = (e) => {
+      const data = e.detail
+      if (data.groupId !== groupId) return
       setCallStatus('ended')
       toast('Call ended')
       setTimeout(() => onClose(), 2000)
-    })
+    }
+
+    // Roster received on join/rejoin — populate all current participants
+    const onParticipants = (e) => {
+      const data = e.detail
+      if (data.groupId !== groupId) return
+      setParticipants(
+        (data.participants || []).map(p => ({
+          userId: p.userId,
+          userName: p.userName,
+          isMuted: false,
+          isVideoOff: false
+        }))
+      )
+    }
+
+    window.addEventListener('group:call:user-joined', onUserJoined)
+    window.addEventListener('group:call:user-left', onUserLeft)
+    window.addEventListener('group:call:audio-toggled', onAudioToggled)
+    window.addEventListener('group:call:video-toggled', onVideoToggled)
+    window.addEventListener('group:call:ended', onCallEnded)
+    window.addEventListener('group:call:participants', onParticipants)
+
+    // Return cleanup
+    return () => {
+      window.removeEventListener('group:call:user-joined', onUserJoined)
+      window.removeEventListener('group:call:user-left', onUserLeft)
+      window.removeEventListener('group:call:audio-toggled', onAudioToggled)
+      window.removeEventListener('group:call:video-toggled', onVideoToggled)
+      window.removeEventListener('group:call:ended', onCallEnded)
+      window.removeEventListener('group:call:participants', onParticipants)
+    }
   }
 
   const toggleMute = () => {
@@ -185,11 +218,13 @@ export default function GroupCallModal({
     }
   }
 
-  const endCall = () => {
+  const cleanupCall = () => {
+    // Clear persisted call state on intentional cleanup
+    sessionStorage.removeItem('activeGroupCall')
+
     // Stop local stream
     if (localStream) {
       localStream.getTracks().forEach(track => track.stop())
-      setLocalStream(null)
     }
 
     // Close all peer connections
@@ -197,18 +232,18 @@ export default function GroupCallModal({
     peerConnectionsRef.current.clear()
 
     // Leave call room
-    socketService.emit('group:call:leave', {
-      groupId,
-      userId: currentUser._id
-    })
+    socketService.emit('group:call:leave', { groupId, callId })
 
-    // Clean up listeners
-    socketService.off('group:call:user-joined')
-    socketService.off('group:call:user-left')
-    socketService.off('group:call:audio-toggled')
-    socketService.off('group:call:video-toggled')
-    socketService.off('group:call:ended')
+    // Clean up window event listeners
+    if (callListenersCleanupRef.current) {
+      callListenersCleanupRef.current()
+      callListenersCleanupRef.current = null
+    }
+  }
 
+  const endCall = () => {
+    if (callStatus === 'ended') return
+    cleanupCall()
     setCallStatus('ended')
     onClose()
   }
@@ -244,10 +279,11 @@ export default function GroupCallModal({
           <div className="text-2xl font-bold text-white mb-2">
             {callStatus === 'connecting' && 'Connecting...'}
             {callStatus === 'active' && formatDuration(callDuration)}
+            {callStatus === 'error' && 'Media Access Failed'}
             {callStatus === 'ended' && 'Call Ended'}
           </div>
           <div className="text-sm text-slate-400">
-            {participants.length + 1} participant{participants.length !== 0 ? 's' : ''}
+            {callStatus === 'error' ? 'Please grant camera/microphone permissions.' : `${participants.length + 1} participant${participants.length !== 0 ? 's' : ''}`}
           </div>
         </div>
 

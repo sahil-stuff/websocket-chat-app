@@ -13,7 +13,7 @@ const logger = require('../utils/logger');
 async function createPoll(req, res, next) {
   try {
     const { meetingId } = req.params;
-    const userId = req.user._id;
+    const userId = req.user.id;
     const pollData = req.body;
 
     const poll = await pollService.createPoll(meetingId, userId, pollData);
@@ -64,7 +64,7 @@ async function vote(req, res, next) {
   try {
     const { pollId } = req.params;
     const { optionIndex } = req.body;
-    const userId = req.user._id;
+    const userId = req.user.id;
 
     const poll = await pollService.vote(pollId, userId, optionIndex);
 
@@ -95,7 +95,7 @@ async function vote(req, res, next) {
 async function endPoll(req, res, next) {
   try {
     const { pollId } = req.params;
-    const userId = req.user._id;
+    const userId = req.user.id;
 
     const poll = await pollService.endPoll(pollId, userId);
 
@@ -145,7 +145,7 @@ async function getPollResults(req, res, next) {
 async function deletePoll(req, res, next) {
   try {
     const { pollId } = req.params;
-    const userId = req.user._id;
+    const userId = req.user.id;
 
     await pollService.deletePoll(pollId, userId);
 

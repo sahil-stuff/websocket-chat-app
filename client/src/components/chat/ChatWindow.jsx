@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useMemo } from 'react'
+import { useEffect, useRef, useState, useMemo, useLayoutEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useSelector, useDispatch } from 'react-redux'
 import { fetchMessages, deleteMessage, updateMessage } from '../../store/slices/messageSlice'
@@ -168,10 +168,7 @@ export default function ChatWindow() {
     }
   }, [chatId, dispatch]);
 
-  // Helper functions - defined before useEffect that uses them
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }
+
 
   const handleJumpToMessage = async (messageId) => {
     console.log('[ChatWindow] handleJumpToMessage called with ID:', messageId);
@@ -241,6 +238,11 @@ export default function ChatWindow() {
     }
   }
 
+  const scrollContainerRef = useRef(null);
+  const isInitialLoad = useRef(true);
+  const previousScrollHeightRef = useRef(0);
+  const [isFetchingHistory, setIsFetchingHistory] = useState(false);
+
   useEffect(() => {
     console.log('[ChatWindow] useEffect triggered')
     console.log('[ChatWindow] chatId:', chatId)
@@ -248,16 +250,63 @@ export default function ChatWindow() {
     
     if (chatId && token) {
       console.log('[ChatWindow] Loading chat details and messages for chatId:', chatId)
+      isInitialLoad.current = true;
       loadChatDetails()
-      dispatch(fetchMessages(chatId))
+      dispatch(fetchMessages({ chatId }))
     } else {
       console.warn('[ChatWindow] Missing chatId or token:', { chatId, token: token ? 'exists' : 'missing' })
     }
   }, [chatId, dispatch, token])
 
-  useEffect(() => {
-    scrollToBottom()
+  // Scroll to bottom logic
+  const scrollToBottom = (behavior = 'smooth') => {
+    messagesEndRef.current?.scrollIntoView({ behavior })
+  }
+
+  useLayoutEffect(() => {
+    if (chatMessages.length === 0) return;
+
+    if (isInitialLoad.current) {
+      // First load for this chat: jump to bottom instantly
+      scrollToBottom('auto');
+      isInitialLoad.current = false;
+    } else if (isFetchingHistory) {
+      // We just fetched history. Restore the scroll position so we don't jump to the top.
+      if (scrollContainerRef.current && previousScrollHeightRef.current > 0) {
+        const newScrollHeight = scrollContainerRef.current.scrollHeight;
+        scrollContainerRef.current.scrollTop = newScrollHeight - previousScrollHeightRef.current;
+      }
+      setIsFetchingHistory(false);
+    } else {
+      // New message arrived. Only scroll down if user is near the bottom already
+      // or if the message is from the user themselves
+      const container = scrollContainerRef.current;
+      if (container) {
+        const isNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 150;
+        const lastMessage = chatMessages[chatMessages.length - 1];
+        const isOwnMessage = lastMessage?.sender?._id === user?._id || lastMessage?.sender === user?._id;
+        
+        if (isNearBottom || isOwnMessage) {
+          scrollToBottom('smooth');
+        }
+      } else {
+        scrollToBottom('smooth');
+      }
+    }
   }, [chatMessages])
+
+  const handleScroll = (e) => {
+    const container = e.target;
+    if (container.scrollTop === 0 && !messagesLoading && chatMessages.length > 0 && !isFetchingHistory) {
+      const oldestMessage = chatMessages[0];
+      if (oldestMessage) {
+        console.log('[ChatWindow] Scrolled to top, loading history before:', oldestMessage.createdAt);
+        previousScrollHeightRef.current = container.scrollHeight;
+        setIsFetchingHistory(true);
+        dispatch(fetchMessages({ chatId, before: oldestMessage.createdAt }));
+      }
+    }
+  };
 
   // Helper function to initiate calls
   const initiateCall = (callType) => {
@@ -433,7 +482,11 @@ export default function ChatWindow() {
       </header>
 
       {/* Messages Area */}
-      <div className="flex-1 overflow-y-auto p-4 md:p-6">
+      <div 
+        ref={scrollContainerRef}
+        onScroll={handleScroll}
+        className="flex-1 overflow-y-auto p-4 md:p-6"
+      >
         {messagesLoading ? (
           <div className="flex items-center justify-center h-full">
             <span className="material-symbols-outlined text-[#0d59f2] text-2xl animate-spin">refresh</span>
