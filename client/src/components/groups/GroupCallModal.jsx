@@ -126,8 +126,15 @@ export default function GroupCallModal({
       }
       
       pc.ontrack = (event) => {
-        const remoteStream = event.streams[0]
-        setRemoteStreams(prev => ({ ...prev, [remoteUserId]: remoteStream }))
+        setRemoteStreams(prev => {
+          const stream = prev[remoteUserId] || new MediaStream();
+          if (!stream.getTracks().includes(event.track)) {
+             // Create a new stream to force React/DOM to detect the change and re-assign srcObject
+             const newStream = new MediaStream([...stream.getTracks(), event.track]);
+             return { ...prev, [remoteUserId]: newStream };
+          }
+          return prev;
+        })
       }
       
       peerConnectionsRef.current.set(remoteUserId, pc)
@@ -196,6 +203,7 @@ export default function GroupCallModal({
     const onParticipants = async (e) => {
       const data = e.detail
       if (data.groupId !== groupId) return
+      console.log('[GroupCallModal] 👥 Received participants:', data.participants)
       setParticipants(
         (data.participants || []).map(p => ({
           userId: p.userId,
@@ -207,6 +215,7 @@ export default function GroupCallModal({
       
       // We are the new joiner. Initiate offer to all existing participants.
       for (const p of (data.participants || [])) {
+         console.log(`[GroupCallModal] 📤 Creating offer for ${p.userName} (${p.userId})`)
          const pc = createPeerConnection(p.userId)
          const offer = await pc.createOffer()
          await pc.setLocalDescription(offer)
@@ -221,10 +230,12 @@ export default function GroupCallModal({
     const onOffer = async (e) => {
       const { groupId: gId, offer, from } = e.detail
       if (gId !== groupId) return
+      console.log(`[GroupCallModal] 📥 Received offer from ${from}`)
       const pc = createPeerConnection(from)
       await pc.setRemoteDescription(new RTCSessionDescription(offer))
       const answer = await pc.createAnswer()
       await pc.setLocalDescription(answer)
+      console.log(`[GroupCallModal] 📤 Sending answer to ${from}`)
       socketService.emit('group:call:answer', {
         groupId,
         to: from,
@@ -235,9 +246,12 @@ export default function GroupCallModal({
     const onAnswer = async (e) => {
       const { groupId: gId, answer, from } = e.detail
       if (gId !== groupId) return
+      console.log(`[GroupCallModal] 📥 Received answer from ${from}`)
       const pc = peerConnectionsRef.current.get(from)
       if (pc) {
         await pc.setRemoteDescription(new RTCSessionDescription(answer))
+      } else {
+        console.warn(`[GroupCallModal] ⚠️ No PC found for answer from ${from}`)
       }
     }
 

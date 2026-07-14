@@ -598,9 +598,7 @@ export default function GroupChat() {
               onClick={() => {
                 // Emit to backend which rings all members
                 socketService.emit('group:call:initiate', { groupId, callType: 'voice' })
-                // Caller opens their own modal immediately
                 setCallType('voice')
-                setShowCallModal(true)
               }}
               className="p-2 rounded-full text-white hover:bg-white/10 transition-colors"
               title="Start Voice Call"
@@ -613,7 +611,6 @@ export default function GroupChat() {
               onClick={() => {
                 socketService.emit('group:call:initiate', { groupId, callType: 'video' })
                 setCallType('video')
-                setShowCallModal(true)
               }}
               className="p-2 rounded-full text-white hover:bg-white/10 transition-colors"
               title="Start Video Call"
