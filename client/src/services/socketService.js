@@ -520,6 +520,20 @@ class SocketService {
       window.dispatchEvent(new CustomEvent('group:call:ended', { detail: data }))
     })
 
+    // WebRTC signaling for group calls
+    this.socket.on('group:call:offer', (data) => {
+      window.dispatchEvent(new CustomEvent('group:call:offer', { detail: data }))
+    })
+
+    this.socket.on('group:call:answer', (data) => {
+      window.dispatchEvent(new CustomEvent('group:call:answer', { detail: data }))
+    })
+
+    this.socket.on('group:call:ice-candidate', (data) => {
+      window.dispatchEvent(new CustomEvent('group:call:ice-candidate', { detail: data }))
+    })
+
+
 
     // Dating events - REAL-TIME DATING NOTIFICATIONS
     this.socket.on('dating:like_received', (data) => {

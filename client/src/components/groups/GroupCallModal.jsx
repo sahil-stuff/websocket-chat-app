@@ -19,12 +19,13 @@ export default function GroupCallModal({
   currentUser,
   onClose
 }) {
-  const [callStatus, setCallStatus] = useState('connecting') // connecting, active, ended
+  const [callStatus, setCallStatus] = useState('waiting') // waiting, active, ended, error
   const [participants, setParticipants] = useState([])
   const [isMuted, setIsMuted] = useState(false)
   const [isVideoOff, setIsVideoOff] = useState(callType === 'voice')
   const [callDuration, setCallDuration] = useState(0)
   const [localStream, setLocalStream] = useState(null)
+  const [remoteStreams, setRemoteStreams] = useState({})
   
   const localVideoRef = useRef(null)
   const peerConnectionsRef = useRef(new Map())
@@ -41,8 +42,14 @@ export default function GroupCallModal({
     }
   }, [])
 
-  // Update call duration
+  // Update call duration and active status
   useEffect(() => {
+    // If waiting and we get a participant, become active
+    if (callStatus === 'waiting' && participants.length > 0) {
+      setCallStatus('active')
+      toast.success(`${callType === 'video' ? 'Video' : 'Voice'} call started`)
+    }
+
     if (callStatus === 'active' && !durationIntervalRef.current) {
       callStartTimeRef.current = Date.now()
       durationIntervalRef.current = setInterval(() => {
@@ -57,7 +64,7 @@ export default function GroupCallModal({
         durationIntervalRef.current = null
       }
     }
-  }, [callStatus])
+  }, [callStatus, participants.length, callType])
 
   const initializeCall = async () => {
     try {
@@ -81,6 +88,9 @@ export default function GroupCallModal({
       // Persist call state so page refresh can rejoin
       sessionStorage.setItem('activeGroupCall', JSON.stringify({ callId, groupId, callType }))
 
+      // Set up WebSocket listeners FIRST to avoid race condition with backend response
+      callListenersCleanupRef.current = setupCallListeners(stream)
+
       // Join call room (backend will send roster + notify others)
       socketService.emit('group:call:join', {
         groupId,
@@ -88,11 +98,6 @@ export default function GroupCallModal({
         callType,
       })
 
-      // Set up WebSocket listeners
-      callListenersCleanupRef.current = setupCallListeners()
-
-      setCallStatus('active')
-      toast.success(`${callType === 'video' ? 'Video' : 'Voice'} call started`)
     } catch (error) {
       console.error('Error initializing call:', error)
       toast.error('Failed to access camera/microphone: ' + error.message)
@@ -100,7 +105,35 @@ export default function GroupCallModal({
     }
   }
 
-  const setupCallListeners = () => {
+  const setupCallListeners = (stream) => {
+    // Helper to create WebRTC peer connection
+    const createPeerConnection = (remoteUserId) => {
+      const pc = new RTCPeerConnection({
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' }
+        ]
+      })
+      
+      if (stream) {
+        stream.getTracks().forEach(track => pc.addTrack(track, stream))
+      }
+      
+      pc.onicecandidate = (event) => {
+        if (event.candidate) {
+          socketService.emit('group:call:ice-candidate', { groupId, to: remoteUserId, candidate: event.candidate })
+        }
+      }
+      
+      pc.ontrack = (event) => {
+        const remoteStream = event.streams[0]
+        setRemoteStreams(prev => ({ ...prev, [remoteUserId]: remoteStream }))
+      }
+      
+      peerConnectionsRef.current.set(remoteUserId, pc)
+      return pc
+    }
+
     // User joined call
     const onUserJoined = (e) => {
       const data = e.detail
@@ -114,7 +147,7 @@ export default function GroupCallModal({
           isVideoOff: false
         }]
       })
-      // Toast is shown by GroupChat.jsx — don't duplicate here
+      // When a NEW user joins, they will send us an offer. We just wait for it.
     }
 
     // User left call
@@ -125,6 +158,11 @@ export default function GroupCallModal({
       toast(`${data.userName} left the call`, { icon: '👋' })
       const pc = peerConnectionsRef.current.get(data.userId)
       if (pc) { pc.close(); peerConnectionsRef.current.delete(data.userId) }
+      setRemoteStreams(prev => {
+        const copy = { ...prev }
+        delete copy[data.userId]
+        return copy
+      })
     }
 
     // Audio toggled
@@ -155,7 +193,7 @@ export default function GroupCallModal({
     }
 
     // Roster received on join/rejoin — populate all current participants
-    const onParticipants = (e) => {
+    const onParticipants = async (e) => {
       const data = e.detail
       if (data.groupId !== groupId) return
       setParticipants(
@@ -166,6 +204,50 @@ export default function GroupCallModal({
           isVideoOff: false
         }))
       )
+      
+      // We are the new joiner. Initiate offer to all existing participants.
+      for (const p of (data.participants || [])) {
+         const pc = createPeerConnection(p.userId)
+         const offer = await pc.createOffer()
+         await pc.setLocalDescription(offer)
+         socketService.emit('group:call:offer', {
+            groupId,
+            to: p.userId,
+            offer
+         })
+      }
+    }
+
+    const onOffer = async (e) => {
+      const { groupId: gId, offer, from } = e.detail
+      if (gId !== groupId) return
+      const pc = createPeerConnection(from)
+      await pc.setRemoteDescription(new RTCSessionDescription(offer))
+      const answer = await pc.createAnswer()
+      await pc.setLocalDescription(answer)
+      socketService.emit('group:call:answer', {
+        groupId,
+        to: from,
+        answer
+      })
+    }
+
+    const onAnswer = async (e) => {
+      const { groupId: gId, answer, from } = e.detail
+      if (gId !== groupId) return
+      const pc = peerConnectionsRef.current.get(from)
+      if (pc) {
+        await pc.setRemoteDescription(new RTCSessionDescription(answer))
+      }
+    }
+
+    const onIceCandidate = async (e) => {
+      const { groupId: gId, candidate, from } = e.detail
+      if (gId !== groupId) return
+      const pc = peerConnectionsRef.current.get(from)
+      if (pc) {
+        await pc.addIceCandidate(new RTCIceCandidate(candidate))
+      }
     }
 
     window.addEventListener('group:call:user-joined', onUserJoined)
@@ -174,6 +256,9 @@ export default function GroupCallModal({
     window.addEventListener('group:call:video-toggled', onVideoToggled)
     window.addEventListener('group:call:ended', onCallEnded)
     window.addEventListener('group:call:participants', onParticipants)
+    window.addEventListener('group:call:offer', onOffer)
+    window.addEventListener('group:call:answer', onAnswer)
+    window.addEventListener('group:call:ice-candidate', onIceCandidate)
 
     // Return cleanup
     return () => {
@@ -183,6 +268,9 @@ export default function GroupCallModal({
       window.removeEventListener('group:call:video-toggled', onVideoToggled)
       window.removeEventListener('group:call:ended', onCallEnded)
       window.removeEventListener('group:call:participants', onParticipants)
+      window.removeEventListener('group:call:offer', onOffer)
+      window.removeEventListener('group:call:answer', onAnswer)
+      window.removeEventListener('group:call:ice-candidate', onIceCandidate)
     }
   }
 
@@ -331,9 +419,18 @@ export default function GroupCallModal({
                     </div>
                   </div>
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center text-slate-400">
-                    <span className="material-symbols-outlined text-6xl">videocam_off</span>
-                  </div>
+                  <video
+                    autoPlay
+                    playsInline
+                    ref={el => {
+                      if (el && remoteStreams[participant.userId]) {
+                        if (el.srcObject !== remoteStreams[participant.userId]) {
+                          el.srcObject = remoteStreams[participant.userId];
+                        }
+                      }
+                    }}
+                    className="w-full h-full object-cover"
+                  />
                 )}
                 <div className="absolute bottom-2 left-2 bg-black/50 px-2 py-1 rounded text-white text-sm">
                   {participant.userName} {participant.isMuted && '(Muted)'}
@@ -383,6 +480,17 @@ export default function GroupCallModal({
                   )}
                 </div>
                 <div className="text-white font-medium mt-2">{participant.userName}</div>
+                {/* Hidden audio element to play the remote voice stream */}
+                <audio
+                  autoPlay
+                  ref={el => {
+                    if (el && remoteStreams[participant.userId]) {
+                      if (el.srcObject !== remoteStreams[participant.userId]) {
+                        el.srcObject = remoteStreams[participant.userId];
+                      }
+                    }
+                  }}
+                />
               </div>
             ))}
           </div>
