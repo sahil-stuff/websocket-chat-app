@@ -40,7 +40,12 @@ const eventRSVPSchema = new mongoose.Schema({
   
   // Ticket info (if paid event)
   ticketId: String,
-  ticketPurchasedAt: Date
+  ticketPurchasedAt: Date,
+
+  isAnonymous: {
+    type: Boolean,
+    default: false
+  }
 }, {
   timestamps: true
 });

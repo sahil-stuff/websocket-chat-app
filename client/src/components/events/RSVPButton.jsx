@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 export default function RSVPButton({ currentStatus, onStatusChange, isHost }) {
   const [showOptions, setShowOptions] = useState(false);
+  const [isAnonymous, setIsAnonymous] = useState(false);
 
   if (isHost) {
     return (
@@ -15,7 +16,7 @@ export default function RSVPButton({ currentStatus, onStatusChange, isHost }) {
   }
 
   const handleStatusClick = (status) => {
-    onStatusChange(status === currentStatus ? null : status);
+    onStatusChange(status === currentStatus ? null : status, isAnonymous);
     setShowOptions(false);
   };
 
@@ -108,6 +109,23 @@ export default function RSVPButton({ currentStatus, onStatusChange, isHost }) {
               <span className="material-symbols-outlined">done</span>
             )}
           </button>
+
+          <div className="pt-2 mt-2 border-t border-slate-200 dark:border-slate-700">
+            <label className="flex items-center gap-2 cursor-pointer p-2 hover:bg-slate-100 dark:hover:bg-slate-700/50 rounded-lg transition-colors">
+              <input
+                type="checkbox"
+                checked={isAnonymous}
+                onChange={(e) => setIsAnonymous(e.target.checked)}
+                className="w-4 h-4 text-blue-500 rounded border-slate-300 dark:border-slate-600 focus:ring-blue-500"
+              />
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                RSVP Anonymously
+              </span>
+            </label>
+            <p className="text-xs text-slate-500 ml-8">
+              Your name and profile will be hidden from the attendees list.
+            </p>
+          </div>
         </div>
       )}
     </div>

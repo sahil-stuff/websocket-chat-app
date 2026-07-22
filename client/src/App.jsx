@@ -99,6 +99,36 @@ function PublicRoute({ children }) {
 function App() {
   const { token, isAuthenticated } = useSelector((state) => state.auth);
 
+  // Global event listeners for real-time notifications
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const handleLikeReceived = (event) => {
+      const { profile, isSuperLike } = event.detail;
+      const type = isSuperLike ? 'Super Liked' : 'Liked';
+      import('react-hot-toast').then(({ default: toast }) => {
+        toast.success(`${profile.displayName} ${type} you!`, { icon: isSuperLike ? '🌟' : '❤️' });
+      });
+    };
+
+    const handleMatch = (event) => {
+      const { profile } = event.detail;
+      import('react-hot-toast').then(({ default: toast }) => {
+        toast.success(`You matched with ${profile.displayName}!`, { icon: '🔥' });
+      });
+    };
+
+    window.addEventListener('dating:like_received', handleLikeReceived);
+    window.addEventListener('dating:super_like_received', handleLikeReceived);
+    window.addEventListener('dating:match', handleMatch);
+
+    return () => {
+      window.removeEventListener('dating:like_received', handleLikeReceived);
+      window.removeEventListener('dating:super_like_received', handleLikeReceived);
+      window.removeEventListener('dating:match', handleMatch);
+    };
+  }, [isAuthenticated]);
+
   // Initialize socket connection globally when user is authenticated
   useEffect(() => {
     console.log('[App] Socket initialization useEffect');
@@ -464,15 +494,15 @@ function App() {
         </ProtectedRoute>
       } />
       
-      <Route path="/business/:businessId" element={
-        <ProtectedRoute>
-          <BusinessDetail />
-        </ProtectedRoute>
-      } />
-      
       <Route path="/business/dashboard" element={
         <ProtectedRoute>
           <BusinessDashboard />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/business/:businessId" element={
+        <ProtectedRoute>
+          <BusinessDetail />
         </ProtectedRoute>
       } />
 
@@ -483,15 +513,15 @@ function App() {
         </ProtectedRoute>
       } />
       
-      <Route path="/events/:eventId" element={
-        <ProtectedRoute>
-          <EventDetail />
-        </ProtectedRoute>
-      } />
-      
       <Route path="/events/create" element={
         <ProtectedRoute>
           <CreateEvent />
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/events/:eventId" element={
+        <ProtectedRoute>
+          <EventDetail />
         </ProtectedRoute>
       } />
 

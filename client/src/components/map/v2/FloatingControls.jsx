@@ -11,6 +11,7 @@ function FloatingControls({
   activeLayers,
   onToggleLayer,
   isCoarseLocation,
+  onOpenServices,
 }) {
   const [layersOpen, setLayersOpen] = useState(false);
 
@@ -46,6 +47,16 @@ function FloatingControls({
           title={isCoarseLocation ? 'Location approximate' : 'Center on my location'}
         >
           📍
+        </button>
+        <button
+          type="button"
+          className="v2-floating-control-btn"
+          onClick={onOpenServices}
+          aria-label="Map Services"
+          title="Map Services"
+          style={{ background: 'linear-gradient(135deg, #a855f7, #6366f1)', color: 'white', border: 'none', boxShadow: '0 0 15px rgba(168, 85, 247, 0.5)' }}
+        >
+          ⊞
         </button>
         <button
           type="button"

@@ -94,6 +94,24 @@ exports.getMapData = async (userId, location, radius, layers, filters = {}) => {
           })
       );
     }
+    
+    if (layers.includes('stories') || layers.includes('story')) {
+      promises.push(
+        (async () => {
+          try {
+            const storyService = require('./storyService');
+            if (storyService && storyService.getNearbyStories) {
+              mapData.stories = await storyService.getNearbyStories(location.latitude, location.longitude, radius * 1000, userId);
+            } else {
+              mapData.stories = [];
+            }
+          } catch (err) {
+            logger.error('Error fetching stories:', err);
+            mapData.stories = [];
+          }
+        })()
+      );
+    }
 
     // --- New map service layers ---
 
@@ -576,10 +594,53 @@ exports.getFriends = async (userId, location, radius, filters = {}) => {
  */
 exports.getGroups = async (userId, location, radius, filters = {}) => {
   try {
-    // For now, return empty array as Group model doesn't have location field
-    // This would need to be added to the Group schema if we want groups on the map
-    logger.info('Groups on map feature requires location field in Group model');
-    return [];
+    const query = {
+      'location.coordinates': {
+        $near: {
+          $geometry: {
+            type: 'Point',
+            coordinates: [location.longitude, location.latitude]
+          },
+          $maxDistance: radius * 1000
+        }
+      },
+      showOnMap: true,
+      isActive: true,
+      mapVisibility: 'public'
+    };
+    
+    if (filters.category) {
+      query.category = filters.category;
+    }
+
+    const groups = await Group.find(query)
+      .limit(50)
+      .select('name description category location address mapSettings memberCount maxMembers owner')
+      .lean();
+      
+    return groups.map(group => ({
+      _id: group._id,
+      id: group._id,
+      latitude: group.location.coordinates[1],
+      longitude: group.location.coordinates[0],
+      name: group.name,
+      description: group.description,
+      category: group.category,
+      memberCount: group.memberCount,
+      maxMembers: group.maxMembers,
+      distance: calculateDistance(
+        location.latitude,
+        location.longitude,
+        group.location.coordinates[1],
+        group.location.coordinates[0]
+      ),
+      location: {
+        type: 'Point',
+        coordinates: group.location.coordinates
+      },
+      icon: group.mapSettings?.icon || '👥',
+      color: group.mapSettings?.color || '#9B59B6'
+    }));
   } catch (error) {
     logger.error('Error in getGroups:', error);
     return [];

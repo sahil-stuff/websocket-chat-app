@@ -22,6 +22,7 @@ export default function DiscoveryFeed() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [preferences, setPreferences] = useState(null);
   const [dailyLikes, setDailyLikes] = useState({ used: 0, limit: 50 });
+  const [superLikes, setSuperLikes] = useState({ remaining: 3, limit: 3 });
   const [needsSetup, setNeedsSetup] = useState(false);
   const [needsLocation, setNeedsLocation] = useState(false);
   const [enablingLocation, setEnablingLocation] = useState(false);
@@ -109,6 +110,7 @@ export default function DiscoveryFeed() {
         console.log('[DiscoveryFeed] Setting users:', profiles);
         setUsers(profiles);
         setDailyLikes(response.data.dailyLikes || { used: 0, limit: 50 });
+        setSuperLikes(response.data.superLikes || { remaining: 3, limit: 3 });
         setNeedsSetup(false);
         setNeedsLocation(false);
       }
@@ -231,6 +233,10 @@ export default function DiscoveryFeed() {
       
       if (response.success) {
         setDailyLikes(prev => ({ ...prev, used: prev.used + 1 }));
+        
+        if (response.data.superLikesRemaining !== undefined) {
+          setSuperLikes(prev => ({ ...prev, remaining: response.data.superLikesRemaining }));
+        }
         
         // Check if it's a match
         if (response.data.isMatch) {
@@ -501,6 +507,29 @@ export default function DiscoveryFeed() {
                 <p className="text-slate-600 dark:text-slate-400">Loading profiles...</p>
               </div>
             </div>
+          ) : needsSetup ? (
+            <div className="text-center py-20">
+              <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-gradient-to-br from-pink-500 to-purple-500 flex items-center justify-center">
+                <span className="material-symbols-outlined text-white text-5xl">person_add</span>
+              </div>
+              <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">
+                Create Your Dating Profile
+              </h2>
+              <p className="text-slate-600 dark:text-slate-400 mb-6 max-w-md mx-auto">
+                To start discovering people nearby, you need to create your dating profile first. It only takes a few minutes!
+              </p>
+              <div className="space-y-3">
+                <button
+                  onClick={() => navigate('/dating/create')}
+                  className="px-6 py-3 bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600 text-white rounded-xl font-semibold transition-colors"
+                >
+                  Create Dating Profile
+                </button>
+                <p className="text-xs text-slate-500 dark:text-slate-500">
+                  Your dating profile is separate from your main profile
+                </p>
+              </div>
+            </div>
           ) : needsLocation ? (
             <div className="text-center py-20 px-6">
               <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center animate-pulse">
@@ -553,29 +582,6 @@ export default function DiscoveryFeed() {
                 </p>
               </div>
             </div>
-          ) : needsSetup ? (
-            <div className="text-center py-20">
-              <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-gradient-to-br from-pink-500 to-purple-500 flex items-center justify-center">
-                <span className="material-symbols-outlined text-white text-5xl">person_add</span>
-              </div>
-              <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">
-                Create Your Dating Profile
-              </h2>
-              <p className="text-slate-600 dark:text-slate-400 mb-6 max-w-md mx-auto">
-                To start discovering people nearby, you need to create your dating profile first. It only takes a few minutes!
-              </p>
-              <div className="space-y-3">
-                <button
-                  onClick={() => navigate('/dating/create')}
-                  className="px-6 py-3 bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600 text-white rounded-xl font-semibold transition-colors"
-                >
-                  Create Dating Profile
-                </button>
-                <p className="text-xs text-slate-500 dark:text-slate-500">
-                  Your dating profile is separate from your main profile
-                </p>
-              </div>
-            </div>
           ) : !hasMoreUsers ? (
             <div className="text-center py-20">
               <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-gradient-to-br from-pink-500 to-purple-500 flex items-center justify-center">
@@ -621,6 +627,7 @@ export default function DiscoveryFeed() {
               onLike={handleLike}
               onPass={handlePass}
               onSuperLike={handleSuperLike}
+              superLikes={superLikes}
             />
           )}
         </div>

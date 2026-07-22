@@ -33,6 +33,13 @@ export default function GroupCallModal({
   const durationIntervalRef = useRef(null)
   const callListenersCleanupRef = useRef(null)
 
+  // Wire localStream to the video element whenever it changes
+  useEffect(() => {
+    if (localVideoRef.current && localStream) {
+      localVideoRef.current.srcObject = localStream
+    }
+  }, [localStream])
+
   // Initialize call
   useEffect(() => {
     initializeCall()
@@ -42,29 +49,28 @@ export default function GroupCallModal({
     }
   }, [])
 
-  // Update call duration and active status
+  // Transition to active when the first participant joins
   useEffect(() => {
-    // If waiting and we get a participant, become active
     if (callStatus === 'waiting' && participants.length > 0) {
       setCallStatus('active')
       toast.success(`${callType === 'video' ? 'Video' : 'Voice'} call started`)
     }
-
-    if (callStatus === 'active' && !durationIntervalRef.current) {
-      callStartTimeRef.current = Date.now()
-      durationIntervalRef.current = setInterval(() => {
-        const elapsed = Math.floor((Date.now() - callStartTimeRef.current) / 1000)
-        setCallDuration(elapsed)
-      }, 1000)
-    }
-
-    return () => {
-      if (durationIntervalRef.current) {
-        clearInterval(durationIntervalRef.current)
-        durationIntervalRef.current = null
-      }
-    }
   }, [callStatus, participants.length, callType])
+
+  // Start/stop duration timer — independent from participant changes
+  useEffect(() => {
+    if (callStatus !== 'active') return
+    if (durationIntervalRef.current) return // already running
+    callStartTimeRef.current = Date.now()
+    durationIntervalRef.current = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - callStartTimeRef.current) / 1000)
+      setCallDuration(elapsed)
+    }, 1000)
+    return () => {
+      clearInterval(durationIntervalRef.current)
+      durationIntervalRef.current = null
+    }
+  }, [callStatus])
 
   const initializeCall = async () => {
     try {
@@ -80,7 +86,7 @@ export default function GroupCallModal({
       const stream = await navigator.mediaDevices.getUserMedia(constraints)
       setLocalStream(stream)
 
-      // Display local video
+      // Display local video — will also be applied via the useEffect below
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = stream
       }
@@ -379,7 +385,7 @@ export default function GroupCallModal({
         {/* Call Status */}
         <div className="text-center">
           <div className="text-2xl font-bold text-white mb-2">
-            {callStatus === 'connecting' && 'Connecting...'}
+            {(callStatus === 'connecting' || callStatus === 'waiting') && 'Waiting for others...'}
             {callStatus === 'active' && formatDuration(callDuration)}
             {callStatus === 'error' && 'Media Access Failed'}
             {callStatus === 'ended' && 'Call Ended'}
@@ -449,6 +455,17 @@ export default function GroupCallModal({
                 <div className="absolute bottom-2 left-2 bg-black/50 px-2 py-1 rounded text-white text-sm">
                   {participant.userName} {participant.isMuted && '(Muted)'}
                 </div>
+                {/* Audio for video call participants */}
+                <audio
+                  autoPlay
+                  ref={el => {
+                    if (el && remoteStreams[participant.userId]) {
+                      if (el.srcObject !== remoteStreams[participant.userId]) {
+                        el.srcObject = remoteStreams[participant.userId];
+                      }
+                    }
+                  }}
+                />
               </div>
             ))}
           </div>

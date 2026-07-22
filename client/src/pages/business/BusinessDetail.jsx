@@ -17,6 +17,8 @@ export default function BusinessDetail() {
   const [business, setBusiness] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [promotions, setPromotions] = useState([]);
+  const [stories, setStories] = useState([]);
+  const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [reviewFormOpen, setReviewFormOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('about'); // about, reviews, promotions
@@ -25,6 +27,8 @@ export default function BusinessDetail() {
     loadBusinessDetails();
     loadReviews();
     loadPromotions();
+    loadStories();
+    loadEvents();
   }, [businessId]);
 
   const loadBusinessDetails = async () => {
@@ -64,6 +68,28 @@ export default function BusinessDetail() {
       }
     } catch (error) {
       console.error('Failed to load promotions:', error);
+    }
+  };
+
+  const loadStories = async () => {
+    try {
+      const response = await api.get(`/businesses/${businessId}/stories`);
+      if (response.success) {
+        setStories(response.data.stories || []);
+      }
+    } catch (error) {
+      console.error('Failed to load stories:', error);
+    }
+  };
+
+  const loadEvents = async () => {
+    try {
+      const response = await api.get(`/businesses/${businessId}/events`);
+      if (response.success) {
+        setEvents(response.data.events || []);
+      }
+    } catch (error) {
+      console.error('Failed to load events:', error);
     }
   };
 
@@ -230,6 +256,28 @@ export default function BusinessDetail() {
 
         {/* Content */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          
+          {/* Stories Carousel */}
+          {stories.length > 0 && (
+            <div className="mb-8 overflow-x-auto pb-4 hide-scrollbar">
+              <div className="flex gap-4">
+                {stories.map(story => (
+                  <div key={story._id} className="relative flex-none w-32 h-56 rounded-xl overflow-hidden shadow-md group cursor-pointer border border-slate-200/20">
+                    {story.type === 'video' ? (
+                      <video src={story.mediaUrl} className="w-full h-full object-cover" />
+                    ) : (
+                      <img src={story.mediaUrl} alt="Story" className="w-full h-full object-cover" />
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent"></div>
+                    <div className="absolute bottom-2 left-2 right-2">
+                      <p className="text-white text-xs font-medium line-clamp-2">{story.caption}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Quick Actions */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
             <button
@@ -292,6 +340,16 @@ export default function BusinessDetail() {
                 }`}
               >
                 Promotions ({promotions.length})
+              </button>
+              <button
+                onClick={() => setActiveTab('events')}
+                className={`flex-1 px-6 py-4 font-semibold transition-colors ${
+                  activeTab === 'events'
+                    ? 'text-[#0d59f2] border-b-2 border-[#0d59f2]'
+                    : 'text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                Events ({events.length})
               </button>
             </div>
 
@@ -384,6 +442,35 @@ export default function BusinessDetail() {
                   ) : (
                     promotions.map((promotion) => (
                       <PromotionCard key={promotion._id} promotion={promotion} />
+                    ))
+                  )}
+                </div>
+              )}
+
+              {/* Events Tab */}
+              {activeTab === 'events' && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {events.length === 0 ? (
+                    <div className="col-span-full text-center py-12">
+                      <span className="material-symbols-outlined text-slate-400 text-6xl mb-4">event</span>
+                      <p className="text-slate-600 dark:text-slate-400">No events scheduled</p>
+                    </div>
+                  ) : (
+                    events.map((event) => (
+                      <div key={event._id} onClick={() => navigate(`/events/${event._id}`)} className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700 flex gap-4 cursor-pointer hover:shadow-md transition-shadow">
+                        {event.coverImage ? (
+                          <img src={event.coverImage} alt={event.title} className="w-24 h-24 object-cover rounded-lg" />
+                        ) : (
+                          <div className="w-24 h-24 bg-slate-200 dark:bg-slate-700 rounded-lg flex items-center justify-center">
+                            <span className="material-symbols-outlined text-slate-400 text-3xl">event</span>
+                          </div>
+                        )}
+                        <div className="flex-1">
+                          <h4 className="font-semibold text-slate-900 dark:text-white mb-1 line-clamp-1">{event.title}</h4>
+                          <p className="text-xs text-[#0d59f2] mb-1 font-medium">{new Date(event.startDate).toLocaleDateString()}</p>
+                          <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">{event.description}</p>
+                        </div>
+                      </div>
                     ))
                   )}
                 </div>

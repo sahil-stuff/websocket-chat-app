@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import MainLayout from '../../components/layouts/MainLayout';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
 
 export default function CreateEvent() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const businessId = searchParams.get('businessId');
   
   const [formData, setFormData] = useState({
     title: '',
@@ -128,11 +130,16 @@ export default function CreateEvent() {
         coverImage: formData.image
       };
 
-      const response = await api.post('/events', eventData);
+      let response;
+      if (businessId) {
+        response = await api.post(`/businesses/${businessId}/events`, eventData);
+      } else {
+        response = await api.post('/events', eventData);
+      }
 
       if (response.success) {
         toast.success('Event created successfully!', { icon: '🎉' });
-        navigate(`/events/${response.data._id}`);
+        navigate(businessId ? '/business/dashboard' : `/events/${response.data._id}`);
       }
     } catch (error) {
       console.error('Failed to create event:', error);

@@ -12,6 +12,27 @@
 const express = require('express');
 const router = express.Router();
 const businessController = require('../controllers/businessController');
+const storyController = require('../controllers/storyController');
+const eventController = require('../controllers/eventController');
+const meetingController = require('../controllers/meetingController');
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
+
+const storyStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    const uploadDir = 'public/uploads';
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
+    }
+    cb(null, uploadDir);
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    cb(null, uniqueSuffix + path.extname(file.originalname));
+  }
+});
+const storyUpload = multer({ storage: storyStorage });
 
 module.exports = (app) => {
   const authenticate = app.locals.authenticate;
@@ -40,6 +61,18 @@ module.exports = (app) => {
 
   // Stats
   router.post('/:id/view', businessController.incrementView);
+
+  // Stories
+  router.post('/:id/stories', authenticate, storyUpload.single('media'), storyController.createStory);
+  router.get('/:id/stories', optionalAuth, storyController.getBusinessStories);
+
+  // Events
+  router.post('/:id/events', authenticate, eventController.createEvent);
+  router.get('/:id/events', optionalAuth, eventController.getBusinessEvents);
+
+  // Meetings
+  router.post('/:id/meetings', authenticate, meetingController.createMeeting);
+  router.get('/:id/meetings', optionalAuth, meetingController.getBusinessMeetings);
 
   return router;
 };

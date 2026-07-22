@@ -15,6 +15,9 @@ const meetingService = require('../services/meetingService');
  */
 exports.createMeeting = async (req, res, next) => {
   try {
+    if (req.params.id && req.baseUrl.includes('business')) {
+      req.body.businessId = req.params.id;
+    }
     const meeting = await meetingService.createMeeting(req.user.id, req.body);
     res.status(201).json({ success: true, data: { meeting } });
   } catch (error) {
@@ -29,6 +32,19 @@ exports.createMeeting = async (req, res, next) => {
 exports.getMeetings = async (req, res, next) => {
   try {
     const meetings = await meetingService.getMeetings(req.query);
+    res.json({ success: true, data: { meetings } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Get meeting by ID
+ * GET /api/meetings/:id
+ */
+exports.getBusinessMeetings = async (req, res, next) => {
+  try {
+    const meetings = await meetingService.getBusinessMeetings(req.params.id);
     res.json({ success: true, data: { meetings } });
   } catch (error) {
     next(error);

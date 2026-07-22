@@ -3,6 +3,7 @@ const router = express.Router();
 const datingProfileController = require('../controllers/datingProfileController');
 const datingLocationController = require('../controllers/datingLocationController');
 const discoveryController = require('../controllers/discoveryController');
+const datingModerationController = require('../controllers/datingModerationController');
 const { authenticate } = require('../middleware');
 const { createRateLimiter } = require('../middleware/rateLimiter');
 
@@ -27,6 +28,12 @@ router.delete('/profile', datingProfileController.deleteProfile);
 router.post('/profile/pause', datingProfileController.pauseProfile);
 
 router.post('/profile/resume', datingProfileController.resumeProfile);
+
+// Privacy and moderation routes
+router.put('/profile/privacy', datingModerationController.updatePrivacySettings);
+router.post('/profile/block/:profileId', datingModerationController.blockProfile);
+router.post('/profile/unblock/:profileId', datingModerationController.unblockProfile);
+router.post('/profile/report/:profileId', datingModerationController.reportProfile);
 
 // Get profile by ID (for viewing other users)
 router.get('/profile/:profileId', datingProfileController.getProfileById);
@@ -61,5 +68,7 @@ router.post('/discovery/pass/:profileId',
 router.get('/matches', discoveryController.getMatches);
 
 router.delete('/matches/:matchId', discoveryController.unmatch);
+
+router.post('/matches/:matchId/chat', discoveryController.createMatchChat);
 
 module.exports = router;

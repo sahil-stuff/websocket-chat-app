@@ -250,6 +250,17 @@ const datingProfileSchema = new mongoose.Schema({
     default: Date.now
   },
   
+  dailySuperLikeLimit: {
+    type: Number,
+    default: 3
+  },
+  
+  superLikesUsedToday: {
+    type: Number,
+    default: 0,
+    min: 0
+  },
+  
   // ===== STATUS =====
   isActive: {
     type: Boolean,
@@ -369,6 +380,7 @@ datingProfileSchema.methods.checkAndResetDailyLikes = async function() {
       now.getMonth() !== lastReset.getMonth() || 
       now.getFullYear() !== lastReset.getFullYear()) {
     this.likesUsedToday = 0;
+    this.superLikesUsedToday = 0;
     this.lastLikeReset = now;
     await this.save();
   }
@@ -385,11 +397,23 @@ datingProfileSchema.methods.canLike = async function() {
 };
 
 /**
+ * Check if user can super like
+ */
+datingProfileSchema.methods.canSuperLike = async function() {
+  await this.checkAndResetDailyLikes();
+  return this.superLikesUsedToday < this.dailySuperLikeLimit;
+};
+
+/**
  * Increment like count
  */
-datingProfileSchema.methods.incrementLikes = async function() {
+datingProfileSchema.methods.incrementLikes = async function(isSuperLike = false) {
   await this.checkAndResetDailyLikes();
-  this.likesUsedToday += 1;
+  if (isSuperLike) {
+    this.superLikesUsedToday += 1;
+  } else {
+    this.likesUsedToday += 1;
+  }
   await this.save();
   return this;
 };

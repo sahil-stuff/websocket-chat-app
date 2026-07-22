@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useSwipeable } from 'react-swipeable';
 import { BASE_URL } from '../../services/api';
 
-export default function DiscoveryCard({ user, onLike, onPass, onSuperLike }) {
+export default function DiscoveryCard({ user, onLike, onPass, onSuperLike, superLikes = { remaining: 3, limit: 3 } }) {
   const navigate = useNavigate();
   const [swipeDirection, setSwipeDirection] = useState(null);
   const [swipeOffset, setSwipeOffset] = useState(0);
@@ -294,11 +294,21 @@ export default function DiscoveryCard({ user, onLike, onPass, onSuperLike }) {
           </button>
           
           <button
-            onClick={onSuperLike}
-            className="w-16 h-16 rounded-full bg-white dark:bg-slate-800 border-2 border-blue-500 text-blue-500 hover:bg-blue-500 hover:text-white transition-all duration-200 flex items-center justify-center shadow-lg hover:scale-110"
+            onClick={superLikes.remaining > 0 ? onSuperLike : undefined}
+            disabled={superLikes.remaining <= 0}
+            className={`w-16 h-16 rounded-full bg-white dark:bg-slate-800 border-2 transition-all duration-200 flex items-center justify-center shadow-lg relative ${
+              superLikes.remaining > 0 
+                ? 'border-blue-500 text-blue-500 hover:bg-blue-500 hover:text-white hover:scale-110 cursor-pointer' 
+                : 'border-slate-300 text-slate-300 cursor-not-allowed opacity-50'
+            }`}
             title="Super Like"
           >
             <span className="material-symbols-outlined text-3xl">star</span>
+            <div className={`absolute -top-3 left-1/2 transform -translate-x-1/2 text-[10px] font-bold px-2 py-0.5 rounded-full border-2 border-white dark:border-slate-800 shadow-sm whitespace-nowrap ${
+              superLikes.remaining > 0 ? 'bg-blue-500 text-white' : 'bg-slate-400 text-white'
+            }`}>
+              ⭐ {superLikes.remaining} left
+            </div>
           </button>
         </div>
       </div>

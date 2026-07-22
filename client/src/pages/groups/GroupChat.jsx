@@ -195,12 +195,12 @@ export default function GroupChat() {
       }
     }
 
-    // ── Group call socket events (for the caller) ──
     const handleCallInitiated = (event) => {
       const data = event.detail
       if (data.groupId === groupId) {
         setActiveCallId(data.callId)
         setOutgoingCall({ callType: data.callType, joinedCount: 0 })
+        setShowCallModal(true)
       }
     }
 

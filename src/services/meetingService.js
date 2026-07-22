@@ -49,7 +49,8 @@ async function createMeeting(userId, data) {
     location,
     address,
     mapVisibility,
-    tags
+    tags,
+    businessId
   } = data;
 
   // Validate input
@@ -98,6 +99,7 @@ async function createMeeting(userId, data) {
   if (type) meetingData.type = type;
   if (category) meetingData.category = category;
   if (tags) meetingData.tags = tags;
+  if (businessId) meetingData.business = businessId;
 
   // Add location data if showing on map
   if (showOnMap && location) {
@@ -155,6 +157,23 @@ async function getMeetings(filters = {}) {
     .lean();
 
   logger.info('Fetched meetings', { count: meetings.length, filters });
+  return meetings;
+}
+
+/**
+ * Get business meetings
+ * @param {String} businessId - Business ID
+ * @returns {Promise<Array>} List of meetings
+ */
+async function getBusinessMeetings(businessId) {
+  const query = { roomType: 'meeting', active: true, business: businessId };
+  
+  const meetings = await VoiceChannel.find(query)
+    .populate('creator', '_id handle name avatar')
+    .sort({ createdAt: -1 })
+    .lean();
+
+  logger.info('Fetched business meetings', { count: meetings.length, businessId });
   return meetings;
 }
 
@@ -886,6 +905,7 @@ async function getMeetingAnalytics(meetingId) {
 module.exports = {
   createMeeting,
   getMeetings,
+  getBusinessMeetings,
   getMeetingById,
   updateMeeting,
   deleteMeeting,

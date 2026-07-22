@@ -17,6 +17,12 @@ const eventSchema = new mongoose.Schema({
     index: true
   },
   
+  business: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Business',
+    index: true
+  },
+  
   title: {
     type: String,
     required: true,

@@ -97,6 +97,11 @@ const voiceChannelSchema = new mongoose.Schema({
     required: true
   },
   
+  business: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Business'
+  },
+  
   // Participants
   participants: [{
     user: {

@@ -11,9 +11,9 @@ export const MAP_HUB_CATEGORIES = [
   {
     id: 'social',
     label: 'Social & Dating',
-    subtitle: 'Friends, groups, matching',
+    subtitle: 'Friends, groups, matching, stories',
     icon: '💕',
-    types: ['dating', 'friends', 'groups', 'voice'],
+    types: ['dating', 'friends', 'groups', 'voice', 'stories', 'story'],
   },
   {
     id: 'discovery',

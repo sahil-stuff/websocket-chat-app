@@ -7,7 +7,11 @@ const { eventService } = require('../services');
 
 exports.createEvent = async (req, res, next) => {
     try {
-        const event = await eventService.createEvent(req.user.id, req.body);
+        const eventData = { ...req.body };
+        if (req.params.id) {
+            eventData.business = req.params.id;
+        }
+        const event = await eventService.createEvent(req.user.id, eventData);
         res.status(201).json({ success: true, data: event });
     } catch (error) {
         next(error);
@@ -63,7 +67,12 @@ exports.cancelEvent = async (req, res, next) => {
 
 exports.rsvpToEvent = async (req, res, next) => {
     try {
-        const rsvp = await eventService.rsvpToEvent(req.params.eventId, req.user.id, req.body.status);
+        const rsvp = await eventService.rsvpToEvent(
+            req.params.eventId, 
+            req.user.id, 
+            req.body.status, 
+            req.body.isAnonymous
+        );
         res.json({ success: true, data: rsvp });
     } catch (error) {
         next(error);
@@ -84,6 +93,15 @@ exports.checkInToEvent = async (req, res, next) => {
     try {
         const rsvp = await eventService.checkInToEvent(req.params.eventId, req.user.id);
         res.json({ success: true, data: rsvp });
+    } catch (error) {
+        next(error);
+    }
+};
+
+exports.getBusinessEvents = async (req, res, next) => {
+    try {
+        const events = await eventService.getBusinessEvents(req.params.id);
+        res.json({ success: true, data: { events } });
     } catch (error) {
         next(error);
     }

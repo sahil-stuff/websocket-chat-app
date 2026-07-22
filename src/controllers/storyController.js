@@ -65,7 +65,8 @@ exports.createStory = async (req, res, next) => {
             backgroundColor,
             textColor,
             visibility: visibility || privacy || 'friends',
-            allowedViewers: allowedViewers || []
+            allowedViewers: allowedViewers || [],
+            business: req.params.id || req.body.businessId
         };
         
         const story = await storyService.createStory(userId, storyData);
@@ -128,6 +129,26 @@ exports.getUserStories = async (req, res, next) => {
         const currentUserId = req.user?.id;
         
         const result = await storyService.getUserStories(userId, currentUserId);
+        
+        res.json({
+            success: true,
+            data: result
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * Get business stories
+ * GET /api/business/:id/stories
+ */
+exports.getBusinessStories = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        const currentUserId = req.user?.id;
+        
+        const result = await storyService.getBusinessStories(id, currentUserId);
         
         res.json({
             success: true,

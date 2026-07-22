@@ -39,7 +39,18 @@ exports.getDiscoveryFeed = async (req, res, next) => {
         
         res.json({
             success: true,
-            data: result
+            data: {
+                ...result,
+                dailyLikes: {
+                    used: profile.likesUsedToday,
+                    limit: profile.dailyLikeLimit
+                },
+                superLikes: {
+                    used: profile.superLikesUsedToday || 0,
+                    limit: profile.dailySuperLikeLimit || 3,
+                    remaining: Math.max(0, (profile.dailySuperLikeLimit || 3) - (profile.superLikesUsedToday || 0))
+                }
+            }
         });
     } catch (error) {
         next(error);
@@ -213,6 +224,38 @@ exports.unmatch = async (req, res, next) => {
         res.json({
             success: true,
             message: 'Match removed successfully'
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+// Create or get chat for a match
+exports.createMatchChat = async (req, res, next) => {
+    try {
+        const mainProfileId = req.user.id;
+        const { matchId } = req.params;
+        
+        const profile = await datingProfileService.getDatingProfile(mainProfileId);
+        if (!profile) {
+            return res.status(404).json({ success: false, error: 'Dating profile not found' });
+        }
+        
+        // Ensure user is part of the match
+        const Match = require('../models/Match');
+        const match = await Match.findById(matchId);
+        if (!match || !match.datingProfiles.includes(profile._id)) {
+            return res.status(403).json({ success: false, error: 'Not authorized for this match' });
+        }
+        
+        const DatingChatService = require('../services/datingChatService');
+        const datingChatService = new DatingChatService();
+        const chat = await datingChatService.createDatingChat(matchId);
+        
+        res.json({
+            success: true,
+            data: { chatId: chat._id },
+            message: 'Chat initialized'
         });
     } catch (error) {
         next(error);

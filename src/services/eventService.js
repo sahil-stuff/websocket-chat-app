@@ -23,6 +23,7 @@ class EventService {
 
             const event = await Event.create({
                 organizer: organizerId,
+                business: data.business || undefined,
                 title: data.title,
                 description: data.description,
                 category: data.category,
@@ -145,6 +146,23 @@ class EventService {
     }
 
     /**
+     * Get events for a business
+     */
+    async getBusinessEvents(businessId) {
+        try {
+            const events = await Event.find({ business: businessId })
+                .populate('organizer', 'name handle avatar')
+                .sort({ startDate: 1 })
+                .lean();
+
+            return events;
+        } catch (error) {
+            logger.error('Error getting business events', { error: error.message, businessId });
+            throw error;
+        }
+    }
+
+    /**
      * Update event
      */
     async updateEvent(eventId, userId, updates) {
@@ -210,7 +228,7 @@ class EventService {
     /**
      * RSVP to event
      */
-    async rsvpToEvent(eventId, userId, status) {
+    async rsvpToEvent(eventId, userId, status, isAnonymous = false) {
         try {
             const event = await Event.findById(eventId);
             if (!event) {
@@ -231,12 +249,14 @@ class EventService {
 
             if (rsvp) {
                 rsvp.status = status;
+                if (isAnonymous !== undefined) rsvp.isAnonymous = isAnonymous;
                 await rsvp.save();
             } else {
                 rsvp = await EventRSVP.create({
                     event: eventId,
                     user: userId,
-                    status
+                    status,
+                    isAnonymous
                 });
             }
 
@@ -261,8 +281,22 @@ class EventService {
 
             const attendees = await EventRSVP.getEventAttendees(eventId, status);
 
+            // Mask anonymous users
+            const maskedAttendees = attendees.map(rsvp => {
+                const rsvpObj = typeof rsvp.toObject === 'function' ? rsvp.toObject() : { ...rsvp };
+                if (rsvpObj.isAnonymous && rsvpObj.user) {
+                    rsvpObj.user = {
+                        _id: rsvpObj.user._id, 
+                        name: 'Anonymous Guest',
+                        handle: 'hidden',
+                        avatar: null
+                    };
+                }
+                return rsvpObj;
+            });
+
             return {
-                attendees,
+                attendees: maskedAttendees,
                 counts: {
                     attending: event.attendeeCount,
                     interested: event.interestedCount,

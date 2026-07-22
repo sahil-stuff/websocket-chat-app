@@ -14,7 +14,7 @@ const logger = require('../utils/logger');
  */
 exports.getAllMapServices = async (lat, lng, radius, filters = {}, userId) => {
   try {
-    const services = filters.services || ['dating', 'events', 'businesses', 'groups', 'voice'];
+    const services = filters.services || ['dating', 'events', 'businesses', 'groups', 'voice', 'meetings', 'stories'];
     
     const results = {};
     
@@ -72,6 +72,28 @@ exports.getAllMapServices = async (lat, lng, radius, filters = {}, userId) => {
           .catch(err => {
             logger.error('Error fetching dating profiles', { error: err.message });
             results.dating = [];
+          })
+      );
+    }
+    
+    if (services.includes('meetings')) {
+      promises.push(
+        fetchMeetings(lat, lng, radius, userId)
+          .then(data => { results.meetings = data; })
+          .catch(err => {
+            logger.error('Error fetching meetings', { error: err.message });
+            results.meetings = [];
+          })
+      );
+    }
+    
+    if (services.includes('stories')) {
+      promises.push(
+        fetchStories(lat, lng, radius, userId)
+          .then(data => { results.stories = data; })
+          .catch(err => {
+            logger.error('Error fetching stories', { error: err.message });
+            results.stories = [];
           })
       );
     }
@@ -136,6 +158,7 @@ async function fetchVoiceChannels(lat, lng, radius, userId) {
     },
     showOnMap: true,
     active: true,
+    roomType: { $ne: 'meeting' },
     $or: [
       { mapVisibility: 'public' },
       { mapVisibility: 'private', creator: userId }
@@ -227,13 +250,62 @@ async function fetchBusinesses(lat, lng, radius, filters) {
  */
 async function fetchDatingProfiles(lat, lng, radius, userId) {
   try {
-    // Try to use existing dating service
-    const datingService = require('./datingService');
-    if (datingService && datingService.getNearbyProfiles) {
-      return await datingService.getNearbyProfiles(lat, lng, radius, userId);
+    const datingService = require('./datingLocationService');
+    if (datingService && datingService.getNearbyDatingProfiles) {
+      return await datingService.getNearbyDatingProfiles(userId, radius / 1000);
     }
   } catch (error) {
     logger.warn('Dating service not available', { error: error.message });
+  }
+  
+  return [];
+}
+
+/**
+ * Fetch meetings near location
+ */
+async function fetchMeetings(lat, lng, radius, userId) {
+  const channels = await VoiceChannel.find({
+    'location.coordinates': {
+      $near: {
+        $geometry: {
+          type: 'Point',
+          coordinates: [lng, lat]
+        },
+        $maxDistance: radius
+      }
+    },
+    showOnMap: true,
+    active: true,
+    roomType: 'meeting',
+    $or: [
+      { mapVisibility: 'public' },
+      { mapVisibility: 'private', creator: userId }
+    ]
+  })
+  .limit(50)
+  .select('name description category location address mapSettings memberCount maxParticipants creator')
+  .lean();
+  
+  return channels.map(channel => ({
+    ...channel,
+    serviceType: 'meeting',
+    icon: channel.mapSettings?.icon || '📅',
+    color: channel.mapSettings?.color || '#00B894'
+  }));
+}
+
+/**
+ * Fetch stories near location
+ */
+async function fetchStories(lat, lng, radius, userId) {
+  try {
+    const storyService = require('./storyService');
+    if (storyService && storyService.getNearbyStories) {
+      return await storyService.getNearbyStories(lat, lng, radius, userId);
+    }
+  } catch (error) {
+    logger.warn('Story service not available', { error: error.message });
   }
   
   return [];

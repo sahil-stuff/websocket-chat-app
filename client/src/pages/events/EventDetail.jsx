@@ -58,10 +58,11 @@ export default function EventDetail() {
     }
   };
 
-  const handleRSVPChange = async (newStatus) => {
+  const handleRSVPChange = async (newStatus, isAnonymous = false) => {
     try {
       const response = await api.post(`/events/${eventId}/rsvp`, {
-        status: newStatus
+        status: newStatus,
+        isAnonymous
       });
       
       if (response.success) {

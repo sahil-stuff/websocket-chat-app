@@ -30,7 +30,7 @@ export default function AttendeeList({ eventId }) {
 
   const filteredAttendees = attendees.filter(attendee => {
     if (filter === 'all') return true;
-    return attendee.rsvpStatus === filter;
+    return attendee.status === filter;
   });
 
   const getStatusBadge = (status) => {
@@ -97,7 +97,7 @@ export default function AttendeeList({ eventId }) {
               : 'text-slate-600 dark:text-slate-400'
           }`}
         >
-          Going ({attendees.filter(a => a.rsvpStatus === 'attending').length})
+          Going ({attendees.filter(a => a.status === 'attending').length})
         </button>
         <button
           onClick={() => setFilter('interested')}
@@ -107,7 +107,7 @@ export default function AttendeeList({ eventId }) {
               : 'text-slate-600 dark:text-slate-400'
           }`}
         >
-          Interested ({attendees.filter(a => a.rsvpStatus === 'interested').length})
+          Interested ({attendees.filter(a => a.status === 'interested').length})
         </button>
       </div>
 
@@ -121,37 +121,43 @@ export default function AttendeeList({ eventId }) {
           filteredAttendees.map((attendee) => (
             <div
               key={attendee._id}
-              onClick={() => navigate(`/profile/${attendee._id}`)}
-              className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              onClick={() => attendee.user?._id && navigate(`/profile/${attendee.user._id}`)}
+              className={`flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg transition-colors ${attendee.user?._id ? 'hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer' : ''}`}
             >
               {/* Avatar */}
-              <img
-                src={getAvatarUrl(attendee.avatar)}
-                alt={attendee.name}
-                className="w-12 h-12 rounded-full object-cover border-2 border-white/50 dark:border-white/10"
-              />
+              {attendee.user?.avatar ? (
+                <img
+                  src={getAvatarUrl(attendee.user.avatar)}
+                  alt={attendee.user.name}
+                  className="w-12 h-12 rounded-full object-cover border-2 border-white/50 dark:border-white/10"
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-full bg-slate-200 dark:bg-slate-700 border-2 border-white/50 dark:border-white/10 flex items-center justify-center">
+                  <span className="material-symbols-outlined text-slate-400 text-2xl">person</span>
+                </div>
+              )}
               
               {/* Info */}
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <p className="font-semibold text-slate-900 dark:text-white truncate">
-                    {attendee.name}
+                    {attendee.user?.name || 'Anonymous Guest'}
                   </p>
-                  {attendee.isHost && (
+                  {attendee.user?.isHost && (
                     <span className="px-2 py-0.5 bg-blue-500 text-white rounded-full text-xs font-semibold">
                       Host
                     </span>
                   )}
                 </div>
-                {attendee.handle && (
+                {attendee.user?.handle && attendee.user.handle !== 'hidden' && (
                   <p className="text-sm text-slate-600 dark:text-slate-400">
-                    @{attendee.handle}
+                    @{attendee.user.handle}
                   </p>
                 )}
               </div>
 
               {/* Status Badge */}
-              {getStatusBadge(attendee.rsvpStatus)}
+              {getStatusBadge(attendee.status)}
             </div>
           ))
         )}

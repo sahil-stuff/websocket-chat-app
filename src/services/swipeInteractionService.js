@@ -29,11 +29,11 @@ class SwipeInteractionService {
       }
 
       // Check daily limit
-      const canLike = await this.checkDailyLimit(likerProfileId);
+      const canLike = await this.checkDailyLimit(likerProfileId, isSuperLike);
       if (!canLike) {
         throw new BusinessLogicError(
-          'Daily like limit reached',
-          'DAILY_LIMIT_REACHED'
+          isSuperLike ? 'Daily super like limit reached' : 'Daily like limit reached',
+          isSuperLike ? 'DAILY_SUPER_LIKE_LIMIT_REACHED' : 'DAILY_LIMIT_REACHED'
         );
       }
 
@@ -74,7 +74,7 @@ class SwipeInteractionService {
       });
 
       // Increment like count
-      await this.incrementLikeCount(likerProfileId);
+      const updatedProfile = await this.incrementLikeCount(likerProfileId, isSuperLike);
 
       // Check for mutual like
       const isMatch = await matchEngineService.checkForMatch(
@@ -115,7 +115,8 @@ class SwipeInteractionService {
       return {
         action,
         isMatch,
-        match
+        match,
+        superLikesRemaining: updatedProfile ? (updatedProfile.dailySuperLikeLimit - updatedProfile.superLikesUsedToday) : 0
       };
     } catch (error) {
       logger.error('Error liking profile', {
@@ -274,14 +275,14 @@ class SwipeInteractionService {
   /**
    * Check if profile is within daily like limit
    */
-  async checkDailyLimit(datingProfileId) {
+  async checkDailyLimit(datingProfileId, isSuperLike = false) {
     try {
       const profile = await DatingProfile.findById(datingProfileId);
       if (!profile) {
         throw new NotFoundError('Dating profile not found');
       }
 
-      return await profile.canLike();
+      return isSuperLike ? await profile.canSuperLike() : await profile.canLike();
     } catch (error) {
       logger.error('Error checking daily limit', {
         error: error.message,
@@ -294,21 +295,22 @@ class SwipeInteractionService {
   /**
    * Increment like count for profile
    */
-  async incrementLikeCount(datingProfileId) {
+  async incrementLikeCount(datingProfileId, isSuperLike = false) {
     try {
       const profile = await DatingProfile.findById(datingProfileId);
       if (!profile) {
         throw new NotFoundError('Dating profile not found');
       }
 
-      await profile.incrementLikes();
+      await profile.incrementLikes(isSuperLike);
 
       logger.info('Like count incremented', {
         datingProfileId,
-        likesUsedToday: profile.likesUsedToday
+        likesUsedToday: profile.likesUsedToday,
+        superLikesUsedToday: profile.superLikesUsedToday
       });
 
-      return profile.likesUsedToday;
+      return profile;
     } catch (error) {
       logger.error('Error incrementing like count', {
         error: error.message,

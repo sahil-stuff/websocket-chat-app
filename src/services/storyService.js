@@ -16,7 +16,7 @@ const User = require('../models/User');
  * @returns {Promise<Object>} Created story
  */
 exports.createStory = async (userId, storyData) => {
-    const { mediaUrl, type, caption, privacy, visibility, allowedUsers, allowedViewers, duration, backgroundColor, textColor } = storyData;
+    const { mediaUrl, type, caption, privacy, visibility, allowedUsers, allowedViewers, duration, backgroundColor, textColor, showOnMap, location, address, mapVisibility, business } = storyData;
     
     // For text stories, mediaUrl is not required
     if (type !== 'text' && !mediaUrl) {
@@ -28,6 +28,7 @@ exports.createStory = async (userId, storyData) => {
     
     const story = await Story.create({
         user: userId,
+        business: business || undefined,
         mediaUrl: mediaUrl || undefined,
         type: type || 'text',
         caption,
@@ -36,7 +37,11 @@ exports.createStory = async (userId, storyData) => {
         visibility: storyVisibility,
         allowedViewers: storyVisibility === 'custom' ? (allowedViewers || allowedUsers || []) : [],
         duration: duration || 24,
-        expiresAt: new Date(Date.now() + (duration || 24) * 60 * 60 * 1000)
+        expiresAt: new Date(Date.now() + (duration || 24) * 60 * 60 * 1000),
+        showOnMap: showOnMap || false,
+        location,
+        address,
+        mapVisibility: mapVisibility || 'public'
     });
     
     await story.populate('user', 'handle name avatar');
@@ -129,6 +134,26 @@ exports.getUserStories = async (userIdOrHandle, currentUserId) => {
         stories: visibleStories,
         count: visibleStories.length
     };
+};
+
+/**
+ * Get business stories
+ * @param {string} businessId - Business ID
+ * @param {string} userId - User ID requesting
+ * @returns {Promise<Object>} Object with stories and count
+ */
+exports.getBusinessStories = async (businessId, userId) => {
+    let query = {
+        business: businessId,
+        expiresAt: { $gt: new Date() },
+        isDeleted: false
+    };
+    
+    const stories = await Story.find(query)
+        .sort({ createdAt: -1 })
+        .populate('user', 'handle name avatar');
+        
+    return { stories, count: stories.length };
 };
 
 /**
@@ -241,6 +266,58 @@ exports.deleteExpiredStories = async () => {
     });
     
     return result.deletedCount;
+};
+
+/**
+ * Get stories near location
+ * @param {number} lat - Latitude
+ * @param {number} lng - Longitude
+ * @param {number} radius - Radius in meters
+ * @param {string} userId - User ID requesting stories
+ * @returns {Promise<Array>} List of stories
+ */
+exports.getNearbyStories = async (lat, lng, radius, userId) => {
+    const query = {
+        location: {
+            $near: {
+                $geometry: {
+                    type: 'Point',
+                    coordinates: [lng, lat]
+                },
+                $maxDistance: radius
+            }
+        },
+        showOnMap: true,
+        isDeleted: false,
+        expiresAt: { $gt: new Date() },
+        $or: [
+            { mapVisibility: 'public' },
+            { user: userId }
+        ]
+    };
+    
+    // Add logic for 'friends' map visibility if needed
+    if (userId) {
+        const user = await User.findById(userId).populate('friends');
+        if (user && user.friends && user.friends.length > 0) {
+            query.$or.push({
+                mapVisibility: 'friends',
+                user: { $in: user.friends }
+            });
+        }
+    }
+    
+    const stories = await Story.find(query)
+        .limit(50)
+        .populate('user', 'handle name avatar')
+        .lean();
+        
+    return stories.map(story => ({
+        ...story,
+        serviceType: 'story',
+        icon: '📱',
+        color: '#FF4757'
+    }));
 };
 
 module.exports = exports;

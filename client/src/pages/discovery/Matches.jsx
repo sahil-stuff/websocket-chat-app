@@ -226,7 +226,17 @@ export default function Matches() {
                       {/* Action Buttons */}
                       <div className="flex gap-2">
                         <button
-                          onClick={() => navigate(`/chat?user=${otherProfile._id || otherProfile.mainProfile}`)}
+                          onClick={async () => {
+                            try {
+                              const res = await api.post(`/dating/matches/${match._id}/chat`);
+                              if (res.success && res.data?.chatId) {
+                                navigate(`/chat/${res.data.chatId}`);
+                              }
+                            } catch (error) {
+                              console.error('Failed to start chat:', error);
+                              toast.error('Failed to start chat');
+                            }
+                          }}
                           className="flex-1 px-4 py-2 bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600 text-white rounded-xl font-semibold transition-colors flex items-center justify-center gap-2"
                         >
                           <span className="material-symbols-outlined text-sm">send</span>

@@ -89,7 +89,8 @@ exports.getNearbyBusinesses = async (lat, lng, radius, filters = {}) => {
         $maxDistance: radius
       }
     },
-    isActive: true
+    isActive: true,
+    mapVisibility: true
   };
 
   if (filters.category) {

@@ -24,6 +24,7 @@ import MapCategoryHub, {
   MAP_HUB_CATEGORIES,
   mapCategoryIncludesMarker,
 } from './MapCategoryHub';
+import ServicesPanel from '../ServicesPanel';
 import { SERVICE_TYPES } from './constants';
 import useMapData from '../../../hooks/useMapData';
 import useMapLayers from '../../../hooks/useMapLayers';
@@ -112,6 +113,7 @@ function AdvancedMapV2({ fullScreen = true }) {
   const [ghostModeLoading, setGhostModeLoading] = useState(false);
   const [viewportBounds, setViewportBounds] = useState(null);
   const [accordionExpanded, setAccordionExpanded] = useState('hub');
+  const [servicesPanelOpen, setServicesPanelOpen] = useState(false);
   const rootRef = useRef(null);
 
   // ─── GEOLOCATION (continuous via watchPosition) ─────────────────────────
@@ -703,7 +705,11 @@ function AdvancedMapV2({ fullScreen = true }) {
         activeLayers={activeLayers}
         onToggleLayer={toggleLayer}
         isCoarseLocation={isCoarse}
+        onOpenServices={() => setServicesPanelOpen(true)}
       />
+
+      {/* Services Panel */}
+      <ServicesPanel isOpen={servicesPanelOpen} onClose={() => setServicesPanelOpen(false)} />
 
       {/* Quick Actions FAB — hidden in V3 (absorbed into Discovery Sheet + chrome recession) */}
 

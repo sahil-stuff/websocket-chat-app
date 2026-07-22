@@ -578,8 +578,11 @@ module.exports = (io, socket) => {
 
             logger.info(`[GroupHandlers] User ${userId} ending call in group ${groupId}`);
 
-            // Remove from active calls store
-            if (callId) activeGroupCalls.delete(callId);
+            // Remove from active calls store & clean up group index
+            if (callId) {
+                activeGroupCalls.delete(callId);
+                activeCallByGroup.delete(groupId);
+            }
 
             // Notify all participants in the call room
             io.to(`group:${groupId}:call`).emit('group:call:ended', {

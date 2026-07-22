@@ -22,6 +22,12 @@ const storySchema = new mongoose.Schema({
         index: true
     },
     
+    business: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Business',
+        index: true
+    },
+    
     type: {
         type: String,
         enum: ['image', 'video', 'text'],
@@ -174,6 +180,32 @@ const storySchema = new mongoose.Schema({
         artist: { type: String },
         startTime: { type: Number, default: 0 },
         volume: { type: Number, min: 0, max: 100, default: 50 }
+    },
+    
+    // ===== LOCATION =====
+    showOnMap: {
+        type: Boolean,
+        default: false
+    },
+    
+    location: {
+        type: {
+            type: String,
+            enum: ['Point']
+        },
+        coordinates: {
+            type: [Number] // [longitude, latitude]
+        }
+    },
+    
+    address: {
+        type: String
+    },
+    
+    mapVisibility: {
+        type: String,
+        enum: ['public', 'friends', 'private'],
+        default: 'public'
     },
     
     // ===== PRIVACY & VISIBILITY =====
@@ -397,6 +429,7 @@ storySchema.index({ visibility: 1, expiresAt: 1 });
 storySchema.index({ processingStatus: 1 });
 storySchema.index({ viewsCount: -1 });
 storySchema.index({ likesCount: -1 });
+storySchema.index({ location: '2dsphere' });
 
 // TTL index - auto-delete expired stories after 7 days
 storySchema.index({ expiresAt: 1 }, { 

@@ -54,10 +54,10 @@ export default function GroupSettings({ groupId, group, onClose, onUpdate }) {
         avatar
       })
 
-      if (response.data?.success) {
-        toast.success('Group updated successfully')
-        onUpdate && onUpdate(response.data.data)
-      }
+      // groupService already unwraps axios — response.data contains the API body
+      const updatedGroup = response.data?.data?.group || response.data?.data || response.data
+      toast.success('Group updated successfully')
+      onUpdate && onUpdate(updatedGroup)
     } catch (error) {
       console.error('Error updating group:', error)
       toast.error('Failed to update group')
@@ -70,12 +70,10 @@ export default function GroupSettings({ groupId, group, onClose, onUpdate }) {
     setLoading(true)
     try {
       const response = await groupService.updateGroupSettings(groupId, newSettings)
-
-      if (response.data?.success) {
-        toast.success('Settings updated successfully')
-        setSettings(response.data.data.settings)
-        onUpdate && onUpdate(response.data.data)
-      }
+      const updatedGroup = response.data?.data?.group || response.data?.data || response.data
+      toast.success('Settings updated successfully')
+      if (updatedGroup?.settings) setSettings(updatedGroup.settings)
+      onUpdate && onUpdate(updatedGroup)
     } catch (error) {
       console.error('Error updating settings:', error)
       toast.error('Failed to update settings')
