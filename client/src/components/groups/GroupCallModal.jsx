@@ -132,15 +132,12 @@ export default function GroupCallModal({
       }
       
       pc.ontrack = (event) => {
-        setRemoteStreams(prev => {
-          const stream = prev[remoteUserId] || new MediaStream();
-          if (!stream.getTracks().includes(event.track)) {
-             // Create a new stream to force React/DOM to detect the change and re-assign srcObject
-             const newStream = new MediaStream([...stream.getTracks(), event.track]);
-             return { ...prev, [remoteUserId]: newStream };
-          }
-          return prev;
-        })
+        if (event.streams && event.streams[0]) {
+          setRemoteStreams(prev => ({
+            ...prev,
+            [remoteUserId]: event.streams[0]
+          }));
+        }
       }
       
       peerConnectionsRef.current.set(remoteUserId, pc)

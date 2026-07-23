@@ -445,6 +445,17 @@ export default function GroupChat() {
     }
   }
 
+  const handleDeleteMessageForMe = async (messageId) => {
+    try {
+      await groupService.deleteMessage(groupId, messageId, false)
+      setMessages(prev => prev.filter(m => m._id !== messageId))
+      toast.success('Message deleted for you')
+    } catch (error) {
+      console.error('Error deleting message for me:', error)
+      toast.error('Failed to delete message')
+    }
+  }
+
   const handleReactMessage = async (messageId, emoji) => {
     try {
       // Optimistic update
@@ -636,6 +647,7 @@ export default function GroupChat() {
           currentUserRole={getCurrentUserRole()}
           onReply={handleReply}
           onDelete={handleDeleteMessage}
+          onDeleteForMe={handleDeleteMessageForMe}
           onReact={handleReactMessage}
           onEdit={handleEditMessage}
           onPin={async (messageId) => {

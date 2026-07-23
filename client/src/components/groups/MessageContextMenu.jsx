@@ -9,6 +9,7 @@ export default function MessageContextMenu({
   message,
   position,
   onClose,
+  onReply,
   onCopy,
   onShare,
   onDeleteForMe,
@@ -56,6 +57,12 @@ export default function MessageContextMenu({
   }
 
   const menuItems = [
+    {
+      label: 'Reply to Message',
+      icon: 'reply',
+      action: () => handleAction(onReply),
+      show: true
+    },
     {
       label: 'Copy Text',
       icon: 'content_copy',

@@ -114,7 +114,7 @@ export const CallProvider = ({ children }) => {
 
     // Listen for incoming calls (1-on-1)
     const handleIncomingCall = (e) => {
-      const data = e.detail;
+      const data = e.detail || e;
       console.log('[CallContext] ===== INCOMING CALL EVENT =====');
       if (activeCall) {
         socketService.emit('call:reject', { callId: data.callId, reason: 'busy' });
@@ -151,7 +151,7 @@ export const CallProvider = ({ children }) => {
 
     // Listen for call accepted
     const handleCallAccepted = (e) => {
-      const data = e.detail;
+      const data = e.detail || e;
       console.log('[CallContext] Call accepted:', data);
       setActiveCall(data);
       toast.success('Call connected');
@@ -159,7 +159,7 @@ export const CallProvider = ({ children }) => {
 
     // Listen for call rejected
     const handleCallRejected = (e) => {
-      const data = e.detail;
+      const data = e.detail || e;
       console.log('[CallContext] Call rejected:', data);
       setIncomingCall(null);
       setActiveCall(null);
@@ -168,7 +168,7 @@ export const CallProvider = ({ children }) => {
 
     // Listen for call ended
     const handleCallEnded = (e) => {
-      const data = e.detail;
+      const data = e.detail || e;
       console.log('[CallContext] Call ended:', data);
       setIncomingCall(null);
       setActiveCall(null);
@@ -181,7 +181,7 @@ export const CallProvider = ({ children }) => {
 
     // Listen for missed call
     const handleMissedCall = (e) => {
-      const data = e.detail;
+      const data = e.detail || e;
       console.log('[CallContext] Missed call:', data);
       toast.error(`Missed call from ${data.callerName || 'User'}`);
     };

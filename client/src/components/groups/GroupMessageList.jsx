@@ -18,6 +18,7 @@ export default function GroupMessageList({
   onReact,
   onEdit,
   onDelete,
+  onDeleteForMe,
   onPin,
   onDownload,
   loading = false,
@@ -111,13 +112,8 @@ export default function GroupMessageList({
   }
 
   const handleDeleteForMe = async () => {
-    if (contextMenu?.message?._id) {
-      try {
-        // Local delete only - remove from UI
-        toast.success('Message deleted for you')
-      } catch (error) {
-        toast.error('Failed to delete message')
-      }
+    if (contextMenu?.message?._id && onDeleteForMe) {
+      await onDeleteForMe(contextMenu.message._id)
     }
   }
 
@@ -556,6 +552,9 @@ export default function GroupMessageList({
           message={contextMenu.message}
           position={contextMenu.position}
           onClose={() => setContextMenu(null)}
+          onReply={() => {
+            if (onReply) onReply(contextMenu.message);
+          }}
           onCopy={handleCopyMessage}
           onShare={handleShareMessage}
           onDeleteForMe={handleDeleteForMe}

@@ -96,7 +96,8 @@ class GroupMessageService {
         // Build query
         const query = {
             group: groupId,
-            isDeleted: false
+            isDeleted: false,
+            deletedFor: { $ne: userId }
         };
 
         if (cursor) {
@@ -184,31 +185,36 @@ class GroupMessageService {
     /**
      * Delete message
      */
-    async deleteMessage(messageId, userId) {
+    async deleteMessage(messageId, userId, forEveryone = true) {
         const message = await GroupMessage.findById(messageId);
         if (!message) {
             throw new NotFoundError('Message not found');
         }
 
-        // Check permission
-        const member = await GroupMember.findOne({
-            group: message.group,
-            user: userId
-        });
+        if (forEveryone) {
+            // Check permission
+            const member = await GroupMember.findOne({
+                group: message.group,
+                user: userId
+            });
 
-        const canDelete = message.sender.equals(userId) || 
-                         ['owner', 'admin', 'moderator'].includes(member?.role);
+            const canDelete = message.sender.equals(userId) || 
+                             ['owner', 'admin', 'moderator'].includes(member?.role);
 
-        if (!canDelete) {
-            throw new ForbiddenError('You do not have permission to delete this message');
+            if (!canDelete) {
+                throw new ForbiddenError('You do not have permission to delete this message for everyone');
+            }
+
+            await message.deleteForEveryone(userId);
+        } else {
+            await message.deleteForUser(userId);
         }
-
-        await message.softDelete(userId);
 
         logger.info('Group message deleted', {
             messageId,
             groupId: message.group,
-            deletedBy: userId
+            deletedBy: userId,
+            forEveryone
         });
 
         return { message: 'Message deleted successfully' };

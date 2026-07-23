@@ -130,8 +130,8 @@ const groupService = {
   },
 
   // Delete message
-  deleteMessage: async (groupId, messageId) => {
-    return api.delete(`/groups/${groupId}/messages/${messageId}`)
+  deleteMessage: async (groupId, messageId, forEveryone = true) => {
+    return api.delete(`/groups/${groupId}/messages/${messageId}?forEveryone=${forEveryone}`)
   },
 
   // React to message

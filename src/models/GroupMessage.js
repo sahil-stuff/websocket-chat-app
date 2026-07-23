@@ -98,6 +98,16 @@ const groupMessageSchema = new mongoose.Schema({
         index: true
     },
     
+    deletedFor: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User'
+    }],
+    
+    deletedForEveryone: {
+        type: Boolean,
+        default: false
+    },
+    
     deletedAt: {
         type: Date,
         default: null
@@ -185,8 +195,28 @@ groupMessageSchema.methods.edit = async function(newContent) {
 
 groupMessageSchema.methods.softDelete = async function(deletedBy) {
     this.isDeleted = true;
+    this.deletedForEveryone = true;
     this.deletedAt = new Date();
     this.deletedBy = deletedBy;
+    this.content = 'This message was deleted';
+    await this.save();
+    return this;
+};
+
+groupMessageSchema.methods.deleteForUser = async function(userId) {
+    if (!this.deletedFor.includes(userId)) {
+        this.deletedFor.push(userId);
+        await this.save();
+    }
+    return this;
+};
+
+groupMessageSchema.methods.deleteForEveryone = async function(userId) {
+    this.deletedForEveryone = true;
+    this.isDeleted = true;
+    this.deletedAt = new Date();
+    this.deletedBy = userId;
+    this.content = 'This message was deleted';
     await this.save();
     return this;
 };

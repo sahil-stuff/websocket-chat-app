@@ -450,15 +450,16 @@ exports.deleteMessage = async (req, res) => {
     try {
         const { messageId } = req.params;
         const userId = req.user.id;
+        const forEveryone = req.query.forEveryone !== 'false';
         
         const groupMessageService = require('../services/groupMessageService');
         const message = await groupMessageService.getMessage(messageId, userId);
         const groupId = message.group;
         
-        await groupMessageService.deleteMessage(messageId, userId);
+        await groupMessageService.deleteMessage(messageId, userId, forEveryone);
         
         // Broadcast via WebSocket
-        if (global.io) {
+        if (forEveryone && global.io) {
             global.io.to(`group:${groupId}`).emit('group:message:deleted', {
                 groupId: groupId,
                 messageId
