@@ -237,8 +237,12 @@ export default function Home() {
 
     loadDashboardData()
     
-    // Refresh every 30 seconds
-    const interval = setInterval(loadDashboardData, 30000)
+    // Refresh every 120 seconds if active tab
+    const interval = setInterval(() => {
+      if (!document.hidden) {
+        loadDashboardData()
+      }
+    }, 120000)
     return () => clearInterval(interval)
   }, [token])
 

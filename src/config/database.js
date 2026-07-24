@@ -16,7 +16,9 @@ const options = {
     maxPoolSize: 10,
     minPoolSize: 2,
     socketTimeoutMS: 45000,
-    serverSelectionTimeoutMS: 5000,
+    serverSelectionTimeoutMS: 30000, // Increased for MongoDB Atlas connection stability
+    connectTimeoutMS: 30000,
+    family: 4, // Force IPv4 to prevent ECONNRESET issues on Node.js / Linux dual-stack DNS
     
     // Performance optimizations
     autoIndex: process.env.NODE_ENV !== 'production', // Disable in production

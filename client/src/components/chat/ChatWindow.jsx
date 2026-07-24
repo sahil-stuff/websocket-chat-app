@@ -433,7 +433,12 @@ export default function ChatWindow() {
           <button onClick={() => navigate('/chat')} className="md:hidden p-2 rounded-full text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center">
             <span className="material-symbols-outlined">arrow_back</span>
           </button>
-          <div className="flex flex-col">
+          <div
+            className="w-10 h-10 rounded-full bg-cover bg-center bg-slate-200 dark:bg-slate-700 cursor-pointer flex-shrink-0"
+            style={{ backgroundImage: `url(${getChatAvatar()})` }}
+            onClick={() => setShowProfilePanel(true)}
+          />
+          <div className="flex flex-col cursor-pointer" onClick={() => setShowProfilePanel(true)}>
             <h2 className="text-white text-base font-semibold">{getChatName()}</h2>
             <p className="text-slate-400 text-sm">
               {typingText || getStatus() || 'Click to view info'}
@@ -447,9 +452,6 @@ export default function ChatWindow() {
               e.stopPropagation();
               initiateCall('voice');
             }}
-            onTouchEnd={(e) => {
-              e.preventDefault();
-            }}
             className="p-2 rounded-full text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer touch-manipulation"
             title="Voice call"
             type="button"
@@ -461,9 +463,6 @@ export default function ChatWindow() {
               e.preventDefault();
               e.stopPropagation();
               initiateCall('video');
-            }}
-            onTouchEnd={(e) => {
-              e.preventDefault();
             }}
             className="p-2 rounded-full text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer touch-manipulation"
             title="Video call"

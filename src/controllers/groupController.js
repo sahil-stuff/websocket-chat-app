@@ -365,6 +365,16 @@ exports.sendMessage = async (req, res) => {
                 message
             });
             
+            // Broadcast to all group members so inactive chats can be updated
+            const GroupMember = require('../models/GroupMember');
+            const members = await GroupMember.find({ group: groupId, status: 'active' });
+            members.forEach(member => {
+                global.io.to(`user:${member.user.toString()}`).emit('group:message:new', {
+                    groupId,
+                    message
+                });
+            });
+
             // Handle mentions
             if (data.mentions && data.mentions.length > 0) {
                 data.mentions.forEach(mentionedUserId => {

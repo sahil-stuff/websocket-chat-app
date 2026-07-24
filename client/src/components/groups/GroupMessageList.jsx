@@ -490,6 +490,16 @@ export default function GroupMessageList({
                 </span>
               </button>
             )}
+            <button
+              onClick={(e) => handleContextMenu(e, message)}
+              className="p-1 rounded hover:bg-white/10"
+              aria-label="More options"
+              title="More options"
+            >
+              <span className="material-symbols-outlined text-sm text-slate-400">
+                more_vert
+              </span>
+            </button>
           </div>
         </div>
       </div>

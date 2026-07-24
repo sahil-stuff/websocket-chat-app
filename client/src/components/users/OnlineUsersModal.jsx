@@ -15,8 +15,8 @@ const OnlineUsersModal = ({ isOpen, onClose }) => {
   useEffect(() => {
     if (isOpen) {
       loadOnlineUsers()
-      // Refresh every 10 seconds
-      const interval = setInterval(loadOnlineUsers, 10000)
+      // Refresh every 60 seconds
+      const interval = setInterval(loadOnlineUsers, 60000)
       return () => clearInterval(interval)
     }
   }, [isOpen])

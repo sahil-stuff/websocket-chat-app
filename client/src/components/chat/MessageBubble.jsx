@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, memo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { format } from 'date-fns';
 import CallMessage from './CallMessage';
@@ -6,7 +6,7 @@ import api from '../../services/api';
 import toast from 'react-hot-toast';
 import { deleteMessage, updateMessage } from '../../store/slices/messageSlice';
 
-export default function MessageBubble({ message, isOwn, onReply, onJumpToMessage }) {
+const MessageBubble = memo(function MessageBubble({ message, isOwn, onReply, onJumpToMessage }) {
   const [showMenu, setShowMenu] = useState(false);
   const [menuPosition, setMenuPosition] = useState('bottom');
   const menuRef = useRef(null);
@@ -500,4 +500,6 @@ export default function MessageBubble({ message, isOwn, onReply, onJumpToMessage
       </div>
     </div>
   );
-}
+});
+
+export default MessageBubble;

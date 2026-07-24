@@ -9,12 +9,16 @@
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
+const compression = require('compression');
 const mongoSanitize = require('express-mongo-sanitize');
 const { registerRoutes } = require('./routes');
 const { errorHandler, notFound, apiLimiter } = require('./middleware');
 
 // Create Express app
 const app = express();
+
+// Enable HTTP response compression
+app.use(compression());
 
 // CORS - manual headers first as absolute safety net
 app.use((req, res, next) => {

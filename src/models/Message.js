@@ -306,6 +306,8 @@ const messageSchema = new mongoose.Schema({
 
 // ===== INDEXES =====
 messageSchema.index({ chat: 1, createdAt: -1 });
+messageSchema.index({ chat: 1, deletedForEveryone: 1, createdAt: -1 });
+messageSchema.index({ chat: 1, 'readBy.user': 1 });
 messageSchema.index({ sender: 1, createdAt: -1 });
 messageSchema.index({ status: 1 });
 messageSchema.index({ type: 1 });
@@ -498,7 +500,8 @@ messageSchema.statics.getChatMessages = async function(chatId, limit = 50, befor
         .sort({ createdAt: -1 })  // Fetch newest first
         .limit(limit)
         .populate('sender', 'handle name avatar')
-        .populate('replyTo', 'content sender type');
+        .populate('replyTo', 'content sender type')
+        .lean();
         
     return messages.reverse();
 };
@@ -566,17 +569,24 @@ messageSchema.statics.getUnreadCount = async function(chatId, userId) {
 };
 
 messageSchema.statics.markChatAsRead = async function(chatId, userId) {
-    const messages = await this.find({
-        chat: chatId,
-        sender: { $ne: userId },
-        'readBy.user': { $ne: userId }
-    });
+    const result = await this.updateMany(
+        {
+            chat: chatId,
+            sender: { $ne: userId },
+            'readBy.user': { $ne: userId }
+        },
+        {
+            $push: {
+                readBy: {
+                    user: userId,
+                    timestamp: new Date()
+                }
+            },
+            $set: { status: 'read' }
+        }
+    );
     
-    for (const message of messages) {
-        await message.markAsRead(userId);
-    }
-    
-    return messages.length;
+    return result.modifiedCount || 0;
 };
 
 messageSchema.statics.deleteOldMessages = async function(days = 30) {
@@ -593,19 +603,20 @@ messageSchema.post('save', async function(doc) {
     if (doc.isNew && !doc.isDeleted) {
         try {
             const Chat = mongoose.model('Chat');
+            const incFields = { messageCount: 1 };
+            
+            if (['image', 'video', 'audio', 'file'].includes(doc.type)) {
+                incFields.mediaCount = 1;
+            }
+            if (doc.links && doc.links.length > 0) {
+                incFields.linkCount = doc.links.length;
+            }
+
             await Chat.findByIdAndUpdate(doc.chat, {
                 lastMessage: doc._id,
                 lastMessageAt: doc.createdAt,
-                $inc: { messageCount: 1 }
+                $inc: incFields
             });
-            
-            // Increment media/link count if applicable
-            if (['image', 'video', 'audio', 'file'].includes(doc.type)) {
-                await Chat.findByIdAndUpdate(doc.chat, { $inc: { mediaCount: 1 } });
-            }
-            if (doc.links && doc.links.length > 0) {
-                await Chat.findByIdAndUpdate(doc.chat, { $inc: { linkCount: doc.links.length } });
-            }
         } catch (err) {
             console.error('Error updating chat:', err);
         }

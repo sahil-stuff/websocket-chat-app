@@ -122,7 +122,9 @@ const chatSlice = createSlice({
       // Fetch chats
       .addCase(fetchChats.pending, (state) => {
         console.log('chatSlice - fetchChats PENDING')
-        state.isLoading = true
+        if (state.chats.length === 0) {
+          state.isLoading = true
+        }
         state.error = null
       })
       .addCase(fetchChats.fulfilled, (state, action) => {

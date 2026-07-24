@@ -101,9 +101,12 @@ const messageSlice = createSlice({
   extraReducers: (builder) => {
     builder
       // Fetch messages
-      .addCase(fetchMessages.pending, (state) => {
+      .addCase(fetchMessages.pending, (state, action) => {
         console.log('[messageSlice] fetchMessages.pending')
-        state.isLoading = true
+        const chatId = action.meta.arg?.chatId || action.meta.arg;
+        if (!state.messages[chatId] || state.messages[chatId].length === 0) {
+          state.isLoading = true
+        }
         state.error = null
       })
       .addCase(fetchMessages.fulfilled, (state, action) => {

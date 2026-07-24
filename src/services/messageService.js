@@ -106,9 +106,18 @@ exports.sendMessage = async (chatId, userId, messageData) => {
     
     // Broadcast message via WebSocket
     if (global.io) {
+        // Broadcast to active chat room
         global.io.to(`chat:${chatId}`).emit('chat:message', {
             chatId,
             message
+        });
+
+        // Broadcast to all participants so inactive chats can be updated
+        chat.participants.forEach(participantId => {
+            global.io.to(`user:${participantId.toString()}`).emit('chat:message', {
+                chatId,
+                message
+            });
         });
     }
     
