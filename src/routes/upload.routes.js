@@ -44,9 +44,9 @@ const avatarUpload = multer({
 });
 
 module.exports = (app) => {
-  const authenticate = app.locals.authenticate;
-  const uploadAudio = app.locals.uploadAudio;
-  const uploadFiles = app.locals.uploadFiles;
+  const { authenticate } = require('../middleware');
+  const { uploadAudio, uploadFiles } = require('../config/upload');
+  const { useCloudinary } = require('../config/upload');
 
   // Upload avatar/profile photo
   router.post('/avatar', authenticate, avatarUpload.single('file'), async (req, res) => {
@@ -55,7 +55,7 @@ module.exports = (app) => {
         return res.status(400).json({ success: false, message: 'No file uploaded' });
       }
 
-      const fileUrl = `/uploads/${req.file.filename}`;
+      const fileUrl = useCloudinary ? req.file.path : `/uploads/${req.file.filename}`;
       
       res.json({
         success: true,
@@ -79,7 +79,7 @@ module.exports = (app) => {
         return res.status(400).json({ success: false, message: 'No audio file uploaded' });
       }
 
-      const audioPath = 'uploads/' + req.file.filename;
+      const audioPath = useCloudinary ? req.file.path : 'uploads/' + req.file.filename;
       
       res.json({
         success: true,
@@ -103,7 +103,7 @@ module.exports = (app) => {
       const files = req.files.map(file => ({
         name: file.originalname,
         size: file.size,
-        path: 'uploads/' + file.filename,
+        path: useCloudinary ? file.path : 'uploads/' + file.filename,
         type: file.mimetype
       }));
       
@@ -128,7 +128,7 @@ module.exports = (app) => {
       const files = req.files.map(file => ({
         name: file.originalname,
         size: file.size,
-        path: 'uploads/' + file.filename,
+        path: useCloudinary ? file.path : 'uploads/' + file.filename,
         type: file.mimetype
       }));
       
@@ -140,6 +140,52 @@ module.exports = (app) => {
     } catch (err) {
       console.error('Error uploading group files:', err);
       res.status(500).json({ success: false, message: 'Error uploading files', error: err.message });
+    }
+  });
+
+  // General single file upload (Phase 2 - Cloud Media Storage preparation)
+  const singleFileStorage = multer.diskStorage({
+    destination: (req, file, cb) => {
+      const uploadDir = 'uploads';
+      if (!fs.existsSync(uploadDir)) {
+        fs.mkdirSync(uploadDir, { recursive: true });
+      }
+      cb(null, uploadDir);
+    },
+    filename: (req, file, cb) => {
+      const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+      cb(null, uniqueSuffix + path.extname(file.originalname));
+    }
+  });
+
+  const singleFileUpload = multer({ 
+    storage: singleFileStorage,
+    limits: { fileSize: 20 * 1024 * 1024 } // 20MB limit
+  });
+
+  router.post('/', authenticate, singleFileUpload.single('file'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ success: false, message: 'No file uploaded' });
+      }
+
+      const protocol = req.protocol || 'http';
+      const host = req.get('host') || 'localhost:4000';
+      const fileUrl = useCloudinary ? req.file.path : `${protocol}://${host}/uploads/${req.file.filename}`;
+      
+      res.json({
+        success: true,
+        data: {
+          url: fileUrl,
+          filename: req.file.filename,
+          size: req.file.size,
+          mimetype: req.file.mimetype
+        },
+        message: 'File uploaded successfully'
+      });
+    } catch (err) {
+      console.error('Error uploading file:', err);
+      res.status(500).json({ success: false, message: 'Error uploading file', error: err.message });
     }
   });
 

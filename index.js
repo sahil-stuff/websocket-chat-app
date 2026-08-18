@@ -83,7 +83,14 @@ app.use((req, res, next) => {
 app.use(bodyParser.json({ limit: '10mb' }));
 app.use(bodyParser.urlencoded({ extended: true, limit: '10mb' }));
 
+// Request Logger (Added to visually confirm mobile app API requests)
+app.use((req, res, next) => {
+  logger.info(`[HTTP] ${req.method} ${req.url}`);
+  next();
+});
+
 // Static file serving with CORS headers
+app.use('/uploads', cors(), express.static(path.join(__dirname, 'uploads')));
 app.use('/uploads', cors(), express.static(path.join(__dirname, 'public/uploads')));
 app.use('/avatars', cors(), express.static(path.join(__dirname, 'public/avatars')));
 

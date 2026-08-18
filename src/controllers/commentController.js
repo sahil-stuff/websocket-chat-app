@@ -78,7 +78,7 @@ exports.getComments = async (req, res) => {
         // Get comments with populated user info and replies
         const comments = await Comment.find({ 
             post: postId,
-            isDeleted: false 
+            isDeleted: { $ne: true } 
         })
             .populate('user', 'handle name avatar')
             .populate({

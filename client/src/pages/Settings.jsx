@@ -181,30 +181,30 @@ export default function Settings() {
   ]
 
   return (
-    <div className="min-h-screen bg-background-light dark:bg-background-dark p-8">
+    <div className="min-h-screen bg-background-light dark:bg-background-dark p-4 sm:p-6 md:p-8">
       <div className="max-w-6xl mx-auto">
         {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">Settings</h1>
-          <p className="text-slate-600 dark:text-slate-400">Manage your account and preferences</p>
+        <div className="mb-6 sm:mb-8">
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mb-1 sm:mb-2">Settings</h1>
+          <p className="text-slate-600 dark:text-slate-400 text-sm sm:text-base">Manage your account and preferences</p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-            {/* Sidebar */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 sm:gap-6">
+            {/* Sidebar / Top Navigation Tabs on Mobile */}
             <div className="md:col-span-1">
-              <div className="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-2 border border-white/10">
+              <div className="bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-2xl p-2 border border-white/10 flex flex-row overflow-x-auto md:flex-col md:overflow-x-visible scrollbar-none gap-1">
                 {sections.map((section) => (
                   <button
                     key={section.id}
                     onClick={() => setActiveSection(section.id)}
-                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl mb-1 transition-colors ${
+                    className={`flex-shrink-0 md:w-full flex items-center gap-2 sm:gap-3 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl transition-colors text-sm sm:text-base ${
                       activeSection === section.id
                         ? 'bg-[#0d59f2] text-white'
                         : 'text-slate-600 dark:text-slate-400 hover:bg-white/50 dark:hover:bg-white/10'
                     }`}
                   >
-                    <span className="material-symbols-outlined">{section.icon}</span>
-                    <span className="font-medium">{section.name}</span>
+                    <span className="material-symbols-outlined text-lg sm:text-xl">{section.icon}</span>
+                    <span className="font-medium whitespace-nowrap">{section.name}</span>
                   </button>
                 ))}
               </div>

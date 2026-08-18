@@ -9,6 +9,12 @@
 
 const Message = require('../models/Message');
 const Chat = require('../models/Chat');
+const User = require('../models/User');
+const { Expo } = require('expo-server-sdk');
+
+// Create a new Expo SDK client
+// optionally providing an access token if you have enabled push security
+const expo = new Expo();
 
 /**
  * Get messages for a chat with pagination
@@ -96,12 +102,40 @@ exports.sendMessage = async (chatId, userId, messageData) => {
     const { Cache, CacheKeys } = require('../utils/cache');
     
     // Increment unread count for other participants
+    // And collect push tokens to send notifications
+    const pushMessages = [];
     for (const participantId of chat.participants) {
         if (!participantId.equals(userId)) {
             await chat.incrementUnreadCount(participantId);
+            
+            // Check if participant has a push token
+            const participantUser = await User.findById(participantId);
+            if (participantUser && participantUser.pushToken && Expo.isExpoPushToken(participantUser.pushToken)) {
+                pushMessages.push({
+                    to: participantUser.pushToken,
+                    sound: 'default',
+                    body: `New message from ${message.sender.name || message.sender.handle}: ${content.substring(0, 50)}${content.length > 50 ? '...' : ''}`,
+                    data: { chatId: chat._id, messageId: message._id },
+                });
+            }
         }
         // Invalidate cache for all participants so the sidebar updates
         await Cache.del(`${CacheKeys.userChats(participantId.toString())}:active`);
+    }
+    
+    // Send push notifications via Expo
+    if (pushMessages.length > 0) {
+        const chunks = expo.chunkPushNotifications(pushMessages);
+        (async () => {
+            for (const chunk of chunks) {
+                try {
+                    const ticketChunk = await expo.sendPushNotificationsAsync(chunk);
+                    console.log('Push notification tickets:', ticketChunk);
+                } catch (error) {
+                    console.error('Error sending push notification chunk:', error);
+                }
+            }
+        })();
     }
     
     // Broadcast message via WebSocket
@@ -149,6 +183,23 @@ exports.editMessage = async (messageId, userId, content) => {
     
     await message.editContent(content);
     
+    if (global.io) {
+        const payload = {
+            messageId: message._id,
+            chatId: message.chat,
+            content: message.content,
+            isEdited: true
+        };
+        global.io.to(`chat:${message.chat}`).emit('message:edited', payload);
+        
+        const chat = await Chat.findById(message.chat);
+        if (chat && chat.participants) {
+            chat.participants.forEach(p => {
+                global.io.to(`user:${p.toString()}`).emit('message:edited', payload);
+            });
+        }
+    }
+    
     return message;
 };
 
@@ -166,9 +217,9 @@ exports.deleteMessage = async (messageId, userId, forEveryone = false) => {
         throw new Error('Message not found');
     }
     
+    const chat = await Chat.findById(message.chat);
+    
     if (forEveryone) {
-        // Check if user is sender or admin
-        const chat = await Chat.findById(message.chat);
         const isSender = message.sender.equals(userId);
         const isAdmin = chat && chat.isUserAdmin(userId);
         
@@ -178,12 +229,18 @@ exports.deleteMessage = async (messageId, userId, forEveryone = false) => {
         
         await message.deleteForEveryone();
         
-        // Broadcast deletion to all users in chat
+        // Broadcast deletion to all users in chat and user rooms
         if (global.io) {
-            global.io.to(`chat:${message.chat}`).emit('message:deleted-for-everyone', {
-                messageId,
+            const payload = {
+                messageId: message._id,
                 chatId: message.chat
-            });
+            };
+            global.io.to(`chat:${message.chat}`).emit('message:deleted-for-everyone', payload);
+            if (chat && chat.participants) {
+                chat.participants.forEach(p => {
+                    global.io.to(`user:${p.toString()}`).emit('message:deleted-for-everyone', payload);
+                });
+            }
         }
     } else {
         await message.deleteForUser(userId);
@@ -218,13 +275,20 @@ exports.reactToMessage = async (messageId, userId, emoji) => {
     
     await message.addReaction(userId, emoji);
     
-    // Broadcast reaction update to all users in chat
+    // Broadcast reaction update to all users in chat and user rooms
     if (global.io) {
-        global.io.to(`chat:${message.chat}`).emit('message:reaction-updated', {
+        const payload = {
             messageId: message._id,
             chatId: message.chat,
             reactions: message.reactions
-        });
+        };
+        global.io.to(`chat:${message.chat}`).emit('message:reaction-updated', payload);
+        const chat = await Chat.findById(message.chat);
+        if (chat && chat.participants) {
+            chat.participants.forEach(p => {
+                global.io.to(`user:${p.toString()}`).emit('message:reaction-updated', payload);
+            });
+        }
     }
     
     return message.reactions;
@@ -244,6 +308,21 @@ exports.removeReaction = async (messageId, userId) => {
     }
     
     await message.removeReaction(userId);
+    
+    if (global.io) {
+        const payload = {
+            messageId: message._id,
+            chatId: message.chat,
+            reactions: message.reactions
+        };
+        global.io.to(`chat:${message.chat}`).emit('message:reaction-updated', payload);
+        const chat = await Chat.findById(message.chat);
+        if (chat && chat.participants) {
+            chat.participants.forEach(p => {
+                global.io.to(`user:${p.toString()}`).emit('message:reaction-updated', payload);
+            });
+        }
+    }
 };
 
 /**

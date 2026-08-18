@@ -902,6 +902,54 @@ async function getMeetingAnalytics(meetingId) {
   return meeting.analytics;
 }
 
+// ===== BREAKOUT ROOMS =====
+
+async function createBreakoutRooms(meetingId, numRooms, names = []) {
+  const meeting = await VoiceChannel.findOne({ _id: meetingId, roomType: 'meeting' });
+  if (!meeting) throw new NotFoundError('Meeting not found');
+  
+  const rooms = [];
+  for (let i = 0; i < numRooms; i++) {
+    rooms.push({
+      id: `breakout-${Date.now()}-${i}`,
+      name: names[i] || `Room ${i + 1}`,
+      participants: []
+    });
+  }
+  
+  meeting.breakoutRooms = rooms;
+  await meeting.save();
+  return meeting.breakoutRooms;
+}
+
+async function assignToBreakoutRoom(meetingId, roomId, participantIds) {
+  const meeting = await VoiceChannel.findOne({ _id: meetingId, roomType: 'meeting' });
+  if (!meeting) throw new NotFoundError('Meeting not found');
+  
+  const room = meeting.breakoutRooms.find(r => r.id === roomId);
+  if (!room) throw new NotFoundError('Breakout room not found');
+  
+  // Remove them from other rooms first
+  meeting.breakoutRooms.forEach(r => {
+    r.participants = r.participants.filter(p => !participantIds.includes(p.toString()));
+  });
+  
+  // Add to target room
+  room.participants.push(...participantIds);
+  await meeting.save();
+  
+  return meeting.breakoutRooms;
+}
+
+async function closeBreakoutRooms(meetingId) {
+  const meeting = await VoiceChannel.findOne({ _id: meetingId, roomType: 'meeting' });
+  if (!meeting) throw new NotFoundError('Meeting not found');
+  
+  meeting.breakoutRooms = [];
+  await meeting.save();
+  return true;
+}
+
 module.exports = {
   createMeeting,
   getMeetings,
@@ -928,5 +976,8 @@ module.exports = {
   approveWaitingUser,
   rejectWaitingUser,
   updateAnalytics,
-  getMeetingAnalytics
+  getMeetingAnalytics,
+  createBreakoutRooms,
+  assignToBreakoutRoom,
+  closeBreakoutRooms
 };

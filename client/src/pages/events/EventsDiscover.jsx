@@ -138,19 +138,19 @@ export default function EventsDiscover() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           {/* Header */}
           <div className="mb-8">
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
               <div>
-                <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">
+                <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mb-1 sm:mb-2">
                   Discover Events
                 </h1>
-                <p className="text-slate-600 dark:text-slate-400">
+                <p className="text-slate-600 dark:text-slate-400 text-sm sm:text-base">
                   Find exciting events happening near you
                 </p>
               </div>
               
               <button
                 onClick={() => navigate('/events/create')}
-                className="px-6 py-3 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-xl font-semibold transition-colors flex items-center gap-2"
+                className="px-4 sm:px-6 py-2.5 sm:py-3 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-xl font-semibold transition-colors flex items-center justify-center gap-2 self-start sm:self-auto min-h-[44px]"
               >
                 <span className="material-symbols-outlined">add</span>
                 Create Event
@@ -158,7 +158,7 @@ export default function EventsDiscover() {
             </div>
 
             {/* View Toggle */}
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4">
               <div className="flex gap-2 bg-white/70 dark:bg-white/5 backdrop-blur-lg rounded-xl border border-slate-200/50 dark:border-white/10 p-1">
                 <button
                   onClick={() => setViewMode('list')}

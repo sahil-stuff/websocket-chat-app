@@ -22,7 +22,7 @@ exports.getCommunities = async (req, res, next) => {
     }
     
     if (isPrivate !== undefined) {
-      query.isPrivate = isPrivate === 'true';
+      query['settings.isPublic'] = isPrivate === 'false';
     }
     
     const skip = (page - 1) * limit;
@@ -59,7 +59,7 @@ exports.getMyCommunities = async (req, res, next) => {
     const communities = await Community.find({
       members: req.user.id
     })
-      .populate('creator', 'name photo handle')
+      .populate('owner', 'name photo handle')
       .sort('-createdAt');
     
     res.json({
@@ -78,9 +78,9 @@ exports.discoverCommunities = async (req, res, next) => {
   try {
     const communities = await Community.find({
       members: { $ne: req.user.id },
-      isPrivate: false
+      'settings.isPublic': true
     })
-      .populate('creator', 'name photo handle')
+      .populate('owner', 'name photo handle')
       .sort('-memberCount')
       .limit(20);
     
@@ -99,7 +99,7 @@ exports.discoverCommunities = async (req, res, next) => {
 exports.getCommunity = async (req, res, next) => {
   try {
     const community = await Community.findById(req.params.id)
-      .populate('creator', 'name avatar handle')
+      .populate('owner', 'name avatar handle')
       .populate('members', 'name avatar handle');
     
     if (!community) {
@@ -130,9 +130,10 @@ exports.createCommunity = async (req, res, next) => {
       handle: communityHandle,
       description,
       category: category || 'other',
-      isPrivate: isPrivate || false,
+      settings: {
+        isPublic: isPrivate === undefined ? true : !isPrivate
+      },
       owner: req.user.id,
-      creator: req.user.id,
       members: [req.user.id],
       admins: [req.user.id]
     });
@@ -169,7 +170,10 @@ exports.updateCommunity = async (req, res, next) => {
     if (name) community.name = name;
     if (description !== undefined) community.description = description;
     if (category) community.category = category;
-    if (isPrivate !== undefined) community.isPrivate = isPrivate;
+    if (isPrivate !== undefined) {
+      if (!community.settings) community.settings = {};
+      community.settings.isPublic = !isPrivate;
+    }
     if (icon) community.icon = icon;
     if (coverImage) community.coverImage = coverImage;
     

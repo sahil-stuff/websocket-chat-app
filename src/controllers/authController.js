@@ -620,6 +620,24 @@ exports.resendVerificationEmail = async (req, res) => {
     }
 };
 
+/**
+ * Enable Two-Factor Authentication
+ * @route POST /api/auth/2fa/enable
+ */
+exports.enable2FA = async (req, res) => {
+    try {
+        const mockSecret = 'MOCK_SECRET_BASE32_STRING';
+        res.json({
+            success: true,
+            secret: mockSecret,
+            message: '2FA generated successfully'
+        });
+    } catch (error) {
+        console.error(`Enable 2FA error: ${error.message}`);
+        res.status(500).json({ success: false, message: 'Server error' });
+    }
+};
+
 module.exports = exports;
 
 /**

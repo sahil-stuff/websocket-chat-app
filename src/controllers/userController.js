@@ -518,6 +518,41 @@ exports.updateSettings = async (req, res) => {
 };
 
 /**
+ * Save push token
+ * POST /api/users/push-token
+ */
+exports.savePushToken = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const { token } = req.body;
+        
+        const user = await User.findById(userId);
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: 'User not found'
+            });
+        }
+        
+        user.pushToken = token;
+        await user.save();
+        
+        res.json({
+            success: true,
+            message: 'Push token saved successfully'
+        });
+        
+    } catch (error) {
+        console.error('Save push token error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error saving push token',
+            error: error.message
+        });
+    }
+};
+
+/**
  * Deactivate account
  * POST /api/users/deactivate
  */
@@ -609,6 +644,46 @@ exports.deleteAccount = async (req, res) => {
             message: 'Error deleting account',
             error: error.message
         });
+    }
+};
+
+/**
+ * Update user email
+ * PATCH /api/users/email
+ */
+exports.updateEmail = async (req, res) => {
+    try {
+        const { newEmail } = req.body;
+        const user = await User.findById(req.user.id);
+        if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+        
+        user.email = newEmail;
+        await user.save();
+        
+        return res.status(200).json({ success: true, message: 'Email updated successfully', data: { email: newEmail } });
+    } catch (error) {
+        console.error(`Update email error: ${error.message}`);
+        return res.status(500).json({ success: false, message: 'Server error' });
+    }
+};
+
+/**
+ * Get current user's blocked users
+ * GET /api/users/me/blocked
+ */
+exports.getBlockedUsers = async (req, res) => {
+    try {
+        const user = await User.findById(req.user.id).populate('blockedUsers', 'handle name avatar bio');
+        if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+        
+        return res.status(200).json({
+            success: true,
+            count: user.blockedUsers.length,
+            data: user.blockedUsers
+        });
+    } catch (error) {
+        console.error(`Get blocked users error: ${error.message}`);
+        return res.status(500).json({ success: false, message: 'Server error' });
     }
 };
 

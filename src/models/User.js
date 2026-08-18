@@ -204,6 +204,11 @@ const userSchema = new mongoose.Schema({
         likes: { type: Boolean, default: true }
     },
     
+    pushToken: {
+        type: String,
+        default: null
+    },
+    
     theme: {
         type: String,
         enum: ['light', 'dark', 'auto'],

@@ -18,6 +18,7 @@ const presenceHandlers = require('./presenceHandlers');
 const callHandlers = require('./callHandlers');
 const notificationHandlers = require('./notificationHandlers');
 const voiceChannelHandlers = require('./voiceChannelHandlers');
+const meetingHandlers = require('./meetingHandlers');
 const groupHandlers = require('./groupHandlers');
 const breakoutRoomHandlers = require('./breakoutRoomHandlers');
 const whiteboardHandlers = require('./whiteboardHandlers');
@@ -208,6 +209,7 @@ function initializeWebSocket(server) {
         callHandlers(io, socket);
         notificationHandlers(io, socket);
         voiceChannelHandlers(io, socket);
+        meetingHandlers(io, socket);
         groupHandlers(io, socket);
         breakoutRoomHandlers(io, socket);
         whiteboardHandlers(io, socket);

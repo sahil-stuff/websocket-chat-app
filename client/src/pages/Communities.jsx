@@ -99,17 +99,17 @@ export default function Communities() {
 
   return (
     <>
-      <div className="min-h-screen bg-background-light dark:bg-background-dark p-8">
+      <div className="min-h-screen bg-background-light dark:bg-background-dark p-4 sm:p-6 lg:p-8">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 sm:mb-8">
           <div>
-            <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">Communities</h1>
-            <p className="text-slate-600 dark:text-slate-400">Discover and join communities</p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mb-1 sm:mb-2">Communities</h1>
+            <p className="text-slate-600 dark:text-slate-400 text-sm sm:text-base">Discover and join communities</p>
           </div>
           <button
               onClick={() => setCreateModalOpen(true)}
-              className="px-6 py-3 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-full font-semibold transition-colors flex items-center gap-2"
+              className="px-5 sm:px-6 py-2.5 sm:py-3 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-full font-semibold transition-colors flex items-center justify-center gap-2 self-start sm:self-auto min-h-[44px]"
             >
               <span className="material-symbols-outlined">add</span>
               Create Community

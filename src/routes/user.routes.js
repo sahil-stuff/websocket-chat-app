@@ -24,6 +24,22 @@ router.get('/:identifier',
     userController.getUserProfile
 );
 
+// Get blocked users
+router.get('/me/blocked',
+    authenticate,
+    userController.getBlockedUsers
+);
+
+// Update user email
+router.patch('/email',
+    authenticate,
+    [
+        body('newEmail').isEmail().normalizeEmail().withMessage('Valid email required')
+    ],
+    validate,
+    userController.updateEmail
+);
+
 // Get relationship status with user
 router.get('/:userId/relationship',
     authenticate,
@@ -40,7 +56,7 @@ router.patch('/profile',
     [
         body('name').optional().trim().notEmpty(),
         body('bio').optional().isLength({ max: 500 }),
-        body('avatar').optional().isURL(),
+        body('avatar').optional().isString(),
         body('location').optional().trim()
     ],
     validate,
@@ -51,6 +67,16 @@ router.patch('/profile',
 router.patch('/settings',
     authenticate,
     userController.updateSettings
+);
+
+// Save push token
+router.post('/push-token',
+    authenticate,
+    [
+        body('token').notEmpty().withMessage('Push token is required')
+    ],
+    validate,
+    userController.savePushToken
 );
 
 // Follow user

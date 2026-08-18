@@ -8,7 +8,7 @@ const router = express.Router();
 const unifiedMapController = require('../controllers/unifiedMapController');
 
 module.exports = (app) => {
-  const optionalAuth = app.locals.optionalAuth;
+  const { optionalAuth } = require('../middleware');
   
   // Get all map services data
   router.get('/services', optionalAuth, unifiedMapController.getMapData);

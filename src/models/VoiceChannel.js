@@ -250,6 +250,27 @@ const voiceChannelSchema = new mongoose.Schema({
     default: true
   },
 
+  // ===== MEETINGS ADVANCED FEATURES =====
+  breakoutRooms: [{
+    id: { type: String, required: true },
+    name: { type: String, required: true },
+    participants: [{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    }]
+  }],
+
+  whiteboardState: {
+    strokes: {
+      type: Array,
+      default: []
+    },
+    isActive: {
+      type: Boolean,
+      default: false
+    }
+  },
+
   // Status
   active: {
     type: Boolean,

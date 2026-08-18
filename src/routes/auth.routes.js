@@ -58,6 +58,12 @@ router.post('/logout',
     authController.logout
 );
 
+// Enable 2FA
+router.post('/2fa/enable',
+    authenticate,
+    authController.enable2FA
+);
+
 // Refresh token
 router.post('/refresh',
     [

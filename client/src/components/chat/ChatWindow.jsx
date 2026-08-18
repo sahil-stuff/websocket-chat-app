@@ -168,6 +168,18 @@ export default function ChatWindow() {
     }
   }, [chatId, dispatch]);
 
+  // Listen for message edit events
+  useSocketEvent('message:edited', (data) => {
+    console.log('[ChatWindow] Message edited:', data);
+    if (data.chatId === chatId) {
+      dispatch(updateMessage({
+        chatId: data.chatId,
+        messageId: data.messageId,
+        updates: { content: data.content, isEdited: true }
+      }));
+    }
+  }, [chatId, dispatch]);
+
 
 
   const handleJumpToMessage = async (messageId) => {

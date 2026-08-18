@@ -35,8 +35,7 @@ const storyStorage = multer.diskStorage({
 const storyUpload = multer({ storage: storyStorage });
 
 module.exports = (app) => {
-  const authenticate = app.locals.authenticate;
-  const optionalAuth = app.locals.optionalAuth;
+  const { authenticate, optionalAuth } = require('../middleware');
 
   // Public routes (no auth required)
   router.get('/', optionalAuth, businessController.listBusinesses);

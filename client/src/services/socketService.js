@@ -244,21 +244,29 @@ class SocketService {
       }))
     })
 
-    this.socket.on('message:reaction', (data) => {
-      const { messageId, chatId, userId, emoji } = data
+    this.socket.on('message:reaction-updated', (data) => {
+      const { messageId, chatId, reactions } = data
       store.dispatch(updateMessage({
         chatId,
         messageId,
-        updates: { reactions: [{ user: userId, emoji }] }
+        updates: { reactions }
       }))
     })
 
-    this.socket.on('message:deleted', (data) => {
+    this.socket.on('message:deleted-for-everyone', (data) => {
       const { messageId, chatId } = data
+      store.dispatch(deleteMessage({
+        chatId,
+        messageId
+      }))
+    })
+
+    this.socket.on('message:edited', (data) => {
+      const { messageId, chatId, content } = data
       store.dispatch(updateMessage({
         chatId,
         messageId,
-        updates: { isDeleted: true }
+        updates: { content, isEdited: true }
       }))
     })
 
