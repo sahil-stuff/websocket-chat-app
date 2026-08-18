@@ -441,6 +441,16 @@ const WhiteboardCanvas = ({ meetingId, participants, onClose }) => {
         gridId,
         winnerColor: winnerColorData
       });
+      
+      // Broadcast to mobile users
+      if (meetingId) {
+        socketService.emit('tictactoe:broadcast-winner', {
+          meetingId,
+          winner: winnerDisplay,
+          winType,
+          gridId
+        });
+      }
     };
     
     window.addEventListener('tictactoe:winner', handleWinner);

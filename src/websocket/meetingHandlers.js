@@ -325,4 +325,23 @@ module.exports = function(io, socket) {
       socket.emit('error', { message: error.message });
     }
   });
+
+  /**
+   * Tic-Tac-Toe Winner Broadcast
+   */
+  socket.on('tictactoe:broadcast-winner', (data) => {
+    try {
+      const { meetingId, winner, winType, gridId } = data;
+      socket.to(`meeting:${meetingId}`).emit('tictactoe:winner-announced', {
+        winner,
+        winType,
+        gridId,
+        timestamp: new Date()
+      });
+      logger.debug('TicTacToe winner broadcasted', { meetingId, winner });
+    } catch (error) {
+      logger.error('TicTacToe broadcast error', { error: error.message });
+    }
+  });
+
 };
