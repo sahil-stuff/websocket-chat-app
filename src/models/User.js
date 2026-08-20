@@ -263,6 +263,11 @@ const userSchema = new mongoose.Schema({
         select: false
     },
     
+    refreshToken: {
+        type: String,
+        select: false
+    },
+
     // ===== SOCIAL FIELDS =====
     followers: [{
         type: mongoose.Schema.Types.ObjectId,

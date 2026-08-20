@@ -20,22 +20,65 @@ const app = express();
 // Enable HTTP response compression
 app.use(compression());
 
-// CORS - Absolute permissive for automated testing
-app.use((req, res, next) => {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,PATCH,OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', '*');
-    if (req.method === 'OPTIONS') {
-        return res.status(200).end();
-    }
-    next();
-});
+// CORS - Allow configured origins
+const corsOptions = {
+    origin: function (origin, callback) {
+        // Allow requests with no origin (mobile apps, curl, etc.)
+        if (!origin) return callback(null, true);
+        
+        const allowedOrigins = [
+            'http://localhost:5173',
+            'http://localhost:5174',
+            'http://localhost:3000',
+            'http://localhost:4000',
+            'http://localhost:8082',  // Expo web dev server
+            'http://10.0.2.2:8082',   // Android emulator
+            'https://websocket-chat-app-x7xr.onrender.com',
+            'https://run.pinggy-free.link',
+            process.env.CORS_ORIGIN,
+            process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null
+        ].filter(Boolean);
+        
+        // Check wildcard patterns
+        const isAllowed = allowedOrigins.some(allowed => {
+            if (allowed && allowed.includes('*')) {
+                const regex = new RegExp('^' + allowed.replace(/\*/g, '.*') + '$');
+                return regex.test(origin);
+            }
+            return allowed === origin;
+        });
+        
+        if (isAllowed || process.env.CORS_ORIGIN === '*') {
+            callback(null, true);
+        } else {
+            callback(new Error('Not allowed by CORS'), false);
+        }
+    },
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+    credentials: true
+};
 
-// Security middleware - Disabled for Web E2E testing
-// app.use(helmet({
-//     crossOriginResourcePolicy: { policy: 'cross-origin' },
-//     crossOriginOpenerPolicy: { policy: 'unsafe-none' }
-// }));
+app.use(cors(corsOptions));
+
+// Security middleware - Enabled with WebRTC-compatible config
+app.use(helmet({
+    contentSecurityPolicy: {
+        directives: {
+            defaultSrc: ["'self'"],
+            connectSrc: ["'self'", 'https:', 'wss:', 'blob:'],
+            mediaSrc: ["'self'", 'blob:', 'data:'],
+            imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+            scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
+            styleSrc: ["'self'", "'unsafe-inline'"],
+            fontSrc: ["'self'", 'data:', 'https:'],
+            frameSrc: ["'self'"],
+            workerSrc: ["'self'", 'blob:']
+        }
+    },
+    crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+    crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" }
+}));
 
 app.use(mongoSanitize()); // Prevent NoSQL injection
 

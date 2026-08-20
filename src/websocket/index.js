@@ -44,9 +44,13 @@ function initializeWebSocket(server) {
         'http://localhost:5173',
         'http://localhost:3000',
         'http://localhost:4000',
+        'http://localhost:8082',   // Expo web dev server
+        'http://10.0.2.2:8082',    // Android emulator (Expo)
+        'http://10.0.2.2:4000',    // Android emulator (direct socket connection)
+        'http://10.0.2.2:*',       // Android emulator (any port)
         'https://websocket-chat-app-x7xr.onrender.com',
         'https://run.pinggy-free.link',
-        'https://*.vercel.app',  // Allow all Vercel deployments
+        'https://*.vercel.app',    // Allow all Vercel deployments
         process.env.CORS_ORIGIN,
         process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null
     ].filter(Boolean);
@@ -54,13 +58,24 @@ function initializeWebSocket(server) {
     const io = socketIO(server, {
         cors: {
             origin: function (origin, callback) {
-                // Allow requests with no origin
+                // Allow requests with no origin (e.g., mobile apps, curl)
                 if (!origin) return callback(null, true);
                 
-                if (allowedOrigins.indexOf(origin) !== -1 || process.env.CORS_ORIGIN === '*') {
+                // Check against allowed origins
+                const isAllowed = allowedOrigins.some(allowed => {
+                    if (allowed.includes('*')) {
+                        // Handle wildcard patterns like https://*.vercel.app
+                        const regex = new RegExp('^' + allowed.replace(/\*/g, '.*') + '$');
+                        return regex.test(origin);
+                    }
+                    return allowed === origin;
+                });
+                
+                if (isAllowed || process.env.CORS_ORIGIN === '*') {
                     callback(null, true);
                 } else {
-                    callback(null, true); // Allow all for now during development
+                    logger.warn('WebSocket CORS rejected origin', { origin, allowedOrigins });
+                    callback(new Error('Not allowed by CORS'), false);
                 }
             },
             methods: ['GET', 'POST'],
@@ -91,7 +106,11 @@ function initializeWebSocket(server) {
             }
 
             // Verify token
-            const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
+            if (!process.env.JWT_SECRET) {
+                logger.error('JWT_SECRET not configured');
+                return next(new Error('Authentication error: Server misconfigured'));
+            }
+            const decoded = jwt.verify(token, process.env.JWT_SECRET);
             logger.debug('WebSocket token decoded successfully', {
                 userId: decoded.id,
                 socketId: socket.id
@@ -239,7 +258,14 @@ function initializeWebSocket(server) {
                     setTimeout(() => socket.disconnect(true), 5000);
                     return;
                 }
-                jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
+                if (!process.env.JWT_SECRET) {
+                    logger.error('JWT_SECRET not configured for token re-validation');
+                    socket.emit('auth:token-expired');
+                    clearInterval(tokenCheckInterval);
+                    setTimeout(() => socket.disconnect(true), 5000);
+                    return;
+                }
+                jwt.verify(token, process.env.JWT_SECRET);
             } catch (error) {
                 logger.warn('Socket token expired', { userId: socket.userId, socketId: socket.id });
                 socket.emit('auth:token-expired');
@@ -255,7 +281,13 @@ function initializeWebSocket(server) {
                     socket.emit('auth:token-expired');
                     return;
                 }
-                const decoded = jwt.verify(data.token, process.env.JWT_SECRET || 'your-secret-key');
+                if (!process.env.JWT_SECRET) {
+                    logger.error('JWT_SECRET not configured for token refresh');
+                    socket.emit('auth:token-expired');
+                    socket.disconnect(true);
+                    return;
+                }
+                const decoded = jwt.verify(data.token, process.env.JWT_SECRET);
                 socket.handshake.auth.token = data.token;
                 socket.userId = decoded.id;
                 logger.info('Socket token refreshed', { userId: decoded.id, socketId: socket.id });

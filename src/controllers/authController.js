@@ -10,6 +10,7 @@
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt');
+const logger = require('../utils/logger');
 
 /**
  * Generate JWT token
@@ -36,9 +37,13 @@ const generateToken = (user) => {
  * @returns {string} Refresh token
  */
 const generateRefreshToken = (user) => {
+    if (!process.env.JWT_REFRESH_SECRET) {
+        logger.error('JWT_REFRESH_SECRET not configured');
+        throw new Error('Server misconfigured');
+    }
     return jwt.sign(
         { id: user._id },
-        process.env.JWT_REFRESH_SECRET || 'your-refresh-secret',
+        process.env.JWT_REFRESH_SECRET,
         { expiresIn: '30d' }
     );
 };
@@ -314,14 +319,29 @@ exports.refreshToken = async (req, res) => {
         }
         
         // Verify refresh token
+        if (!process.env.JWT_REFRESH_SECRET) {
+            logger.error('JWT_REFRESH_SECRET not configured');
+            return res.status(500).json({
+                success: false,
+                message: 'Server misconfigured'
+            });
+        }
         const decoded = jwt.verify(
             refreshToken, 
-            process.env.JWT_REFRESH_SECRET || 'your-refresh-secret'
+            process.env.JWT_REFRESH_SECRET
         );
         
         // Find user
-        const user = await User.findById(decoded.id);
+        const user = await User.findById(decoded.id).select('+refreshToken');
         
+        console.log('DEBUG refreshToken check:', {
+            userId: decoded.id,
+            found: !!user,
+            storedToken: user && user.refreshToken ? user.refreshToken.substring(0, 20) + '...' : 'none',
+            providedToken: refreshToken.substring(0, 20) + '...',
+            match: user && user.refreshToken === refreshToken
+        });
+
         if (!user || user.refreshToken !== refreshToken) {
             return res.status(401).json({
                 success: false,
