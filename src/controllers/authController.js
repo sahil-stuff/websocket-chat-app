@@ -177,6 +177,7 @@ exports.register = async (req, res) => {
 exports.login = async (req, res) => {
     try {
         const { email, password } = req.body;
+        console.log("LOGIN ATTEMPT:", email, password);
         
         if (!email || !password) {
             return res.status(400).json({

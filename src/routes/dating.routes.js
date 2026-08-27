@@ -16,6 +16,11 @@ router.post('/profile/create',
     datingProfileController.createProfile
 );
 
+router.post('/profile', 
+    createRateLimiter({ windowMs: 60 * 60 * 1000, max: 5 }), // 5 per hour
+    datingProfileController.createProfile
+);
+
 router.get('/profile', datingProfileController.getProfile);
 
 router.put('/profile', 

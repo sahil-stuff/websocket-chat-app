@@ -41,6 +41,9 @@ const placesRoutes = require('./places.routes');
 // Dating System routes (Dual-Profile Architecture)
 const datingRoutes = require('./dating.routes');
 
+// Synergy routes
+const synergyRoutes = require('./synergyRoutes');
+
 // Meetings Engagement routes
 const pollRoutes = require('./poll.routes');
 const questionRoutes = require('./question.routes');
@@ -96,6 +99,9 @@ function registerRoutes(app) {
     
     // Dating System routes
     v1Router.use('/dating', datingRoutes);
+    
+    // Synergy routes
+    v1Router.use('/synergy', synergyRoutes);
     
     // Meetings Engagement routes (Polls & Q&A)
     v1Router.use('/', pollRoutes);

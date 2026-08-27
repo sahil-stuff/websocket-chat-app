@@ -175,6 +175,11 @@ async function joinVoiceRoom(roomId, userId) {
   await room.save();
   await room.populate('participants.user', 'username handle avatar');
   
+  // Add to user room history
+  await User.findByIdAndUpdate(userId, {
+    $addToSet: { roomHistory: roomId }
+  });
+  
   logger.info('User joined voice room', { roomId, userId });
   
   // Emit WebSocket event
@@ -222,6 +227,7 @@ async function leaveVoiceRoom(roomId, userId) {
   if (participant.role === 'owner' && room.memberCount === 0) {
     room.active = false;
     room.isActive = false;
+    room.analytics.endedAt = new Date(); // Permanently save end stats
   }
   // If owner left but room has members, transfer ownership
   else if (participant.role === 'owner' && room.memberCount > 0) {
@@ -267,6 +273,7 @@ async function deleteVoiceRoom(roomId, userId) {
   // Soft delete
   room.active = false;
   room.isActive = false;
+  room.analytics.endedAt = new Date(); // Permanently save end stats
   await room.save();
   
   logger.info('Voice room deleted', { roomId, userId });

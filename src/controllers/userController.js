@@ -687,4 +687,41 @@ exports.getBlockedUsers = async (req, res) => {
     }
 };
 
+/**
+ * Get user's room history
+ * GET /api/users/:userId/room-history
+ */
+exports.getRoomHistory = async (req, res) => {
+    try {
+        const { userId } = req.params;
+        
+        const user = await User.findById(userId).populate({
+            path: 'roomHistory',
+            select: 'name description type status createdAt'
+        });
+        
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: 'User not found'
+            });
+        }
+        
+        res.json({
+            success: true,
+            data: {
+                roomHistory: user.roomHistory
+            }
+        });
+        
+    } catch (error) {
+        console.error('Get room history error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error fetching room history',
+            error: error.message
+        });
+    }
+};
+
 module.exports = exports;

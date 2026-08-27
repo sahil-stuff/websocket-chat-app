@@ -101,7 +101,7 @@ async function createVoiceChannel(userId, data) {
   
   // Emit WebSocket event
   if (global.io) {
-    emitChannelCreated(global.io, channel);
+    voiceChannelHandlers.emitChannelCreated(global.io, channel);
   }
   
   return channel;
@@ -201,7 +201,7 @@ async function updateVoiceChannel(channelId, userId, updates) {
   
   // Emit WebSocket event
   if (global.io) {
-    emitChannelUpdated(global.io, channel);
+    voiceChannelHandlers.emitChannelUpdated(global.io, channel);
   }
   
   return channel;
@@ -234,7 +234,7 @@ async function deleteVoiceChannel(channelId, userId) {
   
   // Emit WebSocket event
   if (global.io) {
-    emitChannelDeleted(global.io, channel._id);
+    voiceChannelHandlers.emitChannelDeleted(global.io, channel._id);
   }
   
   return channel;
@@ -259,7 +259,7 @@ async function joinVoiceChannel(channelId, userId) {
   }
   
   if (channel.isParticipant(userId)) {
-    throw new ValidationError('You are already in this channel');
+    return channel;
   }
   
   if (channel.isFull) {
@@ -289,7 +289,7 @@ async function joinVoiceChannel(channelId, userId) {
   // Emit WebSocket event
   if (global.io) {
     const user = await User.findById(userId).select('handle name avatar');
-    emitUserJoined(global.io, channel._id, user, channel);
+    voiceChannelHandlers.emitUserJoined(global.io, channel._id, user, channel);
   }
   
   return channel;
@@ -330,7 +330,7 @@ async function leaveVoiceChannel(channelId, userId) {
     
     // Emit WebSocket event
     if (global.io) {
-      emitUserLeft(global.io, channel._id, userId, null);
+      voiceChannelHandlers.emitUserLeft(global.io, channel._id, userId, null);
     }
     
     return null;
@@ -338,7 +338,7 @@ async function leaveVoiceChannel(channelId, userId) {
   
   // Emit WebSocket event
   if (global.io) {
-    emitUserLeft(global.io, channel._id, userId, channel);
+    voiceChannelHandlers.emitUserLeft(global.io, channel._id, userId, channel);
   }
   
   return channel;
@@ -397,7 +397,7 @@ async function createInvitation(channelId, inviterId, inviteeId) {
   
   // Emit WebSocket event
   if (global.io) {
-    emitInvitationReceived(global.io, inviteeId, invitation);
+    voiceChannelHandlers.emitInvitationReceived(global.io, inviteeId, invitation);
   }
   
   return invitation;

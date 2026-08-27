@@ -147,7 +147,14 @@ exports.getUserPosts = async (req, res) => {
         const { filter } = req.query;
         const currentUser = req.user ? req.user.handle : null;
         
-        const targetUser = await User.findOne({ handle });
+        const mongoose = require('mongoose');
+        const isObjectId = mongoose.Types.ObjectId.isValid(handle);
+        const targetUser = await User.findOne({
+            $or: [
+                { handle },
+                ...(isObjectId ? [{ _id: handle }] : [])
+            ]
+        });
         if (!targetUser) {
             return res.status(404).json({ 
                 success: false, 

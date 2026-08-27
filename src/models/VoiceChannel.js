@@ -110,8 +110,8 @@ const voiceChannelSchema = new mongoose.Schema({
     },
     role: {
       type: String,
-      enum: ['owner', 'moderator', 'member'],
-      default: 'member'
+      enum: ['host', 'co-host', 'speaker', 'listener'],
+      default: 'listener'
     },
     joinedAt: {
       type: Date,
@@ -132,12 +132,17 @@ const voiceChannelSchema = new mongoose.Schema({
     default: 0
   },
   
-  maxParticipants: {
+  peakParticipants: {
+    type: Number,
+    default: 0
+  },
+  
+  maxSpeakers: {
     type: Number,
     required: true,
-    min: [2, 'Channel must allow at least 2 participants'],
-    max: [500, 'Channel cannot exceed 500 participants'],
-    default: 10
+    min: [2, 'Channel must allow at least 2 speakers'],
+    max: [500, 'Channel cannot exceed 500 speakers'],
+    default: 8
   },
   
   // Invitations
@@ -168,11 +173,11 @@ const voiceChannelSchema = new mongoose.Schema({
     }
   },
   
-  // Type discriminator — 'meeting' | 'channel'
-  roomType: {
+  // Type discriminator
+  roomMode: {
     type: String,
-    enum: ['meeting', 'channel'],
-    default: 'channel',
+    enum: ['VOICE', 'GAME', 'PARTY', 'SPATIAL', 'WATCH'],
+    default: 'VOICE',
     index: true
   },
 
@@ -287,7 +292,7 @@ voiceChannelSchema.index({ category: 1, isPublic: 1 });
 voiceChannelSchema.index({ tags: 1 });
 voiceChannelSchema.index({ uniqueCode: 1 }, { unique: true });
 voiceChannelSchema.index({ isPublic: 1, active: 1 });
-voiceChannelSchema.index({ roomType: 1, active: 1 }); // For meeting vs channel queries
+voiceChannelSchema.index({ roomMode: 1, active: 1 }); // For meeting vs channel queries
 voiceChannelSchema.index({ 'location.coordinates': '2dsphere' }); // For geospatial queries
 voiceChannelSchema.index({ showOnMap: 1, mapVisibility: 1, active: 1 }); // For map visibility
 
@@ -299,7 +304,7 @@ voiceChannelSchema.pre('save', function(next) {
 
 // Virtual for checking if channel is full
 voiceChannelSchema.virtual('isFull').get(function() {
-  return this.memberCount >= this.maxParticipants;
+  return this.memberCount >= this.maxSpeakers;
 });
 
 // Method to check if user is participant
@@ -316,7 +321,7 @@ voiceChannelSchema.methods.isOwner = function(userId) {
 voiceChannelSchema.methods.canModerate = function(userId) {
   if (this.isOwner(userId)) return true;
   return this.participants.some(p => 
-    p.user.toString() === userId.toString() && p.role === 'moderator'
+    p.user.toString() === userId.toString() && p.role === 'co-host'
   );
 };
 

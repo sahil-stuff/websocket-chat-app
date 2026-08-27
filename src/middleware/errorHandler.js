@@ -35,10 +35,10 @@ exports.errorHandler = (err, req, res, next) => {
         return res.status(400).json({
             success: false,
             message: 'Validation error',
-            errors: Object.values(err.errors).map(e => ({
+            errors: err.errors ? Object.values(err.errors).map(e => ({
                 field: e.path,
                 message: e.message
-            }))
+            })) : [{ message: err.message }]
         });
     }
     

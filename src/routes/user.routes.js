@@ -158,4 +158,22 @@ router.delete('/account',
     userController.deleteAccount
 );
 
+// Get user room history
+router.get('/:userId/room-history',
+    optionalAuth,
+    [
+        param('userId').isMongoId().withMessage('Invalid user ID')
+    ],
+    validate,
+    userController.getRoomHistory
+);
+router.get('/:userId/rooms',
+    optionalAuth,
+    [
+        param('userId').isMongoId().withMessage('Invalid user ID')
+    ],
+    validate,
+    userController.getRoomHistory
+);
+
 module.exports = router;

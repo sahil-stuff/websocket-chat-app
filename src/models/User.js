@@ -130,6 +130,11 @@ const userSchema = new mongoose.Schema({
     },
     
     // ===== ACCOUNT STATUS FIELDS =====
+    walletBalance: {
+        type: Number,
+        default: 0
+    },
+    
     isVerified: {
         type: Boolean,
         default: false,
@@ -365,6 +370,11 @@ const userSchema = new mongoose.Schema({
     communities: [{
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Community'
+    }],
+    
+    roomHistory: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'VoiceChannel'
     }]
 }, {
     timestamps: true, // Adds createdAt and updatedAt

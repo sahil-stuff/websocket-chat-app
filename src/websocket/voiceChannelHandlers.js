@@ -15,6 +15,343 @@ const notificationService = require('../services/notificationService');
  * @param {Object} io - Socket.IO server instance
  * @param {Object} socket - Socket connection
  */
+function emitChannelCreated(io, channel) {
+  // Emit to discovery page listeners
+  io.to('voice-channels:list').emit('voice-channel:created', channel);
+  // Also emit to all clients for real-time updates
+  io.emit('voice-channel:created', channel);
+  logger.info('Emitted channel created event', { channelId: channel._id });
+}
+
+/**
+ * Emit channel updated event
+ * @param {Object} io - Socket.IO server instance
+ * @param {Object} channel - Updated channel
+ */
+function emitChannelUpdated(io, channel) {
+  io.to('voice-channels:list').emit('voice-channel:updated', channel);
+  io.to(`voice-channel:${channel._id}`).emit('voice-channel:updated', channel);
+  logger.info('Emitted channel updated event', { channelId: channel._id });
+}
+
+/**
+ * Emit user joined channel event
+ * @param {Object} io - Socket.IO server instance
+ * @param {String} channelId - Channel ID
+ * @param {Object} user - User who joined
+ * @param {Object} channel - Updated channel
+ */
+async function emitUserJoined(io, channelId, user, channel) {
+  io.to('voice-channels:list').emit('voice-channel:updated', channel);
+  io.to(`voice-channel:${channelId}`).emit('voice-channel:user-joined', { 
+    user, 
+    channel 
+  });
+  logger.info('Emitted user joined event', { channelId, userId: user._id });
+
+  // Notify friends when user joins a channel
+  try {
+    await notifyFriendsOfChannelJoin(io, user, channel);
+  } catch (error) {
+    logger.error('Error notifying friends of channel join', { 
+      userId: user._id, 
+      channelId, 
+      error: error.message 
+    });
+  }
+}
+
+/**
+ * Emit user left channel event
+ * @param {Object} io - Socket.IO server instance
+ * @param {String} channelId - Channel ID
+ * @param {String} userId - User ID who left
+ * @param {Object} channel - Updated channel (or null if deleted)
+ */
+function emitUserLeft(io, channelId, userId, channel) {
+  if (channel) {
+    io.to('voice-channels:list').emit('voice-channel:updated', channel);
+    io.to(`voice-channel:${channelId}`).emit('voice-channel:user-left', { 
+      userId, 
+      channel 
+    });
+  } else {
+    // Channel was deleted
+    io.to('voice-channels:list').emit('voice-channel:deleted', { channelId });
+    io.to(`voice-channel:${channelId}`).emit('voice-channel:deleted', { channelId });
+  }
+  logger.info('Emitted user left event', { channelId, userId });
+}
+
+/**
+ * Emit channel deleted event
+ * @param {Object} io - Socket.IO server instance
+ * @param {String} channelId - Channel ID
+ */
+function emitChannelDeleted(io, channelId) {
+  io.to('voice-channels:list').emit('voice-channel:deleted', { channelId });
+  io.to(`voice-channel:${channelId}`).emit('voice-channel:deleted', { channelId });
+  logger.info('Emitted channel deleted event', { channelId });
+}
+
+/**
+ * Emit invitation received event
+ * @param {Object} io - Socket.IO server instance
+ * @param {String} inviteeId - User ID who received invitation
+ * @param {Object} invitation - Invitation object
+ */
+function emitInvitationReceived(io, inviteeId, invitation) {
+  io.to(`user:${inviteeId}`).emit('voice-channel:invitation-received', invitation);
+  logger.info('Emitted invitation received event', { 
+    inviteeId, 
+    invitationId: invitation._id 
+  });
+}
+
+/**
+ * Emit user muted event
+ * @param {Object} io - Socket.IO server instance
+ * @param {String} channelId - Channel ID
+ * @param {String} targetUserId - User ID who was muted
+ * @param {String} moderatorId - Moderator user ID
+ * @param {Object} channel - Updated channel
+ */
+function emitUserMuted(io, channelId, targetUserId, moderatorId, channel) {
+  io.to(`voice-channel:${channelId}`).emit('voice-channel:user-muted', {
+    targetUserId,
+    moderatorId,
+    channel
+  });
+  io.to(`user:${targetUserId}`).emit('voice-channel:you-were-muted', {
+    channelId,
+    moderatorId
+  });
+  logger.info('Emitted user muted event', { channelId, targetUserId, moderatorId });
+}
+
+/**
+ * Emit user unmuted event
+ * @param {Object} io - Socket.IO server instance
+ * @param {String} channelId - Channel ID
+ * @param {String} targetUserId - User ID who was unmuted
+ * @param {String} moderatorId - Moderator user ID
+ * @param {Object} channel - Updated channel
+ */
+function emitUserUnmuted(io, channelId, targetUserId, moderatorId, channel) {
+  io.to(`voice-channel:${channelId}`).emit('voice-channel:user-unmuted', {
+    targetUserId,
+    moderatorId,
+    channel
+  });
+  io.to(`user:${targetUserId}`).emit('voice-channel:you-were-unmuted', {
+    channelId,
+    moderatorId
+  });
+  logger.info('Emitted user unmuted event', { channelId, targetUserId, moderatorId });
+}
+
+/**
+ * Emit user kicked event
+ * @param {Object} io - Socket.IO server instance
+ * @param {String} channelId - Channel ID
+ * @param {String} targetUserId - User ID who was kicked
+ * @param {String} moderatorId - Moderator user ID
+ * @param {String} reason - Reason for kick
+ * @param {Object} channel - Updated channel
+ */
+function emitUserKicked(io, channelId, targetUserId, moderatorId, reason, channel) {
+  io.to(`voice-channel:${channelId}`).emit('voice-channel:user-kicked', {
+    targetUserId,
+    moderatorId,
+    reason,
+    channel
+  });
+  io.to(`user:${targetUserId}`).emit('voice-channel:you-were-kicked', {
+    channelId,
+    moderatorId,
+    reason
+  });
+  logger.info('Emitted user kicked event', { channelId, targetUserId, moderatorId, reason });
+}
+
+/**
+ * Emit user banned event
+ * @param {Object} io - Socket.IO server instance
+ * @param {String} channelId - Channel ID
+ * @param {String} targetUserId - User ID who was banned
+ * @param {String} moderatorId - Moderator user ID
+ * @param {String} reason - Reason for ban
+ * @param {Object} channel - Updated channel
+ */
+function emitUserBanned(io, channelId, targetUserId, moderatorId, reason, channel) {
+  io.to(`voice-channel:${channelId}`).emit('voice-channel:user-banned', {
+    targetUserId,
+    moderatorId,
+    reason,
+    channel
+  });
+  io.to(`user:${targetUserId}`).emit('voice-channel:you-were-banned', {
+    channelId,
+    moderatorId,
+    reason
+  });
+  logger.info('Emitted user banned event', { channelId, targetUserId, moderatorId, reason });
+}
+
+/**
+ * Emit user unbanned event
+ * @param {Object} io - Socket.IO server instance
+ * @param {String} channelId - Channel ID
+ * @param {String} targetUserId - User ID who was unbanned
+ * @param {String} moderatorId - Moderator user ID
+ */
+function emitUserUnbanned(io, channelId, targetUserId, moderatorId) {
+  io.to(`user:${targetUserId}`).emit('voice-channel:you-were-unbanned', {
+    channelId,
+    moderatorId
+  });
+  logger.info('Emitted user unbanned event', { channelId, targetUserId, moderatorId });
+}
+
+/**
+ * Emit user role changed event
+ * @param {Object} io - Socket.IO server instance
+ * @param {String} channelId - Channel ID
+ * @param {String} targetUserId - User ID whose role changed
+ * @param {String} newRole - New role
+ * @param {Object} channel - Updated channel
+ */
+function emitUserRoleChanged(io, channelId, targetUserId, newRole, channel) {
+  io.to(`voice-channel:${channelId}`).emit('voice-channel:user-role-changed', {
+    targetUserId,
+    newRole,
+    channel
+  });
+  io.to(`user:${targetUserId}`).emit('voice-channel:your-role-changed', {
+    channelId,
+    newRole
+  });
+  logger.info('Emitted user role changed event', { channelId, targetUserId, newRole });
+}
+
+/**
+ * Notify friends when a user joins a voice channel
+ * @param {Object} io - Socket.IO server instance
+ * @param {Object} user - User who joined the channel
+ * @param {Object} channel - Channel that was joined
+ */
+async function notifyFriendsOfChannelJoin(io, user, channel) {
+  try {
+    // Get user's friends
+    const friendships = await Friendship.find({
+      status: 'accepted',
+      $or: [
+        { user1: user.handle },
+        { user2: user.handle }
+      ]
+    });
+
+    if (friendships.length === 0) {
+      return;
+    }
+
+    // Extract friend handles
+    const friendHandles = friendships.map(f => 
+      f.user1 === user.handle ? f.user2 : f.user1
+    );
+
+    // Get friend user IDs
+    const User = require('../models/User');
+    const friends = await User.find({ handle: { $in: friendHandles } }).select('_id handle name');
+
+    // Rate limiting: Track notifications sent in last 5 minutes
+    const notificationKey = `friend-join-${user._id}-${channel._id}`;
+    const recentNotifications = global.notificationCache || new Map();
+    
+    if (!global.notificationCache) {
+      global.notificationCache = recentNotifications;
+    }
+
+    const lastNotificationTime = recentNotifications.get(notificationKey);
+    const now = Date.now();
+    
+    // Don't send if notification was sent in last 5 minutes
+    if (lastNotificationTime && (now - lastNotificationTime) < 300000) {
+      logger.info('Skipping friend join notification due to rate limit', {
+        userId: user._id,
+        channelId: channel._id
+      });
+      return;
+    }
+
+    // Update rate limit cache
+    recentNotifications.set(notificationKey, now);
+    
+    // Clean up old entries (older than 5 minutes)
+    for (const [key, time] of recentNotifications.entries()) {
+      if (now - time > 300000) {
+        recentNotifications.delete(key);
+      }
+    }
+
+    // Send notifications to each friend
+    for (const friend of friends) {
+      try {
+        // Create in-app notification
+        const notification = await notificationService.createNotification({
+          recipient: friend._id,
+          type: 'friend_joined_channel',
+          title: 'Friend Joined Voice Channel',
+          body: `${user.name || user.handle} joined "${channel.name}"`,
+          data: {
+            userId: user._id,
+            userName: user.name || user.handle,
+            channelId: channel._id,
+            channelName: channel.name,
+            channelCode: channel.code
+          },
+          actionUrl: `/channels/${channel._id}`,
+          priority: 'normal',
+          channels: ['inApp', 'push']
+        });
+
+        logger.info('Sent friend join notification', {
+          friendId: friend._id,
+          userId: user._id,
+          channelId: channel._id
+        });
+      } catch (error) {
+        logger.error('Error sending friend join notification', {
+          friendId: friend._id,
+          userId: user._id,
+          channelId: channel._id,
+          error: error.message
+        });
+      }
+    }
+  } catch (error) {
+    logger.error('Error in notifyFriendsOfChannelJoin', {
+      userId: user._id,
+      channelId: channel._id,
+      error: error.message
+    });
+    throw error;
+  }
+}
+
+module.exports.emitChannelCreated = emitChannelCreated;
+module.exports.emitChannelUpdated = emitChannelUpdated;
+module.exports.emitUserJoined = emitUserJoined;
+module.exports.emitUserLeft = emitUserLeft;
+module.exports.emitChannelDeleted = emitChannelDeleted;
+module.exports.emitInvitationReceived = emitInvitationReceived;
+module.exports.emitUserMuted = emitUserMuted;
+module.exports.emitUserUnmuted = emitUserUnmuted;
+module.exports.emitUserKicked = emitUserKicked;
+module.exports.emitUserBanned = emitUserBanned;
+module.exports.emitUserUnbanned = emitUserUnbanned;
+module.exports.emitUserRoleChanged = emitUserRoleChanged;
+
 module.exports = (io, socket) => {
   /**
    * Join voice channel room
@@ -560,342 +897,7 @@ module.exports = (io, socket) => {
  * @param {Object} io - Socket.IO server instance
  * @param {Object} channel - Created channel
  */
-function emitChannelCreated(io, channel) {
-  // Emit to discovery page listeners
-  io.to('voice-channels:list').emit('voice-channel:created', channel);
-  // Also emit to all clients for real-time updates
-  io.emit('voice-channel:created', channel);
-  logger.info('Emitted channel created event', { channelId: channel._id });
-}
 
-/**
- * Emit channel updated event
- * @param {Object} io - Socket.IO server instance
- * @param {Object} channel - Updated channel
- */
-function emitChannelUpdated(io, channel) {
-  io.to('voice-channels:list').emit('voice-channel:updated', channel);
-  io.to(`voice-channel:${channel._id}`).emit('voice-channel:updated', channel);
-  logger.info('Emitted channel updated event', { channelId: channel._id });
-}
-
-/**
- * Emit user joined channel event
- * @param {Object} io - Socket.IO server instance
- * @param {String} channelId - Channel ID
- * @param {Object} user - User who joined
- * @param {Object} channel - Updated channel
- */
-async function emitUserJoined(io, channelId, user, channel) {
-  io.to('voice-channels:list').emit('voice-channel:updated', channel);
-  io.to(`voice-channel:${channelId}`).emit('voice-channel:user-joined', { 
-    user, 
-    channel 
-  });
-  logger.info('Emitted user joined event', { channelId, userId: user._id });
-
-  // Notify friends when user joins a channel
-  try {
-    await notifyFriendsOfChannelJoin(io, user, channel);
-  } catch (error) {
-    logger.error('Error notifying friends of channel join', { 
-      userId: user._id, 
-      channelId, 
-      error: error.message 
-    });
-  }
-}
-
-/**
- * Emit user left channel event
- * @param {Object} io - Socket.IO server instance
- * @param {String} channelId - Channel ID
- * @param {String} userId - User ID who left
- * @param {Object} channel - Updated channel (or null if deleted)
- */
-function emitUserLeft(io, channelId, userId, channel) {
-  if (channel) {
-    io.to('voice-channels:list').emit('voice-channel:updated', channel);
-    io.to(`voice-channel:${channelId}`).emit('voice-channel:user-left', { 
-      userId, 
-      channel 
-    });
-  } else {
-    // Channel was deleted
-    io.to('voice-channels:list').emit('voice-channel:deleted', { channelId });
-    io.to(`voice-channel:${channelId}`).emit('voice-channel:deleted', { channelId });
-  }
-  logger.info('Emitted user left event', { channelId, userId });
-}
-
-/**
- * Emit channel deleted event
- * @param {Object} io - Socket.IO server instance
- * @param {String} channelId - Channel ID
- */
-function emitChannelDeleted(io, channelId) {
-  io.to('voice-channels:list').emit('voice-channel:deleted', { channelId });
-  io.to(`voice-channel:${channelId}`).emit('voice-channel:deleted', { channelId });
-  logger.info('Emitted channel deleted event', { channelId });
-}
-
-/**
- * Emit invitation received event
- * @param {Object} io - Socket.IO server instance
- * @param {String} inviteeId - User ID who received invitation
- * @param {Object} invitation - Invitation object
- */
-function emitInvitationReceived(io, inviteeId, invitation) {
-  io.to(`user:${inviteeId}`).emit('voice-channel:invitation-received', invitation);
-  logger.info('Emitted invitation received event', { 
-    inviteeId, 
-    invitationId: invitation._id 
-  });
-}
-
-/**
- * Emit user muted event
- * @param {Object} io - Socket.IO server instance
- * @param {String} channelId - Channel ID
- * @param {String} targetUserId - User ID who was muted
- * @param {String} moderatorId - Moderator user ID
- * @param {Object} channel - Updated channel
- */
-function emitUserMuted(io, channelId, targetUserId, moderatorId, channel) {
-  io.to(`voice-channel:${channelId}`).emit('voice-channel:user-muted', {
-    targetUserId,
-    moderatorId,
-    channel
-  });
-  io.to(`user:${targetUserId}`).emit('voice-channel:you-were-muted', {
-    channelId,
-    moderatorId
-  });
-  logger.info('Emitted user muted event', { channelId, targetUserId, moderatorId });
-}
-
-/**
- * Emit user unmuted event
- * @param {Object} io - Socket.IO server instance
- * @param {String} channelId - Channel ID
- * @param {String} targetUserId - User ID who was unmuted
- * @param {String} moderatorId - Moderator user ID
- * @param {Object} channel - Updated channel
- */
-function emitUserUnmuted(io, channelId, targetUserId, moderatorId, channel) {
-  io.to(`voice-channel:${channelId}`).emit('voice-channel:user-unmuted', {
-    targetUserId,
-    moderatorId,
-    channel
-  });
-  io.to(`user:${targetUserId}`).emit('voice-channel:you-were-unmuted', {
-    channelId,
-    moderatorId
-  });
-  logger.info('Emitted user unmuted event', { channelId, targetUserId, moderatorId });
-}
-
-/**
- * Emit user kicked event
- * @param {Object} io - Socket.IO server instance
- * @param {String} channelId - Channel ID
- * @param {String} targetUserId - User ID who was kicked
- * @param {String} moderatorId - Moderator user ID
- * @param {String} reason - Reason for kick
- * @param {Object} channel - Updated channel
- */
-function emitUserKicked(io, channelId, targetUserId, moderatorId, reason, channel) {
-  io.to(`voice-channel:${channelId}`).emit('voice-channel:user-kicked', {
-    targetUserId,
-    moderatorId,
-    reason,
-    channel
-  });
-  io.to(`user:${targetUserId}`).emit('voice-channel:you-were-kicked', {
-    channelId,
-    moderatorId,
-    reason
-  });
-  logger.info('Emitted user kicked event', { channelId, targetUserId, moderatorId, reason });
-}
-
-/**
- * Emit user banned event
- * @param {Object} io - Socket.IO server instance
- * @param {String} channelId - Channel ID
- * @param {String} targetUserId - User ID who was banned
- * @param {String} moderatorId - Moderator user ID
- * @param {String} reason - Reason for ban
- * @param {Object} channel - Updated channel
- */
-function emitUserBanned(io, channelId, targetUserId, moderatorId, reason, channel) {
-  io.to(`voice-channel:${channelId}`).emit('voice-channel:user-banned', {
-    targetUserId,
-    moderatorId,
-    reason,
-    channel
-  });
-  io.to(`user:${targetUserId}`).emit('voice-channel:you-were-banned', {
-    channelId,
-    moderatorId,
-    reason
-  });
-  logger.info('Emitted user banned event', { channelId, targetUserId, moderatorId, reason });
-}
-
-/**
- * Emit user unbanned event
- * @param {Object} io - Socket.IO server instance
- * @param {String} channelId - Channel ID
- * @param {String} targetUserId - User ID who was unbanned
- * @param {String} moderatorId - Moderator user ID
- */
-function emitUserUnbanned(io, channelId, targetUserId, moderatorId) {
-  io.to(`user:${targetUserId}`).emit('voice-channel:you-were-unbanned', {
-    channelId,
-    moderatorId
-  });
-  logger.info('Emitted user unbanned event', { channelId, targetUserId, moderatorId });
-}
-
-/**
- * Emit user role changed event
- * @param {Object} io - Socket.IO server instance
- * @param {String} channelId - Channel ID
- * @param {String} targetUserId - User ID whose role changed
- * @param {String} newRole - New role
- * @param {Object} channel - Updated channel
- */
-function emitUserRoleChanged(io, channelId, targetUserId, newRole, channel) {
-  io.to(`voice-channel:${channelId}`).emit('voice-channel:user-role-changed', {
-    targetUserId,
-    newRole,
-    channel
-  });
-  io.to(`user:${targetUserId}`).emit('voice-channel:your-role-changed', {
-    channelId,
-    newRole
-  });
-  logger.info('Emitted user role changed event', { channelId, targetUserId, newRole });
-}
-
-/**
- * Notify friends when a user joins a voice channel
- * @param {Object} io - Socket.IO server instance
- * @param {Object} user - User who joined the channel
- * @param {Object} channel - Channel that was joined
- */
-async function notifyFriendsOfChannelJoin(io, user, channel) {
-  try {
-    // Get user's friends
-    const friendships = await Friendship.find({
-      status: 'accepted',
-      $or: [
-        { user1: user.handle },
-        { user2: user.handle }
-      ]
-    });
-
-    if (friendships.length === 0) {
-      return;
-    }
-
-    // Extract friend handles
-    const friendHandles = friendships.map(f => 
-      f.user1 === user.handle ? f.user2 : f.user1
-    );
-
-    // Get friend user IDs
-    const User = require('../models/User');
-    const friends = await User.find({ handle: { $in: friendHandles } }).select('_id handle name');
-
-    // Rate limiting: Track notifications sent in last 5 minutes
-    const notificationKey = `friend-join-${user._id}-${channel._id}`;
-    const recentNotifications = global.notificationCache || new Map();
-    
-    if (!global.notificationCache) {
-      global.notificationCache = recentNotifications;
-    }
-
-    const lastNotificationTime = recentNotifications.get(notificationKey);
-    const now = Date.now();
-    
-    // Don't send if notification was sent in last 5 minutes
-    if (lastNotificationTime && (now - lastNotificationTime) < 300000) {
-      logger.info('Skipping friend join notification due to rate limit', {
-        userId: user._id,
-        channelId: channel._id
-      });
-      return;
-    }
-
-    // Update rate limit cache
-    recentNotifications.set(notificationKey, now);
-    
-    // Clean up old entries (older than 5 minutes)
-    for (const [key, time] of recentNotifications.entries()) {
-      if (now - time > 300000) {
-        recentNotifications.delete(key);
-      }
-    }
-
-    // Send notifications to each friend
-    for (const friend of friends) {
-      try {
-        // Create in-app notification
-        const notification = await notificationService.createNotification({
-          recipient: friend._id,
-          type: 'friend_joined_channel',
-          title: 'Friend Joined Voice Channel',
-          body: `${user.name || user.handle} joined "${channel.name}"`,
-          data: {
-            userId: user._id,
-            userName: user.name || user.handle,
-            channelId: channel._id,
-            channelName: channel.name,
-            channelCode: channel.code
-          },
-          actionUrl: `/channels/${channel._id}`,
-          priority: 'normal',
-          channels: ['inApp', 'push']
-        });
-
-        logger.info('Sent friend join notification', {
-          friendId: friend._id,
-          userId: user._id,
-          channelId: channel._id
-        });
-      } catch (error) {
-        logger.error('Error sending friend join notification', {
-          friendId: friend._id,
-          userId: user._id,
-          channelId: channel._id,
-          error: error.message
-        });
-      }
-    }
-  } catch (error) {
-    logger.error('Error in notifyFriendsOfChannelJoin', {
-      userId: user._id,
-      channelId: channel._id,
-      error: error.message
-    });
-    throw error;
-  }
-}
-
-module.exports.emitChannelCreated = emitChannelCreated;
-module.exports.emitChannelUpdated = emitChannelUpdated;
-module.exports.emitUserJoined = emitUserJoined;
-module.exports.emitUserLeft = emitUserLeft;
-module.exports.emitChannelDeleted = emitChannelDeleted;
-module.exports.emitInvitationReceived = emitInvitationReceived;
-module.exports.emitUserMuted = emitUserMuted;
-module.exports.emitUserUnmuted = emitUserUnmuted;
-module.exports.emitUserKicked = emitUserKicked;
-module.exports.emitUserBanned = emitUserBanned;
-module.exports.emitUserUnbanned = emitUserUnbanned;
-module.exports.emitUserRoleChanged = emitUserRoleChanged;
 
   /**
    * ========================================
@@ -1414,4 +1416,441 @@ module.exports.emitUserRoleChanged = emitUserRoleChanged;
       socket.emit('error', { message: error.message });
     }
   });
+
+  /**
+   * ========================================
+   * STAGE MANAGEMENT EVENT HANDLERS
+   * ========================================
+   */
+
+  /**
+   * Request to speak on stage
+   */
+  socket.on('voice-room:request-speak', ({ roomId }) => {
+    try {
+      io.to(`voice-channel:${roomId}`).emit('voice-room:speak-requested', {
+        userId: socket.userId,
+        userName: socket.userName || socket.user?.name || socket.user?.handle || 'User',
+        avatar: socket.userAvatar || socket.user?.avatar
+      });
+
+      logger.info('User requested to speak', {
+        userId: socket.userId,
+        roomId
+      });
+    } catch (error) {
+      logger.error('Error requesting to speak', {
+        userId: socket.userId,
+        roomId,
+        error: error.message
+      });
+    }
+  });
+
+  /**
+   * Approve a user to speak on stage
+   */
+  socket.on('voice-room:approve-speak', ({ roomId, targetUserId }) => {
+    try {
+      io.to(`voice-channel:${roomId}`).emit('voice-room:speak-approved', {
+        userId: targetUserId,
+        approvedBy: socket.userId
+      });
+
+      logger.info('User approved to speak', {
+        userId: socket.userId,
+        targetUserId,
+        roomId
+      });
+    } catch (error) {
+      logger.error('Error approving user to speak', {
+        userId: socket.userId,
+        targetUserId,
+        roomId,
+        error: error.message
+      });
+    }
+  });
+
+  /**
+   * User steps down from stage
+   */
+  socket.on('voice-room:step-down', ({ roomId }) => {
+    try {
+      io.to(`voice-channel:${roomId}`).emit('voice-room:stepped-down', {
+        userId: socket.userId
+      });
+
+      logger.info('User stepped down from stage', {
+        userId: socket.userId,
+        roomId
+      });
+    } catch (error) {
+      logger.error('Error stepping down from stage', {
+        userId: socket.userId,
+        roomId,
+        error: error.message
+      });
+    }
+  });
+
+  /**
+   * Mute user
+   */
+  socket.on('voice-room:mute-user', ({ roomId, targetUserId }) => {
+    try {
+      io.to(`voice-channel:${roomId}`).emit('voice-room:user-muted', {
+        userId: targetUserId,
+        mutedBy: socket.userId
+      });
+
+      logger.info('User muted in room', {
+        userId: socket.userId,
+        targetUserId,
+        roomId
+      });
+    } catch (error) {
+      logger.error('Error muting user in room', {
+        userId: socket.userId,
+        targetUserId,
+        roomId,
+        error: error.message
+      });
+    }
+  });
+
+  /**
+   * Kick user from room
+   */
+  socket.on('voice-room:kick-user', async ({ roomId, targetUserId }) => {
+    try {
+      const VoiceRoom = require('../models/VoiceRoom');
+      const room = await VoiceRoom.findById(roomId);
+      if (!room) return socket.emit('voice-room:error', { message: 'Room not found' });
+      
+      const actor = room.participants.find(p => p.user.toString() === socket.userId);
+      if (!actor || (actor.role !== 'owner' && actor.role !== 'moderator')) {
+        return socket.emit('voice-room:error', { message: 'Insufficient privileges' });
+      }
+
+      io.to(`voice-channel:${roomId}`).emit('voice-room:user-kicked', {
+        userId: targetUserId,
+        kickedBy: socket.userId
+      });
+
+      const sockets = await io.in(`voice-channel:${roomId}`).fetchSockets();
+      const targetSocket = sockets.find(s => s.userId === targetUserId);
+      if (targetSocket) {
+        targetSocket.leave(`voice-channel:${roomId}`);
+      }
+
+      logger.info('User kicked from room', {
+        userId: socket.userId,
+        targetUserId,
+        roomId
+      });
+    } catch (error) {
+      logger.error('Error kicking user from room', {
+        userId: socket.userId,
+        targetUserId,
+        roomId,
+        error: error.message
+      });
+    }
+  });
+
+  /**
+   * Room reaction
+   */
+  socket.on('voice-room:reaction', ({ roomId, reaction }) => {
+    try {
+      io.to(`voice-channel:${roomId}`).emit('voice-room:reaction-received', {
+        userId: socket.userId,
+        reaction
+      });
+
+      logger.info('User sent reaction in room', {
+        userId: socket.userId,
+        roomId,
+        reaction
+      });
+    } catch (error) {
+      logger.error('Error handling room reaction', {
+        userId: socket.userId,
+        roomId,
+        error: error.message
+      });
+    }
+  });
+
+  /**
+   * Room soundboard
+   */
+  socket.on('voice-room:soundboard', ({ roomId, soundId }) => {
+    try {
+      io.to(`voice-channel:${roomId}`).emit('voice-room:sound-played', {
+        userId: socket.userId,
+        soundId
+      });
+
+      logger.info('User played sound in room', {
+        userId: socket.userId,
+        roomId,
+        soundId
+      });
+    } catch (error) {
+      logger.error('Error handling room soundboard', {
+        userId: socket.userId,
+        roomId,
+        error: error.message
+      });
+    }
+  });
+  /**
+   * Room send gift
+   */
+  socket.on('voice-room:send-gift', async ({ roomId, giftId, receiverId }) => {
+    try {
+      // Assuming models are required here since we are inside socket handler,
+      // or mocking as requested.
+      const User = require('../models/User');
+      // For Gift and Transaction, if they are not real models yet, the require might fail
+      // so let's mock it just in case if require fails or just use it.
+      // Based on the user prompt: "just build the handler logic assuming you can require('../models/User') etc."
+      const Gift = require('../models/Gift');
+      const Transaction = require('../models/Transaction');
+
+      // 1. Find the Gift
+      const gift = await Gift.findById(giftId);
+      if (!gift) {
+        socket.emit('voice-room:error', { message: 'Gift not found' });
+        return;
+      }
+
+      // 2. Find sender and receiver
+      const sender = await User.findById(socket.userId);
+      const receiver = await User.findById(receiverId);
+
+      if (!sender || !receiver) {
+        socket.emit('voice-room:error', { message: 'User not found' });
+        return;
+      }
+
+      // 3. Deduct coinCost from the sender's walletBalance
+      if (sender.walletBalance < gift.coinCost) {
+        socket.emit('voice-room:error', { message: 'Insufficient balance' });
+        return;
+      }
+      sender.walletBalance -= gift.coinCost;
+      await sender.save();
+
+      // 4. Add coinCost to the receiver's walletBalance
+      receiver.walletBalance += gift.coinCost;
+      await receiver.save();
+
+      // 5. Create a new Transaction record
+      await Transaction.create({
+        senderId: sender._id,
+        receiverId: receiver._id,
+        giftId: gift._id,
+        amount: gift.coinCost,
+        type: 'gift',
+        roomId
+      });
+
+      // 6. Update Synergy score
+      const Synergy = require('../models/Synergy');
+      const [userA, userB] = [sender._id.toString(), receiver._id.toString()].sort();
+      await Synergy.findOneAndUpdate(
+        { userA, userB },
+        { $inc: { score: gift.coinCost } },
+        { upsert: true, new: true }
+      );
+
+      // 6. Broadcast `voice-room:gift-received`
+      io.to(`voice-channel:${roomId}`).emit('voice-room:gift-received', {
+        senderId: socket.userId,
+        receiverId,
+        gift: {
+          _id: gift._id,
+          name: gift.name,
+          coinCost: gift.coinCost,
+          lottieAnimationUrl: gift.lottieAnimationUrl
+        }
+      });
+
+      logger.info('Gift sent in room', {
+        senderId: socket.userId,
+        receiverId,
+        roomId,
+        giftId
+      });
+    } catch (error) {
+      logger.error('Error sending gift in room', {
+        senderId: socket.userId,
+        receiverId,
+        roomId,
+        error: error.message
+      });
+      socket.emit('voice-room:error', { message: 'Failed to send gift' });
+    }
+  });
+
+  /**
+   * ========================================
+   * GAME AND MEDIA EVENT HANDLERS
+   * ========================================
+   */
+
+  /**
+   * Start a game
+   */
+  socket.on('game:start', ({ roomId, gameType }) => {
+    try {
+      io.to(`voice-channel:${roomId}`).emit('game:started', {
+        startedBy: socket.userId,
+        gameType
+      });
+      logger.info('Game started in room', { roomId, gameType, userId: socket.userId });
+    } catch (error) {
+      logger.error('Error starting game', { roomId, error: error.message });
+    }
+  });
+
+  /**
+   * Make a game move
+   */
+  socket.on('game:move', ({ roomId, moveData }) => {
+    try {
+      io.to(`voice-channel:${roomId}`).emit('game:move-made', {
+        userId: socket.userId,
+        moveData
+      });
+      logger.info('Game move made in room', { roomId, userId: socket.userId });
+    } catch (error) {
+      logger.error('Error making game move', { roomId, error: error.message });
+    }
+  });
+
+  /**
+   * Start surfing media
+   */
+  socket.on('media:start-surfing', ({ roomId, url }) => {
+    try {
+      io.to(`voice-channel:${roomId}`).emit('media:surfing-started', {
+        startedBy: socket.userId,
+        url
+      });
+      logger.info('Media surfing started', { roomId, url, userId: socket.userId });
+    } catch (error) {
+      logger.error('Error starting media surfing', { roomId, error: error.message });
+    }
+  });
+
+  /**
+   * Sync media URL
+   */
+  socket.on('media:sync-url', ({ roomId, url }) => {
+    try {
+      io.to(`voice-channel:${roomId}`).emit('media:url-synced', {
+        syncedBy: socket.userId,
+        url
+      });
+      logger.info('Media URL synced', { roomId, url, userId: socket.userId });
+    } catch (error) {
+      logger.error('Error syncing media URL', { roomId, error: error.message });
+    }
+  });
+
+  /**
+   * Spatial move - User moves their avatar
+   */
+  socket.on('spatial:move', ({ roomId, x, y }) => {
+    try {
+      io.to(`voice-channel:${roomId}`).emit('spatial:move-made', {
+        userId: socket.userId,
+        x,
+        y
+      });
+    } catch (error) {
+      logger.error('Error handling spatial move', { roomId, error: error.message });
+    }
+  });
+
+  /**
+   * Stage management - Request to speak
+   */
+  socket.on('voice-room:request-speak', ({ roomId }) => {
+    try {
+      io.to(`voice-channel:${roomId}`).emit('voice-room:speak-requested', {
+        userId: socket.userId
+      });
+      logger.info('User requested to speak', { roomId, userId: socket.userId });
+    } catch (error) {
+      logger.error('Error in request-speak', { roomId, error: error.message });
+    }
+  });
+
+  /**
+   * Stage management - Approve speak request
+   */
+  socket.on('voice-room:approve-speak', ({ roomId, targetUserId }) => {
+    try {
+      io.to(`voice-channel:${roomId}`).emit('voice-room:speak-approved', {
+        userId: targetUserId,
+        approvedBy: socket.userId
+      });
+      logger.info('User approved to speak', { roomId, targetUserId, approvedBy: socket.userId });
+    } catch (error) {
+      logger.error('Error in approve-speak', { roomId, error: error.message });
+    }
+  });
+
+  /**
+   * Stage management - Step down from stage
+   */
+  socket.on('voice-room:step-down', ({ roomId }) => {
+    try {
+      io.to(`voice-channel:${roomId}`).emit('voice-room:stepped-down', {
+        userId: socket.userId
+      });
+      logger.info('User stepped down', { roomId, userId: socket.userId });
+    } catch (error) {
+      logger.error('Error in step-down', { roomId, error: error.message });
+    }
+  });
+
+  /**
+   * Stage management - Mute user
+   */
+  socket.on('voice-room:mute-user', ({ roomId, targetUserId }) => {
+    try {
+      io.to(`voice-channel:${roomId}`).emit('voice-room:user-muted', {
+        userId: targetUserId,
+        mutedBy: socket.userId
+      });
+      logger.info('User muted in room', { roomId, targetUserId, mutedBy: socket.userId });
+    } catch (error) {
+      logger.error('Error in mute-user', { roomId, error: error.message });
+    }
+  });
+
+  /**
+   * Stage management - Kick user (handled above)
+   */
 };
+
+
+// Expose helper functions on the exported function
+module.exports.emitChannelCreated = emitChannelCreated;
+module.exports.emitChannelUpdated = emitChannelUpdated;
+module.exports.emitUserJoined = emitUserJoined;
+module.exports.emitUserLeft = emitUserLeft;
+module.exports.emitChannelDeleted = emitChannelDeleted;
+module.exports.emitInvitationReceived = emitInvitationReceived;
+module.exports.emitUserMuted = emitUserMuted;
+module.exports.emitUserUnmuted = emitUserUnmuted;
+module.exports.emitUserKicked = emitUserKicked;
+module.exports.emitUserBanned = emitUserBanned;
+module.exports.emitUserUnbanned = emitUserUnbanned;
+module.exports.emitUserRoleChanged = emitUserRoleChanged;
