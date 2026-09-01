@@ -53,12 +53,14 @@ async function createMeeting(userId, data) {
     businessId
   } = data;
 
+  const meetingName = (name || data.title || '').trim();
+
   // Validate input
-  if (!name || name.trim().length === 0) {
+  if (!meetingName) {
     throw new ValidationError('Meeting name is required');
   }
 
-  if (name.length > 100) {
+  if (meetingName.length > 100) {
     throw new ValidationError('Meeting name must be less than 100 characters');
   }
 
@@ -73,7 +75,7 @@ async function createMeeting(userId, data) {
 
   // Create meeting data
   const meetingData = {
-    name: name.trim(),
+    name: meetingName,
     description: description?.trim() || '',
     roomType: 'meeting',
     uniqueCode,

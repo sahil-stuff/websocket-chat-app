@@ -37,7 +37,17 @@ async function verifyMeetingCode(req, res, next) {
       return next();
     }
 
-    // Private meeting - code required
+    // If user is creator or existing participant, bypass code verification
+    const currentUserId = req.user?._id?.toString();
+    const isCreator = meeting.creator?.toString() === currentUserId;
+    const isParticipant = meeting.participants?.some(
+      (p) => (p.user?._id || p.user || p)?.toString() === currentUserId
+    );
+
+    if (isCreator || isParticipant) {
+      logger.info('Creator/Participant joining meeting, skipping code verification', { meetingId, isCreator, isParticipant });
+      return next();
+    }
     if (!code) {
       logger.warn('Code required but not provided', { meetingId });
       throw new ValidationError('Meeting code is required for private meetings');

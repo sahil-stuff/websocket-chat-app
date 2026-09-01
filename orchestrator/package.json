@@ -1,0 +1,17 @@
+{
+  "name": "multi-agent-orchestrator",
+  "version": "1.0.0",
+  "description": "Autonomous multi-agent Node.js CLI for feature analysis, design, backend, mobile dev, and testing",
+  "type": "module",
+  "main": "cli.js",
+  "scripts": {
+    "start": "node cli.js",
+    "test": "node tests/orchestrator.test.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

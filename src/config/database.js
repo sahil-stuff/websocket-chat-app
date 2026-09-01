@@ -7,6 +7,14 @@
  */
 
 const mongoose = require('mongoose');
+const dns = require('dns');
+
+// Force DNS servers to Google / Cloudflare if system DNS returns ESERVFAIL on Atlas SRV lookup
+try {
+  dns.setServers(['8.8.8.8', '1.1.1.1', '8.8.4.4']);
+} catch (dnsErr) {
+  console.warn('Could not set custom DNS servers:', dnsErr.message);
+}
 
 /**
  * MongoDB connection options
