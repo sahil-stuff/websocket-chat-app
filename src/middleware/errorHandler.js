@@ -30,11 +30,14 @@ exports.errorHandler = (err, req, res, next) => {
         });
     }
     
-    // Mongoose validation error
+    // Mongoose / Custom validation error
     if (err.name === 'ValidationError') {
+        const detailMsg = err.errors 
+            ? Object.values(err.errors).map(e => e.message).join('. ')
+            : err.message;
         return res.status(400).json({
             success: false,
-            message: 'Validation error',
+            message: detailMsg || 'Validation error',
             errors: err.errors ? Object.values(err.errors).map(e => ({
                 field: e.path,
                 message: e.message

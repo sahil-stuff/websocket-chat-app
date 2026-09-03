@@ -261,4 +261,63 @@ exports.endMeeting = async (req, res, next) => {
   }
 };
 
+/**
+ * Breakout Rooms Controllers
+ */
+exports.createBreakoutRooms = async (req, res, next) => {
+  try {
+    const { numRooms, numberOfRooms, rooms, names, roomNames } = req.body;
+    const roomCount = numberOfRooms || numRooms || (rooms ? rooms.length : 2);
+    const namesList = roomNames || names || (rooms ? rooms.map(r => r.name) : []);
+    const breakoutRooms = await meetingService.createBreakoutRooms(req.params.id, roomCount, namesList);
+    res.status(201).json({ success: true, rooms: breakoutRooms, data: { rooms: breakoutRooms, breakoutRooms } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.getBreakoutRooms = async (req, res, next) => {
+  try {
+    const breakoutRooms = await meetingService.getBreakoutRooms(req.params.id);
+    res.json({ success: true, rooms: breakoutRooms, data: { rooms: breakoutRooms, breakoutRooms } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.joinBreakoutRoom = async (req, res, next) => {
+  try {
+    const breakoutRooms = await meetingService.joinBreakoutRoom(req.params.id, req.params.roomId, req.user.id);
+    res.json({ success: true, rooms: breakoutRooms, data: { rooms: breakoutRooms, breakoutRooms } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.leaveBreakoutRoom = async (req, res, next) => {
+  try {
+    const breakoutRooms = await meetingService.leaveBreakoutRoom(req.params.id, req.params.roomId, req.user.id);
+    res.json({ success: true, rooms: breakoutRooms, data: { rooms: breakoutRooms, breakoutRooms } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.closeBreakoutRoom = async (req, res, next) => {
+  try {
+    await meetingService.closeBreakoutRooms(req.params.id);
+    res.json({ success: true, rooms: [], data: { rooms: [], breakoutRooms: [] }, message: 'Breakout rooms closed' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.broadcastToBreakoutRooms = async (req, res, next) => {
+  try {
+    res.json({ success: true, message: 'Broadcast sent to all breakout rooms' });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = exports;

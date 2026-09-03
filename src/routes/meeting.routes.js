@@ -45,4 +45,12 @@ router.post('/:id/recording/resume', checkIsMeetingHost, meetingController.resum
 router.post('/:id/waiting-room/approve/:userId', checkIsMeetingHost, meetingController.approveWaitingUser);
 router.post('/:id/waiting-room/reject/:userId', checkIsMeetingHost, meetingController.rejectWaitingUser);
 
+// Breakout Rooms
+router.post('/:id/breakout-rooms', checkIsMeetingHost, meetingController.createBreakoutRooms);
+router.get('/:id/breakout-rooms', meetingController.getBreakoutRooms);
+router.post('/:id/breakout-rooms/:roomId/join', meetingController.joinBreakoutRoom);
+router.post('/:id/breakout-rooms/:roomId/leave', meetingController.leaveBreakoutRoom);
+router.delete('/:id/breakout-rooms/:roomId', checkIsMeetingHost, meetingController.closeBreakoutRoom);
+router.post('/:id/breakout-rooms/broadcast', checkIsMeetingHost, meetingController.broadcastToBreakoutRooms);
+
 module.exports = router;

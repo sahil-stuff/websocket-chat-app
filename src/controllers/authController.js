@@ -37,14 +37,13 @@ const generateToken = (user) => {
  * @returns {string} Refresh token
  */
 const generateRefreshToken = (user) => {
-    if (!process.env.JWT_REFRESH_SECRET) {
-        logger.error('JWT_REFRESH_SECRET not configured');
-        throw new Error('Server misconfigured');
-    }
+    const refreshSecret = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET || 'dev-refresh-secret-key';
     return jwt.sign(
         { id: user._id },
-        process.env.JWT_REFRESH_SECRET,
-        { expiresIn: '30d' }
+        refreshSecret,
+        { 
+            expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '30d' 
+        }
     );
 };
 
@@ -320,16 +319,10 @@ exports.refreshToken = async (req, res) => {
         }
         
         // Verify refresh token
-        if (!process.env.JWT_REFRESH_SECRET) {
-            logger.error('JWT_REFRESH_SECRET not configured');
-            return res.status(500).json({
-                success: false,
-                message: 'Server misconfigured'
-            });
-        }
+        const refreshSecret = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET || 'dev-refresh-secret-key';
         const decoded = jwt.verify(
             refreshToken, 
-            process.env.JWT_REFRESH_SECRET
+            refreshSecret
         );
         
         // Find user

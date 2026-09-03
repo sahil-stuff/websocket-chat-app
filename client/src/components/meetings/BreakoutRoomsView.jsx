@@ -116,12 +116,12 @@ const BreakoutRoomsView = ({ meetingId, participants, onClose }) => {
       
       let fetchedRooms = [];
       
-      if (response?.success && response?.data?.rooms) {
+      if (response?.success && (response?.data?.rooms || response?.data?.breakoutRooms)) {
         // Structure: {success: true, data: {rooms: [...]}}
-        fetchedRooms = response.data.rooms;
-      } else if (response?.rooms) {
-        // Structure: {rooms: [...]} (already unwrapped)
-        fetchedRooms = response.rooms;
+        fetchedRooms = response.data.rooms || response.data.breakoutRooms;
+      } else if (response?.rooms || response?.breakoutRooms) {
+        // Structure: {rooms: [...]} or {breakoutRooms: [...]} (unwrapped)
+        fetchedRooms = response.rooms || response.breakoutRooms;
       } else if (Array.isArray(response)) {
         // Structure: [...] (just the array)
         fetchedRooms = response;
@@ -653,10 +653,10 @@ const BreakoutRoomsView = ({ meetingId, participants, onClose }) => {
 
                     {/* Actions */}
                     <div className="flex gap-2">
-                      {currentUserRoomId === room._id ? (
+                      {currentUserRoomId === (room.id || room._id) ? (
                         // User is in this room - show Leave button
                         <button
-                          onClick={() => handleLeaveRoom(room._id)}
+                          onClick={() => handleLeaveRoom(room.id || room._id)}
                           className="flex-1 py-2 rounded-lg bg-amber-500/20 text-amber-500 border border-amber-500/30 text-sm font-bold hover:bg-amber-500 hover:text-white transition-all flex items-center justify-center gap-2"
                         >
                           <span className="material-symbols-outlined text-sm">logout</span>
@@ -665,14 +665,14 @@ const BreakoutRoomsView = ({ meetingId, participants, onClose }) => {
                       ) : (
                         // User is not in this room - show Join button
                         <button
-                          onClick={() => handleJoinRoom(room._id)}
+                          onClick={() => handleJoinRoom(room.id || room._id)}
                           className="flex-1 py-2 rounded-lg bg-primary/20 text-primary border border-primary/30 text-sm font-bold hover:bg-primary hover:text-white transition-all"
                         >
                           Join
                         </button>
                       )}
                       <button 
-                        onClick={() => handleCloseRoom(room._id)}
+                        onClick={() => handleCloseRoom(room.id || room._id)}
                         className="p-2 rounded-lg bg-slate-800 border border-slate-700 hover:bg-red-500/20 hover:border-red-500/30 hover:text-red-500 transition-all"
                         title="Close room"
                       >

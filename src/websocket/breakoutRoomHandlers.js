@@ -149,7 +149,7 @@ function breakoutRoomHandlers(io, socket) {
 
       // Find target user's socket
       const sockets = await io.in(`breakout:${roomId}`).fetchSockets();
-      const targetSocket = sockets.find(s => s.userId === targetUserId);
+      const targetSocket = sockets.find(s => s.userId?.toString() === targetUserId?.toString());
 
       if (targetSocket) {
         targetSocket.emit('breakout:offer', {
@@ -196,7 +196,7 @@ function breakoutRoomHandlers(io, socket) {
 
       // Find target user's socket
       const sockets = await io.in(`breakout:${roomId}`).fetchSockets();
-      const targetSocket = sockets.find(s => s.userId === targetUserId);
+      const targetSocket = sockets.find(s => s.userId?.toString() === targetUserId?.toString());
 
       if (targetSocket) {
         targetSocket.emit('breakout:answer', {
@@ -234,7 +234,7 @@ function breakoutRoomHandlers(io, socket) {
 
       // Find target user's socket
       const sockets = await io.in(`breakout:${roomId}`).fetchSockets();
-      const targetSocket = sockets.find(s => s.userId === targetUserId);
+      const targetSocket = sockets.find(s => s.userId?.toString() === targetUserId?.toString());
 
       if (targetSocket) {
         targetSocket.emit('breakout:ice-candidate', {

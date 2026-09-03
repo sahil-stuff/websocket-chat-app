@@ -71,7 +71,7 @@ async function createVoiceChannel(userId, data) {
     roomType: 'channel',
     participants: [{
       user: userId,
-      role: 'owner',
+      role: 'host',
       joinedAt: new Date()
     }]
   };

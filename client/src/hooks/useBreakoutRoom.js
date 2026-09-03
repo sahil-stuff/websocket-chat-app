@@ -17,6 +17,7 @@ const SPEAKING_INTERVAL = 100;
 
 const useBreakoutRoom = (meetingId, roomId) => {
   const { user } = useSelector((state) => state.auth);
+  const currentUserId = (user?._id || user?.id)?.toString();
   
   // State management
   const [localAudioStream, setLocalAudioStream] = useState(null);
@@ -408,9 +409,9 @@ const useBreakoutRoom = (meetingId, roomId) => {
     // Initialize participants list with connected users
     if (connectedUsers && Array.isArray(connectedUsers)) {
       const initialParticipants = connectedUsers
-        .filter(u => u.userId !== user._id)
+        .filter(u => u.userId?.toString() !== currentUserId)
         .map(u => ({
-          userId: u.userId,
+          userId: u.userId?.toString(),
           userName: u.userName,
           avatar: u.avatar,
           stream: null,
@@ -424,9 +425,9 @@ const useBreakoutRoom = (meetingId, roomId) => {
       
       // Create peer connections for each existing user
       connectedUsers.forEach(({ userId, userName, avatar }) => {
-        if (userId !== user._id) {
+        if (userId?.toString() !== currentUserId) {
           console.log('[useBreakoutRoom] Creating peer connection for existing user:', userId);
-          handleUserJoined({ userId, userName, avatar });
+          handleUserJoined({ userId: userId?.toString(), userName, avatar });
         }
       });
     }
@@ -436,21 +437,22 @@ const useBreakoutRoom = (meetingId, roomId) => {
    * Handle new user joining the room
    */
   const handleUserJoined = async ({ userId, userName, avatar }) => {
-    if (userId === user._id) return;
+    const targetUserId = userId?.toString();
+    if (targetUserId === currentUserId) return;
 
-    console.log('[useBreakoutRoom] User joined:', { userId, userName, avatar });
+    console.log('[useBreakoutRoom] User joined:', { userId: targetUserId, userName, avatar });
 
     try {
       // CRITICAL FIX: Always add participant to the list first
       setParticipants(prev => {
-        const exists = prev.find(p => p.userId === userId);
+        const exists = prev.find(p => p.userId?.toString() === targetUserId);
         if (exists) {
-          console.log('[useBreakoutRoom] Participant already exists:', userId);
+          console.log('[useBreakoutRoom] Participant already exists:', targetUserId);
           return prev;
         }
-        console.log('[useBreakoutRoom] Adding new participant to list:', userId);
+        console.log('[useBreakoutRoom] Adding new participant to list:', targetUserId);
         return [...prev, {
-          userId,
+          userId: targetUserId,
           userName,
           avatar,
           stream: null,
@@ -461,15 +463,15 @@ const useBreakoutRoom = (meetingId, roomId) => {
       });
 
       // Check if peer connection already exists
-      if (peerConnections.current.has(userId)) {
-        const existingPc = peerConnections.current.get(userId);
+      if (peerConnections.current.has(targetUserId)) {
+        const existingPc = peerConnections.current.get(targetUserId);
         const state = existingPc.connectionState;
         
         // Only recreate if connection is failed or closed
         if (state === 'failed' || state === 'closed') {
           console.log('[useBreakoutRoom] Closing failed/closed peer connection:', state);
           existingPc.close();
-          peerConnections.current.delete(userId);
+          peerConnections.current.delete(targetUserId);
         } else if (state === 'connected' || state === 'connecting') {
           // Connection is already good, check if we need to add audio tracks
           if (localAudioStream) {
@@ -477,7 +479,7 @@ const useBreakoutRoom = (meetingId, roomId) => {
             const hasAudioSender = senders.some(s => s.track?.kind === 'audio');
             
             if (!hasAudioSender) {
-              console.log('[useBreakoutRoom] 🎤 Adding audio tracks to existing peer connection:', userId);
+              console.log('[useBreakoutRoom] 🎤 Adding audio tracks to existing peer connection:', targetUserId);
               const audioTracks = localAudioStream.getAudioTracks();
               audioTracks.forEach(track => {
                 existingPc.addTrack(track, localAudioStream);
@@ -492,7 +494,7 @@ const useBreakoutRoom = (meetingId, roomId) => {
                   meetingId,
                   roomId,
                   offer,
-                  targetUserId: userId
+                  targetUserId
                 });
               }
               console.log('[useBreakoutRoom] ✅ Audio tracks added and renegotiation started');
@@ -505,7 +507,7 @@ const useBreakoutRoom = (meetingId, roomId) => {
 
       // Use polite/impolite pattern to avoid offer collision
       // Lower userId is "polite" and waits, higher userId is "impolite" and creates offer
-      const isPolite = user._id < userId;
+      const isPolite = currentUserId < targetUserId;
       
       if (isPolite) {
         console.log('[useBreakoutRoom] Polite peer, creating peer connection but waiting for offer from:', userId);

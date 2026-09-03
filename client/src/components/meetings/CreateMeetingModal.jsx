@@ -8,7 +8,7 @@
  * Design: screens/meetings/create_meeting_modal/code.html
  */
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import toast from 'react-hot-toast';
 import GlassModal from '../ui/GlassModal';
@@ -62,8 +62,8 @@ const CreateMeetingModal = ({ isOpen, onClose, onCreate }) => {
     setFormData({ ...formData, customCode: code });
   };
 
-  // Generate code on mount if not public
-  useState(() => {
+  // Generate code when private meeting is toggled
+  useEffect(() => {
     if (!formData.isPublic && !generatedCode) {
       generateCode();
     }
@@ -159,8 +159,11 @@ const CreateMeetingModal = ({ isOpen, onClose, onCreate }) => {
         {/* Basic Info Section */}
         <section className="space-y-4">
           <div className="flex flex-col gap-2">
-            <label className="text-sm font-semibold text-slate-300 dark:text-slate-300 uppercase tracking-wider">Meeting Name</label>
+            <label className="text-sm font-semibold text-slate-300 dark:text-slate-300 uppercase tracking-wider">
+              Meeting Name <span className="text-red-400">*</span>
+            </label>
             <input
+              required
               className="backdrop-blur-md bg-white/5 border border-white/10 w-full px-4 py-3 rounded-lg text-gray-900 dark:text-white placeholder:text-slate-500 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
               placeholder="e.g., Q4 Strategy Sync"
               type="text"

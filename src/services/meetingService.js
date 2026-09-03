@@ -83,7 +83,7 @@ async function createMeeting(userId, data) {
     creator: userId,
     participants: [{
       user: userId,
-      role: 'owner',
+      role: 'host',
       joinedAt: new Date(),
       isMuted: false,
       isSpeaking: false
@@ -924,22 +924,46 @@ async function createBreakoutRooms(meetingId, numRooms, names = []) {
   return meeting.breakoutRooms;
 }
 
+async function getBreakoutRooms(meetingId) {
+  const meeting = await VoiceChannel.findOne({ _id: meetingId, roomType: 'meeting' });
+  if (!meeting) throw new NotFoundError('Meeting not found');
+  return meeting.breakoutRooms || [];
+}
+
 async function assignToBreakoutRoom(meetingId, roomId, participantIds) {
   const meeting = await VoiceChannel.findOne({ _id: meetingId, roomType: 'meeting' });
   if (!meeting) throw new NotFoundError('Meeting not found');
   
-  const room = meeting.breakoutRooms.find(r => r.id === roomId);
+  const room = (meeting.breakoutRooms || []).find(r => 
+    r.id === roomId || 
+    (r._id && r._id.toString() === roomId.toString())
+  );
+  
   if (!room) throw new NotFoundError('Breakout room not found');
   
-  // Remove them from other rooms first
   meeting.breakoutRooms.forEach(r => {
     r.participants = r.participants.filter(p => !participantIds.includes(p.toString()));
   });
   
-  // Add to target room
   room.participants.push(...participantIds);
   await meeting.save();
+  return meeting.breakoutRooms;
+}
+
+async function joinBreakoutRoom(meetingId, roomId, userId) {
+  return assignToBreakoutRoom(meetingId, roomId, [userId.toString()]);
+}
+
+async function leaveBreakoutRoom(meetingId, roomId, userId) {
+  const meeting = await VoiceChannel.findOne({ _id: meetingId, roomType: 'meeting' });
+  if (!meeting) throw new NotFoundError('Meeting not found');
   
+  (meeting.breakoutRooms || []).forEach(r => {
+    if (!roomId || r.id === roomId || (r._id && r._id.toString() === roomId.toString())) {
+      r.participants = r.participants.filter(p => p.toString() !== userId.toString());
+    }
+  });
+  await meeting.save();
   return meeting.breakoutRooms;
 }
 
@@ -980,6 +1004,9 @@ module.exports = {
   updateAnalytics,
   getMeetingAnalytics,
   createBreakoutRooms,
+  getBreakoutRooms,
   assignToBreakoutRoom,
+  joinBreakoutRoom,
+  leaveBreakoutRoom,
   closeBreakoutRooms
 };

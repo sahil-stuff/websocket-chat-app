@@ -24,6 +24,12 @@ const voiceChannelSchema = new mongoose.Schema({
     length: 8
   },
   
+  roomType: {
+    type: String,
+    enum: ['meeting', 'channel', 'voice', 'video'],
+    default: 'meeting'
+  },
+  
   category: {
     type: String,
     enum: ['Gaming', 'Study', 'Music', 'Social', 'Work', 'Other', 'Design & UX', 'Engineering', 'Marketing', 'Product Strategy'],
@@ -110,7 +116,7 @@ const voiceChannelSchema = new mongoose.Schema({
     },
     role: {
       type: String,
-      enum: ['host', 'co-host', 'speaker', 'listener'],
+      enum: ['host', 'co-host', 'speaker', 'listener', 'owner'],
       default: 'listener'
     },
     joinedAt: {
