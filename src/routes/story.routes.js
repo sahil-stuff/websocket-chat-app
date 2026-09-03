@@ -162,6 +162,16 @@ router.get('/:storyId/views',
     storyController.getStoryViews
 );
 
+// Record story view
+router.post(['/:storyId/views', '/:storyId/view'],
+    authenticate,
+    [
+        param('storyId').isMongoId().withMessage('Invalid story ID')
+    ],
+    validate,
+    storyController.viewStory
+);
+
 // Get story stats
 router.get('/:storyId/stats',
     authenticate,

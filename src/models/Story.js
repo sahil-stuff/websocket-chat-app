@@ -256,6 +256,10 @@ const storySchema = new mongoose.Schema({
         enum: ['user', 'expired', 'reported', 'violation'],
         default: null
     },
+
+    overlays: {
+        type: mongoose.Schema.Types.Mixed
+    },
     
     // ===== ENGAGEMENT =====
     views: [{

@@ -16,48 +16,37 @@ const storyService = require('../services/storyService');
 exports.createStory = async (req, res, next) => {
     try {
         const userId = req.user.id;
-        let { type, caption, content, backgroundColor, textColor, visibility, privacy, allowedViewers } = req.body;
+        let { type, caption, content, backgroundColor, textColor, visibility, privacy, allowedViewers, overlays, music, stickers, text, drawings } = req.body;
         
-        // Validate caption/content length
-        const storyContent = caption || content;
-        if (storyContent && storyContent.length > 500) {
-            return res.status(400).json({
-                success: false,
-                message: 'Validation failed',
-                errors: [{ message: 'Caption/content must not exceed 500 characters' }]
-            });
+        let parsedOverlays = overlays;
+        if (typeof overlays === 'string') {
+            try { parsedOverlays = JSON.parse(overlays); } catch (_) {}
         }
+
+        let parsedMusic = music;
+        if (typeof music === 'string') {
+            try { parsedMusic = JSON.parse(music); } catch (_) {}
+        }
+        if (!parsedMusic && parsedOverlays?.overlays) {
+          const m = parsedOverlays.overlays.find((o) => o.type === 'music');
+          if (m) parsedMusic = { title: m.content || m.title, url: m.url };
+        }
+
+        const storyContent = caption || content || '';
         
-        // Handle uploaded file
         let mediaUrl = null;
         if (req.file) {
-            // Build full URL for the uploaded file
             const protocol = req.protocol;
             const host = req.get('host');
             mediaUrl = `${protocol}://${host}/uploads/${req.file.filename}`;
-            
-            // Infer type from file if not provided
             if (!type) {
-                if (req.file.mimetype.startsWith('image/')) {
-                    type = 'image';
-                } else if (req.file.mimetype.startsWith('video/')) {
-                    type = 'video';
-                }
+                if (req.file.mimetype.startsWith('image/')) type = 'image';
+                else if (req.file.mimetype.startsWith('video/')) type = 'video';
             }
         } else {
-            // No file uploaded, must be text story
             type = type || 'text';
         }
-        
-        // Validate type
-        if (!['image', 'video', 'text'].includes(type)) {
-            return res.status(400).json({
-                success: false,
-                message: 'Validation failed',
-                errors: [{ message: 'Invalid story type. Must be image, video, or text' }]
-            });
-        }
-        
+
         const storyData = {
             type,
             mediaUrl,
@@ -66,7 +55,12 @@ exports.createStory = async (req, res, next) => {
             textColor,
             visibility: visibility || privacy || 'friends',
             allowedViewers: allowedViewers || [],
-            business: req.params.id || req.body.businessId
+            business: req.params.id || req.body.businessId,
+            overlays: parsedOverlays,
+            music: parsedMusic,
+            stickers,
+            text,
+            drawings
         };
         
         const story = await storyService.createStory(userId, storyData);
@@ -340,6 +334,23 @@ exports.getStoryStats = async (req, res, next) => {
         res.json({
             success: true,
             data: { stats }
+        });
+    } catch (error) {
+        next(error);
+    }
+/**
+ * Record story view
+ * POST /api/stories/:storyId/views or POST /api/stories/:storyId/view
+ */
+exports.viewStory = async (req, res, next) => {
+    try {
+        const { storyId } = req.params;
+        const userId = req.user?.id;
+        const result = await storyService.recordStoryView(storyId, userId);
+        res.json({
+            success: true,
+            message: 'Story view recorded',
+            data: result
         });
     } catch (error) {
         next(error);

@@ -47,7 +47,7 @@ exports.getHomeFeed = async (req, res) => {
         // Get posts from friends and self, excluding hidden posts
         const hiddenPosts = currentUser.hiddenPosts || [];
         
-        const posts = await Post.find({
+        let posts = await Post.find({
             author: { $in: authorIds },
             status: 'published',
             _id: { $nin: hiddenPosts },
@@ -58,6 +58,20 @@ exports.getHomeFeed = async (req, res) => {
         .skip(skip)
         .populate('author', 'handle name photo')
         .lean();
+
+        // Fallback: If no posts from self/friends, return all public published community posts
+        if (!posts || posts.length === 0) {
+            posts = await Post.find({
+                status: 'published',
+                _id: { $nin: hiddenPosts },
+                visibility: 'public'
+            })
+            .sort({ createdAt: -1 })
+            .limit(limit)
+            .skip(skip)
+            .populate('author', 'handle name photo')
+            .lean();
+        }
         
         res.json({
             success: true,

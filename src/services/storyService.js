@@ -41,7 +41,12 @@ exports.createStory = async (userId, storyData) => {
         showOnMap: showOnMap || false,
         location,
         address,
-        mapVisibility: mapVisibility || 'public'
+        mapVisibility: mapVisibility || 'public',
+        music: music || undefined,
+        stickers: stickers || [],
+        text: text || [],
+        drawings: drawings || [],
+        overlays: overlays || undefined
     });
     
     await story.populate('user', 'handle name avatar');
@@ -317,7 +322,17 @@ exports.getNearbyStories = async (lat, lng, radius, userId) => {
         serviceType: 'story',
         icon: '📱',
         color: '#FF4757'
-    }));
+exports.recordStoryView = async (storyId, userId) => {
+    const story = await Story.findById(storyId);
+    if (!story || story.isDeleted) return { viewsCount: 0 };
+    if (!story.views) story.views = [];
+    const alreadyViewed = story.views.some(v => v.user?.toString() === userId);
+    if (!alreadyViewed) {
+        story.views.push({ user: userId, viewedAt: new Date() });
+        story.viewsCount = (story.viewsCount || 0) + 1;
+        await story.save().catch(() => {});
+    }
+    return { viewsCount: story.viewsCount };
 };
 
 module.exports = exports;
