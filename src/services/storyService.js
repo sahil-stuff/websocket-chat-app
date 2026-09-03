@@ -322,6 +322,9 @@ exports.getNearbyStories = async (lat, lng, radius, userId) => {
         serviceType: 'story',
         icon: '📱',
         color: '#FF4757'
+    }));
+};
+
 exports.recordStoryView = async (storyId, userId) => {
     const story = await Story.findById(storyId);
     if (!story || story.isDeleted) return { viewsCount: 0 };

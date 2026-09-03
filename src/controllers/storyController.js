@@ -338,6 +338,7 @@ exports.getStoryStats = async (req, res, next) => {
     } catch (error) {
         next(error);
     }
+};
 /**
  * Record story view
  * POST /api/stories/:storyId/views or POST /api/stories/:storyId/view
