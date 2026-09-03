@@ -16,7 +16,7 @@ const User = require('../models/User');
  * @returns {Promise<Object>} Created story
  */
 exports.createStory = async (userId, storyData) => {
-    const { mediaUrl, type, caption, privacy, visibility, allowedUsers, allowedViewers, duration, backgroundColor, textColor, showOnMap, location, address, mapVisibility, business } = storyData;
+    const { mediaUrl, type, caption, privacy, visibility, allowedUsers, allowedViewers, duration, backgroundColor, textColor, showOnMap, location, address, mapVisibility, business, music, stickers, text, drawings, overlays } = storyData;
     
     // For text stories, mediaUrl is not required
     if (type !== 'text' && !mediaUrl) {
