@@ -101,7 +101,7 @@ async function createVoiceChannel(userId, data) {
   
   // Emit WebSocket event
   if (global.io) {
-    voiceChannelHandlers.emitChannelCreated(global.io, channel);
+    emitChannelCreated(global.io, channel);
   }
   
   return channel;
@@ -201,7 +201,7 @@ async function updateVoiceChannel(channelId, userId, updates) {
   
   // Emit WebSocket event
   if (global.io) {
-    voiceChannelHandlers.emitChannelUpdated(global.io, channel);
+    emitChannelUpdated(global.io, channel);
   }
   
   return channel;
@@ -234,7 +234,7 @@ async function deleteVoiceChannel(channelId, userId) {
   
   // Emit WebSocket event
   if (global.io) {
-    voiceChannelHandlers.emitChannelDeleted(global.io, channel._id);
+    emitChannelDeleted(global.io, channel._id);
   }
   
   return channel;
