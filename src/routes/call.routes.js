@@ -88,10 +88,10 @@ router.post('/initiate', authenticate, async (req, res) => {
             });
         }
 
-        if (!['audio', 'video'].includes(callType)) {
+        if (!['audio', 'voice', 'video'].includes(callType)) {
             return res.status(400).json({
                 success: false,
-                message: 'callType must be audio or video'
+                message: 'callType must be audio, voice, or video'
             });
         }
 

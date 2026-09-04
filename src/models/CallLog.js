@@ -14,7 +14,7 @@ const callLogSchema = new mongoose.Schema({
     // ===== CALL TYPE =====
     type: {
         type: String,
-        enum: ['voice', 'video', 'group_voice', 'group_video', 'screen_share'],
+        enum: ['voice', 'video', 'audio', 'group_voice', 'group_video', 'screen_share'],
         required: true,
         index: true
     },
