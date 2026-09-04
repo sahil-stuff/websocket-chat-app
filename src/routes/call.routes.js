@@ -117,9 +117,12 @@ router.post('/initiate', authenticate, async (req, res) => {
 
         logger.info(`[CallRoutes] Call initiated: ${call._id} by ${callerId} to ${recipientId}`);
 
+        const callObj = call.toObject();
+        callObj.callId = call._id.toString();
+
         res.status(201).json({
             success: true,
-            data: call
+            data: callObj
         });
     } catch (error) {
         logger.error('[CallRoutes] Error initiating call', { error: error.message });
