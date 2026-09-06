@@ -269,7 +269,7 @@ async function joinVoiceChannel(channelId, userId) {
   // Add participant
   channel.participants.push({
     user: userId,
-    role: 'member',
+    role: 'listener',
     joinedAt: new Date()
   });
   

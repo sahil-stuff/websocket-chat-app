@@ -116,7 +116,7 @@ const voiceChannelSchema = new mongoose.Schema({
     },
     role: {
       type: String,
-      enum: ['host', 'co-host', 'speaker', 'listener', 'owner'],
+      enum: ['host', 'co-host', 'speaker', 'listener', 'owner', 'member'],
       default: 'listener'
     },
     joinedAt: {
