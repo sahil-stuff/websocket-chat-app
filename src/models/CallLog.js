@@ -44,7 +44,7 @@ const callLogSchema = new mongoose.Schema({
         duration: { type: Number, default: 0 }, // seconds
         status: {
             type: String,
-            enum: ['joined', 'left', 'missed', 'declined', 'busy', 'ringing'],
+            enum: ['joined', 'left', 'missed', 'declined', 'busy', 'ringing', 'connected'],
             default: 'joined'
         }
     }],

@@ -379,9 +379,18 @@ module.exports = (io, socket) => {
                 .map(m => m.user?.toString())
                 .filter(id => id && id !== userId);
 
+            // Fetch group name to display in ringing notification
+            let groupName = 'Group';
+            try {
+                const Group = require('../models/Group');
+                const group = await Group.findById(groupId).select('name').lean();
+                if (group?.name) groupName = group.name;
+            } catch (_) { /* non-critical */ }
+
             const ringPayload = {
                 callId,
                 groupId,
+                groupName,
                 callType,
                 callerId: userId,
                 callerName,
@@ -394,7 +403,7 @@ module.exports = (io, socket) => {
             });
 
             // Confirm to caller
-            socket.emit('group:call:initiated', { callId, groupId, callType });
+            socket.emit('group:call:initiated', { callId, groupId, groupName, callType });
 
             // Join caller into the call room
             socket.join(`group:${groupId}:call`);

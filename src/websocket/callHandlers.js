@@ -82,6 +82,8 @@ module.exports = (io, socket) => {
             
             logger.info(`[CallHandlers] User ${userId} intentionally leaving call ${callId}`);
 
+            clearCallTimer(callId);
+
             // Remove from room tracking
             if (activeCallRooms.has(callId)) {
                 activeCallRooms.get(callId).delete(userId);
@@ -90,12 +92,70 @@ module.exports = (io, socket) => {
             
             // Leave the socket room
             socket.leave(`call:${callId}`);
+
+            // Update call log
+            let callLog = null;
+            try {
+                callLog = await CallLog.findById(callId);
+                if (callLog && (callLog.status === 'answered' || callLog.status === 'ongoing')) {
+                    callLog.status = 'ended';
+                    callLog.endedAt = new Date();
+                    if (callLog.answeredAt) {
+                        callLog.duration = Math.floor((callLog.endedAt - callLog.answeredAt) / 1000);
+                    }
+                    const pidx = callLog.participants.findIndex(p => p.user.toString() === userId);
+                    if (pidx !== -1) {
+                        callLog.participants[pidx].status = 'left';
+                        callLog.participants[pidx].leftAt = new Date();
+                    }
+                    await callLog.save();
+
+                    // Create call message
+                    if (callLog.chat) {
+                        try {
+                            await createCallMessage({
+                                chatId: callLog.chat.toString(),
+                                callId: callLog._id.toString(),
+                                callType: callLog.type,
+                                status: callLog.duration > 0 ? 'completed' : 'missed',
+                                duration: callLog.duration || 0,
+                                callerId: callLog.caller.toString(),
+                                receiverId: callLog.receiver.toString()
+                            });
+                        } catch (msgError) {
+                            logger.error('[CallHandlers] Error creating call message on leave:', msgError);
+                        }
+                    }
+                }
+            } catch (logError) {
+                logger.warn('[CallHandlers] Could not update call log on leave:', logError.message);
+            }
+
+            // Notify ALL participants that the call has ended
+            // This ensures the other party's screen closes too
+            const participantIds = callLog
+                ? callLog.participants.map(p => p.user.toString())
+                : [];
             
-            // Notify other participants
-            socket.to(`call:${callId}`).emit('call:user-left', {
-                userId,
-                userName: socket.user?.name || socket.user?.handle || 'User'
-            });
+            if (participantIds.length > 0) {
+                participantIds.forEach(participantId => {
+                    io.to(`user:${participantId}`).emit('call:ended', {
+                        callId,
+                        duration: callLog?.duration || 0,
+                        endedBy: userId,
+                        reason: 'left',
+                        timestamp: new Date()
+                    });
+                });
+            } else {
+                // Fallback: broadcast to the socket room (may already be left)
+                socket.to(`call:${callId}`).emit('call:ended', {
+                    callId,
+                    endedBy: userId,
+                    reason: 'left',
+                    timestamp: new Date()
+                });
+            }
 
             socket.emit('call:left', { callId });
             
@@ -235,20 +295,32 @@ module.exports = (io, socket) => {
             const recipientSockets = await io.in(`user:${recipientId}`).fetchSockets();
             const isRecipientOnline = recipientSockets.length > 0;
 
-            // Create call log
-            const callLog = await CallLog.create({
-                caller: userId,
-                receiver: recipientId,
-                chat: chatId || null,
-                participants: [
-                    { user: userId, status: 'joined' },
-                    { user: recipientId, status: isRecipientOnline ? 'ringing' : 'missed' }
-                ],
-                type: callType,
-                status: isRecipientOnline ? 'ringing' : 'missed',
-                initiatedAt: new Date(),
-                ringingAt: isRecipientOnline ? new Date() : null
-            });
+            // Check if existing CallLog ID was passed from REST API initiation
+            let callLog = null;
+            if (data.callId) {
+                callLog = await CallLog.findById(data.callId);
+            }
+
+            if (!callLog) {
+                // Create call log
+                callLog = await CallLog.create({
+                    caller: userId,
+                    receiver: recipientId,
+                    chat: chatId || null,
+                    participants: [
+                        { user: userId, status: 'joined' },
+                        { user: recipientId, status: isRecipientOnline ? 'ringing' : 'missed' }
+                    ],
+                    type: callType,
+                    status: isRecipientOnline ? 'ringing' : 'missed',
+                    initiatedAt: new Date(),
+                    ringingAt: isRecipientOnline ? new Date() : null
+                });
+            } else {
+                callLog.status = isRecipientOnline ? 'ringing' : 'missed';
+                callLog.ringingAt = isRecipientOnline ? new Date() : null;
+                await callLog.save();
+            }
 
             logger.info('[CallHandlers] Call log created:', callLog._id);
 

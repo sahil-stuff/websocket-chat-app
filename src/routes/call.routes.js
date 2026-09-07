@@ -47,9 +47,9 @@ router.get('/:callId', authenticate, async (req, res) => {
         }
 
         // Check if user is part of this call
-        const isParticipant = 
-            call.caller._id.toString() === req.user.id ||
-            call.receiver._id.toString() === req.user.id;
+        const callerIdStr = call.caller ? (call.caller._id ? call.caller._id.toString() : call.caller.toString()) : '';
+        const receiverIdStr = call.receiver ? (call.receiver._id ? call.receiver._id.toString() : call.receiver.toString()) : '';
+        const isParticipant = callerIdStr === req.user.id || receiverIdStr === req.user.id;
 
         if (!isParticipant) {
             return res.status(403).json({
@@ -143,9 +143,14 @@ router.post('/:callId/join', authenticate, async (req, res) => {
         const { callId } = req.params;
         const userId = req.user.id;
 
-        const call = await CallLog.findById(callId)
-            .populate('caller', 'name handle avatar')
-            .populate('receiver', 'name handle avatar');
+        // Group calls use UUID (not MongoDB ObjectId) — skip DB lookup for them
+        const isMongoId = /^[0-9a-fA-F]{24}$/.test(callId);
+        if (!isMongoId) {
+            // UUID means it's a group/socket-only call; nothing to update in DB
+            return res.status(200).json({ success: true, isGroupCall: true });
+        }
+
+        const call = await CallLog.findById(callId);
 
         if (!call) {
             return res.status(404).json({
@@ -155,8 +160,11 @@ router.post('/:callId/join', authenticate, async (req, res) => {
         }
 
         // Check if user is part of this call
-        const isCaller = call.caller._id.toString() === userId;
-        const isReceiver = call.receiver._id.toString() === userId;
+        const callerIdStr = call.caller ? call.caller.toString() : '';
+        const receiverIdStr = call.receiver ? call.receiver.toString() : '';
+
+        const isCaller = callerIdStr === userId;
+        const isReceiver = receiverIdStr === userId;
 
         if (!isCaller && !isReceiver) {
             return res.status(403).json({
@@ -171,13 +179,22 @@ router.post('/:callId/join', authenticate, async (req, res) => {
             call.answeredAt = new Date();
         }
 
-        const participant = call.participants.find(p => p.user.toString() === userId);
+        const participant = call.participants && call.participants.find(p => p.user && p.user.toString() === userId);
         if (participant) {
-            participant.status = 'connected';
+            participant.status = 'joined';
             participant.joinedAt = new Date();
+        } else {
+            call.participants.push({
+                user: userId,
+                status: 'joined',
+                joinedAt: new Date()
+            });
         }
 
         await call.save();
+
+        await call.populate('caller', 'name handle avatar');
+        await call.populate('receiver', 'name handle avatar');
 
         logger.info(`[CallRoutes] User ${userId} joined call ${callId}`);
 
@@ -189,7 +206,7 @@ router.post('/:callId/join', authenticate, async (req, res) => {
         logger.error('[CallRoutes] Error joining call', { error: error.message, callId: req.params.callId });
         res.status(500).json({
             success: false,
-            message: 'Server error'
+            message: error.message || 'Server error'
         });
     }
 });
@@ -214,8 +231,10 @@ router.post('/:callId/end', authenticate, async (req, res) => {
         }
 
         // Check if user is part of this call
-        const isCaller = call.caller.toString() === userId;
-        const isReceiver = call.receiver.toString() === userId;
+        const callerIdStr = call.caller ? (call.caller._id ? call.caller._id.toString() : call.caller.toString()) : '';
+        const receiverIdStr = call.receiver ? (call.receiver._id ? call.receiver._id.toString() : call.receiver.toString()) : '';
+        const isCaller = callerIdStr === userId;
+        const isReceiver = receiverIdStr === userId;
 
         if (!isCaller && !isReceiver) {
             return res.status(403).json({
@@ -234,7 +253,7 @@ router.post('/:callId/end', authenticate, async (req, res) => {
         }
 
         // Update participant who ended the call
-        const participantIndex = call.participants.findIndex(p => p.user.toString() === userId);
+        const participantIndex = call.participants ? call.participants.findIndex(p => p.user && (p.user._id ? p.user._id.toString() : p.user.toString()) === userId) : -1;
         if (participantIndex !== -1) {
             call.participants[participantIndex].status = 'left';
             call.participants[participantIndex].leftAt = new Date();
