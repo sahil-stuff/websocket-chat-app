@@ -117,7 +117,7 @@ module.exports = (io, socket) => {
                                 chatId: callLog.chat.toString(),
                                 callId: callLog._id.toString(),
                                 callType: callLog.type,
-                                status: callLog.duration > 0 ? 'completed' : 'missed',
+                                status: (callLog.answeredAt || callLog.duration > 0) ? 'completed' : 'missed',
                                 duration: callLog.duration || 0,
                                 callerId: callLog.caller.toString(),
                                 receiverId: callLog.receiver.toString()
@@ -572,7 +572,7 @@ module.exports = (io, socket) => {
                         chatId: callLog.chat.toString(),
                         callId: callLog._id.toString(),
                         callType: callLog.type,
-                        status: callLog.status === 'ended' && callLog.duration > 0 ? 'completed' : 'missed',
+                        status: (callLog.answeredAt || callLog.duration > 0) ? 'completed' : 'missed',
                         duration: callLog.duration || 0,
                         callerId: callLog.caller.toString(),
                         receiverId: callLog.receiver.toString()

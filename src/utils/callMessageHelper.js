@@ -74,6 +74,24 @@ async function createCallMessage({ chatId, callId, callType, status, duration, c
         chat.updatedAt = new Date();
         await chat.save();
 
+        // Populate sender for consistent frontend payload
+        const populatedMessage = await Message.findById(message._id)
+            .populate('sender', 'name handle avatar')
+            .lean();
+
+        const payload = {
+            chatId: chat._id.toString(),
+            message: populatedMessage || message.toObject()
+        };
+
+        // Broadcast real-time message to chat and user rooms
+        if (global.io) {
+            global.io.to(`chat:${chat._id}`).emit('chat:message', payload);
+            global.io.to(`user:${callerId}`).emit('chat:message', payload);
+            global.io.to(`user:${receiverId}`).emit('chat:message', payload);
+            logger.info('[CallMessageHelper] Emitted chat:message for call badge', { chatId: chat._id, status });
+        }
+
         return message;
     } catch (error) {
         logger.error('[CallMessageHelper] Error creating call message', { error: error.message, chatId, callId });

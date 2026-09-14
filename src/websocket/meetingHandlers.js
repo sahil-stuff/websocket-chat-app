@@ -22,7 +22,7 @@ module.exports = function(io, socket) {
    */
   socket.on('meeting:join', async (data) => {
     try {
-      const { meetingId, displayName } = data;
+      const { meetingId, displayName, avatarUrl, showAvatar } = data;
       
       // Join socket room
       socket.join(`meeting:${meetingId}`);
@@ -36,14 +36,16 @@ module.exports = function(io, socket) {
         timestamp: new Date()
       });
       
-      // Notify other participants
+      // Notify other participants with custom displayName, avatarUrl, showAvatar
       socket.to(`meeting:${meetingId}`).emit('meeting:user-joined', {
         userId,
-        displayName,
+        displayName: displayName || socket.user?.name || 'User',
+        avatarUrl: avatarUrl !== undefined ? avatarUrl : (socket.user?.avatar || null),
+        showAvatar: showAvatar !== undefined ? showAvatar : true,
         timestamp: new Date()
       });
       
-      logger.info('User joined meeting room', { meetingId, userId });
+      logger.info('User joined meeting room', { meetingId, userId, displayName, showAvatar });
     } catch (error) {
       logger.error('Meeting join error', { error: error.message, userId });
       socket.emit('meeting:error', {
@@ -340,7 +342,53 @@ module.exports = function(io, socket) {
       });
       logger.debug('TicTacToe winner broadcasted', { meetingId, winner });
     } catch (error) {
-      logger.error('TicTacToe broadcast error', { error: error.message });
+      logger.error('TicTacToe broadcast winner error', { error: error.message });
+    }
+  });
+
+  /**
+   * Host Control: Mute All Participants
+   */
+  socket.on('meeting:mute-all', (data) => {
+    try {
+      const { meetingId } = data;
+      io.to(`meeting:${meetingId}`).emit('meeting:participant-updated', {
+        all: true,
+        updates: { isMuted: true },
+        mutedBy: userId,
+        timestamp: new Date()
+      });
+      logger.info('Host muted all participants', { meetingId, userId });
+    } catch (error) {
+      logger.error('Mute all error', { error: error.message });
+    }
+  });
+
+  /**
+   * Host Control: Remove/Kick Participant
+   */
+  socket.on('meeting:remove-participant', (data) => {
+    try {
+      const { meetingId, userId: targetUserId } = data;
+      if (!targetUserId) return;
+      io.to(`user:${targetUserId}`).emit('meeting:kicked', { meetingId, kickedBy: userId });
+      io.to(`meeting:${meetingId}`).emit('meeting:user-left', { userId: targetUserId, reason: 'kicked', timestamp: new Date() });
+      logger.info('Host removed participant', { meetingId, targetUserId, hostId: userId });
+    } catch (error) {
+      logger.error('Remove participant error', { error: error.message });
+    }
+  });
+
+  /**
+   * Host Control: Toggle Lock Meeting
+   */
+  socket.on('meeting:toggle-lock', (data) => {
+    try {
+      const { meetingId, isLocked } = data;
+      io.to(`meeting:${meetingId}`).emit('meeting:lock-toggled', { isLocked, lockedBy: userId, timestamp: new Date() });
+      logger.info('Host toggled meeting lock', { meetingId, isLocked, userId });
+    } catch (error) {
+      logger.error('Toggle lock error', { error: error.message });
     }
   });
 
