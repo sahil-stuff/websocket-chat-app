@@ -63,10 +63,19 @@ securityQuestionSchema.methods.hashAnswer = async function(answer) {
 
 // Verify answer
 securityQuestionSchema.methods.verifyAnswer = async function(questionIndex, answer) {
-  if (!this.questions[questionIndex]) {
+  if (!this.questions[questionIndex] || !answer || !this.questions[questionIndex].answer) {
     return false;
   }
-  return bcrypt.compare(answer.toLowerCase().trim(), this.questions[questionIndex].answer);
+  const ansStr = String(answer).toLowerCase().trim();
+  const hashStr = String(this.questions[questionIndex].answer);
+  if (!hashStr.startsWith('$2')) {
+    return ansStr === hashStr.toLowerCase().trim();
+  }
+  try {
+    return await bcrypt.compare(ansStr, hashStr);
+  } catch (err) {
+    return false;
+  }
 };
 
 // Index

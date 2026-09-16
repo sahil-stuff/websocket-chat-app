@@ -97,6 +97,12 @@ async function updatePrivacySettings(userId, privacyData) {
   if (privacyData.showMessagePreview !== undefined) {
     settings.privacy.showMessagePreview = privacyData.showMessagePreview;
   }
+  if (privacyData.showMessageTypePreview !== undefined) {
+    settings.privacy.showMessageTypePreview = privacyData.showMessageTypePreview;
+  }
+  if (privacyData.messagePreviewMode !== undefined) {
+    settings.privacy.messagePreviewMode = privacyData.messagePreviewMode;
+  }
   if (privacyData.allowTagging !== undefined) {
     settings.privacy.allowTagging = privacyData.allowTagging;
   }

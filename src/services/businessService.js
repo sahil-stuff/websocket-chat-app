@@ -149,8 +149,13 @@ exports.createBusiness = async (businessData) => {
     throw new Error('Name and category are required');
   }
 
-  if (!businessData.location || !businessData.location.coordinates) {
-    throw new Error('Location is required');
+  if (!businessData.location || !businessData.location.coordinates || businessData.location.coordinates.length !== 2) {
+    throw new Error('Valid location coordinates [longitude, latitude] are required');
+  }
+
+  // Default mapVisibility to true so new listings appear on the map engine
+  if (businessData.mapVisibility === undefined) {
+    businessData.mapVisibility = true;
   }
 
   const business = new Business(businessData);

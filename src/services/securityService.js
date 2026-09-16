@@ -167,8 +167,8 @@ async function resetPasswordWithQuestions(email, answers, newPassword) {
     throw new ValidationError(validation.message);
   }
   
-  // Update password
-  user.password = await hashPassword(newPassword);
+  // Update password (pre-save hook in User model hashes it)
+  user.password = newPassword;
   await user.save();
   
   logger.info('Password reset via security questions', { userId: user._id });

@@ -305,6 +305,18 @@ export default function Settings() {
                       </button>
                     </div>
                     <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="text-slate-900 dark:text-white font-medium">Show Message Type in Preview</h3>
+                        <p className="text-sm text-slate-600 dark:text-slate-400">Show media type (Photo, Voice, Document) when content preview is off</p>
+                      </div>
+                      <button
+                        onClick={() => setPrivacySettings({ ...privacySettings, showMessageTypePreview: !privacySettings.showMessageTypePreview })}
+                        className={`w-12 h-6 rounded-full transition-colors ${privacySettings.showMessageTypePreview ? 'bg-[#0d59f2]' : 'bg-slate-300 dark:bg-slate-600'}`}
+                      >
+                        <div className={`w-5 h-5 bg-white rounded-full transition-transform ${privacySettings.showMessageTypePreview ? 'translate-x-6' : 'translate-x-1'}`} />
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between">
                       <span className="text-slate-900 dark:text-white">Show Online Status</span>
                       <button
                         onClick={() => setPrivacySettings({ ...privacySettings, showOnlineStatus: !privacySettings.showOnlineStatus })}

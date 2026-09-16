@@ -15,6 +15,14 @@ const cors = require('cors');
 const corsOptions = {
     // Allow requests from these origins
     origin: function (origin, callback) {
+        // Allow requests with no origin (mobile apps, Postman, etc.)
+        if (!origin) return callback(null, true);
+        
+        // In development mode or if CORS_ORIGIN is *, allow all origins (including local network IPs & Expo)
+        if (process.env.NODE_ENV !== 'production' || process.env.CORS_ORIGIN === '*') {
+            return callback(null, true);
+        }
+
         const allowedOrigins = [
             process.env.CLIENT_URL || 'http://localhost:5173',
             process.env.CLIENT_URL_PROD || 'https://yourdomain.com',
@@ -23,16 +31,7 @@ const corsOptions = {
             'http://localhost:5174'
         ];
         
-        // Allow requests with no origin (mobile apps, Postman, etc.)
-        if (!origin) return callback(null, true);
-        
-        // Allow configured origins + common local dev ports
-        const devOrigins = process.env.NODE_ENV === 'development'
-            ? ['http://localhost:3000', 'http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175']
-            : [];
-        const allOrigins = [...allowedOrigins, ...devOrigins];
-        
-        if (allOrigins.indexOf(origin) !== -1) {
+        if (allowedOrigins.indexOf(origin) !== -1) {
             callback(null, true);
         } else {
             callback(new Error('Not allowed by CORS'));

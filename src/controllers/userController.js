@@ -137,24 +137,24 @@ exports.getUserProfile = async (req, res) => {
             });
         }
         
-        // Check if current user can see this profile
-        // Convert currentUserId to ObjectId for comparison
+        // Check privacy & relationship status
         const mongoose = require('mongoose');
         const viewerObjectId = currentUserId ? new mongoose.Types.ObjectId(currentUserId) : null;
+        const isSelf = currentUserId && currentUserId === user._id.toString();
         
-        if (viewerObjectId && !user.canSeeProfile(viewerObjectId)) {
-            return res.status(403).json({
-                success: false,
-                message: 'This profile is private'
+        let isFriend = false;
+        if (viewerObjectId && !isSelf) {
+            const Friend = require('../models/Friend');
+            const friendship = await Friend.findOne({
+                $or: [
+                    { requester: viewerObjectId, recipient: user._id, status: 'accepted' },
+                    { requester: user._id, recipient: viewerObjectId, status: 'accepted' }
+                ]
             });
+            isFriend = !!friendship;
         }
-        
-        // Increment profile views
-        if (currentUserId && currentUserId !== user._id.toString()) {
-            user.stats = user.stats || {};
-            user.stats.profileViews = (user.stats.profileViews || 0) + 1;
-            await user.save();
-        }
+
+        const isPrivate = user.privacySettings?.profileVisibility === 'private';
         
         // Remove sensitive data
         const userResponse = user.toObject();
@@ -162,8 +162,27 @@ exports.getUserProfile = async (req, res) => {
         delete userResponse.refreshToken;
         delete userResponse.passwordReset;
         delete userResponse.security;
-        
-        console.log('Returning profile for:', userResponse.handle);
+
+        if (isPrivate && !isSelf && !isFriend) {
+            // Redact private fields
+            userResponse.isPrivateAccount = true;
+            userResponse.isFriend = false;
+            userResponse.bio = 'This account is private. Connect to see their activity and posts.';
+            userResponse.location = null;
+            userResponse.posts = [];
+            userResponse.stories = [];
+            userResponse.interests = [];
+        } else {
+            userResponse.isPrivateAccount = isPrivate;
+            userResponse.isFriend = isSelf ? true : isFriend;
+        }
+
+        // Increment profile views
+        if (currentUserId && !isSelf) {
+            user.stats = user.stats || {};
+            user.stats.profileViews = (user.stats.profileViews || 0) + 1;
+            await user.save();
+        }
         
         res.json({
             success: true,
@@ -466,6 +485,37 @@ exports.getUserStats = async (req, res) => {
 };
 
 /**
+ * GET /api/users/settings
+ */
+exports.getSettings = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const user = await User.findById(userId);
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: 'User not found'
+            });
+        }
+        res.json({
+            success: true,
+            data: {
+                privacySettings: user.privacySettings || {},
+                notificationSettings: user.notificationSettings || {},
+                preferences: user.preferences || {},
+                theme: user.theme || 'auto'
+            }
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: 'Error fetching settings',
+            error: error.message
+        });
+    }
+};
+
+/**
  * Update user settings
  * PATCH /api/users/settings
  */
@@ -474,7 +524,42 @@ exports.updateSettings = async (req, res) => {
         const userId = req.user.id;
         const settings = req.body;
         
-        const user = await User.findById(userId);
+        const updateFields = {};
+        
+        if (settings.privacy) {
+            for (const [k, v] of Object.entries(settings.privacy)) {
+                updateFields[`privacySettings.${k}`] = v;
+            }
+        }
+        if (settings.privacySettings) {
+            for (const [k, v] of Object.entries(settings.privacySettings)) {
+                updateFields[`privacySettings.${k}`] = v;
+            }
+        }
+        if (settings.notifications) {
+            for (const [k, v] of Object.entries(settings.notifications)) {
+                updateFields[`notificationSettings.${k}`] = v;
+            }
+        }
+        if (settings.notificationSettings) {
+            for (const [k, v] of Object.entries(settings.notificationSettings)) {
+                updateFields[`notificationSettings.${k}`] = v;
+            }
+        }
+        if (settings.preferences) {
+            for (const [k, v] of Object.entries(settings.preferences)) {
+                updateFields[`preferences.${k}`] = v;
+            }
+        }
+        if (settings.theme) {
+            updateFields.theme = settings.theme;
+        }
+
+        const user = await User.findByIdAndUpdate(
+            userId,
+            { $set: updateFields },
+            { new: true, runValidators: true }
+        ).select('-password -refreshToken');
         
         if (!user) {
             return res.status(404).json({
@@ -483,24 +568,11 @@ exports.updateSettings = async (req, res) => {
             });
         }
         
-        // Initialize objects if they don't exist
-        if (!user.privacySettings) user.privacySettings = {};
-        if (!user.notificationSettings) user.notificationSettings = {};
-        if (!user.preferences) user.preferences = {};
-        
-        // Update allowed settings
-        if (settings.privacy) Object.assign(user.privacySettings, settings.privacy);
-        if (settings.privacySettings) Object.assign(user.privacySettings, settings.privacySettings);
-        if (settings.notifications) Object.assign(user.notificationSettings, settings.notifications);
-        if (settings.notificationSettings) Object.assign(user.notificationSettings, settings.notificationSettings);
-        if (settings.preferences) Object.assign(user.preferences, settings.preferences);
-        
-        await user.save();
-        
         res.json({
             success: true,
             message: 'Settings updated successfully',
             data: {
+                user: user,
                 privacySettings: user.privacySettings,
                 notificationSettings: user.notificationSettings,
                 preferences: user.preferences
@@ -721,6 +793,30 @@ exports.getRoomHistory = async (req, res) => {
             message: 'Error fetching room history',
             error: error.message
         });
+    }
+};
+
+/**
+ * Update / Register Expo Push Token
+ * POST /api/users/push-token
+ */
+exports.updatePushToken = async (req, res, next) => {
+    try {
+        const { pushToken } = req.body;
+        if (!pushToken) {
+            return res.status(400).json({ success: false, message: 'pushToken is required' });
+        }
+
+        const pushService = require('../services/pushService');
+        const user = await pushService.registerPushToken(req.user.id, pushToken);
+
+        res.json({
+            success: true,
+            message: 'Push token registered successfully',
+            data: { pushToken: user?.pushToken }
+        });
+    } catch (error) {
+        next(error);
     }
 };
 

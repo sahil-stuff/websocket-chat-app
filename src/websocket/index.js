@@ -61,6 +61,11 @@ function initializeWebSocket(server) {
                 // Allow requests with no origin (e.g., mobile apps, curl)
                 if (!origin) return callback(null, true);
                 
+                // In non-production mode or if CORS_ORIGIN is wildcard, allow all local/dev origins (including 10.x, 192.168.x, exp://)
+                if (process.env.NODE_ENV !== 'production' || process.env.CORS_ORIGIN === '*') {
+                    return callback(null, true);
+                }
+
                 // Check against allowed origins
                 const isAllowed = allowedOrigins.some(allowed => {
                     if (allowed.includes('*')) {
@@ -71,7 +76,7 @@ function initializeWebSocket(server) {
                     return allowed === origin;
                 });
                 
-                if (isAllowed || process.env.CORS_ORIGIN === '*') {
+                if (isAllowed) {
                     callback(null, true);
                 } else {
                     logger.warn('WebSocket CORS rejected origin', { origin, allowedOrigins });

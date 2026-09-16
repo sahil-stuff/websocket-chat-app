@@ -149,7 +149,42 @@ router.post('/forgot-password',
 // Reset Password - Using security questions
 router.post('/reset-password-questions',
     authLimiter,
-    authController.resetPassword
+    authController.resetPasswordWithQuestions
+);
+
+// Custom OTP Engine - Send OTP
+router.post('/otp/send',
+    authController.sendOtp
+);
+
+// Custom OTP Engine - Verify OTP
+router.post('/otp/verify',
+    authController.verifyOtp
+);
+
+// Custom OTP Engine - Password-less OTP Login
+router.post('/otp/login',
+    authController.loginWithOtp
+);
+
+// 2FA Endpoints
+router.post('/2fa/setup',
+    authenticate,
+    authController.setup2FA
+);
+
+router.post('/2fa/verify-setup',
+    authenticate,
+    authController.verify2FASetup
+);
+
+router.post('/2fa/disable',
+    authenticate,
+    authController.disable2FA
+);
+
+router.post('/2fa/login-verify',
+    authController.loginVerify2FA
 );
 
 module.exports = router;

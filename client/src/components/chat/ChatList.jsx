@@ -101,39 +101,49 @@ export default function ChatList() {
   const getLastMessagePreview = (chat) => {
     if (!chat.lastMessage) return 'No messages yet'
     
-    // Check user's privacy setting for message preview
-    const showPreview = user?.privacySettings?.showMessagePreview !== false
-    
-    if (!showPreview) {
-      return 'Message'
-    }
-    
+    const privacy = user?.privacySettings || {}
+    const mode = privacy.messagePreviewMode || 
+      (privacy.showMessagePreview === false 
+        ? (privacy.showMessageTypePreview !== false ? 'type_only' : 'generic')
+        : 'full')
+
     const message = chat.lastMessage
-    
-    // Check both type and messageType for compatibility
     const msgType = message.type || message.messageType
+    const mime = (message.attachments?.[0]?.type || message.mimetype || '').toLowerCase()
     
-    // Handle call messages
-    if (msgType === 'call') {
-      return '📞 Call'
-    }
-    
-    // Handle text messages
-    if (msgType === 'text' || !msgType) {
+    // Option 1: Full Content
+    if (mode === 'full') {
+      if (msgType === 'call') return '📞 Call'
+      if (msgType === 'text' || !msgType) return message.content || 'Text'
+      if (mime.includes('gif') || msgType === 'gif') return '👾 GIF'
+      if (msgType === 'sticker' || mime.includes('sticker')) return '🎨 Sticker'
+      if (msgType === 'image' || mime.includes('image')) return '📷 Photo'
+      if (msgType === 'video') return '🎥 Video'
+      if (msgType === 'audio') return '🎵 Audio'
+      if (msgType === 'file') return '📄 Document'
+      if (msgType === 'location') return '📍 Location'
+      if (msgType === 'contact') return '👤 Contact'
+      if (msgType === 'poll') return '📊 Poll'
       return message.content || 'Message'
     }
+
+    // Option 3: Message Type Only
+    if (mode === 'type_only') {
+      if (mime.includes('gif') || msgType === 'gif') return '👾 GIF'
+      if (msgType === 'sticker' || mime.includes('sticker')) return '🎨 Sticker'
+      if (msgType === 'image' || mime.includes('image')) return '📷 Photo'
+      if (msgType === 'video' || mime.includes('video')) return '🎥 Video'
+      if (msgType === 'audio' || mime.includes('audio')) return '🎵 Audio'
+      if (msgType === 'file' || mime.includes('pdf') || mime.includes('document')) return '📄 Document'
+      if (msgType === 'location') return '📍 Location'
+      if (msgType === 'contact') return '👤 Contact'
+      if (msgType === 'poll') return '📊 Poll'
+      if (msgType === 'call') return '📞 Call'
+      return 'Text'
+    }
     
-    // Handle media types
-    if (msgType === 'image') return '📷 Photo'
-    if (msgType === 'video') return '🎥 Video'
-    if (msgType === 'audio') return '🎵 Audio'
-    if (msgType === 'file') return '📎 File'
-    if (msgType === 'location') return '📍 Location'
-    if (msgType === 'contact') return '👤 Contact'
-    if (msgType === 'poll') return '📊 Poll'
-    
-    // Fallback to content if available
-    return message.content || 'Message'
+    // Option 2: Hardcoded Text ("Message")
+    return 'Message'
   }
 
   const formatTime = (date) => {

@@ -235,6 +235,22 @@ exports.login = async (req, res) => {
         // Reset login attempts on successful login
         await user.resetLoginAttempts();
         
+        // Check if 2-Factor Authentication is enabled for user
+        if (user.twoFactorAuth && user.twoFactorAuth.enabled === true) {
+            const tempToken = jwt.sign(
+                { id: user._id, is2FATemp: true },
+                process.env.JWT_SECRET || 'your-secret-key',
+                { expiresIn: '10m' }
+            );
+
+            return res.json({
+                success: true,
+                requires2FA: true,
+                tempToken,
+                message: 'Two-factor authentication required. Please enter your 6-digit TOTP code.'
+            });
+        }
+
         // Update last active and online status
         user.lastActive = new Date();
         user.isOnline = true;
@@ -519,34 +535,52 @@ exports.changePassword = async (req, res) => {
             });
         }
         
-        const user = await User.findById(req.user.id).select('+password');
+        const userId = req.user.id || req.user._id || req.user.userId;
+        const user = await User.findById(userId).select('+password');
+        
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: 'User account not found'
+            });
+        }
+
+        // If user has no set password yet, set the new password directly
+        if (!user.password) {
+            user.password = newPassword;
+            user.passwordLastChanged = new Date();
+            await user.save();
+            return res.json({
+                success: true,
+                message: 'Password set successfully'
+            });
+        }
         
         // Verify current password
         const isValid = await user.comparePassword(currentPassword);
         
         if (!isValid) {
-            return res.status(401).json({
+            return res.status(400).json({
                 success: false,
                 message: 'Current password is incorrect'
             });
         }
         
-        // Update password
+        // Update password (pre-save hook in User model handles hashing)
         user.password = newPassword;
         user.passwordLastChanged = new Date();
         await user.save();
         
-        res.json({
+        return res.json({
             success: true,
             message: 'Password changed successfully'
         });
         
     } catch (error) {
         console.error('Change password error:', error);
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
-            message: 'Error changing password',
-            error: error.message
+            message: error.message || 'Error changing password'
         });
     }
 };
@@ -652,22 +686,6 @@ exports.enable2FA = async (req, res) => {
     }
 };
 
-module.exports = exports;
-
-/**
- * Change password
- * POST /api/auth/change-password
- */
-exports.changePassword = async (req, res, next) => {
-  try {
-    const authService = require('../services/authService');
-    await authService.changePassword(req.user.id, req.body.currentPassword, req.body.newPassword);
-    res.json({ success: true, message: 'Password changed successfully' });
-  } catch (error) {
-    next(error);
-  }
-};
-
 /**
  * Setup security questions
  * POST /api/auth/security-questions
@@ -726,9 +744,9 @@ exports.forgotPassword = async (req, res, next) => {
 
 /**
  * Reset password using security questions
- * POST /api/auth/reset-password
+ * POST /api/auth/reset-password-questions
  */
-exports.resetPassword = async (req, res, next) => {
+exports.resetPasswordWithQuestions = async (req, res, next) => {
   try {
     const securityService = require('../services/securityService');
     await securityService.resetPasswordWithQuestions(
@@ -741,3 +759,403 @@ exports.resetPassword = async (req, res, next) => {
     next(error);
   }
 };
+
+/**
+ * Send OTP Code (Free Custom Generator & Delivery)
+ * POST /api/auth/otp/send
+ */
+exports.sendOtp = async (req, res, next) => {
+    try {
+        const { target, type = 'email' } = req.body;
+        if (!target) {
+            return res.status(400).json({ success: false, message: 'Target (email, phone, or handle) is required' });
+        }
+
+        const otpEngine = require('../services/otpEngine');
+        const otpDeliveryService = require('../services/otpDeliveryService');
+
+        const cleanTarget = target.trim().toLowerCase();
+        let user = await User.findOne({
+            $or: [
+                { email: cleanTarget },
+                { handle: cleanTarget },
+                { phoneNumber: target.trim() },
+                { 'otpData.target': cleanTarget }
+            ]
+        }).select('+otpData.codeHash +otpData.expiresAt +otpData.attempts +otpData.lastSentAt');
+
+        const pendingOtp = otpEngine.getPendingOtp(cleanTarget);
+        const lastSentAt = user?.otpData?.lastSentAt || pendingOtp?.lastSentAt;
+
+        // Check cooldown
+        const cooldown = otpEngine.checkResendCooldown(lastSentAt);
+        if (!cooldown.allowed) {
+            return res.status(429).json({
+                success: false,
+                message: `Please wait ${cooldown.waitSeconds} seconds before requesting a new OTP.`
+            });
+        }
+
+        const rawCode = otpEngine.generateOtp();
+        const codeHash = otpEngine.hashOtp(rawCode);
+        const expiresAt = new Date(Date.now() + otpEngine.OTP_EXPIRATION_MS);
+
+        // Always save to pending OTP store (works for both registered AND unregistered users)
+        otpEngine.savePendingOtp(cleanTarget, codeHash, expiresAt, type, !user);
+
+        if (user) {
+            user.otpData = {
+                codeHash,
+                type,
+                target: cleanTarget,
+                expiresAt,
+                attempts: 0,
+                lastSentAt: new Date()
+            };
+            await user.save();
+        }
+
+        const dispatchRes = await otpDeliveryService.dispatchOtp({
+            target: cleanTarget,
+            code: rawCode,
+            type,
+            userName: user?.name || 'User'
+        });
+
+        res.json({
+            success: true,
+            isNewUser: !user,
+            message: dispatchRes.message,
+            channel: dispatchRes.channel,
+            expiresSeconds: 300
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * Verify OTP Code
+ * POST /api/auth/otp/verify
+ */
+exports.verifyOtp = async (req, res, next) => {
+    try {
+        const { target, otp } = req.body;
+        if (!target || !otp) {
+            return res.status(400).json({ success: false, message: 'Target and 6-digit OTP code are required' });
+        }
+
+        const otpEngine = require('../services/otpEngine');
+        const cleanTarget = target.trim().toLowerCase();
+
+        const user = await User.findOne({
+            $or: [
+                { email: cleanTarget },
+                { handle: cleanTarget },
+                { phoneNumber: target.trim() },
+                { 'otpData.target': cleanTarget }
+            ]
+        }).select('+otpData.codeHash +otpData.expiresAt +otpData.attempts +otpData.lastSentAt');
+
+        const otpRecord = user?.otpData?.codeHash ? user.otpData : otpEngine.getPendingOtp(cleanTarget);
+
+        if (!otpRecord || !otpRecord.codeHash) {
+            return res.status(400).json({ success: false, message: 'No active OTP request found. Please request a new code.' });
+        }
+
+        const verification = otpEngine.verifyOtpRecord(otp, otpRecord);
+
+        if (!verification.valid) {
+            if (user?.otpData) {
+                user.otpData.attempts = (user.otpData.attempts || 0) + 1;
+                await user.save();
+            }
+            otpEngine.incrementAttempts(cleanTarget);
+            return res.status(400).json({ success: false, message: verification.error });
+        }
+
+        // OTP Verified successfully! Clear OTP & update flags
+        if (user) {
+            user.otpData = undefined;
+            if (otpRecord.type === 'phone' || target.startsWith('+')) {
+                user.isPhoneVerified = true;
+            }
+            await user.save();
+        }
+        otpEngine.clearPendingOtp(cleanTarget);
+
+        res.json({
+            success: true,
+            isNewUser: !user,
+            email: cleanTarget,
+            message: !user ? 'OTP verified! Please complete registration.' : 'OTP code verified successfully!'
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * Instant Password-less OTP Login
+ * POST /api/auth/otp/login
+ */
+exports.loginWithOtp = async (req, res, next) => {
+    try {
+        const { target, otp } = req.body;
+        if (!target || !otp) {
+            return res.status(400).json({ success: false, message: 'Target and OTP code are required' });
+        }
+
+        const otpEngine = require('../services/otpEngine');
+        const cleanTarget = target.trim().toLowerCase();
+
+        const user = await User.findOne({
+            $or: [
+                { email: cleanTarget },
+                { handle: cleanTarget },
+                { phoneNumber: target.trim() },
+                { 'otpData.target': cleanTarget }
+            ]
+        }).select('+otpData.codeHash +otpData.expiresAt +otpData.attempts +otpData.lastSentAt');
+
+        const otpRecord = user?.otpData?.codeHash ? user.otpData : otpEngine.getPendingOtp(cleanTarget);
+
+        if (!otpRecord || !otpRecord.codeHash) {
+            return res.status(400).json({ success: false, message: 'No OTP found or code expired. Please request a new OTP.' });
+        }
+
+        const verification = otpEngine.verifyOtpRecord(otp, otpRecord);
+        if (!verification.valid) {
+            if (user?.otpData) {
+                user.otpData.attempts = (user.otpData.attempts || 0) + 1;
+                await user.save();
+            }
+            otpEngine.incrementAttempts(cleanTarget);
+            return res.status(400).json({ success: false, message: verification.error });
+        }
+
+        // Clear OTP Data
+        if (user) {
+            user.otpData = undefined;
+            user.isOnline = true;
+            user.lastSeen = new Date();
+            await user.save();
+        }
+        otpEngine.clearPendingOtp(cleanTarget);
+
+        if (!user) {
+            return res.json({
+                success: true,
+                isNewUser: true,
+                email: cleanTarget,
+                message: 'OTP verified successfully! Please complete registration to set up your profile.'
+            });
+        }
+
+        const token = generateToken(user);
+        const refreshToken = generateRefreshToken(user);
+
+        res.json({
+            success: true,
+            isNewUser: false,
+            message: 'OTP Login successful!',
+            token,
+            refreshToken,
+            user: {
+                id: user._id,
+                _id: user._id,
+                handle: user.handle,
+                name: user.name,
+                email: user.email,
+                avatar: user.avatar,
+                isVerified: user.isVerified,
+                isPhoneVerified: user.isPhoneVerified,
+                privacySettings: user.privacySettings,
+                notificationSettings: user.notificationSettings
+            }
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * Setup 2FA (Generate Secret, QR Code, and Backup Codes)
+ * POST /api/auth/2fa/setup (Authenticated)
+ */
+exports.setup2FA = async (req, res, next) => {
+    try {
+        const twoFactorService = require('../services/twoFactorService');
+        const user = await User.findById(req.user.id);
+        if (!user) {
+            return res.status(404).json({ success: false, message: 'User not found' });
+        }
+
+        const { secret, otpauthUrl } = twoFactorService.generateSecret(user.email);
+        const qrCodeUrl = await twoFactorService.generateQrCode(otpauthUrl);
+        const { rawCodes, hashedCodes } = twoFactorService.generateBackupCodes();
+
+        res.json({
+            success: true,
+            data: {
+                secret,
+                otpauthUrl,
+                qrCodeUrl,
+                backupCodes: rawCodes,
+                hashedBackupCodes: hashedCodes
+            }
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * Verify and Enable 2FA
+ * POST /api/auth/2fa/verify-setup (Authenticated)
+ */
+exports.verify2FASetup = async (req, res, next) => {
+    try {
+        const { secret, token, hashedBackupCodes } = req.body;
+        if (!secret || !token) {
+            return res.status(400).json({ success: false, message: 'Secret and 6-digit TOTP token are required' });
+        }
+
+        const twoFactorService = require('../services/twoFactorService');
+        const isValid = twoFactorService.verifyToken(token, secret);
+
+        if (!isValid) {
+            return res.status(400).json({ success: false, message: 'Invalid 6-digit code. Please verify your authenticator app.' });
+        }
+
+        const user = await User.findById(req.user.id);
+        user.twoFactorAuth = {
+            enabled: true,
+            secret,
+            backupCodes: hashedBackupCodes || []
+        };
+        await user.save();
+
+        res.json({
+            success: true,
+            message: 'Two-factor authentication has been enabled successfully!'
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * Disable 2FA
+ * POST /api/auth/2fa/disable (Authenticated)
+ */
+exports.disable2FA = async (req, res, next) => {
+    try {
+        const { password, token } = req.body;
+        const user = await User.findById(req.user.id).select('+password +twoFactorAuth.secret');
+
+        if (!user) {
+            return res.status(404).json({ success: false, message: 'User not found' });
+        }
+
+        // Verify password
+        const isMatch = await user.comparePassword(password);
+        if (!isMatch) {
+            return res.status(401).json({ success: false, message: 'Incorrect password' });
+        }
+
+        // Verify TOTP token if 2FA is currently enabled
+        if (user.twoFactorAuth && user.twoFactorAuth.secret) {
+            const twoFactorService = require('../services/twoFactorService');
+            const isValid = twoFactorService.verifyToken(token, user.twoFactorAuth.secret);
+            if (!isValid) {
+                return res.status(400).json({ success: false, message: 'Invalid 6-digit TOTP code' });
+            }
+        }
+
+        user.twoFactorAuth = {
+            enabled: false,
+            secret: null,
+            backupCodes: []
+        };
+        await user.save();
+
+        res.json({
+            success: true,
+            message: 'Two-factor authentication has been disabled.'
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * Verify 2FA during Login Challenge
+ * POST /api/auth/2fa/login-verify
+ */
+exports.loginVerify2FA = async (req, res, next) => {
+    try {
+        const { tempToken, token } = req.body;
+        if (!tempToken || !token) {
+            return res.status(400).json({ success: false, message: 'Temporary token and 6-digit code are required' });
+        }
+
+        let decoded;
+        try {
+            decoded = jwt.verify(tempToken, process.env.JWT_SECRET || 'your-secret-key');
+        } catch (jwtErr) {
+            return res.status(401).json({ success: false, message: 'Session expired. Please log in again.' });
+        }
+
+        const user = await User.findById(decoded.id).select('+twoFactorAuth.secret +twoFactorAuth.backupCodes');
+        if (!user || !user.twoFactorAuth || !user.twoFactorAuth.secret) {
+            return res.status(400).json({ success: false, message: '2FA configuration invalid' });
+        }
+
+        const twoFactorService = require('../services/twoFactorService');
+        let isValid = twoFactorService.verifyToken(token, user.twoFactorAuth.secret);
+
+        // Check backup code fallback if TOTP token fails
+        if (!isValid && user.twoFactorAuth.backupCodes) {
+            const backupCheck = twoFactorService.verifyBackupCode(token, user.twoFactorAuth.backupCodes);
+            if (backupCheck.valid) {
+                isValid = true;
+                user.twoFactorAuth.backupCodes = backupCheck.remainingCodes;
+            }
+        }
+
+        if (!isValid) {
+            return res.status(400).json({ success: false, message: 'Invalid 6-digit TOTP token or recovery code' });
+        }
+
+        user.isOnline = true;
+        user.lastActive = new Date();
+        await user.save();
+
+        const authToken = generateToken(user);
+        const refreshToken = generateRefreshToken(user);
+
+        const userResponse = user.toObject();
+        delete userResponse.password;
+        delete userResponse.refreshToken;
+        delete userResponse.twoFactorAuth.secret;
+        delete userResponse.twoFactorAuth.backupCodes;
+
+        res.json({
+            success: true,
+            message: '2FA Login verification successful!',
+            data: {
+                user: userResponse,
+                token: authToken,
+                refreshToken
+            }
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+module.exports = exports;
+
+
+

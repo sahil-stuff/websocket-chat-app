@@ -63,20 +63,20 @@ router.patch('/profile',
     userController.updateProfile
 );
 
-// Update settings
+// Get & Update settings
+router.get('/settings',
+    authenticate,
+    userController.getSettings
+);
 router.patch('/settings',
     authenticate,
     userController.updateSettings
 );
 
-// Save push token
+// Save / Update push token
 router.post('/push-token',
     authenticate,
-    [
-        body('token').notEmpty().withMessage('Push token is required')
-    ],
-    validate,
-    userController.savePushToken
+    userController.updatePushToken
 );
 
 // Follow user

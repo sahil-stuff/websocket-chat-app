@@ -427,8 +427,8 @@ POST /api/api-keys
   "data": {
     "_id": "65a1b2c3d4e5f6g7h8i9j0k1",
     "name": "Production API Key",
-    "apiKey": "sk_live_1234567890abcdefghijklmnopqrstuvwxyz",
-    "prefix": "sk_live_",
+    "apiKey": "demo_key_1234567890abcdefghijklmnopqrstuvwxyz",
+    "prefix": "demo_key_",
     "scopes": ["read:messages", "write:messages"],
     "rateLimit": 10000,
     "createdAt": "2025-01-29T10:00:00.000Z"
@@ -451,7 +451,7 @@ GET /api/api-keys
     {
       "_id": "65a1b2c3d4e5f6g7h8i9j0k1",
       "name": "Production API Key",
-      "prefix": "sk_live_",
+      "prefix": "demo_key_",
       "scopes": ["read:messages", "write:messages"],
       "isActive": true,
       "usageCount": 15000,

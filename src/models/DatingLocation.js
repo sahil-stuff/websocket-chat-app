@@ -94,7 +94,6 @@ const datingLocationSchema = new mongoose.Schema({
 datingLocationSchema.index({ coordinates: '2dsphere' });
 
 // Index for discovery queries
-datingLocationSchema.index({ datingProfile: 1 });
 datingLocationSchema.index({ lastSeenAt: -1 });
 
 // ===== VALIDATION HOOKS =====
