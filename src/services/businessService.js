@@ -149,6 +149,10 @@ exports.createBusiness = async (businessData) => {
     throw new Error('Name and category are required');
   }
 
+  if (!businessData.owner) {
+    throw new Error('Owner user ID is required');
+  }
+
   if (!businessData.location || !businessData.location.coordinates || businessData.location.coordinates.length !== 2) {
     throw new Error('Valid location coordinates [longitude, latitude] are required');
   }

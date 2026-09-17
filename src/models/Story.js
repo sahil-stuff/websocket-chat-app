@@ -42,7 +42,7 @@ const storySchema = new mongoose.Schema({
         validate: {
             validator: function(v) {
                 if (this.type === 'text') return true;
-                return /^https?:\/\/.+/.test(v);
+                return typeof v === 'string' && v.trim().length > 0;
             },
             message: 'Media URL must be valid'
         }

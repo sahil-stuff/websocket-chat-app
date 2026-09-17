@@ -220,10 +220,14 @@ function initializeWebSocket(server) {
             originalOnEvent.call(socket, packet);
         };
 
-        // Join user room for notifications
+        // Join user room for notifications and calls (both by ObjectId and by handle)
         socket.join(roomName);
-        logger.info('User joined notification room', {
+        if (socket.user?.handle) {
+            socket.join(`user:${socket.user.handle}`);
+        }
+        logger.info('User joined notification rooms', {
             userId: socket.userId,
+            handle: socket.user?.handle,
             room: roomName
         });
 

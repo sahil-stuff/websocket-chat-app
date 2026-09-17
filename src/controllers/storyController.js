@@ -15,8 +15,8 @@ const storyService = require('../services/storyService');
  */
 exports.createStory = async (req, res, next) => {
     try {
-        const userId = req.user.id;
-        let { type, caption, content, backgroundColor, textColor, visibility, privacy, allowedViewers, overlays, music, stickers, text, drawings } = req.body;
+        const userId = req.user?.id || req.user?._id;
+        let { type, caption, content, backgroundColor, textColor, visibility, privacy, allowedViewers, overlays, music, stickers, text, drawings, mediaUrl } = req.body;
         
         let parsedOverlays = overlays;
         if (typeof overlays === 'string') {
@@ -34,14 +34,21 @@ exports.createStory = async (req, res, next) => {
 
         const storyContent = caption || content || '';
         
-        let mediaUrl = null;
+        let storyMediaUrl = mediaUrl || null;
         if (req.file) {
-            const protocol = req.protocol;
-            const host = req.get('host');
-            mediaUrl = `${protocol}://${host}/uploads/${req.file.filename}`;
+            storyMediaUrl = 'uploads/' + req.file.filename;
             if (!type) {
-                if (req.file.mimetype.startsWith('image/')) type = 'image';
-                else if (req.file.mimetype.startsWith('video/')) type = 'video';
+                type = req.file.mimetype.startsWith('image/') ? 'image' : (req.file.mimetype.startsWith('video/') ? 'video' : 'image');
+            }
+        } else if (storyMediaUrl) {
+            let cleanUrl = storyMediaUrl;
+            if (cleanUrl.includes('uploads/')) {
+                const idx = cleanUrl.indexOf('uploads/');
+                cleanUrl = cleanUrl.substring(idx);
+            }
+            storyMediaUrl = cleanUrl;
+            if (!type || type === 'text') {
+                type = storyMediaUrl.match(/\.(mp4|mov|webm|avi|mkv)$/i) ? 'video' : 'image';
             }
         } else {
             type = type || 'text';
@@ -49,7 +56,7 @@ exports.createStory = async (req, res, next) => {
 
         const storyData = {
             type,
-            mediaUrl,
+            mediaUrl: storyMediaUrl,
             caption: storyContent,
             backgroundColor,
             textColor,

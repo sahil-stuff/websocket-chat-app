@@ -56,7 +56,7 @@ exports.getHomeFeed = async (req, res) => {
         .sort({ createdAt: -1 })
         .limit(limit)
         .skip(skip)
-        .populate('author', 'handle name photo')
+        .populate('author', 'handle name photo avatar')
         .lean();
 
         // Fallback: If no posts from self/friends, return all public published community posts
@@ -97,18 +97,24 @@ exports.getHomeFeed = async (req, res) => {
  */
 exports.createPost = async (req, res) => {
     try {
-        const { content, privacy } = req.body;
-        const authorHandle = req.user.handle;
+        const { content, privacy, mediaUrl, mediaType, media } = req.body;
+        const authorHandle = req.user?.handle;
+        const userId = req.user?.id || req.user?._id;
         
-        if (!content && !req.file) {
+        if ((!content || !content.trim()) && !req.file && !mediaUrl && (!media || media.length === 0)) {
             return res.status(400).json({ 
                 success: false, 
                 message: 'Content or media is required' 
             });
         }
         
-        // Get author's ObjectId from handle
-        const author = await User.findOne({ handle: authorHandle });
+        // Get author's ObjectId from user ID or handle
+        const author = await User.findOne({
+            $or: [
+                ...(userId ? [{ _id: userId }] : []),
+                ...(authorHandle ? [{ handle: authorHandle }] : [])
+            ]
+        });
         if (!author) {
             return res.status(404).json({
                 success: false,
@@ -116,23 +122,44 @@ exports.createPost = async (req, res) => {
             });
         }
         
-        const postData = {
-            author: author._id,
-            content: content || '',
-            visibility: privacy || 'public'
-        };
+        let mediaItems = [];
         
         if (req.file) {
-            // Model expects media as array with 'url' field, not 'path'
-            postData.media = [{
+            mediaItems.push({
                 type: req.file.mimetype.startsWith('image/') ? 'image' : 'video',
                 url: 'uploads/' + req.file.filename,
                 originalName: req.file.originalname
-            }];
+            });
+        } else if (Array.isArray(media) && media.length > 0) {
+            mediaItems = media.map(m => typeof m === 'string' ? { type: 'image', url: m } : m);
+        } else if (mediaUrl) {
+            let cleanUrl = mediaUrl;
+            if (cleanUrl.includes('uploads/')) {
+                const idx = cleanUrl.indexOf('uploads/');
+                cleanUrl = cleanUrl.substring(idx);
+            }
+            const isVideo = mediaType === 'video' || !!cleanUrl.match(/\.(mp4|mov|webm|avi|mkv)$/i);
+            mediaItems.push({
+                type: isVideo ? 'video' : 'image',
+                url: cleanUrl
+            });
         }
+        
+        const postType = mediaItems.length > 0 ? mediaItems[0].type : 'text';
+
+        const postData = {
+            author: author._id,
+            content: content ? content.trim() : '',
+            type: postType,
+            media: mediaItems,
+            visibility: privacy || 'public'
+        };
         
         const post = new Post(postData);
         await post.save();
+        
+        // Populate author info for immediate return
+        await post.populate('author', 'handle name photo avatar');
         
         // Update user's posts count
         await User.updateOne({ _id: author._id }, { $inc: { postsCount: 1 } });

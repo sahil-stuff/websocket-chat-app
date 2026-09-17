@@ -11,7 +11,8 @@ exports.createEvent = async (req, res, next) => {
         if (req.params.id) {
             eventData.business = req.params.id;
         }
-        const event = await eventService.createEvent(req.user.id, eventData);
+        const userId = req.user?.id || req.user?._id;
+        const event = await eventService.createEvent(userId, eventData);
         res.status(201).json({ success: true, data: event });
     } catch (error) {
         next(error);
@@ -20,7 +21,8 @@ exports.createEvent = async (req, res, next) => {
 
 exports.getEvent = async (req, res, next) => {
     try {
-        const event = await eventService.getEvent(req.params.eventId, req.user.id);
+        const userId = req.user?.id || req.user?._id;
+        const event = await eventService.getEvent(req.params.eventId, userId);
         res.json({ success: true, data: event });
     } catch (error) {
         next(error);
@@ -30,12 +32,14 @@ exports.getEvent = async (req, res, next) => {
 exports.getNearbyEvents = async (req, res, next) => {
     try {
         const { lat, lng, radius, category, isFree, startDate, page, limit } = req.query;
+        const parsedLat = isNaN(parseFloat(lat)) ? 28.6139 : parseFloat(lat);
+        const parsedLng = isNaN(parseFloat(lng)) ? 77.2090 : parseFloat(lng);
         const result = await eventService.getNearbyEvents(
-            parseFloat(lat),
-            parseFloat(lng),
+            parsedLat,
+            parsedLng,
             { 
                 radius: radius ? parseInt(radius) : undefined, 
-                category, 
+                category: category ? category.toLowerCase() : undefined, 
                 isFree: isFree !== undefined ? isFree === 'true' : undefined,
                 startDate
             },
@@ -49,7 +53,8 @@ exports.getNearbyEvents = async (req, res, next) => {
 
 exports.updateEvent = async (req, res, next) => {
     try {
-        const event = await eventService.updateEvent(req.params.eventId, req.user.id, req.body);
+        const userId = req.user?.id || req.user?._id;
+        const event = await eventService.updateEvent(req.params.eventId, userId, req.body);
         res.json({ success: true, data: event });
     } catch (error) {
         next(error);
@@ -58,7 +63,8 @@ exports.updateEvent = async (req, res, next) => {
 
 exports.cancelEvent = async (req, res, next) => {
     try {
-        const event = await eventService.cancelEvent(req.params.eventId, req.user.id, req.body.reason);
+        const userId = req.user?.id || req.user?._id;
+        const event = await eventService.cancelEvent(req.params.eventId, userId, req.body.reason);
         res.json({ success: true, data: event });
     } catch (error) {
         next(error);
@@ -67,11 +73,14 @@ exports.cancelEvent = async (req, res, next) => {
 
 exports.rsvpToEvent = async (req, res, next) => {
     try {
+        const userId = req.user?.id || req.user?._id;
+        const status = req.body.status || 'attending';
+        const isAnonymous = req.body.isAnonymous !== undefined ? req.body.isAnonymous : Boolean(req.body.anonymous);
         const rsvp = await eventService.rsvpToEvent(
             req.params.eventId, 
-            req.user.id, 
-            req.body.status, 
-            req.body.isAnonymous
+            userId, 
+            status, 
+            isAnonymous
         );
         res.json({ success: true, data: rsvp });
     } catch (error) {

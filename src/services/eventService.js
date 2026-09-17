@@ -16,41 +16,95 @@ class EventService {
      */
     async createEvent(organizerId, data) {
         try {
-            const organizer = await User.findById(organizerId);
+            const userId = organizerId?.id || organizerId?._id || organizerId;
+            const organizer = await User.findById(userId);
             if (!organizer) {
                 throw new NotFoundError('User not found');
             }
 
+            // Category normalization & validation against enum
+            const validCategories = ['social', 'sports', 'music', 'art', 'food', 'tech', 'business', 'education', 'health', 'other'];
+            let category = (data.category || 'social').toLowerCase();
+            if (!validCategories.includes(category)) {
+                category = 'other';
+            }
+
+            // Resilient location coordinate parsing [longitude, latitude]
+            let coordinates = [77.2090, 28.6139]; // Default coordinates
+            if (data.location && Array.isArray(data.location.coordinates) && data.location.coordinates.length === 2) {
+                coordinates = [parseFloat(data.location.coordinates[0]), parseFloat(data.location.coordinates[1])];
+            } else if (Array.isArray(data.coordinates) && data.coordinates.length === 2) {
+                coordinates = [parseFloat(data.coordinates[0]), parseFloat(data.coordinates[1])];
+            } else if (Array.isArray(data.location) && data.location.length === 2) {
+                coordinates = [parseFloat(data.location[0]), parseFloat(data.location[1])];
+            } else if (data.location?.longitude !== undefined && data.location?.latitude !== undefined) {
+                coordinates = [parseFloat(data.location.longitude), parseFloat(data.location.latitude)];
+            } else if (data.location?.lng !== undefined && data.location?.lat !== undefined) {
+                coordinates = [parseFloat(data.location.lng), parseFloat(data.location.lat)];
+            } else if (data.longitude !== undefined && data.latitude !== undefined) {
+                coordinates = [parseFloat(data.longitude), parseFloat(data.latitude)];
+            } else if (data.lng !== undefined && data.lat !== undefined) {
+                coordinates = [parseFloat(data.lng), parseFloat(data.lat)];
+            }
+            if (isNaN(coordinates[0]) || isNaN(coordinates[1])) {
+                coordinates = [77.2090, 28.6139];
+            }
+
+            // Normalize dates
+            const startDate = data.startDate ? new Date(data.startDate) : (data.date ? new Date(data.date) : new Date());
+            let endDate;
+            if (data.endDate) {
+                endDate = new Date(data.endDate);
+            } else if (data.duration) {
+                endDate = new Date(startDate.getTime() + (parseInt(data.duration) || 120) * 60 * 1000);
+            } else {
+                endDate = new Date(startDate.getTime() + 2 * 60 * 60 * 1000); // default 2 hours
+            }
+
+            // Normalize address
+            let addressObj = {};
+            if (typeof data.address === 'string') {
+                addressObj = { formatted: data.address };
+            } else if (typeof data.address === 'object' && data.address !== null) {
+                addressObj = data.address;
+            } else if (data.location?.address) {
+                addressObj = { formatted: data.location.address };
+            }
+
+            // Normalize price and isFree
+            const isFree = data.isFree !== undefined ? Boolean(data.isFree) : (data.price !== undefined ? parseFloat(data.price) === 0 : true);
+            const ticketPrice = data.ticketPrice !== undefined ? parseFloat(data.ticketPrice) : (data.price !== undefined ? parseFloat(data.price) : 0);
+
             const event = await Event.create({
-                organizer: organizerId,
+                organizer: userId,
                 business: data.business || undefined,
-                title: data.title,
-                description: data.description,
-                category: data.category,
+                title: data.title || 'Untitled Event',
+                description: data.description || '',
+                category,
                 location: {
                     type: 'Point',
-                    coordinates: [data.location.longitude, data.location.latitude]
+                    coordinates
                 },
-                address: data.address,
-                venue: data.venue,
-                startDate: data.startDate,
-                endDate: data.endDate,
-                capacity: data.capacity,
-                isFree: data.isFree !== false,
-                ticketPrice: data.ticketPrice,
+                address: addressObj,
+                venue: data.venue || data.location?.name || '',
+                startDate,
+                endDate,
+                capacity: data.capacity ? parseInt(data.capacity) : undefined,
+                isFree,
+                ticketPrice,
                 currency: data.currency || 'USD',
-                coverImage: data.coverImage,
-                photos: data.photos || []
+                coverImage: data.coverImage || data.image || data.mediaUrl || '',
+                photos: data.photos || (data.mediaUrl ? [data.mediaUrl] : [])
             });
 
             // Auto-RSVP organizer as attending
             await EventRSVP.create({
                 event: event._id,
-                user: organizerId,
+                user: userId,
                 status: 'attending'
             });
 
-            logger.info('Event created', { eventId: event._id, organizerId });
+            logger.info('Event created', { eventId: event._id, organizerId: userId });
 
             return event;
         } catch (error) {
@@ -228,7 +282,7 @@ class EventService {
     /**
      * RSVP to event
      */
-    async rsvpToEvent(eventId, userId, status, isAnonymous = false) {
+    async rsvpToEvent(eventId, userId, status = 'attending', isAnonymous = false) {
         try {
             const event = await Event.findById(eventId);
             if (!event) {
@@ -239,28 +293,31 @@ class EventService {
                 throw new ValidationError('Event has been cancelled');
             }
 
+            const targetStatus = status || 'attending';
+            const targetUser = userId?.id || userId?._id || userId;
+
             // Check capacity for attending status
-            if (status === 'attending' && event.capacity && !event.hasCapacity()) {
+            if (targetStatus === 'attending' && event.capacity && !event.hasCapacity()) {
                 throw new ValidationError('Event is at full capacity');
             }
 
             // Find or create RSVP
-            let rsvp = await EventRSVP.findOne({ event: eventId, user: userId });
+            let rsvp = await EventRSVP.findOne({ event: eventId, user: targetUser });
 
             if (rsvp) {
-                rsvp.status = status;
-                if (isAnonymous !== undefined) rsvp.isAnonymous = isAnonymous;
+                rsvp.status = targetStatus;
+                if (isAnonymous !== undefined) rsvp.isAnonymous = Boolean(isAnonymous);
                 await rsvp.save();
             } else {
                 rsvp = await EventRSVP.create({
                     event: eventId,
-                    user: userId,
-                    status,
-                    isAnonymous
+                    user: targetUser,
+                    status: targetStatus,
+                    isAnonymous: Boolean(isAnonymous)
                 });
             }
 
-            logger.info('RSVP updated', { eventId, userId, status });
+            logger.info('RSVP updated', { eventId, userId: targetUser, status: targetStatus });
 
             return rsvp;
         } catch (error) {

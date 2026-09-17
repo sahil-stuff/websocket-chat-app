@@ -46,7 +46,8 @@ const postSchema = new mongoose.Schema({
     
     content: {
         type: String,
-        required: [true, 'Post content is required'],
+        required: false,
+        default: '',
         maxlength: [40000, 'Content cannot exceed 40000 characters']
     },
     

@@ -118,14 +118,28 @@ exports.getBusinessById = async (req, res, next) => {
  */
 exports.createBusiness = async (req, res, next) => {
   try {
+    const User = require('../models/User');
+    let userId = req.user?.id || req.user?._id || req.user?.userId;
+    if (!userId && req.user?.handle) {
+      const u = await User.findOne({ handle: req.user.handle });
+      if (u) userId = u._id;
+    }
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: 'Owner is required. Please authenticate.'
+      });
+    }
+
     const businessData = {
       ...req.body,
-      owner: req.user.userId
+      owner: userId
     };
 
     const business = await businessService.createBusiness(businessData);
 
-    logger.info('Business created', { businessId: business._id, owner: req.user.userId });
+    logger.info('Business created', { businessId: business._id, owner: userId });
 
     res.status(201).json({
       success: true,
@@ -133,7 +147,7 @@ exports.createBusiness = async (req, res, next) => {
       message: 'Business created successfully'
     });
   } catch (error) {
-    logger.error('Error creating business', { error: error.message, userId: req.user.userId });
+    logger.error('Error creating business', { error: error.message, userId: req.user?.id });
     next(error);
   }
 };
@@ -146,7 +160,7 @@ exports.updateBusiness = async (req, res, next) => {
     const { id } = req.params;
     const updates = req.body;
 
-    const business = await businessService.updateBusiness(id, updates, req.user.userId);
+    const business = await businessService.updateBusiness(id, updates, (req.user?.id || req.user?._id || req.user?.userId));
 
     if (!business) {
       return res.status(404).json({
@@ -155,7 +169,7 @@ exports.updateBusiness = async (req, res, next) => {
       });
     }
 
-    logger.info('Business updated', { businessId: id, userId: req.user.userId });
+    logger.info('Business updated', { businessId: id, userId: (req.user?.id || req.user?._id || req.user?.userId) });
 
     res.json({
       success: true,
@@ -175,7 +189,7 @@ exports.deleteBusiness = async (req, res, next) => {
   try {
     const { id } = req.params;
 
-    const deleted = await businessService.deleteBusiness(id, req.user.userId);
+    const deleted = await businessService.deleteBusiness(id, (req.user?.id || req.user?._id || req.user?.userId));
 
     if (!deleted) {
       return res.status(404).json({
@@ -184,7 +198,7 @@ exports.deleteBusiness = async (req, res, next) => {
       });
     }
 
-    logger.info('Business deleted', { businessId: id, userId: req.user.userId });
+    logger.info('Business deleted', { businessId: id, userId: (req.user?.id || req.user?._id || req.user?.userId) });
 
     res.json({
       success: true,
@@ -204,7 +218,7 @@ exports.addPromotion = async (req, res, next) => {
     const { id } = req.params;
     const promotionData = req.body;
 
-    const promotion = await businessService.addPromotion(id, promotionData, req.user.userId);
+    const promotion = await businessService.addPromotion(id, promotionData, (req.user?.id || req.user?._id || req.user?.userId));
 
     if (!promotion) {
       return res.status(404).json({
@@ -233,13 +247,13 @@ exports.redeemPromotion = async (req, res, next) => {
   try {
     const { id, promoId } = req.params;
 
-    const result = await businessService.redeemPromotion(id, promoId, req.user.userId);
+    const result = await businessService.redeemPromotion(id, promoId, (req.user?.id || req.user?._id || req.user?.userId));
 
     if (!result.success) {
       return res.status(400).json(result);
     }
 
-    logger.info('Promotion redeemed', { businessId: id, promotionId: promoId, userId: req.user.userId });
+    logger.info('Promotion redeemed', { businessId: id, promotionId: promoId, userId: (req.user?.id || req.user?._id || req.user?.userId) });
 
     res.json(result);
   } catch (error) {
@@ -264,12 +278,12 @@ exports.addReview = async (req, res, next) => {
     }
 
     const review = await businessService.addReview(id, {
-      userId: req.user.userId,
+      userId: (req.user?.id || req.user?._id || req.user?.userId),
       rating,
       comment
     });
 
-    logger.info('Review added', { businessId: id, userId: req.user.userId, rating });
+    logger.info('Review added', { businessId: id, userId: (req.user?.id || req.user?._id || req.user?.userId), rating });
 
     res.status(201).json({
       success: true,
@@ -318,9 +332,9 @@ exports.checkIn = async (req, res, next) => {
   try {
     const { id } = req.params;
 
-    const result = await businessService.checkIn(id, req.user.userId);
+    const result = await businessService.checkIn(id, (req.user?.id || req.user?._id || req.user?.userId));
 
-    logger.info('User checked in', { businessId: id, userId: req.user.userId });
+    logger.info('User checked in', { businessId: id, userId: (req.user?.id || req.user?._id || req.user?.userId) });
 
     res.json({
       success: true,

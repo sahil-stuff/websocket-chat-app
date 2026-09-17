@@ -291,25 +291,43 @@ module.exports = (io, socket) => {
                 }
             }
 
-            // Check if recipient is online
-            const recipientSockets = await io.in(`user:${recipientId}`).fetchSockets();
-            const isRecipientOnline = recipientSockets.length > 0;
+            const validRecipientId = (recipientId && /^[0-9a-fA-F]{24}$/.test(recipientId)) ? recipientId : null;
+            const validChatId = (chatId && /^[0-9a-fA-F]{24}$/.test(chatId)) ? chatId : null;
 
             // Check if existing CallLog ID was passed from REST API initiation
             let callLog = null;
-            if (data.callId) {
+            if (data.callId && /^[0-9a-fA-F]{24}$/.test(data.callId)) {
                 callLog = await CallLog.findById(data.callId);
             }
 
+            // Robust multi-strategy recipient socket lookup
+            let recipientSockets = await io.in(`user:${recipientId}`).fetchSockets();
+            if (recipientSockets.length === 0 && validRecipientId) {
+                recipientSockets = await io.in(`user:${validRecipientId}`).fetchSockets();
+            }
+            if (recipientSockets.length === 0) {
+                recipientSockets = Array.from(io.sockets.sockets.values()).filter(s =>
+                    s.userId === recipientId ||
+                    s.user?.handle === recipientId ||
+                    (validRecipientId && s.userId === validRecipientId)
+                );
+            }
+
+            const isRecipientOnline = recipientSockets.length > 0;
+
             if (!callLog) {
+                if (!validRecipientId) {
+                    socket.emit('error', { message: 'Invalid recipient ID for call' });
+                    return;
+                }
                 // Create call log
                 callLog = await CallLog.create({
                     caller: userId,
-                    receiver: recipientId,
-                    chat: chatId || null,
+                    receiver: validRecipientId,
+                    chat: validChatId,
                     participants: [
                         { user: userId, status: 'joined' },
-                        { user: recipientId, status: isRecipientOnline ? 'ringing' : 'missed' }
+                        { user: validRecipientId, status: isRecipientOnline ? 'ringing' : 'missed' }
                     ],
                     type: callType,
                     status: isRecipientOnline ? 'ringing' : 'missed',
@@ -322,11 +340,17 @@ module.exports = (io, socket) => {
                 await callLog.save();
             }
 
-            logger.info('[CallHandlers] Call log created:', callLog._id);
+            const callIdStr = callLog._id.toString();
+
+            // Track room membership and join caller to room
+            if (!activeCallRooms.has(callIdStr)) activeCallRooms.set(callIdStr, new Set());
+            activeCallRooms.get(callIdStr).add(userId);
+            socket.join(`call:${callIdStr}`);
+
+            logger.info('[CallHandlers] Call log created:', callLog._id, 'Recipient online status:', isRecipientOnline);
 
             if (isRecipientOnline) {
-                // Send call invitation to recipient
-                io.to(`user:${recipientId}`).emit('call:incoming', {
+                const incomingPayload = {
                     callId: callLog._id.toString(),
                     callerId: userId,
                     callerName: socket.user?.name || socket.user?.handle || 'User',
@@ -334,7 +358,14 @@ module.exports = (io, socket) => {
                     callType,
                     chatId: chatId || null,
                     timestamp: new Date()
-                });
+                };
+
+                // Guaranteed emission: direct sockets + room broadcasts
+                recipientSockets.forEach(s => s.emit('call:incoming', incomingPayload));
+                io.to(`user:${recipientId}`).emit('call:incoming', incomingPayload);
+                if (validRecipientId) {
+                    io.to(`user:${validRecipientId}`).emit('call:incoming', incomingPayload);
+                }
 
                 socket.emit('call:initiated', {
                     callId: callLog._id.toString(),
@@ -342,7 +373,6 @@ module.exports = (io, socket) => {
                 });
 
                 // Set ring timeout — auto-decline after 60 seconds
-                const callIdStr = callLog._id.toString();
                 const ringTimer = setTimeout(async () => {
                     activeCallTimers.delete(callIdStr);
                     try {
@@ -431,6 +461,11 @@ module.exports = (io, socket) => {
             callLog.status = 'answered';
             callLog.answeredAt = new Date();
             
+            // Track room membership and join accepter to room
+            if (!activeCallRooms.has(callId)) activeCallRooms.set(callId, new Set());
+            activeCallRooms.get(callId).add(userId);
+            socket.join(`call:${callId}`);
+
             // Update participant status
             const participantIndex = callLog.participants.findIndex(p => p.user.toString() === userId);
             if (participantIndex !== -1) {

@@ -65,14 +65,27 @@ const getUserVlogs = async (req, res) => {
     const { page = 1, limit = 10 } = req.query;
     const skip = (page - 1) * limit;
 
-    const vlogs = await Vlog.find({ creator: handle })
+    const mongoose = require('mongoose');
+    const isObjectId = mongoose.Types.ObjectId.isValid(handle);
+    const targetUser = await User.findOne({
+      $or: [
+        { handle },
+        ...(isObjectId ? [{ _id: handle }] : [])
+      ]
+    });
+
+    if (!targetUser) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    const vlogs = await Vlog.find({ creator: targetUser._id })
       .select('_id creator title description videoUrl thumbnailUrl views likes createdAt category duration')
       .populate('creator', 'name handle avatar photo')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(parseInt(limit));
 
-    const total = await Vlog.countDocuments({ creator: handle });
+    const total = await Vlog.countDocuments({ creator: targetUser._id });
 
     return res.status(200).json({
       success: true,
@@ -134,7 +147,13 @@ const getVlogById = async (req, res) => {
 const createVlog = async (req, res) => {
   try {
     const { title, description, videoUrl, thumbnailUrl, category } = req.body;
-    const creator = req.user?.handle || req.user?.username;
+    
+    // Find author user
+    const userHandle = req.user?.handle;
+    const authorUser = await User.findOne({ $or: [{ _id: req.user?.id || req.user?._id }, { handle: userHandle }] });
+    if (!authorUser) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
 
     if (!title || !videoUrl) {
       return res.status(400).json({
@@ -144,7 +163,7 @@ const createVlog = async (req, res) => {
     }
 
     const vlog = new Vlog({
-      creator,
+      creator: authorUser._id,
       title,
       description,
       videoUrl,
@@ -155,6 +174,7 @@ const createVlog = async (req, res) => {
     });
 
     await vlog.save();
+    await vlog.populate('creator', 'name handle avatar photo');
 
     return res.status(201).json({
       success: true,

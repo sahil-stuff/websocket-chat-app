@@ -88,6 +88,16 @@ router.post('/initiate', authenticate, async (req, res) => {
             });
         }
 
+        const validRecipientId = /^[0-9a-fA-F]{24}$/.test(recipientId) ? recipientId : null;
+        if (!validRecipientId) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid recipientId format'
+            });
+        }
+
+        const validChatId = (chatId && /^[0-9a-fA-F]{24}$/.test(chatId)) ? chatId : null;
+
         if (!['audio', 'voice', 'video'].includes(callType)) {
             return res.status(400).json({
                 success: false,
@@ -98,13 +108,13 @@ router.post('/initiate', authenticate, async (req, res) => {
         // Create call log entry
         const call = new CallLog({
             caller: callerId,
-            receiver: recipientId,
+            receiver: validRecipientId,
             type: callType,
             status: 'ringing',
-            chat: chatId || null,
+            chat: validChatId,
             participants: [
                 { user: callerId, status: 'ringing', joinedAt: new Date() },
-                { user: recipientId, status: 'ringing' }
+                { user: validRecipientId, status: 'ringing' }
             ],
             startedAt: new Date()
         });
