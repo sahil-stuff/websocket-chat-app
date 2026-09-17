@@ -132,6 +132,12 @@ const businessSchema = new mongoose.Schema({
     index: true
   },
   
+  mapVisibility: {
+    type: Boolean,
+    default: true,
+    index: true
+  },
+  
   isVerified: {
     type: Boolean,
     default: false
@@ -192,6 +198,7 @@ const businessSchema = new mongoose.Schema({
 });
 
 // Indexes
+businessSchema.index({ location: '2dsphere' });
 businessSchema.index({ 'location.coordinates': '2dsphere' });
 businessSchema.index({ category: 1, isActive: 1, rating: -1 });
 businessSchema.index({ owner: 1, isActive: 1 });

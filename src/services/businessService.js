@@ -90,12 +90,16 @@ exports.getNearbyBusinesses = async (lat, lng, radius, filters = {}) => {
       }
     },
     isActive: true,
-    mapVisibility: true
+    mapVisibility: { $ne: false }
   };
 
   if (filters.category) {
     query.category = filters.category;
   }
+
+  try {
+    await Business.createIndexes();
+  } catch (_) {}
 
   const businesses = await Business.find(query)
     .limit(filters.limit || 50)

@@ -296,6 +296,16 @@ const postSchema = new mongoose.Schema({
         enum: ['pending', 'approved', 'rejected', 'flagged'],
         default: 'approved'
     },
+
+    reports: [{
+        reporter: { type: String },
+        reporterUser: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'User'
+        },
+        reason: { type: String, required: true },
+        reportedAt: { type: Date, default: Date.now }
+    }],
     
     // ===== AWARDS & BADGES =====
     awards: [{

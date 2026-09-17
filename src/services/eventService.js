@@ -175,14 +175,30 @@ class EventService {
             if (filters.isFree !== undefined) query.isFree = filters.isFree;
             if (filters.startDate) query.startDate = { $gte: new Date(filters.startDate) };
 
-            const events = await Event.find(query)
-                .populate('organizer', 'name handle avatar')
-                .skip(skip)
-                .limit(limit)
-                .sort({ startDate: 1 })
-                .lean();
+            let events = [];
+            let total = 0;
 
-            const total = await Event.countDocuments(query);
+            try {
+                events = await Event.find(query)
+                    .populate('organizer', 'name handle avatar')
+                    .skip(skip)
+                    .limit(limit)
+                    .sort({ startDate: 1 })
+                    .lean();
+
+                total = await Event.countDocuments(query);
+            } catch (geoErr) {
+                logger.warn('Geo $near query failed, falling back to basic event query', { error: geoErr.message });
+                delete query.location;
+                events = await Event.find(query)
+                    .populate('organizer', 'name handle avatar')
+                    .skip(skip)
+                    .limit(limit)
+                    .sort({ startDate: 1 })
+                    .lean();
+
+                total = await Event.countDocuments(query);
+            }
 
             return {
                 events,

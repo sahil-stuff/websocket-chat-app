@@ -68,19 +68,20 @@ exports.getCurrentLocation = async (req, res, next) => {
  */
 exports.updateLocation = async (req, res, next) => {
   try {
-    const { coordinates, accuracy } = req.body
     const userId = req.user.id
+    let lat = req.body.coordinates?.latitude ?? req.body.latitude ?? req.body.lat
+    let lng = req.body.coordinates?.longitude ?? req.body.longitude ?? req.body.lng
+    const accuracy = req.body.accuracy ?? req.body.coordinates?.accuracy
 
-    if (!coordinates || !coordinates.latitude || !coordinates.longitude) {
+    if (lat === undefined || lng === undefined) {
       return res.status(400).json({ 
         success: false, 
         message: 'Coordinates are required' 
       })
     }
 
-    // Validate coordinates
-    const lat = parseFloat(coordinates.latitude)
-    const lng = parseFloat(coordinates.longitude)
+    lat = parseFloat(lat)
+    lng = parseFloat(lng)
     
     if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
       return res.status(400).json({

@@ -11,6 +11,7 @@ const vlogController = require('../controllers/vlogController');
 const { authenticate, optionalAuth } = require('../middleware');
 
 // Public endpoints - discover vlogs feed
+router.get('/', optionalAuth, vlogController.discoverVlogs);
 router.get('/discover', optionalAuth, vlogController.discoverVlogs);
 
 // Get single vlog by ID

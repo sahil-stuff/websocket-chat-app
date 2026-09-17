@@ -114,20 +114,12 @@ router.get('/:userId/following',
 // Block user
 router.post('/:userId/block',
     authenticate,
-    [
-        param('userId').isMongoId().withMessage('Invalid user ID')
-    ],
-    validate,
     userController.blockUser
 );
 
 // Unblock user
 router.delete('/:userId/block',
     authenticate,
-    [
-        param('userId').isMongoId().withMessage('Invalid user ID')
-    ],
-    validate,
     userController.unblockUser
 );
 

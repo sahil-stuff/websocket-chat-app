@@ -9,18 +9,30 @@ const logger = require('../utils/logger');
  */
 exports.getHomeFeed = async (req, res) => {
     try {
-        const currentUserHandle = req.user.handle;
+        const currentUserHandle = req.user?.handle;
+        const currentUserId = req.user?.id || req.user?._id;
         const limit = parseInt(req.query.limit) || 20;
         const skip = parseInt(req.query.skip) || 0;
         
         // Get current user
-        const currentUser = await User.findOne({ handle: currentUserHandle });
+        const currentUser = await User.findOne({
+            $or: [
+                ...(currentUserId ? [{ _id: currentUserId }] : []),
+                ...(currentUserHandle ? [{ handle: currentUserHandle }] : [])
+            ]
+        });
         if (!currentUser) {
             return res.status(404).json({
                 success: false,
                 message: 'User not found'
             });
         }
+
+        // Get blocked user IDs in both directions
+        const blockedByMe = currentUser.blockedUsers || [];
+        const usersWhoBlockedMeDocs = await User.find({ blockedUsers: currentUser._id }).select('_id').lean();
+        const usersWhoBlockedMe = usersWhoBlockedMeDocs.map(u => u._id);
+        const allBlockedUserIds = [...blockedByMe, ...usersWhoBlockedMe];
         
         // Get user's friends using ObjectId instead of handle
         const friendships = await Friendship.find({
@@ -33,7 +45,6 @@ exports.getHomeFeed = async (req, res) => {
         
         // Extract friend IDs
         const friendIds = friendships.map(f => {
-            // Return the friend's ID (not the current user's ID)
             if (f.user1._id.equals(currentUser._id)) {
                 return f.user2._id;
             } else {
@@ -41,14 +52,17 @@ exports.getHomeFeed = async (req, res) => {
             }
         });
         
-        // Include current user's posts and friends' posts
-        const authorIds = [currentUser._id, ...friendIds];
+        // Include current user's posts and friends' posts, filtering out blocked users
+        const candidateAuthorIds = [currentUser._id, ...friendIds];
+        const authorIds = candidateAuthorIds.filter(id => 
+            !allBlockedUserIds.some(bId => bId.toString() === id.toString())
+        );
         
-        // Get posts from friends and self, excluding hidden posts
+        // Get posts from friends and self, excluding hidden posts & blocked users
         const hiddenPosts = currentUser.hiddenPosts || [];
         
         let posts = await Post.find({
-            author: { $in: authorIds },
+            author: { $in: authorIds, $nin: allBlockedUserIds },
             status: 'published',
             _id: { $nin: hiddenPosts },
             visibility: { $in: ['public', 'members'] }
@@ -59,9 +73,10 @@ exports.getHomeFeed = async (req, res) => {
         .populate('author', 'handle name photo avatar')
         .lean();
 
-        // Fallback: If no posts from self/friends, return all public published community posts
+        // Fallback: If no posts from self/friends, return public published posts, excluding blocked users
         if (!posts || posts.length === 0) {
             posts = await Post.find({
+                author: { $nin: allBlockedUserIds },
                 status: 'published',
                 _id: { $nin: hiddenPosts },
                 visibility: 'public'
@@ -69,7 +84,7 @@ exports.getHomeFeed = async (req, res) => {
             .sort({ createdAt: -1 })
             .limit(limit)
             .skip(skip)
-            .populate('author', 'handle name photo')
+            .populate('author', 'handle name photo avatar')
             .lean();
         }
         
@@ -186,7 +201,8 @@ exports.getUserPosts = async (req, res) => {
     try {
         const { handle } = req.params;
         const { filter } = req.query;
-        const currentUser = req.user ? req.user.handle : null;
+        const currentUserHandle = req.user ? req.user.handle : null;
+        const currentUserId = req.user ? (req.user.id || req.user._id) : null;
         
         const mongoose = require('mongoose');
         const isObjectId = mongoose.Types.ObjectId.isValid(handle);
@@ -202,17 +218,32 @@ exports.getUserPosts = async (req, res) => {
                 message: 'User not found' 
             });
         }
+
+        // Block check in both directions
+        const currentUserData = await User.findOne({
+            $or: [
+                ...(currentUserId ? [{ _id: currentUserId }] : []),
+                ...(currentUserHandle ? [{ handle: currentUserHandle }] : [])
+            ]
+        });
+        if (currentUserData) {
+            const isTargetBlockedByMe = currentUserData.blockedUsers?.some(id => id.toString() === targetUser._id.toString());
+            const amIBlockedByTarget = targetUser.blockedUsers?.some(id => id.toString() === currentUserData._id.toString());
+            if (isTargetBlockedByMe || amIBlockedByTarget) {
+                return res.json({ success: true, data: { posts: [] } });
+            }
+        }
         
         // Privacy check
-        if (targetUser.privacy === 'private' && handle !== currentUser) {
+        if (targetUser.privacy === 'private' && handle !== currentUserHandle && targetUser._id.toString() !== currentUserId?.toString()) {
             return res.json({ success: true, data: { posts: [] } });
         }
         
-        if (targetUser.privacy === 'friends' && handle !== currentUser) {
+        if (targetUser.privacy === 'friends' && handle !== currentUserHandle && targetUser._id.toString() !== currentUserId?.toString()) {
             const friendship = await Friendship.findOne({
                 $or: [
-                    { user1: currentUser, user2: handle },
-                    { user1: handle, user2: currentUser }
+                    { user1: currentUserData?._id || currentUserId, user2: targetUser._id },
+                    { user1: targetUser._id, user2: currentUserData?._id || currentUserId }
                 ]
             });
             
@@ -232,7 +263,6 @@ exports.getUserPosts = async (req, res) => {
             query['media.type'] = 'video';
         }
         
-        const currentUserData = await User.findOne({ handle: currentUser });
         const hiddenPosts = currentUserData?.hiddenPosts || [];
         
         if (hiddenPosts.length > 0) {
@@ -300,11 +330,26 @@ exports.toggleLike = async (req, res) => {
         
         await post.save();
         
+        // Broadcast post like event to all connected devices in real time
+        const io = req.app.locals.io;
+        if (io) {
+            io.emit('post:like', {
+                postId,
+                userId,
+                liked: !hasLiked,
+                likesCount: post.likeCount,
+                likeCount: post.likeCount,
+                likes: post.likes
+            });
+        }
+
         res.json({ 
             success: true, 
             data: { 
                 liked: !hasLiked, 
-                likes: post.likeCount 
+                likes: post.likeCount,
+                likesCount: post.likeCount,
+                likeCount: post.likeCount
             } 
         });
     } catch (error) {
@@ -324,7 +369,8 @@ exports.toggleLike = async (req, res) => {
 exports.deletePost = async (req, res) => {
     try {
         const { postId } = req.params;
-        const userId = req.user.id;
+        const userId = req.user?.id || req.user?._id;
+        const userHandle = req.user?.handle;
         
         const post = await Post.findById(postId);
         if (!post) {
@@ -334,8 +380,11 @@ exports.deletePost = async (req, res) => {
             });
         }
         
-        // Compare ObjectIds properly (userId is already a string from middleware)
-        if (post.author.toString() !== userId) {
+        // Robust author check supporting raw ObjectId, populated Object, and handle matching
+        const authorId = post.author?._id ? post.author._id.toString() : post.author?.toString();
+        const isAuthor = (authorId === userId?.toString()) || (post.author?.handle === userHandle);
+        
+        if (!isAuthor && req.user?.role !== 'admin') {
             return res.status(403).json({ 
                 success: false, 
                 message: 'Not authorized to delete this post' 
@@ -343,17 +392,28 @@ exports.deletePost = async (req, res) => {
         }
         
         await Post.findByIdAndDelete(postId);
-        await User.updateOne({ _id: userId }, { $inc: { postsCount: -1 } });
         
-        res.json({ 
+        if (authorId) {
+            await User.updateOne({ _id: authorId }, { $inc: { postsCount: -1 } });
+        }
+        
+        // Broadcast socket event in real time
+        const io = req.app.locals.io;
+        if (io) {
+            io.emit('post:deleted', { postId });
+        }
+        
+        return res.json({ 
             success: true, 
-            message: 'Post deleted successfully' 
+            message: 'Post deleted successfully',
+            data: { postId }
         });
     } catch (error) {
-        console.error('Error deleting post:', error);
-        res.status(500).json({ 
+        logger.error('Error deleting post:', { error: error.message, postId: req.params.postId });
+        return res.status(500).json({ 
             success: false, 
-            message: 'Failed to delete post' 
+            message: 'Failed to delete post',
+            error: error.message
         });
     }
 };
@@ -365,7 +425,8 @@ exports.deletePost = async (req, res) => {
 exports.archivePost = async (req, res) => {
     try {
         const { postId } = req.params;
-        const userId = req.user.id;
+        const userId = req.user?.id || req.user?._id;
+        const userHandle = req.user?.handle;
         
         const post = await Post.findById(postId);
         if (!post) {
@@ -375,8 +436,10 @@ exports.archivePost = async (req, res) => {
             });
         }
         
-        // Compare ObjectIds properly (userId is already a string from middleware)
-        if (post.author.toString() !== userId) {
+        const authorId = post.author?._id ? post.author._id.toString() : post.author?.toString();
+        const isAuthor = (authorId === userId?.toString()) || (post.author?.handle === userHandle);
+        
+        if (!isAuthor && req.user?.role !== 'admin') {
             return res.status(403).json({ 
                 success: false, 
                 message: 'Not authorized to archive this post' 
@@ -386,15 +449,22 @@ exports.archivePost = async (req, res) => {
         post.status = 'archived';
         await post.save();
         
-        res.json({ 
+        const io = req.app.locals.io;
+        if (io) {
+            io.emit('post:archived', { postId });
+        }
+        
+        return res.json({ 
             success: true, 
-            message: 'Post archived successfully' 
+            message: 'Post archived successfully',
+            data: { postId }
         });
     } catch (error) {
-        console.error('Error archiving post:', error);
-        res.status(500).json({ 
+        logger.error('Error archiving post:', { error: error.message, postId: req.params.postId });
+        return res.status(500).json({ 
             success: false, 
-            message: 'Failed to archive post' 
+            message: 'Failed to archive post',
+            error: error.message
         });
     }
 };
@@ -406,22 +476,25 @@ exports.archivePost = async (req, res) => {
 exports.hidePost = async (req, res) => {
     try {
         const { postId } = req.params;
-        const handle = req.user.handle;
+        const userId = req.user?.id || req.user?._id;
+        const handle = req.user?.handle;
         
         await User.updateOne(
-            { handle },
+            { $or: [{ _id: userId }, { handle }] },
             { $addToSet: { hiddenPosts: postId } }
         );
         
-        res.json({ 
+        return res.json({ 
             success: true, 
-            message: 'Post hidden successfully' 
+            message: 'Post hidden successfully',
+            data: { postId }
         });
     } catch (error) {
-        console.error('Error hiding post:', error);
-        res.status(500).json({ 
+        logger.error('Error hiding post:', { error: error.message, postId: req.params.postId });
+        return res.status(500).json({ 
             success: false, 
-            message: 'Failed to hide post' 
+            message: 'Failed to hide post',
+            error: error.message
         });
     }
 };
@@ -434,7 +507,8 @@ exports.reportPost = async (req, res) => {
     try {
         const { postId } = req.params;
         const { reason } = req.body;
-        const reporterHandle = req.user.handle;
+        const reporterHandle = req.user?.handle;
+        const reporterId = req.user?.id || req.user?._id;
         
         if (!reason || !reason.trim()) {
             return res.status(400).json({
@@ -451,14 +525,12 @@ exports.reportPost = async (req, res) => {
             });
         }
         
-        // Initialize reports array if it doesn't exist
         if (!post.reports) {
             post.reports = [];
         }
         
-        // Check if user already reported this post
         const alreadyReported = post.reports.some(
-            report => report.reporter === reporterHandle
+            report => report.reporter === reporterHandle || (report.reporterUser && report.reporterUser.toString() === reporterId?.toString())
         );
         
         if (alreadyReported) {
@@ -468,24 +540,35 @@ exports.reportPost = async (req, res) => {
             });
         }
         
-        // Add report
         post.reports.push({
             reporter: reporterHandle,
+            reporterUser: reporterId,
             reason: reason.trim(),
             reportedAt: new Date()
         });
         
+        if (!post.moderationFlags) post.moderationFlags = [];
+        post.moderationFlags.push({
+            type: 'other',
+            flaggedBy: reporterId,
+            reason: reason.trim(),
+            timestamp: new Date()
+        });
+        post.moderationStatus = 'flagged';
+        
         await post.save();
         
-        res.json({
+        return res.json({
             success: true,
-            message: 'Post reported successfully. Our team will review it.'
+            message: 'Post reported successfully. Our team will review it.',
+            data: { postId }
         });
     } catch (error) {
-        console.error('Error reporting post:', error);
-        res.status(500).json({
+        logger.error('Error reporting post:', { error: error.message, postId: req.params.postId });
+        return res.status(500).json({
             success: false,
-            message: 'Failed to report post'
+            message: 'Failed to report post',
+            error: error.message
         });
     }
 };

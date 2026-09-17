@@ -76,8 +76,12 @@ const {
   CallLog
 } = models;
 
-// Export models to app.locals for use in routes
+// Export models and upload middleware to app.locals for use in routes
 app.locals.models = models;
+app.locals.upload = upload;
+app.locals.uploadFiles = uploadFiles;
+app.locals.uploadAudio = uploadAudio;
+app.locals.uploadVlog = uploadVlog;
 
 // ==========================================
 // STATIC FILE SERVING

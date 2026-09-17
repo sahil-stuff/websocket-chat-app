@@ -374,9 +374,28 @@ exports.getFollowing = async (req, res) => {
 exports.blockUser = async (req, res) => {
     try {
         const { userId } = req.params;
-        const currentUserId = req.user.id;
+        const currentUserId = req.user?.id || req.user?._id;
         
-        if (userId === currentUserId) {
+        const mongoose = require('mongoose');
+        const isObjectId = mongoose.Types.ObjectId.isValid(userId);
+        
+        const targetUser = await User.findOne({
+            $or: [
+                { handle: userId },
+                ...(isObjectId ? [{ _id: userId }] : [])
+            ]
+        });
+
+        if (!targetUser) {
+            return res.status(404).json({
+                success: false,
+                message: 'User to block not found'
+            });
+        }
+
+        const targetId = targetUser._id.toString();
+
+        if (targetId === currentUserId?.toString()) {
             return res.status(400).json({
                 success: false,
                 message: 'Cannot block yourself'
@@ -385,23 +404,33 @@ exports.blockUser = async (req, res) => {
         
         const currentUser = await User.findById(currentUserId);
         
-        if (currentUser.blockedUsers.includes(userId)) {
+        if (currentUser.blockedUsers.some(bId => bId.toString() === targetId)) {
             return res.status(400).json({
                 success: false,
                 message: 'User already blocked'
             });
         }
         
-        await currentUser.blockUser(userId);
+        await currentUser.blockUser(targetUser._id);
         
-        res.json({
+        // Remove any friendship documents between these users
+        const Friendship = require('../models/Friendship');
+        await Friendship.deleteMany({
+            $or: [
+                { user1: currentUserId, user2: targetUser._id },
+                { user1: targetUser._id, user2: currentUserId }
+            ]
+        });
+        
+        return res.json({
             success: true,
-            message: 'User blocked successfully'
+            message: 'User blocked successfully',
+            data: { userId: targetId }
         });
         
     } catch (error) {
         console.error('Block user error:', error);
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
             message: 'Error blocking user',
             error: error.message
@@ -416,27 +445,46 @@ exports.blockUser = async (req, res) => {
 exports.unblockUser = async (req, res) => {
     try {
         const { userId } = req.params;
-        const currentUserId = req.user.id;
+        const currentUserId = req.user?.id || req.user?._id;
         
+        const mongoose = require('mongoose');
+        const isObjectId = mongoose.Types.ObjectId.isValid(userId);
+        
+        const targetUser = await User.findOne({
+            $or: [
+                { handle: userId },
+                ...(isObjectId ? [{ _id: userId }] : [])
+            ]
+        });
+
+        if (!targetUser) {
+            return res.status(404).json({
+                success: false,
+                message: 'User to unblock not found'
+            });
+        }
+
+        const targetId = targetUser._id.toString();
         const currentUser = await User.findById(currentUserId);
         
-        if (!currentUser.isBlocked(userId)) {
+        if (!currentUser.isBlocked(targetUser._id)) {
             return res.status(400).json({
                 success: false,
                 message: 'User is not blocked'
             });
         }
         
-        await currentUser.unblockUser(userId);
+        await currentUser.unblockUser(targetUser._id);
         
-        res.json({
+        return res.json({
             success: true,
-            message: 'User unblocked successfully'
+            message: 'User unblocked successfully',
+            data: { userId: targetId }
         });
         
     } catch (error) {
         console.error('Unblock user error:', error);
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
             message: 'Error unblocking user',
             error: error.message

@@ -24,6 +24,26 @@ const AVAILABLE_COLORS = [
 // Structure: { meetingId: { userId: colorData } }
 const meetingColors = new Map();
 
+// Store permission settings per meeting
+// Structure: { meetingId: { globalMode: 'all' | 'restricted', restrictedUserIds: Set<string>, allowedUserIds: Set<string> } }
+const meetingPermissions = new Map();
+
+function getPermissions(meetingId) {
+  if (!meetingPermissions.has(meetingId)) {
+    meetingPermissions.set(meetingId, {
+      globalMode: 'all',
+      restrictedUserIds: new Set(),
+      allowedUserIds: new Set()
+    });
+  }
+  const perm = meetingPermissions.get(meetingId);
+  return {
+    globalMode: perm.globalMode,
+    restrictedUserIds: Array.from(perm.restrictedUserIds),
+    allowedUserIds: Array.from(perm.allowedUserIds)
+  };
+}
+
 function assignColor(meetingId, userId, userName) {
   // Initialize meeting colors if not exists
   if (!meetingColors.has(meetingId)) {
@@ -78,6 +98,7 @@ function removeUserColor(meetingId, userId) {
     // Clean up empty meetings
     if (colors.size === 0) {
       meetingColors.delete(meetingId);
+      meetingPermissions.delete(meetingId);
     }
   }
 }
@@ -91,6 +112,7 @@ function whiteboardHandlers(io, socket) {
       
       // Assign color to user
       const colorData = assignColor(meetingId, userId, userName);
+      const permissions = getPermissions(meetingId);
       
       // Join the whiteboard room
       socket.join(roomName);
@@ -113,14 +135,15 @@ function whiteboardHandlers(io, socket) {
         timestamp: new Date().toISOString()
       });
       
-      // Send current participants list and assigned color to the new user
+      // Send current participants list, assigned color, and permissions to the new user
       const room = io.sockets.adapter.rooms.get(roomName);
       const participantCount = room ? room.size : 1;
       
       socket.emit('whiteboard:joined', {
         meetingId,
         participantCount,
-        assignedColor: colorData
+        assignedColor: colorData,
+        permissions
       });
       
     } catch (error) {
@@ -274,6 +297,60 @@ function whiteboardHandlers(io, socket) {
     }
   });
   
+  // Update whiteboard drawing permissions
+  socket.on('whiteboard:permissions-update', async ({ meetingId, globalMode, restrictedUserIds, allowedUserIds }) => {
+    try {
+      const roomName = `whiteboard:${meetingId}`;
+      let perm = meetingPermissions.get(meetingId);
+      if (!perm) {
+        perm = { globalMode: 'all', restrictedUserIds: new Set(), allowedUserIds: new Set() };
+        meetingPermissions.set(meetingId, perm);
+      }
+
+      if (globalMode !== undefined) {
+        perm.globalMode = globalMode;
+      }
+      if (Array.isArray(restrictedUserIds)) {
+        perm.restrictedUserIds = new Set(restrictedUserIds);
+      }
+      if (Array.isArray(allowedUserIds)) {
+        perm.allowedUserIds = new Set(allowedUserIds);
+      }
+
+      const updatedPermissions = {
+        globalMode: perm.globalMode,
+        restrictedUserIds: Array.from(perm.restrictedUserIds),
+        allowedUserIds: Array.from(perm.allowedUserIds)
+      };
+
+      logger.info('Whiteboard permissions updated', { meetingId, updatedPermissions });
+
+      // Broadcast updated permissions to all connected members in the whiteboard room
+      io.to(roomName).emit('whiteboard:permissions-updated', updatedPermissions);
+    } catch (error) {
+      logger.error('Error updating whiteboard permissions', {
+        error: error.message,
+        meetingId
+      });
+    }
+  });
+
+  // Broadcast Tic-Tac-Toe winner announcement
+  socket.on('whiteboard:tictactoe-win', async ({ meetingId, winner, winType }) => {
+    try {
+      const roomName = `whiteboard:${meetingId}`;
+      logger.info('Tic-Tac-Toe Win announced', { meetingId, winner, winType, sender: socket.userId });
+      io.to(roomName).emit('whiteboard:remote-tictactoe-win', {
+        winner,
+        winType,
+        announcedBy: socket.userId,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      logger.error('Error broadcasting Tic-Tac-Toe win', { error: error.message, meetingId });
+    }
+  });
+
   // Handle disconnect
   socket.on('disconnect', () => {
     // Socket.io automatically removes from rooms on disconnect

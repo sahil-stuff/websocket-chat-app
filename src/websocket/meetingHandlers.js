@@ -334,13 +334,13 @@ module.exports = function(io, socket) {
   socket.on('tictactoe:broadcast-winner', (data) => {
     try {
       const { meetingId, winner, winType, gridId } = data;
-      socket.to(`meeting:${meetingId}`).emit('tictactoe:winner-announced', {
+      io.to(`meeting:${meetingId}`).to(`whiteboard:${meetingId}`).emit('tictactoe:winner-announced', {
         winner,
         winType,
         gridId,
         timestamp: new Date()
       });
-      logger.debug('TicTacToe winner broadcasted', { meetingId, winner });
+      logger.info('TicTacToe winner broadcasted', { meetingId, winner, winType });
     } catch (error) {
       logger.error('TicTacToe broadcast winner error', { error: error.message });
     }

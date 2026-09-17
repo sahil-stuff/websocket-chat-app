@@ -332,15 +332,17 @@ exports.getBusinesses = async (location, radius, filters = {}) => {
       return [];
     }
 
+    const maxDistanceMeters = radius > 500 ? radius : radius * 1000;
     const query = {
       isActive: true,
+      mapVisibility: { $ne: false },
       'location.coordinates': {
         $near: {
           $geometry: {
             type: 'Point',
             coordinates: [location.longitude, location.latitude]
           },
-          $maxDistance: radius * 1000
+          $maxDistance: maxDistanceMeters
         }
       }
     };
@@ -426,17 +428,18 @@ exports.getEvents = async (location, radius, filters = {}) => {
       return [];
     }
 
+    const maxDistanceMeters = radius > 500 ? radius : radius * 1000;
     const query = {
       isActive: true,
       isCancelled: false,
-      endDate: { $gte: new Date() }, // Show events that haven't ended yet (changed from startDate)
+      endDate: { $gte: new Date() }, // Show events that haven't ended yet
       'location.coordinates': {
         $near: {
           $geometry: {
             type: 'Point',
             coordinates: [location.longitude, location.latitude]
           },
-          $maxDistance: radius * 1000
+          $maxDistance: maxDistanceMeters
         }
       }
     };

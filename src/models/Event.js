@@ -137,7 +137,7 @@ const eventSchema = new mongoose.Schema({
 });
 
 // Indexes
-eventSchema.index({ 'location.coordinates': '2dsphere' });
+eventSchema.index({ location: '2dsphere' });
 eventSchema.index({ category: 1, startDate: 1, isActive: 1 });
 eventSchema.index({ organizer: 1, isActive: 1 });
 eventSchema.index({ startDate: 1, endDate: 1 });

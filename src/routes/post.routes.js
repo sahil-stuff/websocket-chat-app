@@ -8,19 +8,35 @@ const { authenticate } = require('../middleware');
 router.use(authenticate);
 
 // Get home feed
+router.get('/', postController.getHomeFeed);
 router.get('/feed', postController.getHomeFeed);
 
-// Create post (with file upload support via app.locals.uploadFiles)
+// Create post (with file upload support via app.locals.uploadFiles or fallback)
 router.post('/', 
-    (req, res, next) => req.app.locals.uploadFiles.single('media')(req, res, next),
+    (req, res, next) => {
+        const uploader = req.app.locals.uploadFiles || req.app.locals.upload;
+        if (uploader && typeof uploader.single === 'function') {
+            return uploader.single('media')(req, res, next);
+        }
+        next();
+    },
     postController.createPost
 );
 
-// Get user posts
-router.get('/:handle', postController.getUserPosts);
-
 // Like/unlike post
 router.post('/:postId/like', postController.toggleLike);
+
+// Report post
+router.post('/:postId/report', postController.reportPost);
+
+// Archive post
+router.patch('/:postId/archive', postController.archivePost);
+
+// Hide post
+router.patch('/:postId/hide', postController.hidePost);
+
+// Delete post
+router.delete('/:postId', postController.deletePost);
 
 // Comment routes
 router.post('/:postId/comments', commentController.addComment);
@@ -29,13 +45,7 @@ router.post('/:postId/comments/:commentId/like', commentController.likeComment);
 router.post('/:postId/comments/:commentId/reply', commentController.replyToComment);
 router.delete('/:postId/comments/:commentId', commentController.deleteComment);
 
-// Delete post
-router.delete('/:postId', postController.deletePost);
-
-// Archive post
-router.patch('/:postId/archive', postController.archivePost);
-
-// Hide post
-router.patch('/:postId/hide', postController.hidePost);
+// Get user posts by handle or ID
+router.get('/:handle', postController.getUserPosts);
 
 module.exports = router;
