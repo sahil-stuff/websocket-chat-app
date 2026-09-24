@@ -48,7 +48,7 @@ const corsOptions = {
             return allowed === origin;
         });
         
-        if (isAllowed || process.env.CORS_ORIGIN === '*') {
+        if (isAllowed || process.env.NODE_ENV !== 'production' || process.env.CORS_ORIGIN === '*') {
             callback(null, true);
         } else {
             callback(new Error('Not allowed by CORS'), false);

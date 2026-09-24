@@ -29,6 +29,10 @@ export const ACTIONS = {
   OPEN_CREATE_EVENT: 'OPEN_CREATE_EVENT',
   CLOSE_CREATE_EVENT: 'CLOSE_CREATE_EVENT',
   TOGGLE_PRIVACY_PANEL: 'TOGGLE_PRIVACY_PANEL',
+  // Turn-by-turn navigation
+  START_NAVIGATION: 'START_NAVIGATION',
+  END_NAVIGATION: 'END_NAVIGATION',
+  SET_NAV_STEP: 'SET_NAV_STEP',
 };
 
 // ─── INITIAL STATE ───────────────────────────────────────────────────────────
@@ -57,6 +61,12 @@ export const initialState = {
 
   // Privacy
   privacyPanelOpen: false,
+
+  // Turn-by-turn navigation
+  isNavigating: false,
+  activeRoute: null,       // Full route object from API { geometry, steps, distance, duration, provider }
+  activeNavStep: 0,        // Index of current maneuver step
+  navTotalDistance: 0,     // Total route distance in meters
 };
 
 // ─── REDUCER ─────────────────────────────────────────────────────────────────
@@ -181,6 +191,30 @@ export function mapV2Reducer(state, action) {
       return {
         ...state,
         privacyPanelOpen: action.payload !== undefined ? action.payload : !state.privacyPanelOpen,
+      };
+
+    case ACTIONS.START_NAVIGATION:
+      return {
+        ...state,
+        isNavigating: true,
+        activeRoute: action.payload.route,
+        activeNavStep: 0,
+        navTotalDistance: action.payload.route?.distance || 0,
+      };
+
+    case ACTIONS.END_NAVIGATION:
+      return {
+        ...state,
+        isNavigating: false,
+        activeRoute: null,
+        activeNavStep: 0,
+        navTotalDistance: 0,
+      };
+
+    case ACTIONS.SET_NAV_STEP:
+      return {
+        ...state,
+        activeNavStep: action.payload,
       };
 
     default:

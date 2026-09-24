@@ -141,6 +141,12 @@ exports.createBusiness = async (req, res, next) => {
 
     logger.info('Business created', { businessId: business._id, owner: userId });
 
+    req.app.get('io')?.emit('business:created', business);
+    req.app.get('io')?.emit('map:marker-created', {
+        type: 'business',
+        ...business.toObject ? business.toObject() : business
+    });
+
     res.status(201).json({
       success: true,
       data: business,

@@ -40,56 +40,44 @@ export default function BusinessDashboard() {
       // Load business owned by current user
       const businessResponse = await api.get('/businesses/my-business');
       
-      if (businessResponse.success && businessResponse.data.business) {
+      if (businessResponse.success && businessResponse.data?.business) {
         const businessData = businessResponse.data.business;
         setBusiness(businessData);
         
-        // Load analytics
-        const analyticsResponse = await api.get(`/businesses/${businessData._id}/analytics`);
-        if (analyticsResponse.success) {
-          setAnalytics(analyticsResponse.data.analytics);
-        }
-        
-        // Load reviews
-        const reviewsResponse = await api.get(`/businesses/${businessData._id}/reviews`);
-        if (reviewsResponse.success) {
-          setReviews(reviewsResponse.data.reviews || []);
-        }
-        
-        // Load promotions
-        const promotionsResponse = await api.get(`/businesses/${businessData._id}/promotions`);
-        if (promotionsResponse.success) {
-          setPromotions(promotionsResponse.data.promotions || []);
-        }
+        // Load secondary resources in parallel for fast rendering
+        const [
+          analyticsRes,
+          reviewsRes,
+          promotionsRes,
+          storiesRes,
+          eventsRes,
+          meetingsRes
+        ] = await Promise.allSettled([
+          api.get(`/businesses/${businessData._id}/analytics`),
+          api.get(`/businesses/${businessData._id}/reviews`),
+          api.get(`/businesses/${businessData._id}/promotions`),
+          api.get(`/businesses/${businessData._id}/stories`),
+          api.get(`/businesses/${businessData._id}/events`),
+          api.get(`/businesses/${businessData._id}/meetings`),
+        ]);
 
-        // Load stories
-        try {
-          const storiesResponse = await api.get(`/businesses/${businessData._id}/stories`);
-          if (storiesResponse.success) {
-            setStories(storiesResponse.data?.stories || []);
-          }
-        } catch (err) {
-          console.error('Failed to load stories', err);
+        if (analyticsRes.status === 'fulfilled' && analyticsRes.value?.success) {
+          setAnalytics(analyticsRes.value.data?.analytics || analyticsRes.value.analytics);
         }
-
-        // Load events
-        try {
-          const eventsResponse = await api.get(`/businesses/${businessData._id}/events`);
-          if (eventsResponse.success) {
-            setEvents(eventsResponse.data?.events || []);
-          }
-        } catch (err) {
-          console.error('Failed to load events', err);
+        if (reviewsRes.status === 'fulfilled' && reviewsRes.value?.success) {
+          setReviews(reviewsRes.value.data?.reviews || reviewsRes.value.reviews || []);
         }
-
-        // Load meetings
-        try {
-          const meetingsResponse = await api.get(`/businesses/${businessData._id}/meetings`);
-          if (meetingsResponse.success) {
-            setMeetings(meetingsResponse.data?.meetings || []);
-          }
-        } catch (err) {
-          console.error('Failed to load meetings', err);
+        if (promotionsRes.status === 'fulfilled' && promotionsRes.value?.success) {
+          setPromotions(promotionsRes.value.data?.promotions || promotionsRes.value.promotions || []);
+        }
+        if (storiesRes.status === 'fulfilled' && storiesRes.value?.success) {
+          setStories(storiesRes.value.data?.stories || storiesRes.value.stories || []);
+        }
+        if (eventsRes.status === 'fulfilled' && eventsRes.value?.success) {
+          setEvents(eventsRes.value.data?.events || eventsRes.value.events || []);
+        }
+        if (meetingsRes.status === 'fulfilled' && meetingsRes.value?.success) {
+          setMeetings(meetingsRes.value.data?.meetings || meetingsRes.value.meetings || []);
         }
       }
     } catch (error) {
@@ -179,12 +167,45 @@ export default function BusinessDashboard() {
   if (loading) {
     return (
       <MainLayout>
-        <div className="flex items-center justify-center min-h-screen">
-          <div className="text-center">
-            <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-blue-500/20 flex items-center justify-center">
-              <span className="material-symbols-outlined text-blue-500 text-3xl animate-spin">refresh</span>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-pulse space-y-8">
+          {/* Header Skeleton */}
+          <div className="flex justify-between items-center backdrop-blur-xl bg-white/5 border border-white/10 rounded-2xl p-6">
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 rounded-2xl bg-slate-700/50"></div>
+              <div className="space-y-2">
+                <div className="h-6 w-48 bg-slate-700/50 rounded-lg"></div>
+                <div className="h-4 w-32 bg-slate-700/30 rounded"></div>
+              </div>
             </div>
-            <p className="text-slate-600 dark:text-slate-400">Loading dashboard...</p>
+            <div className="h-10 w-32 bg-blue-600/30 rounded-xl"></div>
+          </div>
+
+          {/* Stat Cards Skeleton Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="backdrop-blur-xl bg-white/5 border border-white/10 rounded-2xl p-6 space-y-3">
+                <div className="flex justify-between items-center">
+                  <div className="h-4 w-24 bg-slate-700/40 rounded"></div>
+                  <div className="w-8 h-8 rounded-xl bg-slate-700/50"></div>
+                </div>
+                <div className="h-8 w-32 bg-slate-700/60 rounded-lg"></div>
+                <div className="h-3 w-20 bg-slate-700/30 rounded"></div>
+              </div>
+            ))}
+          </div>
+
+          {/* Chart & Activity Skeleton */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-2 backdrop-blur-xl bg-white/5 border border-white/10 rounded-2xl p-6 h-80 flex flex-col justify-between">
+              <div className="h-6 w-40 bg-slate-700/50 rounded-lg"></div>
+              <div className="h-48 w-full bg-slate-700/20 rounded-xl"></div>
+            </div>
+            <div className="backdrop-blur-xl bg-white/5 border border-white/10 rounded-2xl p-6 h-80 space-y-4">
+              <div className="h-6 w-32 bg-slate-700/50 rounded-lg"></div>
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-14 w-full bg-slate-700/30 rounded-xl"></div>
+              ))}
+            </div>
           </div>
         </div>
       </MainLayout>

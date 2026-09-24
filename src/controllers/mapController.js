@@ -5,6 +5,7 @@
 
 const mapDataService = require('../services/mapDataService');
 const routingService = require('../services/routingService');
+const { getLocalRoute } = require('../services/localRoutingEngine');
 const logger = require('../utils/logger');
 const { Cache, CacheTTL } = require('../utils/cache');
 const { breakers } = require('../utils/circuitBreaker');
@@ -59,8 +60,10 @@ exports.getMapData = async (req, res, next) => {
       friendsOnly: friendsOnly === 'true'
     };
 
+    const userId = req.user?.id || req.user?._id || null;
+
     const mapData = await mapDataService.getMapData(
-      req.user.id,
+      userId,
       location,
       searchRadius,
       requestedLayers,
@@ -103,7 +106,7 @@ exports.getRoutePreview = async (req, res, next) => {
       });
     }
 
-    const allowedProfiles = ['driving', 'walking', 'cycling'];
+    const allowedProfiles = ['driving', 'walking', 'cycling', 'wheelchair'];
     const routeProfile = allowedProfiles.includes(profile) ? profile : 'driving';
 
     const cacheKey = `route:${fromLat.toFixed(4)},${fromLng.toFixed(4)}:${toLat.toFixed(4)},${toLng.toFixed(4)}:${routeProfile}`;
@@ -117,10 +120,31 @@ exports.getRoutePreview = async (req, res, next) => {
         walking: 'foot-walking',
         cycling: 'cycling-regular',
         driving: 'driving-car',
+        wheelchair: 'cycling-regular',
       };
       const orsProfile = ORS_PROFILE_MAP[routeProfile] || 'driving-car';
 
-      // Primary: OpenRouteService (supports all 3 profiles)
+      // Primary: Local routing engine (zero-cost, zero-latency)
+      try {
+        const localRoute = getLocalRoute(
+          { lat: fromLat, lng: fromLng },
+          { lat: toLat, lng: toLng },
+          routeProfile
+        );
+        if (localRoute) {
+          return {
+            distance: localRoute.distance,
+            duration: localRoute.duration,
+            geometry: localRoute.geometry,
+            steps: localRoute.steps,
+            provider: 'local',
+          };
+        }
+      } catch (localError) {
+        logger.warn('Local routing failed, trying ORS:', localError.message);
+      }
+
+      // Secondary: OpenRouteService (supports all 3 profiles)
       if (routingService.enabled) {
         try {
           const orsRoute = await routingService.getRoute(start, end, orsProfile);
@@ -141,7 +165,7 @@ exports.getRoutePreview = async (req, res, next) => {
         }
       }
 
-      // Fallback: OSRM public server (driving profile only)
+      // Tertiary: OSRM public server (driving profile only)
       const axios = require('axios');
       const osrmUrl = process.env.OSRM_URL || 'https://router.project-osrm.org';
       const url = `${osrmUrl}/route/v1/${routeProfile}/${fromLng},${fromLat};${toLng},${toLat}`;

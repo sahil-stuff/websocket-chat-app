@@ -90,6 +90,30 @@ const voiceChannelSchema = new mongoose.Schema({
     }
   },
   
+  // Access Policy & Targeted Chat Settings
+  accessPolicy: {
+    type: String,
+    enum: ['OPEN', 'REQUEST_TO_JOIN', 'CODE_PROTECTED'],
+    default: 'OPEN'
+  },
+  
+  targetedChatPolicy: {
+    type: String,
+    enum: ['DISABLED', 'STAGE_ONLY', 'ALLOW_ALL'],
+    default: 'STAGE_ONLY'
+  },
+
+  pendingJoinRequests: [{
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    },
+    requestedAt: {
+      type: Date,
+      default: Date.now
+    }
+  }],
+
   // Visibility
   isPublic: {
     type: Boolean,

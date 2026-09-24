@@ -183,7 +183,26 @@ exports.updateLocation = async (req, res, next) => {
           lastUpdate: new Date(),
           lastSeenAt: new Date(),
           isActive: true,
-          isDeleted: false
+          isDeleted: false,
+          ...(req.body.visibility ? {
+            visibility: (() => {
+              const map = {
+                'everyone': 'everyone',
+                'everyone': 'everyone',
+                'public radar': 'everyone',
+                'public': 'everyone',
+                'all': 'everyone',
+                'friends only': 'friends',
+                'friends': 'friends',
+                'nobody': 'nobody',
+                'stealth mode': 'nobody',
+                'ghost': 'nobody',
+                'specific': 'specific'
+              };
+              const key = String(req.body.visibility).toLowerCase().trim();
+              return map[key] || 'everyone';
+            })()
+          } : {})
         },
         $setOnInsert: {
           user: userId,
@@ -538,7 +557,23 @@ exports.updatePrivacySettings = async (req, res, next) => {
     } = req.body
 
     const updateData = {}
-    if (visibility) updateData.visibility = visibility
+    if (visibility) {
+      const visMap = {
+        'everyone': 'everyone',
+        'public radar': 'everyone',
+        'public': 'everyone',
+        'all': 'everyone',
+        'friends only': 'friends',
+        'friends': 'friends',
+        'nobody': 'nobody',
+        'private': 'nobody',
+        'stealth mode': 'nobody',
+        'ghost': 'nobody',
+        'specific': 'specific'
+      };
+      const key = String(visibility).toLowerCase().trim();
+      updateData.visibility = visMap[key] || 'everyone';
+    }
     if (typeof ghostMode === 'boolean') updateData.ghostMode = ghostMode
     if (typeof showDistance === 'boolean') updateData.showDistance = showDistance
     if (typeof trackHistory === 'boolean') updateData.trackHistory = trackHistory

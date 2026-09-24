@@ -242,11 +242,23 @@ const VoiceChannels = () => {
 
           {/* Channels List */}
           {loading ? (
-            <div className="text-center py-20">
-              <span className="material-symbols-outlined text-6xl text-slate-400 dark:text-slate-600 animate-pulse">
-                mic
-              </span>
-              <p className="text-slate-600 dark:text-slate-400 mt-4 font-semibold">Loading voice channels...</p>
+            <div className="grid grid-cols-1 gap-4 animate-pulse">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="bg-slate-800/40 backdrop-blur-xl border border-white/10 rounded-2xl p-6 h-36 flex flex-col justify-between">
+                  <div className="flex justify-between items-center">
+                    <div className="h-6 w-48 bg-slate-700/50 rounded-lg"></div>
+                    <div className="h-6 w-20 bg-slate-700/40 rounded-full"></div>
+                  </div>
+                  <div className="h-4 w-72 bg-slate-700/30 rounded"></div>
+                  <div className="flex justify-between items-center pt-2">
+                    <div className="flex gap-2">
+                      <div className="w-8 h-8 rounded-full bg-slate-700/50"></div>
+                      <div className="w-8 h-8 rounded-full bg-slate-700/50 -ml-4"></div>
+                    </div>
+                    <div className="h-9 w-28 bg-indigo-600/30 rounded-xl"></div>
+                  </div>
+                </div>
+              ))}
             </div>
           ) : filteredChannels.length === 0 ? (
             <div className="text-center py-20">

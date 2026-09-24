@@ -18,9 +18,9 @@ export default function LocationAnalytics() {
   const fetchAnalytics = async () => {
     setLoading(true);
     try {
-      const response = await api.get(`/api/location/analytics?range=${dateRange}`);
-      if (response.data.success) {
-        setAnalytics(response.data.data);
+      const response = await api.get(`/location/analytics?range=${dateRange}`);
+      if (response.data?.success || response.success) {
+        setAnalytics(response.data?.data || response.data || response);
       }
     } catch (error) {
       console.error('Error fetching analytics:', error);
@@ -33,7 +33,7 @@ export default function LocationAnalytics() {
   const handleExport = async () => {
     setExporting(true);
     try {
-      const response = await api.get('/api/location/analytics/export', {
+      const response = await api.get('/location/analytics/export', {
         params: { range: dateRange },
         responseType: 'blob'
       });
@@ -57,8 +57,22 @@ export default function LocationAnalytics() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white p-8">
+        <div className="max-w-7xl mx-auto animate-pulse space-y-8">
+          <div className="h-8 w-64 bg-slate-700/50 rounded-lg"></div>
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="backdrop-blur-xl bg-white/5 border border-white/10 rounded-2xl p-6 h-28 flex flex-col justify-between">
+                <div className="h-4 w-24 bg-slate-700/40 rounded"></div>
+                <div className="h-8 w-32 bg-slate-700/60 rounded-lg"></div>
+              </div>
+            ))}
+          </div>
+          <div className="backdrop-blur-xl bg-white/5 border border-white/10 rounded-2xl p-6 h-80 flex flex-col justify-between">
+            <div className="h-6 w-48 bg-slate-700/50 rounded-lg"></div>
+            <div className="h-56 w-full bg-slate-700/20 rounded-xl"></div>
+          </div>
+        </div>
       </div>
     );
   }

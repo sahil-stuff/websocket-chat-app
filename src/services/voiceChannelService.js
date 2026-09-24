@@ -4,8 +4,9 @@ const ChannelActivity = require('../models/ChannelActivity');
 const ChannelBookmark = require('../models/ChannelBookmark');
 const User = require('../models/User');
 const { NotFoundError, ValidationError, ForbiddenError } = require('../utils/errors');
+const logger = require('../utils/logger');
 
-// Import WebSocket emitters
+// Import WebSocket emitters (named exports from voiceChannelHandlers)
 const {
   emitChannelCreated,
   emitChannelUpdated,
@@ -289,7 +290,7 @@ async function joinVoiceChannel(channelId, userId) {
   // Emit WebSocket event
   if (global.io) {
     const user = await User.findById(userId).select('handle name avatar');
-    voiceChannelHandlers.emitUserJoined(global.io, channel._id, user, channel);
+    await emitUserJoined(global.io, channel._id, user, channel);
   }
   
   return channel;
@@ -323,14 +324,14 @@ async function leaveVoiceChannel(channelId, userId) {
     type: 'left'
   });
   
-  // If no participants left and not owner, delete channel
+  // If no participants left, deactivate channel
   if (channel.participants.length === 0) {
     channel.active = false;
     await channel.save();
     
-    // Emit WebSocket event
+    // Emit WebSocket event — null channel signals deletion to listeners
     if (global.io) {
-      voiceChannelHandlers.emitUserLeft(global.io, channel._id, userId, null);
+      emitUserLeft(global.io, channel._id, userId, null);
     }
     
     return null;
@@ -338,7 +339,7 @@ async function leaveVoiceChannel(channelId, userId) {
   
   // Emit WebSocket event
   if (global.io) {
-    voiceChannelHandlers.emitUserLeft(global.io, channel._id, userId, channel);
+    emitUserLeft(global.io, channel._id, userId, channel);
   }
   
   return channel;
@@ -397,7 +398,7 @@ async function createInvitation(channelId, inviterId, inviteeId) {
   
   // Emit WebSocket event
   if (global.io) {
-    voiceChannelHandlers.emitInvitationReceived(global.io, inviteeId, invitation);
+    emitInvitationReceived(global.io, inviteeId, invitation);
   }
   
   return invitation;

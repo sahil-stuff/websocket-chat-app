@@ -6,6 +6,7 @@ import api from '../../services/api'
 import socketService from '../../services/socketService'
 import { getAvatarUrl, getFallbackAvatarUrl } from '../../utils/avatarUtils'
 import { useMultipleUsersOnlineStatus, getOnlineStatus } from '../../hooks/useOnlineStatus'
+import { ChatListSkeleton } from '../common/SkeletonLoader'
 
 export default function ChatList() {
   const dispatch = useDispatch()
@@ -250,8 +251,11 @@ export default function ChatList() {
       <div className="relative h-full flex-auto overflow-y-auto px-2">
         <div className="flex flex-col">
           {isLoading ? (
-            <div className="flex items-center justify-center py-8">
-              <span className="material-symbols-outlined text-[#0d59f2] text-2xl animate-spin">refresh</span>
+            <div className="space-y-1 py-2">
+              <ChatListSkeleton />
+              <ChatListSkeleton />
+              <ChatListSkeleton />
+              <ChatListSkeleton />
             </div>
           ) : filteredChats.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-center p-8">

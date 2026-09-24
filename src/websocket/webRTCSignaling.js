@@ -224,7 +224,7 @@ function registerWebRTCHandlers(io, socket) {
       });
 
       // Broadcast mute status to all users in the channel
-      socket.to(`voice-channel-${channelId}`).emit('webrtc:user-muted', {
+      socket.to(`voice-channel:${channelId}`).emit('webrtc:user-muted', {
         userId,
         isMuted
       });
@@ -249,7 +249,7 @@ function registerWebRTCHandlers(io, socket) {
       }
 
       // Broadcast speaking status to all users in the channel
-      socket.to(`voice-channel-${channelId}`).emit('webrtc:user-speaking', {
+      socket.to(`voice-channel:${channelId}`).emit('webrtc:user-speaking', {
         userId,
         isSpeaking
       });

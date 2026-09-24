@@ -13,6 +13,7 @@ import api from '../services/api'
 import { storyService } from '../services'
 import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils'
 import { useMultipleUsersOnlineStatus } from '../hooks/useOnlineStatus'
+import { PostCardSkeleton, StoryRingSkeleton, UserCardSkeleton } from '../components/common/SkeletonLoader'
 
 export default function Home() {
   const { user, isAuthenticated, token } = useSelector((state) => state.auth)
@@ -470,16 +471,24 @@ export default function Home() {
                 </div>
 
                 {/* Story Rings */}
-                {stories.map((storyGroup, index) => (
-                  <StoryRing
-                    key={storyGroup.user._id}
-                    storyGroup={storyGroup}
-                    onClick={() => handleStoryClick(index)}
-                  />
-                ))}
+                {loading ? (
+                  <>
+                    <StoryRingSkeleton />
+                    <StoryRingSkeleton />
+                    <StoryRingSkeleton />
+                  </>
+                ) : (
+                  stories.map((storyGroup, index) => (
+                    <StoryRing
+                      key={storyGroup.user._id}
+                      storyGroup={storyGroup}
+                      onClick={() => handleStoryClick(index)}
+                    />
+                  ))
+                )}
 
                 {/* Empty State */}
-                {stories.length === 0 && (
+                {!loading && stories.length === 0 && (
                   <div className="flex-1 flex items-center justify-center py-8">
                     <p className="text-slate-400 text-sm">No stories yet. Be the first to share!</p>
                   </div>
@@ -646,11 +655,10 @@ export default function Home() {
             {/* Trending Posts/Videos - Scrollable Container */}
             <div className="max-h-[600px] overflow-y-auto pr-2 space-y-4 scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700 scrollbar-track-transparent hover:scrollbar-thumb-slate-400 dark:hover:scrollbar-thumb-slate-600">
               {loading ? (
-                <div className="text-center py-8">
-                  <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-[#0d59f2]/20 flex items-center justify-center">
-                    <span className="material-symbols-outlined text-[#0d59f2] text-2xl animate-spin">refresh</span>
-                  </div>
-                  <p className="text-slate-400">Loading trending content...</p>
+                <div className="space-y-4">
+                  <PostCardSkeleton />
+                  <PostCardSkeleton />
+                  <PostCardSkeleton />
                 </div>
               ) : trendingPosts.length > 0 ? (
                 trendingPosts.map(item => {

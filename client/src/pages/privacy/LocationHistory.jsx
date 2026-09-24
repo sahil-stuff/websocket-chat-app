@@ -22,9 +22,9 @@ export default function LocationHistory() {
   const fetchLocationHistory = async () => {
     setLoading(true);
     try {
-      const response = await api.get(`/api/location/history?range=${dateRange}`);
-      if (response.data.success) {
-        setHistory(response.data.data);
+      const response = await api.get(`/location/history?range=${dateRange}`);
+      if (response.data?.success || response.success) {
+        setHistory(response.data?.data || response.data || []);
       }
     } catch (error) {
       console.error('Error fetching location history:', error);
@@ -38,8 +38,8 @@ export default function LocationHistory() {
     if (!confirm('Are you sure you want to delete this location entry?')) return;
 
     try {
-      const response = await api.delete(`/api/location/history/${entryId}`);
-      if (response.data.success) {
+      const response = await api.delete(`/location/history/${entryId}`);
+      if (response.data?.success || response.success) {
         toast.success('Location entry deleted');
         fetchLocationHistory();
       }
@@ -54,8 +54,8 @@ export default function LocationHistory() {
 
     setDeleting(true);
     try {
-      const response = await api.delete('/api/location/history');
-      if (response.data.success) {
+      const response = await api.delete('/location/history');
+      if (response.data?.success || response.success) {
         toast.success('All location history deleted');
         setHistory([]);
       }
@@ -70,7 +70,7 @@ export default function LocationHistory() {
   const handleExport = async () => {
     setExporting(true);
     try {
-      const response = await api.get('/api/location/export', {
+      const response = await api.get('/location/export', {
         responseType: 'blob'
       });
       

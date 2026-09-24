@@ -58,6 +58,7 @@ import '../v3/v3-social-navigation.css';
 
 const HeatmapOverlay = lazy(() => import('./HeatmapOverlay'));
 const RouteOverlay = lazy(() => import('./RouteOverlay'));
+const LocalNavigationHUD = lazy(() => import('./LocalNavigationHUD'));
 
 /**
  * MapRefGetter — Internal component that captures the Leaflet map instance
@@ -115,6 +116,8 @@ function AdvancedMapV2({ fullScreen = true }) {
   const [accordionExpanded, setAccordionExpanded] = useState('hub');
   const [servicesPanelOpen, setServicesPanelOpen] = useState(false);
   const rootRef = useRef(null);
+  // Navigation: track recalculate trigger for HUD
+  const [navRecalcTick, setNavRecalcTick] = useState(0);
 
   // ─── GEOLOCATION (continuous via watchPosition) ─────────────────────────
   const { position: geoPosition, watchPosition, clearWatch, refresh: refreshLocation, accuracy, isCoarse, confidence } = useGeolocation();
@@ -486,7 +489,40 @@ function AdvancedMapV2({ fullScreen = true }) {
     for (let i = state.routeWaypoints.length - 1; i >= 0; i--) {
       dispatch({ type: ACTIONS.REMOVE_WAYPOINT, payload: i });
     }
-  }, [dispatch, state.routeWaypoints.length]);
+    // Also end navigation if active
+    if (state.isNavigating) {
+      dispatch({ type: ACTIONS.END_NAVIGATION });
+    }
+  }, [dispatch, state.routeWaypoints.length, state.isNavigating]);
+
+  /**
+   * Called by RouteOverlay when user clicks "Navigate".
+   * Stores the full route (geometry + steps) and activates HUD.
+   */
+  const handleStartNavigation = useCallback((fullRoute) => {
+    if (!fullRoute) return;
+    dispatch({ type: ACTIONS.START_NAVIGATION, payload: { route: fullRoute } });
+    // Auto-center map on user position with a tighter zoom
+    if (mapInstance && userLocation) {
+      mapInstance.flyTo([userLocation.lat, userLocation.lng], 17, { duration: 0.8 });
+    }
+  }, [dispatch, mapInstance, userLocation]);
+
+  /** Ends navigation and returns to route-preview mode */
+  const handleEndNavigation = useCallback(() => {
+    dispatch({ type: ACTIONS.END_NAVIGATION });
+  }, [dispatch]);
+
+  /**
+   * Called by LocalNavigationHUD when user drifts off route.
+   * Clears the stored route and re-fetches a fresh one.
+   */
+  const handleRecalculateRoute = useCallback(() => {
+    // Bump recalc tick — RouteOverlay will re-fetch because waypoints haven't changed
+    // A simpler approach is to briefly clear + restore waypoints:
+    setNavRecalcTick((t) => t + 1);
+    toast('Recalculating route…', { icon: '🔄' });
+  }, []);
 
   const handleMapReady = useCallback((map) => {
     setMapInstance(map);
@@ -498,6 +534,13 @@ function AdvancedMapV2({ fullScreen = true }) {
       west: b.getWest(),
     });
   }, []);
+
+  // ─── NAVIGATION: AUTO-CENTER MAP ON USER DURING ACTIVE NAV ──────────────
+  useEffect(() => {
+    if (!state.isNavigating || !mapInstance || !userLocation) return;
+    // Smoothly follow the user while navigating (pan only, no zoom jump)
+    mapInstance.panTo([userLocation.lat, userLocation.lng], { animate: true, duration: 0.6 });
+  }, [state.isNavigating, userLocation, mapInstance]);
 
   // ─── LOCATION BROADCASTING ──────────────────────────────────────────────
   useEffect(() => {
@@ -682,12 +725,14 @@ function AdvancedMapV2({ fullScreen = true }) {
           <Suspense fallback={null}>
             {state.routeWaypoints.length >= 2 && (
               <RouteOverlay
+                key={navRecalcTick}
                 waypoints={state.routeWaypoints}
                 travelMode={state.travelMode}
                 onRemoveWaypoint={handleRemoveWaypoint}
                 onReorder={handleReorderWaypoints}
                 onClose={handleCloseRoute}
                 onTravelModeChange={handleTravelModeChange}
+                onStartNavigation={handleStartNavigation}
               />
             )}
           </Suspense>
@@ -707,6 +752,22 @@ function AdvancedMapV2({ fullScreen = true }) {
         isCoarseLocation={isCoarse}
         onOpenServices={() => setServicesPanelOpen(true)}
       />
+
+      {/* Turn-by-Turn Navigation HUD (lazy) */}
+      <Suspense fallback={null}>
+        {state.isNavigating && state.activeRoute && (
+          <LocalNavigationHUD
+            route={state.activeRoute}
+            steps={state.activeRoute.steps || []}
+            userLocation={userLocation}
+            travelMode={state.travelMode}
+            isActive={state.isNavigating}
+            onClose={handleEndNavigation}
+            onRecalculate={handleRecalculateRoute}
+            totalDistanceM={state.navTotalDistance}
+          />
+        )}
+      </Suspense>
 
       {/* Services Panel */}
       <ServicesPanel isOpen={servicesPanelOpen} onClose={() => setServicesPanelOpen(false)} />

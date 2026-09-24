@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState, useRef } from 'react';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { TRAVEL_MODES } from './constants';
-import { fetchRouteLegs, computeRouteSummary } from './routeUtils';
+import { fetchRouteLegs, fetchRouteWithSteps, computeRouteSummary } from './routeUtils';
 
-function RouteOverlay({ waypoints, travelMode = 'walking', onRemoveWaypoint, onReorder, onClose, onTravelModeChange }) {
+function RouteOverlay({ waypoints, travelMode = 'walking', onRemoveWaypoint, onReorder, onClose, onTravelModeChange, onStartNavigation }) {
   const map = useMap();
   const [routeLegs, setRouteLegs] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [fullRoute, setFullRoute] = useState(null); // Full route with steps for HUD
   const abortRef = useRef(null);
 
   const straightLinePoints = useMemo(() => {
@@ -34,6 +35,14 @@ function RouteOverlay({ waypoints, travelMode = 'walking', onRemoveWaypoint, onR
         setLoading(false);
       }
     });
+
+    // Also fetch full route with steps for navigation HUD
+    fetchRouteWithSteps(waypoints[0], waypoints[waypoints.length - 1], travelMode, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setFullRoute(data);
+        }
+      });
 
     return () => {
       controller.abort();
@@ -151,6 +160,20 @@ function RouteOverlay({ waypoints, travelMode = 'walking', onRemoveWaypoint, onR
       >
         &#10005;
       </button>
+
+      {/* Start Navigation Button */}
+      {!loading && fullRoute && onStartNavigation && (
+        <button
+          type="button"
+          className="v2-route-chip-nav-start"
+          onClick={() => onStartNavigation(fullRoute)}
+          aria-label="Start turn-by-turn navigation"
+          title="Start Navigation"
+        >
+          <span style={{ fontSize: 18 }}>&#9657;</span>
+          <span>Navigate</span>
+        </button>
+      )}
     </div>
   );
 }

@@ -133,8 +133,8 @@ const locationSchema = new mongoose.Schema({
     
     visibility: {
         type: String,
-        enum: ['everyone', 'friends', 'specific', 'nobody'],
-        default: 'friends'
+        enum: ['everyone', 'friends', 'specific', 'nobody', 'public', 'private'],
+        default: 'everyone'
     },
     
     // ===== LIVE LOCATION =====

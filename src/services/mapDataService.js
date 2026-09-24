@@ -26,10 +26,20 @@ exports.getMapData = async (userId, location, radius, layers, filters = {}) => {
   const mapData = {};
 
   try {
+    // If layers is empty or includes 'all', expand to all available layers
+    let targetLayers = Array.isArray(layers) ? layers : [];
+    if (targetLayers.length === 0 || targetLayers.includes('all') || targetLayers.includes('All')) {
+      targetLayers = [
+        'dating', 'business', 'businesses', 'event', 'events', 'user', 'friends',
+        'groups', 'group', 'stories', 'story', 'crossedPath', 'activities',
+        'meetings', 'voice', 'marketplace', 'workspaces', 'health', 'culture', 'transport'
+      ];
+    }
+
     // Fetch data for each requested layer in parallel
     const promises = [];
 
-    if (layers.includes('dating')) {
+    if (targetLayers.includes('dating')) {
       promises.push(
         exports.getDatingProfiles(userId, location, radius, filters)
           .then(data => { mapData.dating = data; })
@@ -40,7 +50,7 @@ exports.getMapData = async (userId, location, radius, layers, filters = {}) => {
       );
     }
 
-    if (layers.includes('business') || layers.includes('businesses')) {
+    if (targetLayers.includes('business') || targetLayers.includes('businesses')) {
       promises.push(
         exports.getBusinesses(location, radius, filters)
           .then(data => { mapData.businesses = data; })
@@ -51,7 +61,7 @@ exports.getMapData = async (userId, location, radius, layers, filters = {}) => {
       );
     }
 
-    if (layers.includes('event') || layers.includes('events')) {
+    if (targetLayers.includes('event') || targetLayers.includes('events')) {
       promises.push(
         exports.getEvents(location, radius, filters)
           .then(data => { mapData.events = data; })
@@ -62,7 +72,7 @@ exports.getMapData = async (userId, location, radius, layers, filters = {}) => {
       );
     }
 
-    if (layers.includes('user') || layers.includes('friends')) {
+    if (targetLayers.includes('user') || targetLayers.includes('friends')) {
       promises.push(
         exports.getFriends(userId, location, radius, filters)
           .then(data => { mapData.users = data; })
@@ -73,7 +83,7 @@ exports.getMapData = async (userId, location, radius, layers, filters = {}) => {
       );
     }
 
-    if (layers.includes('groups') || layers.includes('group')) {
+    if (targetLayers.includes('groups') || targetLayers.includes('group')) {
       promises.push(
         exports.getGroups(userId, location, radius, filters)
           .then(data => { mapData.groups = data; })
@@ -84,7 +94,7 @@ exports.getMapData = async (userId, location, radius, layers, filters = {}) => {
       );
     }
 
-    if (layers.includes('crossedPath')) {
+    if (targetLayers.includes('crossedPath')) {
       promises.push(
         exports.getCrossedPaths(userId, location, radius)
           .then(data => { mapData.crossedPaths = data; })
@@ -95,7 +105,7 @@ exports.getMapData = async (userId, location, radius, layers, filters = {}) => {
       );
     }
     
-    if (layers.includes('stories') || layers.includes('story')) {
+    if (targetLayers.includes('stories') || targetLayers.includes('story')) {
       promises.push(
         (async () => {
           try {
@@ -115,7 +125,7 @@ exports.getMapData = async (userId, location, radius, layers, filters = {}) => {
 
     // --- New map service layers ---
 
-    if (layers.includes('activities')) {
+    if (targetLayers.includes('activities')) {
       promises.push(
         exports.getMapServices('activities', location, radius, filters)
           .then(data => { mapData.activities = data; })
@@ -123,7 +133,7 @@ exports.getMapData = async (userId, location, radius, layers, filters = {}) => {
       );
     }
 
-    if (layers.includes('meetings')) {
+    if (targetLayers.includes('meetings')) {
       promises.push(
         (async () => {
           try {
@@ -142,7 +152,7 @@ exports.getMapData = async (userId, location, radius, layers, filters = {}) => {
       );
     }
 
-    if (layers.includes('voice')) {
+    if (targetLayers.includes('voice')) {
       promises.push(
         (async () => {
           try {
@@ -161,7 +171,7 @@ exports.getMapData = async (userId, location, radius, layers, filters = {}) => {
       );
     }
 
-    if (layers.includes('marketplace')) {
+    if (targetLayers.includes('marketplace')) {
       promises.push(
         exports.getMapServices('marketplace', location, radius, filters)
           .then(data => { mapData.marketplace = data; })
@@ -169,7 +179,7 @@ exports.getMapData = async (userId, location, radius, layers, filters = {}) => {
       );
     }
 
-    if (layers.includes('workspaces')) {
+    if (targetLayers.includes('workspaces')) {
       promises.push(
         exports.getMapServices('workspaces', location, radius, filters)
           .then(data => { mapData.workspaces = data; })
@@ -177,7 +187,7 @@ exports.getMapData = async (userId, location, radius, layers, filters = {}) => {
       );
     }
 
-    if (layers.includes('health')) {
+    if (targetLayers.includes('health')) {
       promises.push(
         exports.getMapServices('health', location, radius, filters)
           .then(data => { mapData.health = data; })
@@ -185,7 +195,7 @@ exports.getMapData = async (userId, location, radius, layers, filters = {}) => {
       );
     }
 
-    if (layers.includes('culture')) {
+    if (targetLayers.includes('culture')) {
       promises.push(
         exports.getMapServices('culture', location, radius, filters)
           .then(data => { mapData.culture = data; })
@@ -193,7 +203,7 @@ exports.getMapData = async (userId, location, radius, layers, filters = {}) => {
       );
     }
 
-    if (layers.includes('transport')) {
+    if (targetLayers.includes('transport')) {
       promises.push(
         exports.getMapServices('transport', location, radius, filters)
           .then(data => { mapData.transport = data; })
@@ -201,7 +211,7 @@ exports.getMapData = async (userId, location, radius, layers, filters = {}) => {
       );
     }
 
-    if (layers.includes('food')) {
+    if (targetLayers.includes('food')) {
       promises.push(
         exports.getMapServices('food', location, radius, filters)
           .then(data => { mapData.food = data; })

@@ -13,6 +13,11 @@ exports.createEvent = async (req, res, next) => {
         }
         const userId = req.user?.id || req.user?._id;
         const event = await eventService.createEvent(userId, eventData);
+        req.app.get('io')?.emit('event:created', event);
+        req.app.get('io')?.emit('map:marker-created', {
+            type: 'event',
+            ...event.toObject ? event.toObject() : event
+        });
         res.status(201).json({ success: true, data: event });
     } catch (error) {
         next(error);

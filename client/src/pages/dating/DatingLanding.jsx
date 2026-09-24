@@ -50,12 +50,13 @@ export default function DatingLanding() {
   if (loading) {
     return (
       <MainLayout>
-        <div className="min-h-screen bg-gradient-to-br from-pink-50 via-purple-50 to-blue-50 dark:from-slate-900 dark:via-purple-900/20 dark:to-slate-900 flex items-center justify-center">
-          <div className="text-center">
-            <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-pink-500/20 flex items-center justify-center">
-              <span className="material-symbols-outlined text-pink-500 text-3xl animate-spin">refresh</span>
+        <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center p-4">
+          <div className="w-full max-w-sm backdrop-blur-2xl bg-white/5 border border-white/10 rounded-3xl p-8 text-center shadow-2xl animate-pulse">
+            <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-gradient-to-br from-pink-500/20 to-purple-500/20 border border-pink-500/30 flex items-center justify-center">
+              <span className="material-symbols-outlined text-pink-500 text-4xl animate-ping">favorite</span>
             </div>
-            <p className="text-slate-600 dark:text-slate-400">Loading...</p>
+            <div className="h-6 w-48 bg-slate-700/50 rounded-lg mx-auto mb-3"></div>
+            <div className="h-4 w-32 bg-slate-700/30 rounded-md mx-auto"></div>
           </div>
         </div>
       </MainLayout>

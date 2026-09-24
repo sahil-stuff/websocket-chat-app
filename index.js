@@ -147,7 +147,20 @@ const io = initializeWebSocket(server);
 // Make io available globally (for backward compatibility with services)
 global.io = io;
 
+// Initialize SFU (mediasoup) workers — gracefully no-ops if mediasoup is not installed
+const sfuService = require('./src/services/sfuService');
+sfuService.initialize().then(() => {
+  if (sfuService.isAvailable()) {
+    logger.info('SFU (mediasoup) initialized — SFU mode active for 3+ participant channels');
+  } else {
+    logger.info('SFU (mediasoup) not installed — voice channels will use P2P mesh topology');
+  }
+}).catch((err) => {
+  logger.error('SFU initialization error', { error: err.message });
+});
+
 logger.info('WebSocket server initialized with JWT authentication');
 
 // Export for testing
 module.exports = { app, server, io };
+

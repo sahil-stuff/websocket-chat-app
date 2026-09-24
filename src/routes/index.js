@@ -57,6 +57,15 @@ const express = require('express');
 function registerRoutes(app) {
     const v1Router = express.Router();
     
+    // Health check endpoint on API router
+    v1Router.get('/health', (req, res) => {
+        res.json({
+            success: true,
+            message: 'Server is running',
+            timestamp: new Date().toISOString()
+        });
+    });
+    
     // Auth routes
     v1Router.use('/auth', authRoutes);
     

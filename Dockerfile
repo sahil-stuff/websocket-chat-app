@@ -4,6 +4,9 @@ FROM node:18-alpine
 # Set working directory
 WORKDIR /app
 
+# Install build tools for native C++ compilation (Mediasoup worker binary)
+RUN apk add --no-cache python3 make g++ gcc linux-headers
+
 # Install dependencies first (for better caching)
 COPY package*.json ./
 RUN npm ci --only=production
@@ -18,8 +21,10 @@ RUN addgroup -g 1001 -S nodejs && \
 
 USER nodejs
 
-# Expose port
+# Expose HTTP port and WebRTC SFU RTC port range
 EXPOSE 3000
+EXPOSE 10000-10100/udp
+EXPOSE 10000-10100/tcp
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \

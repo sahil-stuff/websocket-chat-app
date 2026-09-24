@@ -4,6 +4,7 @@ import socketService from '../services/socketService';
 import audioManager from '../utils/audioManager';
 import toast from 'react-hot-toast';
 import { ICE_SERVERS } from '../config/webrtc';
+import useSFU from './useSFU';
 
 // WebRTC configuration with bandwidth and quality constraints
 const RTC_CONFIGURATION = {
@@ -48,6 +49,11 @@ const useVoiceRoom = (channelId) => {
   const analyserNode = useRef(null);
   const speakingCheckInterval = useRef(null);
   const localAudioStreamRef = useRef(null); // Ref to avoid state timing issues
+
+  // SFU state — topology is determined at join time
+  const [sfuTopology, setSfuTopology] = useState(null); // 'sfu' | 'p2p' | null
+  const sfu = useSFU(socketService.socket, channelId);
+  const sfuInitializedRef = useRef(false);
 
   // Cleanup on unmount or channelId change
   useEffect(() => {
@@ -180,15 +186,73 @@ const useVoiceRoom = (channelId) => {
       // Setup socket listeners BEFORE joining
       setupSocketListeners();
 
-      // Join the voice channel room for real-time events
-      if (socketService.socket) {
-        socketService.socket.emit('voice-channel:join-room', channelId);
-        
-        // Also emit voice:join for WebRTC setup
-        socketService.socket.emit('voice:join', { 
-          channelId,
-          hasVideo: options.enableVideo || false
+      // ─── Topology Detection ─────────────────────────────────────────────
+      // Ask server: should we use SFU or P2P for this channel?
+      const topology = await new Promise((resolve) => {
+        const socket = socketService.socket;
+        if (!socket) { resolve('p2p'); return; }
+
+        const timer = setTimeout(() => resolve('p2p'), 5000);
+
+        socket.once('sfu:topology', ({ topology: t }) => {
+          clearTimeout(timer);
+          resolve(t);
         });
+
+        socket.emit('sfu:get-topology', { channelId });
+      });
+
+      setSfuTopology(topology);
+      console.log(`[useVoiceRoom] 🔀 Topology: ${topology}`);
+
+      if (topology === 'sfu' && sfu.isSFUAvailable()) {
+        // ─── SFU Path ────────────────────────────────────────────────────
+        const initialized = await sfu.initialize();
+        if (initialized) {
+          sfuInitializedRef.current = true;
+
+          // Produce audio track via SFU
+          const audioTracks = stream.getAudioTracks();
+          if (audioTracks.length > 0) {
+            await sfu.produceTrack(audioTracks[0]);
+          }
+
+          // Produce video track if enabled
+          if (options.enableVideo) {
+            const videoTracks = stream.getVideoTracks();
+            if (videoTracks.length > 0) {
+              await sfu.produceTrack(videoTracks[0]);
+            }
+          }
+
+          // Join the voice channel socket room
+          if (socketService.socket) {
+            socketService.socket.emit('voice-channel:join-room', channelId);
+            socketService.socket.emit('voice:join', {
+              channelId,
+              hasVideo: options.enableVideo || false,
+              mode: 'sfu'
+            });
+          }
+        } else {
+          // SFU init failed — fallback to P2P
+          console.warn('[useVoiceRoom] SFU init failed, falling back to P2P');
+          setSfuTopology('p2p');
+          sfuInitializedRef.current = false;
+          if (socketService.socket) {
+            socketService.socket.emit('voice-channel:join-room', channelId);
+            socketService.socket.emit('voice:join', { channelId, hasVideo: options.enableVideo || false });
+          }
+        }
+      } else {
+        // ─── P2P Path (existing mesh topology) ───────────────────────────
+        if (socketService.socket) {
+          socketService.socket.emit('voice-channel:join-room', channelId);
+          socketService.socket.emit('voice:join', {
+            channelId,
+            hasVideo: options.enableVideo || false
+          });
+        }
       }
 
       setIsConnecting(false);
@@ -232,7 +296,7 @@ const useVoiceRoom = (channelId) => {
       stopScreenShare();
     }
 
-    // Close all peer connections
+    // Close all peer connections (P2P path cleanup)
     peerConnections.current.forEach((pc) => {
       pc.close();
     });
@@ -243,6 +307,12 @@ const useVoiceRoom = (channelId) => {
       pc.close();
     });
     screenSharePeerConnections.current.clear();
+
+    // SFU cleanup (if we were using SFU path)
+    if (sfuInitializedRef.current) {
+      sfu.close();
+      sfuInitializedRef.current = false;
+    }
 
     // Stop audio analysis
     if (speakingCheckInterval.current) {
@@ -280,19 +350,29 @@ const useVoiceRoom = (channelId) => {
     if (localAudioStream) {
       const audioTrack = localAudioStream.getAudioTracks()[0];
       if (audioTrack) {
+        const newMutedState = audioTrack.enabled; // toggles to !enabled
         audioTrack.enabled = !audioTrack.enabled;
-        setIsMuted(!audioTrack.enabled);
+        setIsMuted(newMutedState);
+
+        // Notify SFU if in SFU mode
+        if (sfuTopology === 'sfu' && sfu.isInitialized) {
+          if (newMutedState) {
+            sfu.pauseProducer('audio');
+          } else {
+            sfu.resumeProducer('audio');
+          }
+        }
 
         // Notify other participants
         if (socketService.socket && channelId) {
           socketService.socket.emit('voice:mute-status', {
             channelId,
-            isMuted: !audioTrack.enabled
+            isMuted: newMutedState
           });
         }
       }
     }
-  }, [localAudioStream, channelId]);
+  }, [localAudioStream, channelId, sfuTopology, sfu]);
 
   /**
    * Toggle video camera
@@ -612,42 +692,76 @@ const useVoiceRoom = (channelId) => {
   /**
    * Handle successful join with existing participants
    */
-  const handleVoiceJoined = ({ channel, participants, connectedUsers }) => {
+  const handleVoiceJoined = ({ channel, participants: channelParticipants, connectedUsers }) => {
     console.log('[useVoiceRoom] Successfully joined voice channel', {
-      channelId: channel._id,
-      participantCount: participants?.length,
+      channelId: channel?._id,
+      participantCount: channelParticipants?.length,
       connectedCount: connectedUsers?.length
     });
 
-    // connectedUsers are the users currently in WebRTC (not just in the meeting)
-    // These are the users we need to establish peer connections with
-    if (connectedUsers && connectedUsers.length > 0) {
-      console.log('[useVoiceRoom] Found existing connected users:', connectedUsers);
-      // The backend will send individual voice:user-joined events for each
-      // so we don't need to do anything here
+    const myId = String(user?._id || user?.id || '');
+    const myName = user?.name || user?.handle || 'Me';
+    const myAvatar = user?.avatar;
+
+    const participantMap = new Map();
+
+    // 1. Always add self first
+    if (myId) {
+      participantMap.set(myId, {
+        userId: myId,
+        userName: myName,
+        avatar: myAvatar,
+        isSelf: true,
+        isMuted: isMuted,
+        isSpeaking: false,
+        hasVideo: isVideoEnabled,
+        stream: localAudioStreamRef.current
+      });
     }
+
+    // 2. Add existing connected WebRTC users / channel participants
+    const userList = (connectedUsers && connectedUsers.length > 0) ? connectedUsers : (channelParticipants || []);
+    userList.forEach(u => {
+      const rawUser = u.user || u;
+      const uId = String(rawUser.userId || rawUser._id || rawUser.id || u.userId || u._id || u.id || '');
+      if (uId && uId !== myId && !participantMap.has(uId)) {
+        participantMap.set(uId, {
+          userId: uId,
+          userName: rawUser.userName || rawUser.name || rawUser.handle || u.userName || 'Participant',
+          avatar: rawUser.avatar || u.avatar,
+          isSelf: false,
+          isMuted: Boolean(u.isMuted),
+          isSpeaking: Boolean(u.isSpeaking),
+          hasVideo: Boolean(u.hasVideo),
+          stream: null
+        });
+      }
+    });
+
+    console.log('[useVoiceRoom] Initialized participants list:', Array.from(participantMap.values()));
+    setParticipants(Array.from(participantMap.values()));
   };
 
   /**
    * Handle new user joining the room
    */
   const handleUserJoined = async ({ userId, userName, avatar, participants: allParticipants }) => {
-    if (userId === user._id) return; // Skip self
+    const myId = String(user?._id || user?.id || '');
+    const targetId = String(userId || '');
+    if (!targetId || targetId === myId) return; // Skip self
 
-    console.log('[useVoiceRoom] User joined:', { userId, userName, avatar });
+    console.log('[useVoiceRoom] User joined event received:', { userId: targetId, userName, avatar });
 
     try {
-      // CRITICAL FIX: Always add participant to the list first
+      // Upsert participant into state list
       setParticipants(prev => {
-        const exists = prev.find(p => p.userId === userId);
+        const exists = prev.some(p => String(p.userId) === targetId);
         if (exists) {
-          console.log('[useVoiceRoom] Participant already exists:', userId);
-          return prev;
+          return prev.map(p => String(p.userId) === targetId ? { ...p, userName: userName || p.userName, avatar: avatar || p.avatar } : p);
         }
-        console.log('[useVoiceRoom] Adding new participant to list:', userId);
         return [...prev, {
-          userId,
-          userName,
+          userId: targetId,
+          userName: userName || 'Participant',
           avatar,
           stream: null,
           isMuted: false,
@@ -772,13 +886,26 @@ const useVoiceRoom = (channelId) => {
             });
           }
           
-          setParticipants(prev => 
-            prev.map(p => 
-              p.userId === userId 
-                ? { ...p, stream, hasVideo: track.kind === 'video' || p.hasVideo, avatar: avatar || p.avatar }
-                : p
-            )
-          );
+          setParticipants(prev => {
+            const targetId = String(userId);
+            const exists = prev.some(p => String(p.userId) === targetId);
+            if (exists) {
+              return prev.map(p => 
+                String(p.userId) === targetId 
+                  ? { ...p, stream, hasVideo: track.kind === 'video' || p.hasVideo, avatar: avatar || p.avatar }
+                  : p
+              );
+            }
+            return [...prev, {
+              userId: targetId,
+              userName: userName || 'Participant',
+              avatar,
+              stream,
+              hasVideo: track.kind === 'video',
+              isMuted: false,
+              isSpeaking: false
+            }];
+          });
         };
 
         // Handle ICE candidates
@@ -1724,6 +1851,9 @@ const useVoiceRoom = (channelId) => {
     screenShareStream,
     screenShareUserId,
     remoteVideoStreams,
+    sfuTopology,
+    sfuRemoteStreams: sfu.remoteStreams,
+    sfuActiveSpeakerId: sfu.activeSpeakerPeerId,
     toggleMute,
     toggleVideo,
     toggleSpeaker,

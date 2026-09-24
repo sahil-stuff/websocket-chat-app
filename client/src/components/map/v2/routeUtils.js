@@ -4,7 +4,24 @@ const PROFILE_MAP = {
   walking: 'walking',
   cycling: 'cycling',
   driving: 'driving',
+  wheelchair: 'wheelchair',
 };
+
+/**
+ * Normalize a step from any routing provider (local/OSRM/ORS) into a consistent shape.
+ */
+export function normalizeStep(step) {
+  if (!step) return null;
+  return {
+    instruction: step.instruction || step.maneuver_type || 'Continue',
+    modifier:    step.modifier   || 'straight',
+    name:        step.name       || '',
+    distance:    step.distance   || 0,
+    duration:    step.duration   || 0,
+    bearing:     step.bearing    || 0,
+    maneuver_type: step.maneuver_type || step.type || 'continue',
+  };
+}
 
 export function haversineMeters(a, b) {
   const R = 6371000;
@@ -73,4 +90,38 @@ export function computeRouteSummary(legs) {
     estimatedMinutes: Math.round(totalSeconds / 60),
     hasApiRoute,
   };
+}
+
+/**
+ * Fetch full route data including steps for turn-by-turn navigation.
+ * Returns the raw API response data including geometry and steps.
+ */
+export async function fetchRouteWithSteps(from, to, travelMode, signal) {
+  const profile = PROFILE_MAP[travelMode] || 'walking';
+  try {
+    const response = await api.get('/map/route', {
+      params: {
+        from: `${from.lat},${from.lng}`,
+        to:   `${to.lat},${to.lng}`,
+        profile,
+      },
+      signal,
+      timeout: 8000,
+    });
+    if (response?.success && response.data) {
+      const { geometry, distance, duration, steps = [], provider } = response.data;
+      const coords = geometry?.coordinates?.map(([lng, lat]) => [lat, lng]) || [];
+      return {
+        geometry,
+        coords,
+        distance,
+        duration,
+        steps: steps.map(normalizeStep),
+        provider,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }

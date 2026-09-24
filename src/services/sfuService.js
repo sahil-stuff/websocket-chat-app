@@ -143,8 +143,51 @@ async function getOrCreateRoom(roomId) {
         mediaCodecs: SFU_CONFIG.router.mediaCodecs
     });
 
+    // Create AudioLevelObserver for active speaker detection
+    let audioLevelObserver = null;
+    try {
+        audioLevelObserver = await router.createAudioLevelObserver({
+            maxEntries: 1,
+            threshold: -65,
+            interval: 300
+        });
+
+        audioLevelObserver.on('volumes', (volumes) => {
+            const { producer, volume } = volumes[0];
+            const roomData = rooms.get(roomId);
+            if (!roomData) return;
+
+            // Find peer associated with this producer
+            for (const [peerId, peer] of roomData.peers.entries()) {
+                if (peer.producers.some(p => p.id === producer.id)) {
+                    if (global.io) {
+                        global.io.to(`voice-channel:${roomId}`).emit('sfu:active-speaker', {
+                            channelId: roomId,
+                            peerId,
+                            producerId: producer.id,
+                            volume
+                        });
+                    }
+                    break;
+                }
+            }
+        });
+
+        audioLevelObserver.on('silence', () => {
+            if (global.io) {
+                global.io.to(`voice-channel:${roomId}`).emit('sfu:active-speaker', {
+                    channelId: roomId,
+                    peerId: null
+                });
+            }
+        });
+    } catch (obsErr) {
+        logger.warn('SFU: AudioLevelObserver creation failed', { error: obsErr.message });
+    }
+
     const room = {
         router,
+        audioLevelObserver,
         peers: new Map()
     };
     rooms.set(roomId, room);
@@ -250,14 +293,229 @@ function getStatus() {
     };
 }
 
+/**
+ * Connect a transport (called after client receives transport params)
+ * @param {string} roomId - Room ID
+ * @param {string} peerId - Peer ID
+ * @param {string} transportId - Transport ID
+ * @param {Object} dtlsParameters - DTLS parameters from client
+ */
+async function connectTransport(roomId, peerId, transportId, dtlsParameters) {
+    const room = rooms.get(roomId);
+    if (!room) throw new Error('Room not found');
+
+    const peer = room.peers.get(peerId);
+    if (!peer) throw new Error('Peer not found');
+
+    const transport =
+        peer.sendTransport?.id === transportId ? peer.sendTransport :
+        peer.recvTransport?.id === transportId ? peer.recvTransport :
+        null;
+
+    if (!transport) throw new Error('Transport not found');
+
+    await transport.connect({ dtlsParameters });
+    logger.info('SFU: transport connected', { roomId, peerId, transportId });
+}
+
+/**
+ * Create a producer (client starts sending media)
+ * @param {string} roomId - Room ID
+ * @param {string} peerId - Peer ID
+ * @param {string} transportId - Send transport ID
+ * @param {Object} rtpParameters - RTP parameters from client
+ * @param {string} kind - 'audio' or 'video'
+ * @returns {Promise<Object>} { producerId }
+ */
+async function produce(roomId, peerId, transportId, rtpParameters, kind) {
+    const room = rooms.get(roomId);
+    if (!room) throw new Error('Room not found');
+
+    const peer = room.peers.get(peerId);
+    if (!peer) throw new Error('Peer not found');
+
+    if (!peer.sendTransport || peer.sendTransport.id !== transportId) {
+        throw new Error('Send transport not found');
+    }
+
+    const producer = await peer.sendTransport.produce({ kind, rtpParameters });
+
+    peer.producers.push(producer);
+
+    // If audio producer, observe volume for active speaker detection
+    if (kind === 'audio' && room.audioLevelObserver) {
+        try {
+            await room.audioLevelObserver.addProducer({ producerId: producer.id });
+        } catch (obsErr) {
+            logger.warn('SFU: failed to add producer to AudioLevelObserver', { error: obsErr.message });
+        }
+    }
+
+    producer.on('transportclose', () => {
+        producer.close();
+        peer.producers = peer.producers.filter(p => p.id !== producer.id);
+        logger.info('SFU: producer closed (transport closed)', { roomId, peerId, producerId: producer.id });
+    });
+
+    logger.info('SFU: producer created', { roomId, peerId, producerId: producer.id, kind });
+    return { producerId: producer.id };
+}
+
+/**
+ * Pause a producer
+ * @param {string} roomId - Room ID
+ * @param {string} peerId - Peer ID
+ * @param {string} producerId - Producer ID to pause
+ */
+async function pauseProducer(roomId, peerId, producerId) {
+    const room = rooms.get(roomId);
+    if (!room) throw new Error('Room not found');
+
+    const peer = room.peers.get(peerId);
+    if (!peer) throw new Error('Peer not found');
+
+    const producer = peer.producers.find(p => p.id === producerId);
+    if (!producer) throw new Error('Producer not found');
+
+    await producer.pause();
+    logger.info('SFU: producer paused', { roomId, peerId, producerId });
+}
+
+/**
+ * Resume a producer
+ * @param {string} roomId - Room ID
+ * @param {string} peerId - Peer ID
+ * @param {string} producerId - Producer ID to resume
+ */
+async function resumeProducer(roomId, peerId, producerId) {
+    const room = rooms.get(roomId);
+    if (!room) throw new Error('Room not found');
+
+    const peer = room.peers.get(peerId);
+    if (!peer) throw new Error('Peer not found');
+
+    const producer = peer.producers.find(p => p.id === producerId);
+    if (!producer) throw new Error('Producer not found');
+
+    await producer.resume();
+    logger.info('SFU: producer resumed', { roomId, peerId, producerId });
+}
+
+/**
+ * Create a consumer (client wants to receive from a producer)
+ * @param {string} roomId - Room ID
+ * @param {string} peerId - Consuming peer ID
+ * @param {string} producerId - Producer ID to consume
+ * @param {Object} rtpCapabilities - Client's RTP capabilities
+ * @returns {Promise<Object>} Consumer params for client
+ */
+async function consume(roomId, peerId, producerId, rtpCapabilities) {
+    const room = rooms.get(roomId);
+    if (!room) throw new Error('Room not found');
+
+    // Check if the router can consume this producer
+    if (!room.router.canConsume({ producerId, rtpCapabilities })) {
+        throw new Error('Router cannot consume producer with given RTP capabilities');
+    }
+
+    const peer = room.peers.get(peerId);
+    if (!peer) throw new Error('Peer not found');
+
+    if (!peer.recvTransport) throw new Error('Recv transport not found for peer');
+
+    const consumer = await peer.recvTransport.consume({
+        producerId,
+        rtpCapabilities,
+        paused: true // Start paused; client resumes after setup
+    });
+
+    peer.consumers.push(consumer);
+
+    consumer.on('transportclose', () => {
+        consumer.close();
+        peer.consumers = peer.consumers.filter(c => c.id !== consumer.id);
+    });
+
+    consumer.on('producerclose', () => {
+        consumer.close();
+        peer.consumers = peer.consumers.filter(c => c.id !== consumer.id);
+    });
+
+    logger.info('SFU: consumer created', {
+        roomId, peerId,
+        consumerId: consumer.id,
+        producerId,
+        kind: consumer.kind
+    });
+
+    return {
+        consumerId: consumer.id,
+        producerId,
+        kind: consumer.kind,
+        rtpParameters: consumer.rtpParameters,
+        type: consumer.type,
+        producerPaused: consumer.producerPaused
+    };
+}
+
+/**
+ * Resume a paused consumer
+ * @param {string} roomId - Room ID
+ * @param {string} peerId - Peer ID
+ * @param {string} consumerId - Consumer ID to resume
+ */
+async function resumeConsumer(roomId, peerId, consumerId) {
+    const room = rooms.get(roomId);
+    if (!room) throw new Error('Room not found');
+
+    const peer = room.peers.get(peerId);
+    if (!peer) throw new Error('Peer not found');
+
+    const consumer = peer.consumers.find(c => c.id === consumerId);
+    if (!consumer) throw new Error('Consumer not found');
+
+    await consumer.resume();
+    logger.info('SFU: consumer resumed', { roomId, peerId, consumerId });
+}
+
+/**
+ * Get all active producers in a room (excluding a specific peer's own producers)
+ * @param {string} roomId - Room ID
+ * @param {string} excludePeerId - Peer ID to exclude (the requesting client)
+ * @returns {Array} List of { producerId, peerId, kind }
+ */
+function getProducers(roomId, excludePeerId) {
+    const room = rooms.get(roomId);
+    if (!room) return [];
+
+    const producers = [];
+    for (const [pId, peer] of room.peers.entries()) {
+        if (pId === excludePeerId) continue;
+        for (const producer of peer.producers) {
+            if (!producer.closed) {
+                producers.push({ producerId: producer.id, peerId: pId, kind: producer.kind });
+            }
+        }
+    }
+    return producers;
+}
+
 module.exports = {
     initialize,
     isAvailable,
     getOrCreateRoom,
     createTransport,
+    connectTransport,
+    produce,
+    pauseProducer,
+    resumeProducer,
+    consume,
+    resumeConsumer,
+    getProducers,
     removePeer,
     getRouterCapabilities,
     getTopology,
     getStatus,
     SFU_CONFIG
 };
+

@@ -30,9 +30,9 @@ export default function PrivacySettings() {
 
   const fetchPrivacySettings = async () => {
     try {
-      const response = await api.get('/api/location/privacy-settings');
-      if (response.data.success) {
-        setSettings(response.data.data);
+      const response = await api.get('/location/privacy-settings');
+      if (response.data?.success || response.success) {
+        setSettings(response.data?.data || response.data || response);
       }
     } catch (error) {
       console.error('Error fetching privacy settings:', error);
@@ -45,8 +45,8 @@ export default function PrivacySettings() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      const response = await api.put('/api/location/privacy-settings', settings);
-      if (response.data.success) {
+      const response = await api.put('/location/privacy-settings', settings);
+      if (response.data?.success || response.success) {
         toast.success('Privacy settings updated');
       }
     } catch (error) {

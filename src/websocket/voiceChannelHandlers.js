@@ -10,6 +10,12 @@ const logger = require('../utils/logger');
 const Friendship = require('../models/Friendship');
 const notificationService = require('../services/notificationService');
 
+// Module-scoped rate-limit cache (not global — avoids cross-module leakage and hot-reload issues)
+// Key: `friend-join-{userId}-{channelId}`, Value: timestamp (ms)
+const friendJoinNotifCache = new Map();
+const FRIEND_JOIN_NOTIF_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
+
 /**
  * Initialize voice channel event handlers
  * @param {Object} io - Socket.IO server instance
@@ -264,19 +270,12 @@ async function notifyFriendsOfChannelJoin(io, user, channel) {
     const User = require('../models/User');
     const friends = await User.find({ handle: { $in: friendHandles } }).select('_id handle name');
 
-    // Rate limiting: Track notifications sent in last 5 minutes
     const notificationKey = `friend-join-${user._id}-${channel._id}`;
-    const recentNotifications = global.notificationCache || new Map();
-    
-    if (!global.notificationCache) {
-      global.notificationCache = recentNotifications;
-    }
-
-    const lastNotificationTime = recentNotifications.get(notificationKey);
     const now = Date.now();
     
-    // Don't send if notification was sent in last 5 minutes
-    if (lastNotificationTime && (now - lastNotificationTime) < 300000) {
+    // Throttle: don't re-notify friends more than once per 5 minutes per user/channel pair
+    const lastNotifTime = friendJoinNotifCache.get(notificationKey);
+    if (lastNotifTime && (now - lastNotifTime) < FRIEND_JOIN_NOTIF_TTL_MS) {
       logger.info('Skipping friend join notification due to rate limit', {
         userId: user._id,
         channelId: channel._id
@@ -284,13 +283,11 @@ async function notifyFriendsOfChannelJoin(io, user, channel) {
       return;
     }
 
-    // Update rate limit cache
-    recentNotifications.set(notificationKey, now);
-    
-    // Clean up old entries (older than 5 minutes)
-    for (const [key, time] of recentNotifications.entries()) {
-      if (now - time > 300000) {
-        recentNotifications.delete(key);
+    // Update cache and prune stale entries in one pass
+    friendJoinNotifCache.set(notificationKey, now);
+    for (const [key, time] of friendJoinNotifCache.entries()) {
+      if (now - time > FRIEND_JOIN_NOTIF_TTL_MS) {
+        friendJoinNotifCache.delete(key);
       }
     }
 
@@ -473,26 +470,204 @@ module.exports = (io, socket) => {
   });
 
   /**
-   * Leave voice channel (for WebRTC voice chat)
+   * Role management: Host promotes/demotes members (host, co-host, speaker, listener)
    */
-  socket.on('voice:leave', async ({ channelId }) => {
+  socket.on('voice:update-role', async ({ channelId, targetUserId, newRole }) => {
     try {
-      // Leave the socket room
-      socket.leave(`voice-channel:${channelId}`);
+      const VoiceChannel = require('../models/VoiceChannel');
+      const channel = await VoiceChannel.findById(channelId);
+      if (!channel) return socket.emit('voice:error', { message: 'Channel not found' });
 
-      // Notify other participants
-      socket.to(`voice-channel:${channelId}`).emit('voice:user-left', {
-        userId: socket.userId
+      // Verify actor is host/creator/co-host
+      const isCreator = channel.creator.toString() === socket.userId;
+      const participant = channel.participants.find(p => p.user.toString() === socket.userId);
+      const isHost = isCreator || (participant && (participant.role === 'host' || participant.role === 'co-host'));
+
+      if (!isHost) {
+        return socket.emit('voice:error', { message: 'Only hosts can change member roles' });
+      }
+
+      // Update target participant role
+      const targetP = channel.participants.find(p => p.user.toString() === targetUserId);
+      if (targetP) {
+        targetP.role = newRole;
+        await channel.save();
+      }
+
+      io.to(`voice-channel:${channelId}`).emit('voice:role-updated', {
+        targetUserId,
+        newRole,
+        channel
       });
+      logger.info('Updated user role in voice channel', { channelId, targetUserId, newRole });
+    } catch (error) {
+      logger.error('Error updating role in voice channel', { error: error.message });
+    }
+  });
 
-      logger.info('User left voice channel', {
+  /**
+   * Request stage access in REQUEST_TO_JOIN mode
+   */
+  socket.on('voice:request-access', async ({ channelId }) => {
+    try {
+      const VoiceChannel = require('../models/VoiceChannel');
+      const channel = await VoiceChannel.findById(channelId);
+      if (!channel) return;
+
+      io.to(`voice-channel:${channelId}`).emit('voice:access-requested', {
         userId: socket.userId,
-        channelId
+        userName: socket.user?.name || socket.user?.handle || 'User',
+        avatar: socket.user?.avatar
       });
     } catch (error) {
-      logger.error('Error leaving voice channel', {
-        userId: socket.userId,
+      logger.error('Error requesting voice access', { error: error.message });
+    }
+  });
+
+  /**
+   * Approve stage access request (Host only)
+   */
+  socket.on('voice:approve-access', async ({ channelId, targetUserId }) => {
+    try {
+      const VoiceChannel = require('../models/VoiceChannel');
+      const channel = await VoiceChannel.findById(channelId);
+      if (!channel) return;
+
+      const targetP = channel.participants.find(p => p.user.toString() === targetUserId);
+      if (targetP) {
+        targetP.role = 'speaker';
+        await channel.save();
+      }
+
+      io.to(`voice-channel:${channelId}`).emit('voice:access-granted', {
+        targetUserId,
+        newRole: 'speaker'
+      });
+    } catch (error) {
+      logger.error('Error approving voice access', { error: error.message });
+    }
+  });
+
+  /**
+   * Dual-Scope Chat Message: 1-to-All (ALL) vs 1-to-Selected (STAGE / TARGETED)
+   */
+  socket.on('voice:chat-message', async ({ channelId, text, scope = 'ALL', targetUserIds = [] }) => {
+    try {
+      const messagePayload = {
+        id: Date.now().toString(),
         channelId,
+        senderId: socket.userId,
+        senderName: socket.user?.name || socket.user?.handle || 'User',
+        senderAvatar: socket.user?.avatar,
+        text,
+        scope,
+        createdAt: new Date().toISOString()
+      };
+
+      if (scope === 'STAGE') {
+        // Broadcast only to stage members (hosts, co-hosts, speakers)
+        const VoiceChannel = require('../models/VoiceChannel');
+        const channel = await VoiceChannel.findById(channelId);
+        if (!channel) return;
+
+        const stageUserIds = new Set(
+          channel.participants
+            .filter(p => ['host', 'co-host', 'speaker', 'owner'].includes(p.role))
+            .map(p => p.user.toString())
+        );
+
+        const socketsInRoom = await io.in(`voice-channel:${channelId}`).fetchSockets();
+        socketsInRoom.forEach(s => {
+          if (s.userId && stageUserIds.has(s.userId)) {
+            s.emit('voice:chat-message', messagePayload);
+          }
+        });
+      } else if (scope === 'SELECTED' && targetUserIds.length > 0) {
+        // Targeted whisper to selected member IDs + sender
+        const targetSet = new Set([...targetUserIds, socket.userId]);
+        const socketsInRoom = await io.in(`voice-channel:${channelId}`).fetchSockets();
+        socketsInRoom.forEach(s => {
+          if (s.userId && targetSet.has(s.userId)) {
+            s.emit('voice:chat-message', messagePayload);
+          }
+        });
+      } else {
+        // 1-to-All Default Public Chat
+        io.to(`voice-channel:${channelId}`).emit('voice:chat-message', messagePayload);
+      }
+    } catch (error) {
+      logger.error('Error sending voice channel chat message', { error: error.message });
+    }
+  });
+
+
+  /**
+   * Disconnect cleanup — remove user from any voice channel they were in
+   * This prevents ghost participants from persisting in the DB after a network drop
+   */
+  socket.on('disconnect', async (reason) => {
+    try {
+      if (!socket.userId) return;
+
+      logger.info('Socket disconnected, cleaning up voice channels', {
+        userId: socket.userId,
+        reason
+      });
+
+      const VoiceChannel = require('../models/VoiceChannel');
+      const ChannelActivity = require('../models/ChannelActivity');
+
+      // Find all active channels this user is a participant in
+      const activeChannels = await VoiceChannel.find({
+        'participants.user': socket.userId,
+        active: true
+      });
+
+      for (const channel of activeChannels) {
+        // Remove participant
+        const prevLength = channel.participants.length;
+        channel.participants = channel.participants.filter(
+          p => p.user.toString() !== socket.userId.toString()
+        );
+
+        if (channel.participants.length === prevLength) continue; // wasn't actually in it
+
+        await channel.save();
+
+        // Log activity
+        await ChannelActivity.create({
+          channel: channel._id,
+          user: socket.userId,
+          type: 'left',
+          details: { reason: `disconnect:${reason}` }
+        }).catch(() => {}); // non-fatal
+
+        // Notify remaining participants
+        if (channel.participants.length === 0) {
+          channel.active = false;
+          await channel.save();
+          io.to(`voice-channel:${channel._id}`).emit('voice-channel:deleted', {
+            channelId: channel._id
+          });
+          io.to('voice-channels:list').emit('voice-channel:deleted', {
+            channelId: channel._id
+          });
+        } else {
+          io.to(`voice-channel:${channel._id}`).emit('voice:user-left', {
+            userId: socket.userId
+          });
+          io.to('voice-channels:list').emit('voice-channel:updated', channel);
+        }
+
+        logger.info('Removed disconnected user from voice channel', {
+          userId: socket.userId,
+          channelId: channel._id,
+          reason
+        });
+      }
+    } catch (error) {
+      logger.error('Error cleaning up voice channels on disconnect', {
+        userId: socket.userId,
         error: error.message
       });
     }
@@ -1778,67 +1953,12 @@ module.exports = (io, socket) => {
   });
 
   /**
-   * Stage management - Request to speak
-   */
-  socket.on('voice-room:request-speak', ({ roomId }) => {
-    try {
-      io.to(`voice-channel:${roomId}`).emit('voice-room:speak-requested', {
-        userId: socket.userId
-      });
-      logger.info('User requested to speak', { roomId, userId: socket.userId });
-    } catch (error) {
-      logger.error('Error in request-speak', { roomId, error: error.message });
-    }
-  });
-
-  /**
-   * Stage management - Approve speak request
-   */
-  socket.on('voice-room:approve-speak', ({ roomId, targetUserId }) => {
-    try {
-      io.to(`voice-channel:${roomId}`).emit('voice-room:speak-approved', {
-        userId: targetUserId,
-        approvedBy: socket.userId
-      });
-      logger.info('User approved to speak', { roomId, targetUserId, approvedBy: socket.userId });
-    } catch (error) {
-      logger.error('Error in approve-speak', { roomId, error: error.message });
-    }
-  });
-
-  /**
-   * Stage management - Step down from stage
-   */
-  socket.on('voice-room:step-down', ({ roomId }) => {
-    try {
-      io.to(`voice-channel:${roomId}`).emit('voice-room:stepped-down', {
-        userId: socket.userId
-      });
-      logger.info('User stepped down', { roomId, userId: socket.userId });
-    } catch (error) {
-      logger.error('Error in step-down', { roomId, error: error.message });
-    }
-  });
-
-  /**
-   * Stage management - Mute user
-   */
-  socket.on('voice-room:mute-user', ({ roomId, targetUserId }) => {
-    try {
-      io.to(`voice-channel:${roomId}`).emit('voice-room:user-muted', {
-        userId: targetUserId,
-        mutedBy: socket.userId
-      });
-      logger.info('User muted in room', { roomId, targetUserId, mutedBy: socket.userId });
-    } catch (error) {
-      logger.error('Error in mute-user', { roomId, error: error.message });
-    }
-  });
-
-  /**
-   * Stage management - Kick user (handled above)
+   * NOTE: Stage management handlers (voice-room:request-speak, voice-room:approve-speak,
+   * voice-room:step-down, voice-room:mute-user) are registered above (lines ~1429-1495).
+   * Do NOT add them again here — duplicate socket.on registrations cause double-firing.
    */
 };
+
 
 
 // Expose helper functions on the exported function

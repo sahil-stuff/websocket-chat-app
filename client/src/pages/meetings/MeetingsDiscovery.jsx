@@ -242,9 +242,24 @@ const MeetingsDiscovery = () => {
 
           {/* Meetings Grid */}
           {loading ? (
-            <div className="text-center py-12">
-              <div className="inline-block animate-spin rounded-full h-12 w-12 border-4 border-white/20 border-t-primary"></div>
-              <p className="text-white/70 mt-4">Loading meetings...</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 animate-pulse">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="backdrop-blur-md bg-white/5 border border-white/10 rounded-xl p-5 h-64 flex flex-col justify-between">
+                  <div className="flex justify-between items-start">
+                    <div className="h-6 w-3/4 bg-slate-700/50 rounded-lg"></div>
+                    <div className="h-5 w-16 bg-slate-700/40 rounded-full"></div>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="h-4 w-full bg-slate-700/30 rounded"></div>
+                    <div className="h-4 w-2/3 bg-slate-700/30 rounded"></div>
+                  </div>
+                  <div className="flex items-center gap-3 pt-4 border-t border-white/5">
+                    <div className="w-9 h-9 rounded-full bg-slate-700/50"></div>
+                    <div className="h-4 w-24 bg-slate-700/40 rounded"></div>
+                  </div>
+                  <div className="h-10 w-full bg-primary/20 rounded-lg"></div>
+                </div>
+              ))}
             </div>
           ) : filteredMeetings.length === 0 ? (
             <div className="backdrop-blur-md bg-white/5 dark:bg-white/5 border border-white/10 rounded-xl p-12 text-center">

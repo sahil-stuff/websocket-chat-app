@@ -49,6 +49,8 @@ services:
     restart: unless-stopped
     ports:
       - "${PORT:-3000}:3000"
+      - "10000-10100:10000-10100/udp"
+      - "10000-10100:10000-10100/tcp"
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       PORT: 3000
@@ -57,6 +59,9 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRE: ${JWT_EXPIRE:-7d}
       CLIENT_URL: ${CLIENT_URL:-http://localhost}
+      SFU_RTC_MIN_PORT: ${SFU_RTC_MIN_PORT:-10000}
+      SFU_RTC_MAX_PORT: ${SFU_RTC_MAX_PORT:-10100}
+      SFU_ANNOUNCED_IP: ${SFU_ANNOUNCED_IP:-}
       SMTP_HOST: ${SMTP_HOST}
       SMTP_PORT: ${SMTP_PORT}
       SMTP_USER: ${SMTP_USER}

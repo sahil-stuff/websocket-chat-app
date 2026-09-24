@@ -23,6 +23,7 @@ const groupHandlers = require('./groupHandlers');
 const breakoutRoomHandlers = require('./breakoutRoomHandlers');
 const whiteboardHandlers = require('./whiteboardHandlers');
 const { registerWebRTCHandlers } = require('./webRTCSignaling');
+const { registerSFUHandlers } = require('./sfuHandlers');
 
 // Maps & Location-Based Services handlers
 const locationHandlers = require('./locationHandlers');
@@ -242,6 +243,7 @@ function initializeWebSocket(server) {
         breakoutRoomHandlers(io, socket);
         whiteboardHandlers(io, socket);
         registerWebRTCHandlers(io, socket);
+        registerSFUHandlers(io, socket);
         
         // Maps & Location-Based Services handlers
         locationHandlers(io, socket);

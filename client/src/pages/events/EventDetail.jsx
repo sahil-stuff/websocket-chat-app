@@ -287,6 +287,19 @@ export default function EventDetail() {
                           {event.address.formatted}
                         </p>
                       )}
+                      {(event.location?.latitude || (event.location?.coordinates && event.location?.coordinates?.length === 2)) && (
+                        <button
+                          onClick={() => {
+                            const lat = event.location.latitude || event.location.coordinates[1];
+                            const lng = event.location.longitude || event.location.coordinates[0];
+                            navigate(`/location?lat=${lat}&lng=${lng}&nav=1`);
+                          }}
+                          className="mt-2 px-3 py-1.5 bg-[#0d59f2]/10 hover:bg-[#0d59f2]/20 text-[#0d59f2] rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5"
+                        >
+                          <span className="material-symbols-outlined text-sm">navigation</span>
+                          Navigate to Venue
+                        </button>
+                      )}
                     </div>
                   </div>
 

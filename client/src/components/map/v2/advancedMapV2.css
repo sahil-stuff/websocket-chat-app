@@ -552,6 +552,31 @@
   transform: scale(1.08);
 }
 
+/* "Navigate" start button in route chip */
+.v2-route-chip-nav-start {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, #7c3aed, #3b82f6);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-left: 4px;
+  transition: opacity 0.15s, transform 0.15s, box-shadow 0.15s;
+  box-shadow: 0 2px 12px rgba(124, 58, 237, 0.4);
+  white-space: nowrap;
+}
+
+.v2-route-chip-nav-start:hover {
+  opacity: 0.9;
+  transform: scale(1.04);
+  box-shadow: 0 4px 18px rgba(124, 58, 237, 0.6);
+}
+
 @media (max-width: 768px) {
   .v2-route-chip {
     top: 64px;

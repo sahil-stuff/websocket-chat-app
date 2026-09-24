@@ -34,6 +34,10 @@ import ReactionsPanel from '../../components/voice/ReactionsPanel';
 import ChatSidebar from '../../components/voice/ChatSidebar';
 import ConnectionQualityIndicator from '../../components/voice/ConnectionQualityIndicator';
 import KeyboardShortcutsModal from '../../components/voice/KeyboardShortcutsModal';
+import SpatialRoomCanvas from '../../components/voice/SpatialRoomCanvas';
+import GiftAnimationOverlay from '../../components/voice/GiftAnimationOverlay';
+import MobileVoiceBottomSheet from '../../components/voice/MobileVoiceBottomSheet';
+import MobileVoiceControls from '../../components/voice/MobileVoiceControls';
 import toast from 'react-hot-toast';
 
 const VoiceRoom = () => {
@@ -51,6 +55,8 @@ const VoiceRoom = () => {
     isConnecting,
     error,
     audioLevel,
+    sfuTopology,
+    sfuActiveSpeakerId,
     toggleMute,
     toggleSpeaker,
     joinRoom,
@@ -83,12 +89,16 @@ const VoiceRoom = () => {
   // New feature states
   const [isHandRaised, setIsHandRaised] = useState(false);
   const [raisedHands, setRaisedHands] = useState(new Set());
+  const [pendingAccessRequests, setPendingAccessRequests] = useState([]);
   const [showChat, setShowChat] = useState(false);
   const [chatMessages, setChatMessages] = useState([]);
   const [showKeyboardShortcuts, setShowKeyboardShortcuts] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [recordingDuration, setRecordingDuration] = useState(0);
+  const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'spatial'
+  const [activeGift, setActiveGift] = useState(null);
+  const [showMobileBottomSheet, setShowMobileBottomSheet] = useState(false);
   
   // Confirmation modals
   const [confirmModal, setConfirmModal] = useState({
@@ -129,6 +139,27 @@ const VoiceRoom = () => {
       toast(`${userName} reacted ${emoji}`, { duration: 2000 });
     };
 
+    const handleGiftReceived = (data) => {
+      setActiveGift(data);
+      setTimeout(() => {
+        setActiveGift(null);
+      }, 4500);
+    };
+
+    // Access request events (Host notification)
+    const handleAccessRequested = ({ userId, userName }) => {
+      setPendingAccessRequests(prev => {
+        if (prev.some(r => r.userId === userId)) return prev;
+        return [...prev, { userId, userName, requestedAt: Date.now() }];
+      });
+      toast(`${userName} requested stage access 🎭`, { duration: 4000, icon: '✋' });
+    };
+
+    const handleRoleUpdated = ({ userId, newRole, channel }) => {
+      if (channel) setChannelInfo(channel);
+      toast.success(`Role updated to ${newRole}`);
+    };
+
     // Chat message events
     const handleChatMessage = (message) => {
       setChatMessages(prev => [...prev, message]);
@@ -150,13 +181,15 @@ const VoiceRoom = () => {
 
     // Video status events
     const handleVideoStatus = ({ userId, isVideoEnabled }) => {
-      // Update participant video status
       console.log(`User ${userId} video: ${isVideoEnabled}`);
     };
 
     socket.on('voice:hand-raised', handleHandRaised);
     socket.on('voice:hand-lowered', handleHandLowered);
     socket.on('voice:reaction', handleReaction);
+    socket.on('voice-room:gift-received', handleGiftReceived);
+    socket.on('voice:access-requested', handleAccessRequested);
+    socket.on('voice:role-updated', handleRoleUpdated);
     socket.on('voice:chat-message', handleChatMessage);
     socket.on('voice:recording-started', handleRecordingStarted);
     socket.on('voice:recording-stopped', handleRecordingStopped);
@@ -166,6 +199,9 @@ const VoiceRoom = () => {
       socket.off('voice:hand-raised', handleHandRaised);
       socket.off('voice:hand-lowered', handleHandLowered);
       socket.off('voice:reaction', handleReaction);
+      socket.off('voice-room:gift-received', handleGiftReceived);
+      socket.off('voice:access-requested', handleAccessRequested);
+      socket.off('voice:role-updated', handleRoleUpdated);
       socket.off('voice:chat-message', handleChatMessage);
       socket.off('voice:recording-started', handleRecordingStarted);
       socket.off('voice:recording-stopped', handleRecordingStopped);
@@ -790,6 +826,9 @@ const VoiceRoom = () => {
   const allParticipants = useMemo(() => {
     const participantsList = [];
     
+    const myParticipant = channelInfo?.participants?.find(p => (p.user?._id || p.user) === user._id);
+    const myRole = myParticipant?.role || (isAdmin ? 'host' : 'speaker');
+
     // Add current user first
     participantsList.push({
       id: user._id,
@@ -798,6 +837,7 @@ const VoiceRoom = () => {
       avatar: user.avatar,
       isMuted: !isAudioEnabled,
       audioLevel: audioLevel || 0,
+      role: myRole,
       isMe: true,
       isOwner: isAdmin
     });
@@ -817,19 +857,31 @@ const VoiceRoom = () => {
           handle: participantUser?.handle || 'unknown',
           avatar: participantUser?.avatar,
           isMuted: p.isMuted || false,
-          audioLevel: 0,
+          role: p.role || 'speaker',
+          audioLevel: sfuActiveSpeakerId === participantUserId ? 1 : 0,
+          isSpeaking: sfuActiveSpeakerId === participantUserId,
           isMe: false,
           isOwner: false
         });
       });
     }
     
-    console.log('[VoiceRoom] All participants:', participantsList);
     return participantsList;
-  }, [channelInfo, user, isAudioEnabled, audioLevel, isAdmin]);
+  }, [channelInfo, user, isAudioEnabled, audioLevel, isAdmin, sfuActiveSpeakerId]);
+
+  const stageParticipants = useMemo(() => {
+    return allParticipants.filter(p => p.role !== 'listener');
+  }, [allParticipants]);
+
+  const audienceParticipants = useMemo(() => {
+    return allParticipants.filter(p => p.role === 'listener');
+  }, [allParticipants]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#0d59f2]/20 via-purple-900/40 to-indigo-950/60 dark:from-violet-900 dark:via-purple-900 dark:to-indigo-950">
+      {/* Animated Gift Overlay */}
+      <GiftAnimationOverlay activeGift={activeGift} />
+
       {/* Header */}
       <div className="backdrop-blur-xl bg-gradient-to-r from-[#0d59f2]/20 to-purple-900/20 border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
@@ -850,6 +902,12 @@ const VoiceRoom = () => {
                   <h1 className="text-2xl font-bold text-white flex items-center space-x-2">
                     <span>🎙️</span>
                     <span>{channelInfo?.name || 'Voice Room'}</span>
+                    {sfuTopology === 'sfu' && (
+                      <span className="ml-2 px-2.5 py-0.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 rounded-full text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        SFU Active
+                      </span>
+                    )}
                   </h1>
                   {channelInfo?.description && (
                     <p className="text-sm text-white/70 mt-1">{channelInfo.description}</p>
@@ -859,6 +917,30 @@ const VoiceRoom = () => {
             </div>
             
             <div className="flex items-center space-x-2 sm:space-x-3">
+              {/* View Mode Switcher */}
+              <div className="flex items-center bg-slate-900/80 p-1 rounded-xl border border-white/10">
+                <button
+                  onClick={() => setViewMode('grid')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                    viewMode === 'grid'
+                      ? 'bg-indigo-600 text-white shadow'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Grid View
+                </button>
+                <button
+                  onClick={() => setViewMode('spatial')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                    viewMode === 'spatial'
+                      ? 'bg-indigo-600 text-white shadow'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Spatial 2D View
+                </button>
+              </div>
+
               <div className="hidden sm:flex items-center px-3 py-2 backdrop-blur-md bg-white/10 border border-white/20 rounded-lg">
                 <span className="text-white/80 text-sm font-medium">
                   {formatDuration(sessionDuration)}
@@ -911,42 +993,228 @@ const VoiceRoom = () => {
 
       <div className="flex h-[calc(100vh-80px-80px)]"> {/* Adjusted for header and bottom panel */}
         {/* Main Content */}
-        <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12">
-          {/* Connection Status */}
-          {!isConnected && (
-            <div className="mb-8 px-6 py-3 backdrop-blur-md bg-yellow-500/30 border border-yellow-400/50 text-yellow-200 rounded-full font-medium shadow-lg shadow-yellow-500/20">
-              Connecting to voice room...
+        <div className="flex-1 flex flex-col items-center justify-center p-3 sm:p-6 lg:p-12 pb-24 md:pb-12 overflow-y-auto">
+          {viewMode === 'spatial' ? (
+            <div className="w-full max-w-5xl">
+              <SpatialRoomCanvas
+                participants={allParticipants}
+                currentUserId={user._id}
+                socket={socketService.socket}
+                roomId={channelId}
+              />
+            </div>
+          ) : (
+            <>
+              {/* Connection Status */}
+              {!isConnected && (
+                <div className="mb-8 px-6 py-3 backdrop-blur-md bg-yellow-500/30 border border-yellow-400/50 text-yellow-200 rounded-full font-medium shadow-lg shadow-yellow-500/20">
+                  Connecting to voice room...
+                </div>
+              )}
+
+          {/* Stage Access Requests Banner (Host Only) */}
+          {isAdmin && pendingAccessRequests.length > 0 && (
+            <div className="w-full max-w-6xl mb-6 backdrop-blur-xl bg-amber-500/20 border border-amber-500/40 rounded-2xl p-4 shadow-xl text-white">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <span className="text-2xl animate-bounce">🎭</span>
+                  <div>
+                    <h4 className="font-bold text-amber-200">Pending Stage Requests ({pendingAccessRequests.length})</h4>
+                    <p className="text-xs text-amber-100/80">Audience members requesting to speak on stage</p>
+                  </div>
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {pendingAccessRequests.map(req => (
+                  <div key={req.userId} className="flex items-center bg-black/40 border border-amber-500/30 rounded-xl px-3 py-1.5 space-x-2 text-sm">
+                    <span className="font-semibold text-white">{req.userName}</span>
+                    <button
+                      onClick={() => {
+                        const socket = socketService.socket;
+                        if (socket) socket.emit('voice:approve-access', { channelId, targetUserId: req.userId, approvedRole: 'speaker' });
+                        setPendingAccessRequests(prev => prev.filter(r => r.userId !== req.userId));
+                        toast.success(`Approved ${req.userName} to speak`);
+                      }}
+                      className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition-all shadow"
+                    >
+                      Approve
+                    </button>
+                    <button
+                      onClick={() => setPendingAccessRequests(prev => prev.filter(r => r.userId !== req.userId))}
+                      className="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-xs font-bold transition-all"
+                    >
+                      Ignore
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
-          {/* Microphone Status */}
-          <div className="text-center mb-12">
-            <button
-              onClick={toggleMute}
-              className={`w-24 h-24 sm:w-32 sm:h-32 rounded-full flex items-center justify-center text-5xl sm:text-6xl transition-all transform hover:scale-105 ${
-                isAudioEnabled
-                  ? 'bg-gradient-to-br from-green-400 to-green-600 shadow-2xl shadow-green-500/50'
-                  : 'bg-gradient-to-br from-red-400 to-red-600 shadow-2xl shadow-red-500/50'
-              }`}
-            >
-              {isAudioEnabled ? '🎤' : '🔇'}
-            </button>
-            <div className={`mt-4 text-lg font-bold ${isAudioEnabled ? 'text-green-200' : 'text-red-200'}`}>
-              {isAudioEnabled ? 'Microphone Active' : 'Microphone Muted'}
-            </div>
-            <div className="text-sm text-white/60 mt-1">
-              Click to {isAudioEnabled ? 'mute' : 'unmute'}
-            </div>
-          </div>
+          {/* Partitioned Stage & Audience Layout */}
+          <div className="w-full max-w-6xl space-y-8 mb-8">
+            {/* 👑 Section 1: Stage & Podium (Speakers / Host) */}
+            <div className="backdrop-blur-xl bg-gradient-to-br from-slate-900/90 via-indigo-950/60 to-purple-950/40 border border-violet-500/30 rounded-3xl p-6 shadow-2xl relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-64 h-64 bg-violet-500/10 rounded-full blur-3xl pointer-events-none" />
+              
+              <div className="flex items-center justify-between mb-5 border-b border-white/10 pb-3">
+                <h3 className="text-white text-lg font-extrabold flex items-center gap-2">
+                  <span className="text-xl">👑</span>
+                  <span className="bg-gradient-to-r from-violet-300 via-indigo-200 to-purple-300 bg-clip-text text-transparent">Stage & Podium</span>
+                  <span className="bg-violet-500/30 text-violet-200 text-xs px-3 py-0.5 rounded-full font-bold border border-violet-400/30 shadow-sm">
+                    {stageParticipants.length} Stage Members
+                  </span>
+                </h3>
 
-          {/* Audio Visualizer */}
-          <div className="w-full max-w-3xl mb-8">
-            <canvas
-              ref={canvasRef}
-              width={800}
-              height={120}
-              className="w-full rounded-xl bg-gray-50 dark:bg-gray-800 shadow-2xl"
-            />
+                {/* Request Stage Access button for Audience */}
+                {!isAdmin && (
+                  <button
+                    onClick={() => {
+                      const socket = socketService.socket;
+                      if (socket) {
+                        socket.emit('voice:request-access', { channelId });
+                        toast.success('Requested stage access from Host ✋');
+                      }
+                    }}
+                    className="px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white text-xs font-bold rounded-xl shadow-lg transition-all transform hover:scale-105 flex items-center space-x-1.5"
+                  >
+                    <span>✋</span>
+                    <span>Request Stage Access</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                {stageParticipants.map((p) => {
+                  const isSpeaking = p.isSpeaking || sfuActiveSpeakerId === p.id || (p.isMe && audioLevel > 0.1);
+                  const initials = (p.name || 'User').substring(0, 2).toUpperCase();
+
+                  return (
+                    <div
+                      key={p.id}
+                      className={`relative backdrop-blur-xl bg-slate-900/80 border rounded-2xl p-5 flex flex-col items-center justify-center min-h-[180px] transition-all duration-300 shadow-xl ${
+                        isSpeaking
+                          ? 'border-emerald-400 ring-4 ring-emerald-500/30 shadow-emerald-500/30 bg-emerald-950/30 scale-[1.02]'
+                          : 'border-white/10 hover:border-violet-500/40'
+                      }`}
+                    >
+                      {/* Avatar with speaking wave glow */}
+                      <div className="relative mb-3">
+                        {p.avatar ? (
+                          <img
+                            src={getAvatarUrl(p.avatar)}
+                            alt={p.name}
+                            className={`w-20 h-20 rounded-full object-cover border-2 ${
+                              isSpeaking ? 'border-emerald-400 ring-4 ring-emerald-400/40' : 'border-slate-700'
+                            }`}
+                          />
+                        ) : (
+                          <div
+                            className={`w-20 h-20 rounded-full flex items-center justify-center text-xl font-bold border-2 ${
+                              isSpeaking
+                                ? 'bg-gradient-to-br from-emerald-500 to-teal-700 text-white border-emerald-400'
+                                : 'bg-gradient-to-br from-indigo-700 to-violet-800 text-slate-100 border-indigo-500/40'
+                            }`}
+                          >
+                            {initials}
+                          </div>
+                        )}
+
+                        {/* Soundwave animation overlay when speaking */}
+                        {isSpeaking && (
+                          <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 flex items-end gap-1 bg-emerald-500 px-2 py-0.5 rounded-full shadow-lg">
+                            <span className="w-1 h-3 bg-white rounded-full animate-bounce"></span>
+                            <span className="w-1 h-4 bg-white rounded-full animate-bounce [animation-delay:0.15s]"></span>
+                            <span className="w-1 h-2 bg-white rounded-full animate-bounce [animation-delay:0.3s]"></span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Participant Name */}
+                      <div className="flex items-center gap-1.5 max-w-full">
+                        <span className="text-white font-bold text-sm truncate max-w-[120px]">
+                          {p.name || 'User'}
+                        </span>
+                        {p.isMe && (
+                          <span className="text-[10px] bg-blue-500/30 text-blue-300 px-1.5 py-0.2 rounded font-bold border border-blue-400/30">
+                            YOU
+                          </span>
+                        )}
+                        {p.isOwner && (
+                          <span className="text-[10px] bg-amber-500/30 text-amber-300 px-1.5 py-0.2 rounded font-bold border border-amber-400/30">
+                            HOST 👑
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Mic Status Badge */}
+                      <div className="absolute top-3 right-3">
+                        {p.isMuted ? (
+                          <div className="w-7 h-7 rounded-full bg-red-500/20 border border-red-500/40 flex items-center justify-center text-red-400 shadow" title="Muted">
+                            <SpeakerXMarkIcon className="w-4 h-4" />
+                          </div>
+                        ) : (
+                          <div className="w-7 h-7 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shadow animate-pulse" title="Microphone Active">
+                            <MicrophoneIcon className="w-4 h-4" />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 👥 Section 2: Audience & Listeners */}
+            <div className="backdrop-blur-xl bg-slate-900/60 border border-white/10 rounded-3xl p-6 shadow-xl">
+              <div className="flex items-center justify-between mb-4 border-b border-white/10 pb-3">
+                <h3 className="text-white text-md font-bold flex items-center gap-2">
+                  <span className="text-xl">👥</span>
+                  <span className="text-white/90">Audience & Listeners</span>
+                  <span className="bg-slate-800 text-slate-300 text-xs px-2.5 py-0.5 rounded-full font-semibold border border-white/10">
+                    {audienceParticipants.length} Listeners
+                  </span>
+                </h3>
+              </div>
+
+              {audienceParticipants.length === 0 ? (
+                <div className="py-6 text-center text-white/50 text-xs font-medium">
+                  No audience members currently.
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2.5 sm:gap-4">
+                  {audienceParticipants.map((p) => {
+                    const initials = (p.name || 'User').substring(0, 2).toUpperCase();
+                    const hasHandRaised = raisedHands.has(p.id);
+
+                    return (
+                      <div
+                        key={p.id}
+                        className="relative backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl p-3 flex flex-col items-center justify-center transition-all hover:bg-white/10"
+                      >
+                        {p.avatar ? (
+                          <img
+                            src={getAvatarUrl(p.avatar)}
+                            alt={p.name}
+                            className="w-12 h-12 rounded-full object-cover border border-slate-700 mb-2"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 rounded-full bg-slate-800 text-slate-300 flex items-center justify-center text-sm font-bold border border-slate-700 mb-2">
+                            {initials}
+                          </div>
+                        )}
+                        <span className="text-white/80 text-xs font-medium truncate max-w-[80px]">
+                          {p.name}
+                        </span>
+                        {hasHandRaised && (
+                          <span className="absolute -top-1 -right-1 text-lg animate-bounce">✋</span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Screen Share Display */}
@@ -977,11 +1245,12 @@ const VoiceRoom = () => {
             </div>
           )}
 
-          {/* Control Buttons - Moved to Bottom Panel */}
+            </>
+          )}
         </div>
 
-        {/* Bottom Control Panel - Glassmorphism with App Theme */}
-        <div className="fixed bottom-0 left-0 right-0 z-40">
+        {/* Desktop Bottom Control Panel */}
+        <div className="hidden md:block fixed bottom-0 left-0 right-0 z-40">
           <div className="backdrop-blur-xl bg-gradient-to-t from-[#0d59f2]/20 via-purple-900/30 to-transparent border-t border-white/10">
             <div className="max-w-7xl mx-auto px-4 py-4">
               {/* Main Controls Row */}
@@ -1139,6 +1408,58 @@ const VoiceRoom = () => {
             </div>
           </div>
         </div>
+
+        {/* Mobile Voice Controls */}
+        <MobileVoiceControls
+          isAudioEnabled={isAudioEnabled}
+          toggleMute={toggleMute}
+          isSpeakerEnabled={isSpeakerEnabled}
+          toggleSpeaker={toggleSpeaker}
+          isVideoEnabled={isVideoEnabled}
+          onToggleVideo={handleToggleVideo}
+          isScreenSharing={isScreenSharing}
+          onStartScreenShare={handleStartScreenShare}
+          onStopScreenShare={handleStopScreenShare}
+          isHandRaised={isHandRaised}
+          onToggleHandRaise={handleToggleHandRaise}
+          onReaction={handleReaction}
+          showChat={showChat}
+          onToggleChat={() => setShowChat(!showChat)}
+          onOpenBottomSheet={() => setShowMobileBottomSheet(true)}
+          onLeaveRoom={handleLeaveRoom}
+          viewMode={viewMode}
+          onToggleViewMode={(mode) => setViewMode(mode)}
+          isAdmin={isAdmin}
+          onMuteAll={handleMuteAll}
+          onEndChannel={handleEndChannel}
+          channelId={channelId}
+          isRecording={isRecording}
+          isPaused={isPaused}
+          recordingDuration={recordingDuration}
+          onStartRecording={handleStartRecording}
+          onPauseRecording={handlePauseRecording}
+          onResumeRecording={handleResumeRecording}
+          onStopRecording={handleStopRecording}
+          sessionDuration={sessionDuration}
+          formatDuration={formatDuration}
+        />
+
+        {/* Mobile Bottom Sheet for Participants & RBAC */}
+        <MobileVoiceBottomSheet
+          isOpen={showMobileBottomSheet}
+          onClose={() => setShowMobileBottomSheet(false)}
+          channelId={channelId}
+          allParticipants={allParticipants}
+          stageParticipants={stageParticipants}
+          audienceParticipants={audienceParticipants}
+          currentUserId={user._id}
+          isAdmin={isAdmin}
+          channelInfo={channelInfo}
+          raisedHands={raisedHands}
+          onMuteUser={handleMuteUser}
+          onKickUser={handleKickUser}
+          onBanUser={handleBanUser}
+        />
 
         {/* Participants Sidebar */}
         <div
@@ -1373,12 +1694,22 @@ const VoiceRoom = () => {
 
       {/* Chat Sidebar */}
       {showChat && (
-        <div className="fixed right-0 top-0 bottom-0 w-96 z-50 shadow-2xl">
+        <div className="fixed inset-y-0 right-0 w-full sm:w-96 z-50 shadow-2xl flex flex-col animate-slide-left">
+          <div className="flex justify-end p-2 bg-slate-950 sm:hidden">
+            <button
+              onClick={() => setShowChat(false)}
+              className="p-2 bg-slate-800 text-white rounded-lg flex items-center gap-1 text-xs font-bold"
+            >
+              <XMarkIcon className="w-4 h-4" />
+              <span>Close Chat</span>
+            </button>
+          </div>
           <ChatSidebar
             channelId={channelId}
             messages={chatMessages}
             onSendMessage={handleSendChatMessage}
             onSendFile={handleSendChatFile}
+            isStageMember={isAdmin || (channelInfo?.participants?.find(p => (p.user?._id || p.user) === user._id)?.role !== 'listener')}
           />
         </div>
       )}

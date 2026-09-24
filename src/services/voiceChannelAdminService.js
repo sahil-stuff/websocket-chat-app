@@ -70,7 +70,7 @@ async function kickParticipant(channelId, adminId, participantId, reason = '') {
 
   // Emit WebSocket event
   if (global.io) {
-    global.io.to(channelId).emit('voice:participant-kicked', {
+    global.io.to(`voice-channel:${channelId}`).emit('voice:participant-kicked', {
       channelId,
       participantId,
       reason
@@ -136,7 +136,7 @@ async function muteParticipant(channelId, adminId, participantId, reason = '') {
 
   // Emit WebSocket event
   if (global.io) {
-    global.io.to(channelId).emit('voice:participant-muted', {
+    global.io.to(`voice-channel:${channelId}`).emit('voice:participant-muted', {
       channelId,
       participantId,
       isMuted: true
@@ -196,7 +196,7 @@ async function unmuteParticipant(channelId, adminId, participantId) {
 
   // Emit WebSocket event
   if (global.io) {
-    global.io.to(channelId).emit('voice:participant-muted', {
+    global.io.to(`voice-channel:${channelId}`).emit('voice:participant-muted', {
       channelId,
       participantId,
       isMuted: false
@@ -252,7 +252,7 @@ async function muteAllParticipants(channelId, adminId) {
 
   // Emit WebSocket event
   if (global.io) {
-    global.io.to(channelId).emit('voice:all-muted', {
+    global.io.to(`voice-channel:${channelId}`).emit('voice:all-muted', {
       channelId
     });
   }
@@ -315,7 +315,7 @@ async function promoteToModerator(channelId, ownerId, participantId) {
 
   // Emit WebSocket event
   if (global.io) {
-    global.io.to(channelId).emit('voice:participant-promoted', {
+    global.io.to(`voice-channel:${channelId}`).emit('voice:participant-promoted', {
       channelId,
       participantId,
       role: 'moderator'
@@ -380,7 +380,7 @@ async function demoteToParticipant(channelId, ownerId, participantId) {
 
   // Emit WebSocket event
   if (global.io) {
-    global.io.to(channelId).emit('voice:participant-demoted', {
+    global.io.to(`voice-channel:${channelId}`).emit('voice:participant-demoted', {
       channelId,
       participantId,
       role: 'member'
@@ -429,7 +429,7 @@ async function lockChannel(channelId, adminId) {
 
   // Emit WebSocket event
   if (global.io) {
-    global.io.to(channelId).emit('voice:channel-locked', {
+    global.io.to(`voice-channel:${channelId}`).emit('voice:channel-locked', {
       channelId,
       isLocked: true
     });
@@ -477,7 +477,7 @@ async function unlockChannel(channelId, adminId) {
 
   // Emit WebSocket event
   if (global.io) {
-    global.io.to(channelId).emit('voice:channel-locked', {
+    global.io.to(`voice-channel:${channelId}`).emit('voice:channel-locked', {
       channelId,
       isLocked: false
     });
@@ -579,7 +579,7 @@ async function updateChannelSettings(channelId, adminId, settings) {
 
   // Emit WebSocket event
   if (global.io) {
-    global.io.to(channelId).emit('voice:settings-updated', {
+    global.io.to(`voice-channel:${channelId}`).emit('voice:settings-updated', {
       channelId,
       settings: {
         joinMode: channel.joinMode,
@@ -695,7 +695,7 @@ async function approveWaitingRoomRequest(channelId, adminId, userId) {
       channelId
     });
 
-    global.io.to(channelId).emit('voice:user-joined', {
+    global.io.to(`voice-channel:${channelId}`).emit('voice:user-joined', {
       channelId,
       userId,
       participants: channel.participants,
