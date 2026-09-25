@@ -69,6 +69,10 @@ const geofenceSchema = new mongoose.Schema({
   // Notification content
   enterMessage: String,
   exitMessage: String,
+  vibrateOnTrigger: {
+    type: Boolean,
+    default: true
+  },
   
   // Associated promotion (for businesses)
   promotion: {

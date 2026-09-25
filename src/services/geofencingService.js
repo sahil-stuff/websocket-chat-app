@@ -13,17 +13,28 @@ const logger = require('../utils/logger');
 class GeofencingService {
     async createGeofence(userId, data) {
         try {
+            let center = data.center;
+            if (!center && (data.latitude !== undefined || data.lat !== undefined)) {
+                const lat = parseFloat(data.latitude ?? data.lat);
+                const lng = parseFloat(data.longitude ?? data.lng);
+                center = {
+                    type: 'Point',
+                    coordinates: [lng, lat]
+                };
+            }
+
             const geofence = await Geofence.create({
                 owner: userId,
                 ownerType: data.ownerType || 'user',
                 name: data.name,
                 description: data.description,
-                center: data.center,
-                radius: data.radius,
+                center: center,
+                radius: Number(data.radius) || 500,
                 notifyOnEnter: data.notifyOnEnter !== false,
                 notifyOnExit: data.notifyOnExit !== false,
                 enterMessage: data.enterMessage,
                 exitMessage: data.exitMessage,
+                vibrateOnTrigger: data.vibrateOnTrigger !== false,
                 promotion: data.promotion,
                 activeHours: data.activeHours || []
             });
@@ -99,6 +110,25 @@ class GeofencingService {
                     });
                     events.push({ geofence, event: 'enter', data: event });
                     await LocationAnalytics.incrementMetric(userId, 'geofencesEntered');
+
+                    // Create In-App Feed Notification
+                    try {
+                        const notificationService = require('./notificationService');
+                        await notificationService.createNotification({
+                            recipient: userId,
+                            sender: userId,
+                            type: 'geofence',
+                            title: `📥 Entered Zone: ${geofence.name}`,
+                            message: geofence.enterMessage || `You entered the ${geofence.name} boundary zone.`,
+                            data: {
+                                geofenceId: geofence._id,
+                                eventType: 'enter',
+                                name: geofence.name
+                            }
+                        });
+                    } catch (notifErr) {
+                        logger.warn('Failed to create in-app enter notification:', notifErr.message);
+                    }
                 } else if (!isInside && wasInside && geofence.notifyOnExit) {
                     const event = await GeofenceEvent.create({
                         geofence: geofence._id,
@@ -108,6 +138,25 @@ class GeofencingService {
                     });
                     events.push({ geofence, event: 'exit', data: event });
                     await LocationAnalytics.incrementMetric(userId, 'geofencesExited');
+
+                    // Create In-App Feed Notification
+                    try {
+                        const notificationService = require('./notificationService');
+                        await notificationService.createNotification({
+                            recipient: userId,
+                            sender: userId,
+                            type: 'geofence',
+                            title: `📤 Exited Zone: ${geofence.name}`,
+                            message: geofence.exitMessage || `You exited the ${geofence.name} boundary zone.`,
+                            data: {
+                                geofenceId: geofence._id,
+                                eventType: 'exit',
+                                name: geofence.name
+                            }
+                        });
+                    } catch (notifErr) {
+                        logger.warn('Failed to create in-app exit notification:', notifErr.message);
+                    }
                 }
             }
 
