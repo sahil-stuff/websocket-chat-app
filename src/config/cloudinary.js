@@ -1,11 +1,119 @@
 const cloudinary = require('cloudinary').v2;
+const logger = require('../utils/logger');
 
-if (process.env.CLOUDINARY_URL || process.env.CLOUDINARY_CLOUD_NAME) {
-  cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET,
-  });
+/**
+ * Validates Cloudinary and media storage configuration contracts.
+ * 
+ * Supported Valid Forms:
+ * - Config A: CLOUDINARY_URL set and non-empty
+ * - Config B: CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET all set and non-empty
+ * 
+ * Production Rules:
+ * - NODE_ENV=production requires STORAGE_PROVIDER=cloudinary (or defaults to 'cloudinary').
+ * - Missing or incomplete configuration in production causes validation failure.
+ * - Incomplete explicit variables (1 or 2 set) produce an explicit configuration error.
+ * 
+ * Development/Test Rules:
+ * - NODE_ENV=development|test permits STORAGE_PROVIDER=local.
+ * - If STORAGE_PROVIDER=cloudinary, valid Cloudinary config (Config A or B) is required.
+ * 
+ * @param {Object} [env=process.env] - Environment variables object (for testability)
+ * @returns {{ valid: boolean, provider: string, configType?: 'URL'|'EXPLICIT', error?: string }}
+ */
+function validateMediaStorageConfig(env = process.env) {
+    const isProduction = env.NODE_ENV === 'production';
+    const storageProvider = env.STORAGE_PROVIDER || (isProduction ? 'cloudinary' : 'local');
+
+    // Production requirement: STORAGE_PROVIDER MUST be 'cloudinary'
+    if (isProduction && storageProvider !== 'cloudinary') {
+        return {
+            valid: false,
+            provider: storageProvider,
+            error: `FATAL: STORAGE_PROVIDER must be 'cloudinary' in production (got '${storageProvider}')`
+        };
+    }
+
+    // Check Config A (CLOUDINARY_URL)
+    const hasUrl = Boolean(env.CLOUDINARY_URL && String(env.CLOUDINARY_URL).trim() !== '');
+
+    // Check Config B (Explicit variables)
+    const cloudName = env.CLOUDINARY_CLOUD_NAME && String(env.CLOUDINARY_CLOUD_NAME).trim();
+    const apiKey = env.CLOUDINARY_API_KEY && String(env.CLOUDINARY_API_KEY).trim();
+    const apiSecret = env.CLOUDINARY_API_SECRET && String(env.CLOUDINARY_API_SECRET).trim();
+
+    const explicitCount = (cloudName ? 1 : 0) + (apiKey ? 1 : 0) + (apiSecret ? 1 : 0);
+    const hasFullExplicit = explicitCount === 3;
+    const hasPartialExplicit = explicitCount > 0 && explicitCount < 3;
+
+    // Incomplete explicit configuration error
+    if (hasPartialExplicit && !hasUrl) {
+        return {
+            valid: false,
+            provider: storageProvider,
+            error: 'FATAL: Cloudinary explicit configuration incomplete. CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET must all be set.'
+        };
+    }
+
+    const hasValidCloudinaryConfig = hasUrl || hasFullExplicit;
+
+    if (storageProvider === 'cloudinary') {
+        if (!hasValidCloudinaryConfig) {
+            return {
+                valid: false,
+                provider: 'cloudinary',
+                error: 'FATAL: Cloudinary storage configuration required when STORAGE_PROVIDER=cloudinary.'
+            };
+        }
+        return {
+            valid: true,
+            provider: 'cloudinary',
+            configType: hasUrl ? 'URL' : 'EXPLICIT'
+        };
+    }
+
+    // Local provider (permitted in development/test)
+    return {
+        valid: true,
+        provider: 'local'
+    };
 }
 
+/**
+ * Configure Cloudinary SDK based on env configuration
+ * @param {Object} [env=process.env]
+ */
+function initCloudinary(env = process.env) {
+    const validation = validateMediaStorageConfig(env);
+    if (!validation.valid) {
+        throw new Error(validation.error);
+    }
+
+    if (validation.provider === 'cloudinary') {
+        if (env.CLOUDINARY_URL && String(env.CLOUDINARY_URL).trim() !== '') {
+            cloudinary.config({ cloudinary_url: env.CLOUDINARY_URL });
+        } else {
+            cloudinary.config({
+                cloud_name: env.CLOUDINARY_CLOUD_NAME,
+                api_key: env.CLOUDINARY_API_KEY,
+                api_secret: env.CLOUDINARY_API_SECRET,
+            });
+        }
+    }
+
+    return cloudinary;
+}
+
+// Auto-configure if possible without throwing on import in dev/test
+if (process.env.CLOUDINARY_URL || (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET)) {
+    try {
+        initCloudinary();
+    } catch (e) {
+        // Ignore auto-init errors during raw module import in non-prod environments
+    }
+}
+
+cloudinary.validateMediaStorageConfig = validateMediaStorageConfig;
+cloudinary.initCloudinary = initCloudinary;
+
 module.exports = cloudinary;
+

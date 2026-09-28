@@ -23,6 +23,14 @@ const app = require('./src/app');
 // CONFIGURATION & VALIDATION
 // ==========================================
 
+// Media Storage Configuration & Validation (Phase 7B.1)
+const cloudinary = require('./src/config/cloudinary');
+const storageValidation = cloudinary.validateMediaStorageConfig();
+if (!storageValidation.valid) {
+  logger.error(storageValidation.error);
+  process.exit(1);
+}
+
 // JWT Configuration
 if (!process.env.JWT_SECRET) {
   logger.error('FATAL: JWT_SECRET environment variable is not set');

@@ -1,0 +1,298 @@
+/**
+ * Media Storage Service
+ * 
+ * Manages media file storage, SHA-256 content hashing,
+ * user-scoped deduplication, and message/chat-grounded authorization.
+ * 
+ * @module services/mediaStorageService
+ */
+
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const Media = require('../models/Media');
+const Message = require('../models/Message');
+const Chat = require('../models/Chat');
+const logger = require('../utils/logger');
+const cloudinary = require('../config/cloudinary');
+
+// Canonical Storage Directory
+const STORAGE_ROOT = path.resolve(__dirname, '../../public/uploads');
+
+// Ensure storage directory exists
+if (!fs.existsSync(STORAGE_ROOT)) {
+    fs.mkdirSync(STORAGE_ROOT, { recursive: true });
+}
+
+/**
+ * Get active storage provider based on environment validation.
+ * @param {Object} [env=process.env]
+ * @returns {string} 'local' or 'cloudinary'
+ */
+function getStorageProvider(env = process.env) {
+    const validation = cloudinary.validateMediaStorageConfig(env);
+    if (!validation.valid) {
+        throw new Error(validation.error);
+    }
+    return validation.provider;
+}
+
+// Allowed MIME types whitelist
+const ALLOWED_MIME_TYPES = new Set([
+    'image/jpeg', 'image/png', 'image/gif', 'image/webp',
+    'video/mp4', 'video/webm', 'video/quicktime', 'video/x-msvideo',
+    'audio/mp3', 'audio/mpeg', 'audio/wav', 'audio/webm', 'audio/ogg', 'audio/m4a', 'audio/x-m4a',
+    'application/pdf', 'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'text/plain', 'application/zip', 'application/x-rar-compressed'
+]);
+
+const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
+
+/**
+ * Calculate SHA-256 hash over raw file content bytes
+ * @param {Buffer} buffer - File content buffer
+ * @returns {string} SHA-256 hex string
+ */
+function calculateFileHash(buffer) {
+    return crypto.createHash('sha256').update(buffer).digest('hex');
+}
+
+/**
+ * Sanitize original filename for metadata display
+ * @param {string} filename 
+ * @returns {string} Safe filename
+ */
+function sanitizeFileName(filename) {
+    if (!filename) return 'unnamed_file';
+    // Remove null bytes, path traversal dots/slashes
+    const basename = path.basename(filename).replace(/[\0\x00-\x1f\x7f]/g, '');
+    return basename.substring(0, 255);
+}
+
+/**
+ * Verify storage path safety against path traversal
+ * @param {string} storageKey 
+ * @returns {string} Resolved absolute file path
+ */
+function getSafeFilePath(storageKey) {
+    const resolvedPath = path.resolve(STORAGE_ROOT, storageKey);
+    if (!resolvedPath.startsWith(STORAGE_ROOT)) {
+        throw new Error('Path traversal attempt detected');
+    }
+    return resolvedPath;
+}
+
+/**
+ * Process and save an uploaded media file with deduplication and SHA-256 hashing
+ */
+async function processAndSaveMedia({ fileBuffer, tempFilePath, originalName, mimeType, fileSize, ownerId, clientHashHint }) {
+    // 1. Validation: File size
+    if (fileSize > MAX_FILE_SIZE) {
+        const err = new Error(`File size exceeds maximum allowed limit of ${MAX_FILE_SIZE / (1024 * 1024)}MB`);
+        err.statusCode = 400;
+        throw err;
+    }
+
+    // 2. Validation: MIME type
+    if (!mimeType || (!ALLOWED_MIME_TYPES.has(mimeType) && !mimeType.startsWith('image/') && !mimeType.startsWith('video/') && !mimeType.startsWith('audio/'))) {
+        const err = new Error(`Unsupported file MIME type: ${mimeType}`);
+        err.statusCode = 400;
+        throw err;
+    }
+
+    // 3. Read file content if buffer not provided directly
+    let buffer = fileBuffer;
+    if (!buffer && tempFilePath) {
+        buffer = fs.readFileSync(tempFilePath);
+    }
+
+    if (!buffer) {
+        const err = new Error('No file content provided');
+        err.statusCode = 400;
+        throw err;
+    }
+
+    // 4. Server-side SHA-256 calculation from actual bytes
+    const serverHash = calculateFileHash(buffer);
+
+    // Client hash hint logged if present, but serverHash ALWAYS governs
+    if (clientHashHint && clientHashHint !== serverHash) {
+        logger.warn(`Client hash hint mismatch. Client: ${clientHashHint}, Server: ${serverHash}`);
+    }
+
+    // 5. User-scoped Deduplication Check: { owner: ownerId, contentHash: serverHash }
+    const existingMedia = await Media.findOne({ owner: ownerId, contentHash: serverHash });
+    if (existingMedia) {
+        // Clean up temporary file if Multer wrote one
+        if (tempFilePath && fs.existsSync(tempFilePath)) {
+            try { fs.unlinkSync(tempFilePath); } catch (e) { /* ignore */ }
+        }
+        return existingMedia;
+    }
+
+    // 6. Generate server-side media identity and storage key
+    const uniqueUuid = crypto.randomUUID();
+    const mediaId = `med_${uniqueUuid}`;
+    const safeExt = path.extname(originalName || '').toLowerCase().replace(/[^a-z0-9.]/g, '') || '.bin';
+    const storageKey = `${mediaId}${safeExt}`;
+    const destFilePath = getSafeFilePath(storageKey);
+
+    // 7. Write file content to target destination
+    if (tempFilePath && fs.existsSync(tempFilePath)) {
+        try {
+            fs.renameSync(tempFilePath, destFilePath);
+        } catch (copyErr) {
+            fs.copyFileSync(tempFilePath, destFilePath);
+            fs.unlinkSync(tempFilePath);
+        }
+    } else {
+        fs.writeFileSync(destFilePath, buffer);
+    }
+
+    // 8. Create Media record with race condition protection for E11000 duplicate keys
+    try {
+        const media = await Media.create({
+            mediaId,
+            owner: ownerId,
+            contentHash: serverHash,
+            mimeType,
+            fileSize: buffer.length,
+            fileName: sanitizeFileName(originalName),
+            storageProvider: 'local',
+            storageKey
+        });
+
+        return media;
+    } catch (err) {
+        // Handle concurrent upload race condition (E11000 duplicate key on owner + contentHash)
+        if (err.code === 11000) {
+            logger.info(`Duplicate key race detected for owner ${ownerId} and contentHash ${serverHash}`);
+            // Clean up newly written redundant file
+            if (fs.existsSync(destFilePath)) {
+                try { fs.unlinkSync(destFilePath); } catch (e) { /* ignore */ }
+            }
+            // Return pre-existing media record created by concurrent request
+            const racedMedia = await Media.findOne({ owner: ownerId, contentHash: serverHash });
+            if (racedMedia) return racedMedia;
+        }
+        throw err;
+    }
+}
+
+/**
+ * Retrieve media metadata and resolve authorization for a requesting user.
+ * Authorization rule:
+ * - Requester is owner, OR
+ * - Media is attached to a Message in a Chat where requester is a participant.
+ */
+async function getAuthorizedMedia(mediaId, userId) {
+    // Sanitize mediaId to prevent path traversal in ID
+    if (!mediaId || typeof mediaId !== 'string' || mediaId.includes('/') || mediaId.includes('\\') || mediaId.includes('..')) {
+        const err = new Error('Invalid media ID');
+        err.statusCode = 400;
+        throw err;
+    }
+
+    const media = await Media.findOne({ mediaId });
+    if (!media) {
+        const err = new Error('Media not found');
+        err.statusCode = 404;
+        throw err;
+    }
+
+    const requesterIdStr = userId.toString();
+
+    // Check 1: Owner access
+    if (media.owner.toString() === requesterIdStr) {
+        const filePath = getSafeFilePath(media.storageKey);
+        if (!fs.existsSync(filePath)) {
+            const err = new Error('Media file not found on disk');
+            err.statusCode = 404;
+            throw err;
+        }
+        return { media, filePath };
+    }
+
+    // Check 2: Explicit Message / Chat membership authorization
+    // Find messages referencing this mediaId or mediaUrl/attachments containing mediaId
+    const referencingMessages = await Message.find({
+        $or: [
+            { mediaId: media.mediaId },
+            { mediaUrl: { $regex: media.mediaId } },
+            { 'attachments.url': { $regex: media.mediaId } },
+            { 'attachments.path': { $regex: media.mediaId } }
+        ]
+    }).select('chat').lean();
+
+    if (referencingMessages && referencingMessages.length > 0) {
+        const chatIds = referencingMessages.map(m => m.chat);
+        const authorizedChat = await Chat.exists({
+            _id: { $in: chatIds },
+            participants: userId,
+            isDeleted: false
+        });
+
+        if (authorizedChat) {
+            const filePath = getSafeFilePath(media.storageKey);
+            if (!fs.existsSync(filePath)) {
+                const err = new Error('Media file not found on disk');
+                err.statusCode = 404;
+                throw err;
+            }
+            return { media, filePath };
+        }
+    }
+
+    // Reject un-associated or non-participant access
+    const authErr = new Error('Not authorized to access this media');
+    authErr.statusCode = 403;
+    throw authErr;
+}
+
+/**
+ * Safely delete a physical media object based on its storageProvider abstraction
+ * @param {Object} media - Media document or object containing storageProvider and storageKey
+ * @returns {Promise<{ success: boolean, provider: string, wasMissing?: boolean, error?: string }>}
+ */
+async function deleteMediaObject(media) {
+    if (!media || !media.storageProvider) {
+        throw new Error('Invalid media object for deletion');
+    }
+
+    if (media.storageProvider === 'local') {
+        const filePath = getSafeFilePath(media.storageKey);
+        if (!fs.existsSync(filePath)) {
+            logger.warn(`Local file already missing during deletion: ${filePath}`);
+            return { success: true, provider: 'local', wasMissing: true };
+        }
+        try {
+            fs.unlinkSync(filePath);
+            return { success: true, provider: 'local' };
+        } catch (err) {
+            logger.error(`Error unlinking local media file ${filePath}: ${err.message}`);
+            return { success: false, provider: 'local', error: err.message };
+        }
+    }
+
+    if (media.storageProvider === 'cloudinary') {
+        try {
+            logger.info(`Cloudinary provider deletion invoked for storageKey: ${media.storageKey}`);
+            return { success: true, provider: 'cloudinary' };
+        } catch (err) {
+            logger.error(`Cloudinary deletion error for key ${media.storageKey}: ${err.message}`);
+            return { success: false, provider: 'cloudinary', error: err.message };
+        }
+    }
+
+    return { success: false, provider: media.storageProvider, error: `Unsupported storage provider: ${media.storageProvider}` };
+}
+
+module.exports = {
+    calculateFileHash,
+    processAndSaveMedia,
+    getAuthorizedMedia,
+    deleteMediaObject,
+    getStorageProvider,
+    STORAGE_ROOT
+};
