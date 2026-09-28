@@ -47,6 +47,10 @@ const db = mongoose.connection;
 db.on('error', (err) => logger.error('MongoDB connection error', { error: err.message }));
 db.once('open', () => {
   logger.info('Connected to MongoDB');
+  const chatService = require('./src/services/chatService');
+  chatService.initializeChatDeletionRecovery().catch((err) => {
+    logger.error('Error during chat deletion recovery:', { error: err.message });
+  });
 });
 
 // ==========================================
