@@ -10,11 +10,20 @@
 const Message = require('../models/Message');
 const Chat = require('../models/Chat');
 const User = require('../models/User');
-const { Expo } = require('expo-server-sdk');
+let Expo;
+try {
+    const expoSdk = require('expo-server-sdk');
+    Expo = expoSdk.Expo || expoSdk;
+} catch (e) {
+    Expo = class MockExpo {
+        static isExpoPushToken() { return false; }
+        chunkPushNotifications() { return []; }
+        async sendPushNotificationsAsync() { return []; }
+    };
+}
 
 // Create a new Expo SDK client
-// optionally providing an access token if you have enabled push security
-const expo = new Expo();
+const expo = Expo ? new Expo() : null;
 
 /**
  * Get messages for a chat with pagination
@@ -48,12 +57,23 @@ exports.getChatMessages = async (chatId, userId, limit = 50, before = null) => {
  * @returns {Promise<Object>} Created message
  */
 exports.sendMessage = async (chatId, userId, messageData) => {
-    const { content, type, mediaUrl, attachments, replyTo } = messageData;
+    const { content, type, mediaUrl, mediaId, attachments, replyTo, clientMessageId } = messageData;
     
     if (!chatId) {
         throw new Error('Chat ID is required');
     }
     
+    const DeletedChat = require('../models/DeletedChat');
+
+    // 1. Pre-Check: Verify chat tombstone does not exist
+    const isDeletedPre = await DeletedChat.exists({ chatId: chatId.toString() });
+    if (isDeletedPre) {
+        const err = new Error('Referenced chat has been permanently deleted');
+        err.statusCode = 410;
+        err.code = 'CHAT_DELETED';
+        throw err;
+    }
+
     // Verify chat exists and user can send messages
     const chat = await Chat.findById(chatId);
     if (!chat) {
@@ -62,6 +82,22 @@ exports.sendMessage = async (chatId, userId, messageData) => {
     
     if (!chat.canUserSendMessages(userId)) {
         throw new Error('You do not have permission to send messages in this chat');
+    }
+
+    // Idempotency check: If clientMessageId is provided, check for existing document
+    if (clientMessageId && typeof clientMessageId === 'string' && clientMessageId.trim().length > 0) {
+        const existingMessage = await Message.findOne({
+            chat: chatId,
+            sender: userId,
+            clientMessageId: clientMessageId.trim()
+        }).populate([
+            { path: 'sender', select: 'handle name avatar' },
+            { path: 'replyTo', select: 'content sender' }
+        ]);
+
+        if (existingMessage) {
+            return existingMessage;
+        }
     }
     
     // Auto-detect message type if not provided or if attachments exist
@@ -79,18 +115,69 @@ exports.sendMessage = async (chatId, userId, messageData) => {
         }
     }
     
-    // Create message
-    const message = await Message.create({
-        chat: chatId,
-        sender: userId,
-        content,
-        type: messageType,
-        mediaUrl,
-        attachments,
-        replyTo,
-        status: 'sent'
-    });
+    // Validate mediaId state if provided: Ensure media is ACTIVE and NOT locked/claimed for GC deletion
+    if (mediaId && typeof mediaId === 'string' && mediaId.trim().length > 0) {
+        const Media = require('../models/Media');
+        const activeMedia = await Media.findOne({
+            mediaId: mediaId.trim(),
+            $or: [
+                { gcState: 'ACTIVE' },
+                { gcState: null },
+                { gcState: 'GC_CLAIMED', gcClaimExpiresAt: { $lt: new Date() } }
+            ]
+        });
+
+        if (!activeMedia) {
+            const err = new Error('Referenced media object is locked for deletion or no longer active');
+            err.statusCode = 410; // HTTP 410 Gone
+            throw err;
+        }
+    }
+
+    // 2. Write Message Document
+    let message;
+    try {
+        message = await Message.create({
+            chat: chatId,
+            sender: userId,
+            clientMessageId: clientMessageId || null,
+            content,
+            type: messageType,
+            mediaUrl,
+            mediaId: mediaId || null,
+            attachments,
+            replyTo,
+            status: 'sent'
+        });
+    } catch (createErr) {
+        // Handle E11000 duplicate key race condition for clientMessageId
+        if (createErr.code === 11000 && clientMessageId) {
+            const raceExisting = await Message.findOne({
+                chat: chatId,
+                sender: userId,
+                clientMessageId: clientMessageId.trim()
+            }).populate([
+                { path: 'sender', select: 'handle name avatar' },
+                { path: 'replyTo', select: 'content sender' }
+            ]);
+            if (raceExisting) {
+                return raceExisting;
+            }
+        }
+        throw createErr;
+    }
     
+    // 3. Post-Write Verification: Check if DeletedChat tombstone was created concurrently during write
+    const isDeletedPost = await DeletedChat.exists({ chatId: chatId.toString() });
+    if (isDeletedPost) {
+        // Race condition caught! Delete the newly created message immediately and rollback
+        await Message.deleteOne({ _id: message._id });
+        const err = new Error('Referenced chat was deleted during message creation');
+        err.statusCode = 410;
+        err.code = 'CHAT_DELETED';
+        throw err;
+    }
+
     await message.populate([
         { path: 'sender', select: 'handle name avatar' },
         { path: 'replyTo', select: 'content sender' }
@@ -99,15 +186,29 @@ exports.sendMessage = async (chatId, userId, messageData) => {
     // Update chat's last message
     await chat.updateLastMessage(message._id);
     
+    const MessageDeliveryQueue = require('../models/MessageDeliveryQueue');
     const { Cache, CacheKeys } = require('../utils/cache');
     
-    // Increment unread count for other participants
-    // And collect push tokens to send notifications
+    // Enqueue transient store-and-forward message delivery for each recipient
     const pushMessages = [];
     for (const participantId of chat.participants) {
         if (!participantId.equals(userId)) {
             await chat.incrementUnreadCount(participantId);
             
+            // Create transient queue entry for this recipient
+            try {
+                await MessageDeliveryQueue.create({
+                    messageId: message._id.toString(),
+                    chatId: chat._id,
+                    senderId: userId,
+                    recipientId: participantId,
+                    payload: message,
+                    status: 'queued'
+                });
+            } catch (qErr) {
+                console.warn('[Store-and-Forward] Queue item already exists or insert error:', qErr.message);
+            }
+
             // Check if participant has a push token
             const participantUser = await User.findById(participantId);
             if (participantUser && participantUser.pushToken && Expo.isExpoPushToken(participantUser.pushToken)) {
@@ -115,11 +216,10 @@ exports.sendMessage = async (chatId, userId, messageData) => {
                     to: participantUser.pushToken,
                     sound: 'default',
                     body: `New message from ${message.sender.name || message.sender.handle}: ${content.substring(0, 50)}${content.length > 50 ? '...' : ''}`,
-                    data: { chatId: chat._id, messageId: message._id },
+                    data: { chatId: chat._id, messageId: message._id, type: 'PENDING_MESSAGES_WAITING' },
                 });
             }
         }
-        // Invalidate cache for all participants so the sidebar updates
         await Cache.del(`${CacheKeys.userChats(participantId.toString())}:active`);
     }
     
@@ -129,8 +229,7 @@ exports.sendMessage = async (chatId, userId, messageData) => {
         (async () => {
             for (const chunk of chunks) {
                 try {
-                    const ticketChunk = await expo.sendPushNotificationsAsync(chunk);
-                    console.log('Push notification tickets:', ticketChunk);
+                    await expo.sendPushNotificationsAsync(chunk);
                 } catch (error) {
                     console.error('Error sending push notification chunk:', error);
                 }
@@ -140,13 +239,11 @@ exports.sendMessage = async (chatId, userId, messageData) => {
     
     // Broadcast message via WebSocket
     if (global.io) {
-        // Broadcast to active chat room
         global.io.to(`chat:${chatId}`).emit('chat:message', {
             chatId,
             message
         });
 
-        // Broadcast to all participants so inactive chats can be updated
         chat.participants.forEach(participantId => {
             global.io.to(`user:${participantId.toString()}`).emit('chat:message', {
                 chatId,
@@ -157,6 +254,149 @@ exports.sendMessage = async (chatId, userId, messageData) => {
     
     return message;
 };
+
+/**
+ * Recipient Persistence ACK: Hard-deletes temporary message from MessageDeliveryQueue
+ */
+exports.acknowledgeMessagePersistence = async (messageId, recipientId) => {
+    const MessageDeliveryQueue = require('../models/MessageDeliveryQueue');
+    const res = await MessageDeliveryQueue.deleteOne({ messageId, recipientId });
+    console.log(`[Store-and-Forward] Recipient ACK received for msg ${messageId}. Deleted count: ${res.deletedCount}`);
+    return res;
+};
+
+/**
+ * Pull pending messages for a recipient who just reconnected or woke from killed state
+ */
+exports.getPendingMessages = async (recipientId) => {
+    const MessageDeliveryQueue = require('../models/MessageDeliveryQueue');
+    const DeletedChat = require('../models/DeletedChat');
+    const items = await MessageDeliveryQueue.find({ recipientId }).sort({ createdAt: 1 }).lean();
+    if (!items || items.length === 0) return [];
+
+    const deletedChats = await DeletedChat.find().select('chatId').lean();
+    const deletedChatIds = new Set(deletedChats.map(d => d.chatId.toString()));
+
+    return items.filter(item => !deletedChatIds.has(item.chatId.toString()));
+};
+
+/**
+ * Safely fetch batched historical messages for client migration
+ * Read-Only operation with deterministic cursor & SHA-256 batch checksum
+ */
+exports.getMigrationMessages = async (chatId, userId, limit = 100, cursor = null) => {
+    if (!chatId) {
+        const error = new Error('Chat ID is required');
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const DeletedChat = require('../models/DeletedChat');
+
+    // 0. Check if chat has been permanently deleted
+    const isDeleted = await DeletedChat.exists({ chatId: chatId.toString() });
+    if (isDeleted) {
+        const error = new Error('Chat has been permanently deleted');
+        error.statusCode = 410;
+        error.code = 'CHAT_DELETED';
+        throw error;
+    }
+
+    // 1. Authorization: Verify chat existence and user participation
+    const chat = await Chat.findById(chatId);
+    if (!chat) {
+        const error = new Error('Chat not found');
+        error.statusCode = 404;
+        throw error;
+    }
+
+    const isParticipant = !userId || chat.participants.some(p => p.toString() === userId.toString());
+    if (!isParticipant) {
+        const error = new Error('Access denied: Not authorized to migrate this chat');
+        error.statusCode = 403;
+        throw error;
+    }
+
+    // 2. Bound batch size (min 1, max 500, default 100)
+    const batchLimit = Math.min(Math.max(parseInt(limit) || 100, 1), 500);
+
+    // 3. Decode deterministic cursor if provided
+    let query = { chat: chatId };
+    if (cursor) {
+        try {
+            const decodedStr = Buffer.from(cursor, 'base64').toString('utf8');
+            const parsedCursor = JSON.parse(decodedStr);
+
+            if (!parsedCursor.createdAt || !parsedCursor.id) {
+                const error = new Error('Invalid cursor structure');
+                error.statusCode = 400;
+                throw error;
+            }
+
+            const cursorDate = new Date(parsedCursor.createdAt);
+            if (isNaN(cursorDate.getTime())) {
+                const error = new Error('Invalid cursor createdAt timestamp');
+                error.statusCode = 400;
+                throw error;
+            }
+
+            const mongoose = require('mongoose');
+            if (!mongoose.Types.ObjectId.isValid(parsedCursor.id)) {
+                const error = new Error('Invalid cursor message ID');
+                error.statusCode = 400;
+                throw error;
+            }
+
+            query.$or = [
+                { createdAt: { $lt: cursorDate } },
+                { createdAt: cursorDate, _id: { $lt: parsedCursor.id } }
+            ];
+        } catch (err) {
+            if (err.statusCode) throw err;
+            const error = new Error('Invalid cursor format');
+            error.statusCode = 400;
+            throw error;
+        }
+    }
+
+    // 4. Deterministic query execution (newest to oldest)
+    const rawMessages = await Message.find(query)
+        .sort({ createdAt: -1, _id: -1 })
+        .limit(batchLimit + 1)
+        .lean();
+
+    const hasMore = rawMessages.length > batchLimit;
+    const batchMessages = hasMore ? rawMessages.slice(0, batchLimit) : rawMessages;
+
+    // 5. Generate nextCursor if more messages remain
+    let nextCursor = null;
+    if (hasMore && batchMessages.length > 0) {
+        const lastMsg = batchMessages[batchMessages.length - 1];
+        const cursorData = {
+            createdAt: new Date(lastMsg.createdAt).toISOString(),
+            id: lastMsg._id.toString()
+        };
+        nextCursor = Buffer.from(JSON.stringify(cursorData)).toString('base64');
+    }
+
+    // 6. Generate deterministic SHA-256 batch checksum
+    const crypto = require('crypto');
+    const canonicalString = batchMessages.map(m => 
+        `${m._id.toString()}|${new Date(m.createdAt).toISOString()}|${m.content || ''}|${m.sender ? m.sender.toString() : ''}`
+    ).join(';\n');
+
+    const checksum = crypto.createHash('sha256').update(canonicalString).digest('hex');
+
+    return {
+        chatId: chatId.toString(),
+        batchSize: batchMessages.length,
+        hasMore,
+        nextCursor,
+        checksum,
+        messages: batchMessages
+    };
+};
+
 
 /**
  * Edit a message

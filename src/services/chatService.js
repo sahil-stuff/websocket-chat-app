@@ -344,48 +344,91 @@ exports.deleteChat = async (chatId, userId, deleteMedia = false) => {
     
     // For individual chats, permanently delete the chat
     if (chat.type === 'individual' || chat.participants.length === 2) {
-        // Delete all messages
-        await Message.deleteMany({ chat: chatId });
-        
-        // If deleteMedia is true, delete media files
+        const DeletedChat = require('../models/DeletedChat');
+        const MessageDeliveryQueue = require('../models/MessageDeliveryQueue');
+        const deletionId = `del_${chatId}`;
+        const deletedAt = new Date();
+
+        // Step 1: Create/Upsert DeletedChat Tombstone Document in MongoDB
+        await DeletedChat.findOneAndUpdate(
+            { deletionId },
+            {
+                $set: {
+                    deletionId,
+                    chatId: chatId.toString(),
+                    participants: chat.participants,
+                    deletedBy: userId,
+                    deletedAt
+                }
+            },
+            { upsert: true, new: true }
+        );
+
+        // Find messages with media BEFORE deleting messages from MongoDB
+        let messagesWithMedia = [];
         if (deleteMedia) {
-            const messagesWithMedia = await Message.find({ 
+            messagesWithMedia = await Message.find({ 
                 chat: chatId,
                 $or: [
                     { mediaUrl: { $exists: true, $ne: null } },
                     { attachments: { $exists: true, $ne: [] } }
                 ]
-            });
-            
-            // Delete media files
+            }).lean();
+        }
+
+        // Step 2: Delete all messages from MongoDB
+        await Message.deleteMany({ chat: chatId });
+        
+        // If deleteMedia was true, delete legacy files (Phase 6B Media objects will be collected by GC once unreferenced)
+        if (deleteMedia && messagesWithMedia.length > 0) {
             for (const msg of messagesWithMedia) {
                 if (msg.mediaUrl) {
                     const filePath = path.join(__dirname, '../../public', msg.mediaUrl);
                     if (fs.existsSync(filePath)) {
-                        fs.unlinkSync(filePath);
+                        try { fs.unlinkSync(filePath); } catch (e) { /* ignore */ }
                     }
                 }
                 if (msg.attachments && msg.attachments.length > 0) {
                     for (const attachment of msg.attachments) {
-                        const filePath = path.join(__dirname, '../../public', attachment.path);
-                        if (fs.existsSync(filePath)) {
-                            fs.unlinkSync(filePath);
+                        if (attachment.path) {
+                            const filePath = path.join(__dirname, '../../public', attachment.path);
+                            if (fs.existsSync(filePath)) {
+                                try { fs.unlinkSync(filePath); } catch (e) { /* ignore */ }
+                            }
                         }
                     }
                 }
             }
         }
         
-        // Delete the chat itself
+        // Step 3: Delete the chat itself
         await Chat.findByIdAndDelete(chatId);
+
+        // Step 4: Purge queued messages from MessageDeliveryQueue for this chat
+        await MessageDeliveryQueue.deleteMany({ chatId: chatId });
         
         // Invalidate cache for all participants
         for (const p of chat.participants) {
             await Cache.del(`${CacheKeys.userChats(p.toString())}:active`);
             await Cache.del(`${CacheKeys.userChats(p.toString())}:archived`);
         }
+
+        // Step 5: Emit chat:deleted Socket.IO payload to user:<participantId> rooms
+        if (global.io) {
+            const payload = {
+                type: 'chat:deleted',
+                chatId: chatId.toString(),
+                deletionId,
+                deletedBy: userId.toString(),
+                deletedAt: deletedAt.toISOString(),
+                permanent: true
+            };
+            chat.participants.forEach(p => {
+                global.io.to(`user:${p.toString()}`).emit('chat:deleted', payload);
+            });
+        }
         
-        return { permanent: true };
+        return { permanent: true, deletionId };
     } else {
         // For group chats, only remove user from participants
         await chat.removeParticipant(userId);
@@ -473,4 +516,32 @@ exports.clearChat = async (chatId, userId) => {
     );
 };
 
+/**
+ * Initialize Chat Deletion Recovery on server boot
+ * Ensures incomplete chat deletions (due to server crash) are cleanly completed.
+ */
+exports.initializeChatDeletionRecovery = async () => {
+    try {
+        const DeletedChat = require('../models/DeletedChat');
+        const MessageDeliveryQueue = require('../models/MessageDeliveryQueue');
+        const tombstones = await DeletedChat.find().lean();
+        for (const tomb of tombstones) {
+            const chatId = tomb.chatId;
+            const chatExists = await Chat.exists({ _id: chatId });
+            const messageExists = await Message.exists({ chat: chatId });
+
+            if (chatExists || messageExists) {
+                logger.info(`[DELETION_RECOVERY] Recovering incomplete deletion for chatId: ${chatId}`);
+                await Message.deleteMany({ chat: chatId });
+                await Chat.findByIdAndDelete(chatId);
+                await MessageDeliveryQueue.deleteMany({ chatId: chatId });
+                logger.info(`[DELETION_RECOVERY] Completed cleanup for chatId: ${chatId}`);
+            }
+        }
+    } catch (err) {
+        logger.error(`[DELETION_RECOVERY_ERROR] Failed during recovery: ${err.message}`);
+    }
+};
+
 module.exports = exports;
+

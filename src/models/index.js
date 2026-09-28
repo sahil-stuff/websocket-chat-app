@@ -9,7 +9,9 @@
 const User = require('./User');
 const Story = require('./Story');
 const Chat = require('./Chat');
+const DeletedChat = require('./DeletedChat');
 const Message = require('./Message');
+const MessageDeliveryQueue = require('./MessageDeliveryQueue');
 const Community = require('./Community');
 const Post = require('./Post');
 const Location = require('./Location');
@@ -123,5 +125,9 @@ module.exports = {
     // Unified Map Services
     MapService,
     // Subscriptions
-    Subscription: require('./Subscription')
+    Subscription: require('./Subscription'),
+    // Store-and-Forward Transient Queue
+    MessageDeliveryQueue,
+    // Server Chat Deletion Tombstone
+    DeletedChat
 };

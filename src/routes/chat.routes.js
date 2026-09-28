@@ -52,6 +52,12 @@ router.post('/group',
     chatController.createGroupChat
 );
 
+// Sync deleted chats
+router.get('/deleted-sync',
+    authenticate,
+    chatController.getDeletedChatsSync
+);
+
 // Get chat by ID
 router.get('/:chatId',
     authenticate,

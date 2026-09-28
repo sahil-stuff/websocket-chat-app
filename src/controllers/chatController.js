@@ -327,4 +327,39 @@ exports.clearChat = async (req, res, next) => {
     }
 };
 
+/**
+ * Synchronize deleted chats since a specific timestamp
+ * GET /api/v1/chats/deleted-sync?since=<timestamp>
+ */
+exports.getDeletedChatsSync = async (req, res, next) => {
+    try {
+        const userId = req.user.id;
+        const { since } = req.query;
+        const DeletedChat = require('../models/DeletedChat');
+
+        const query = { participants: userId };
+        if (since) {
+            const sinceDate = new Date(since);
+            if (!isNaN(sinceDate.getTime())) {
+                query.deletedAt = { $gte: sinceDate };
+            }
+        }
+
+        const tombstones = await DeletedChat.find(query).sort({ deletedAt: 1 }).lean();
+
+        res.json({
+            success: true,
+            data: tombstones.map(t => ({
+                deletionId: t.deletionId,
+                chatId: t.chatId,
+                deletedBy: t.deletedBy,
+                deletedAt: t.deletedAt
+            }))
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 module.exports = exports;
+
