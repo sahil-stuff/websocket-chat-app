@@ -78,21 +78,57 @@ exports.getMedia = async (req, res, next) => {
         res.setHeader('Accept-Ranges', 'bytes');
         res.setHeader('X-Content-Type-Options', 'nosniff');
 
-        // Handle Cloudinary provider streaming
+        // Handle Cloudinary provider streaming with Range support
         if (media.storageProvider === 'cloudinary' || cloudinaryUrl) {
             const https = require('https');
             const http = require('http');
             const targetUrl = cloudinaryUrl || mediaStorageService.getCloudinaryUrl(media);
             const client = targetUrl.startsWith('https') ? https : http;
 
-            return client.get(targetUrl, (streamRes) => {
-                if (streamRes.statusCode >= 400 && !res.headersSent) {
-                    logger.error(`Cloudinary stream error: HTTP ${streamRes.statusCode}`);
-                    return res.status(502).json({
+            const requestOptions = {};
+            if (req.headers.range) {
+                requestOptions.headers = { range: req.headers.range };
+            }
+
+            return client.get(targetUrl, requestOptions, (streamRes) => {
+                const statusCode = streamRes.statusCode || 200;
+
+                // Propagate HTTP error status codes (e.g. 416 or 4xx/5xx)
+                if (statusCode >= 400 && !res.headersSent) {
+                    if (statusCode === 416) {
+                        if (streamRes.headers['content-range']) {
+                            res.setHeader('Content-Range', streamRes.headers['content-range']);
+                        }
+                        res.statusCode = 416;
+                        if (res.status) res.status(416);
+                        return res.json({
+                            success: false,
+                            message: 'Range Not Satisfiable'
+                        });
+                    }
+                    logger.error(`Cloudinary stream error: HTTP ${statusCode}`);
+                    res.statusCode = 502;
+                    if (res.status) res.status(502);
+                    return res.json({
                         success: false,
                         message: 'Cloud storage fetch failed'
                     });
                 }
+
+                // Propagate 206 Partial Content headers for HTTP Range requests
+                if (statusCode === 206) {
+                    res.statusCode = 206;
+                    if (res.status) res.status(206);
+                    if (streamRes.headers['content-range']) {
+                        res.setHeader('Content-Range', streamRes.headers['content-range']);
+                    }
+                    if (streamRes.headers['content-length']) {
+                        res.setHeader('Content-Length', streamRes.headers['content-length']);
+                    }
+                } else if (streamRes.headers['content-length']) {
+                    res.setHeader('Content-Length', streamRes.headers['content-length']);
+                }
+
                 streamRes.pipe(res);
             }).on('error', (err) => {
                 if (!res.headersSent) {

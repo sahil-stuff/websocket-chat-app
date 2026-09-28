@@ -149,7 +149,24 @@ async function processAndSaveMedia({ fileBuffer, tempFilePath, originalName, mim
     }
 
     // 5. User-scoped Deduplication Check: { owner: ownerId, contentHash: serverHash }
-    const existingMedia = await Media.findOne({ owner: ownerId, contentHash: serverHash });
+    // Atomically find and refresh active deduplication candidate, excluding DELETING and DELETED states
+    // If candidate is in GC_CLAIMED state, atomically reclaim it back to ACTIVE state
+    const existingMedia = await Media.findOneAndUpdate(
+        {
+            owner: ownerId,
+            contentHash: serverHash,
+            gcState: { $nin: ['DELETING', 'DELETED'] }
+        },
+        {
+            $set: {
+                gcState: 'ACTIVE',
+                gcClaimId: null,
+                gcClaimExpiresAt: null
+            }
+        },
+        { new: true }
+    );
+
     if (existingMedia) {
         // Clean up temporary file if Multer wrote one
         if (tempFilePath && fs.existsSync(tempFilePath)) {
@@ -160,6 +177,47 @@ async function processAndSaveMedia({ fileBuffer, tempFilePath, originalName, mim
 
     // Determine active storage provider
     const provider = getStorageProvider();
+
+    // Helper for handling duplicate key race (E11000) during concurrent Media.create
+    const handleDuplicateKeyRace = async (storageProvider, storageKey, resourceType, destFilePath) => {
+        logger.info(`Duplicate key race detected for owner ${ownerId} and contentHash ${serverHash}`);
+        
+        for (let attempt = 0; attempt < 10; attempt++) {
+            const racedMedia = await Media.findOne({ owner: ownerId, contentHash: serverHash });
+            if (!racedMedia) {
+                break;
+            }
+
+            if (racedMedia.gcState === 'GC_CLAIMED') {
+                const reclaimed = await Media.findOneAndUpdate(
+                    { _id: racedMedia._id, gcState: 'GC_CLAIMED' },
+                    { $set: { gcState: 'ACTIVE', gcClaimId: null, gcClaimExpiresAt: null } },
+                    { new: true }
+                );
+                if (reclaimed) {
+                    if (storageProvider === 'cloudinary') {
+                        try { await cloudinary.uploader.destroy(storageKey, { resource_type: resourceType }); } catch (e) {}
+                    } else if (destFilePath && fs.existsSync(destFilePath)) {
+                        try { fs.unlinkSync(destFilePath); } catch (e) {}
+                    }
+                    return reclaimed;
+                }
+            } else if (racedMedia.gcState !== 'DELETING' && racedMedia.gcState !== 'DELETED') {
+                if (storageProvider === 'cloudinary') {
+                    try { await cloudinary.uploader.destroy(storageKey, { resource_type: resourceType }); } catch (e) {}
+                } else if (destFilePath && fs.existsSync(destFilePath)) {
+                    try { fs.unlinkSync(destFilePath); } catch (e) {}
+                }
+                return racedMedia;
+            }
+
+            // Record is DELETING: wait for GC deleteOne to complete
+            await new Promise(r => setTimeout(r, 50));
+        }
+
+        // Force cleanup of stale DELETING doc if still present after polling
+        await Media.deleteMany({ owner: ownerId, contentHash: serverHash, gcState: { $in: ['DELETING', 'DELETED'] } });
+    };
 
     // 6. Cloudinary Provider Upload Path
     if (provider === 'cloudinary') {
@@ -214,13 +272,20 @@ async function processAndSaveMedia({ fileBuffer, tempFilePath, originalName, mim
             return media;
         } catch (err) {
             if (err.code === 11000) {
-                logger.info(`Duplicate key race detected for owner ${ownerId} and contentHash ${serverHash}`);
-                try {
-                    await cloudinary.uploader.destroy(storageKey, { resource_type: resourceType });
-                } catch (e) { /* ignore */ }
-
-                const racedMedia = await Media.findOne({ owner: ownerId, contentHash: serverHash });
-                if (racedMedia) return racedMedia;
+                const raceResolved = await handleDuplicateKeyRace('cloudinary', storageKey, resourceType, null);
+                if (raceResolved) return raceResolved;
+                
+                // Retry creating fresh document after clearing DELETING doc
+                return await Media.create({
+                    mediaId: `med_${crypto.randomUUID()}`,
+                    owner: ownerId,
+                    contentHash: serverHash,
+                    mimeType,
+                    fileSize: buffer.length,
+                    fileName: sanitizeFileName(originalName),
+                    storageProvider: 'cloudinary',
+                    storageKey
+                });
             }
             throw err;
         }
@@ -259,12 +324,19 @@ async function processAndSaveMedia({ fileBuffer, tempFilePath, originalName, mim
         return media;
     } catch (err) {
         if (err.code === 11000) {
-            logger.info(`Duplicate key race detected for owner ${ownerId} and contentHash ${serverHash}`);
-            if (fs.existsSync(destFilePath)) {
-                try { fs.unlinkSync(destFilePath); } catch (e) { /* ignore */ }
-            }
-            const racedMedia = await Media.findOne({ owner: ownerId, contentHash: serverHash });
-            if (racedMedia) return racedMedia;
+            const raceResolved = await handleDuplicateKeyRace('local', storageKey, null, destFilePath);
+            if (raceResolved) return raceResolved;
+
+            return await Media.create({
+                mediaId: `med_${crypto.randomUUID()}`,
+                owner: ownerId,
+                contentHash: serverHash,
+                mimeType,
+                fileSize: buffer.length,
+                fileName: sanitizeFileName(originalName),
+                storageProvider: 'local',
+                storageKey
+            });
         }
         throw err;
     }
