@@ -90,7 +90,17 @@ function initCloudinary(env = process.env) {
 
     if (validation.provider === 'cloudinary') {
         if (env.CLOUDINARY_URL && String(env.CLOUDINARY_URL).trim() !== '') {
-            cloudinary.config({ cloudinary_url: env.CLOUDINARY_URL });
+            const urlStr = String(env.CLOUDINARY_URL).trim();
+            const match = urlStr.match(/^cloudinary:\/\/([^:]+):([^@]+)@(.+)$/);
+            if (match) {
+                cloudinary.config({
+                    api_key: match[1],
+                    api_secret: match[2],
+                    cloud_name: match[3]
+                });
+            } else {
+                cloudinary.config({ cloudinary_url: urlStr });
+            }
         } else {
             cloudinary.config({
                 cloud_name: env.CLOUDINARY_CLOUD_NAME,

@@ -84,6 +84,33 @@ function getSafeFilePath(storageKey) {
 }
 
 /**
+ * Helper to determine Cloudinary resource_type based on MIME type
+ */
+function getCloudinaryResourceType(mimeType) {
+    if (!mimeType) return 'raw';
+    if (mimeType.startsWith('image/')) return 'image';
+    if (mimeType.startsWith('video/') || mimeType.startsWith('audio/')) return 'video';
+    return 'raw';
+}
+
+/**
+ * Generate secure Cloudinary URL for media object
+ */
+function getCloudinaryUrl(media) {
+    if (!media || !media.storageKey) return null;
+    const resourceType = getCloudinaryResourceType(media.mimeType);
+    try {
+        cloudinary.initCloudinary();
+    } catch (e) {
+        // Fallback
+    }
+    return cloudinary.url(media.storageKey, {
+        resource_type: resourceType,
+        secure: true
+    });
+}
+
+/**
  * Process and save an uploaded media file with deduplication and SHA-256 hashing
  */
 async function processAndSaveMedia({ fileBuffer, tempFilePath, originalName, mimeType, fileSize, ownerId, clientHashHint }) {
@@ -131,14 +158,81 @@ async function processAndSaveMedia({ fileBuffer, tempFilePath, originalName, mim
         return existingMedia;
     }
 
-    // 6. Generate server-side media identity and storage key
+    // Determine active storage provider
+    const provider = getStorageProvider();
+
+    // 6. Cloudinary Provider Upload Path
+    if (provider === 'cloudinary') {
+        const resourceType = getCloudinaryResourceType(mimeType);
+        const uniqueUuid = crypto.randomUUID();
+        const mediaId = `med_${uniqueUuid}`;
+
+        let cloudResult;
+        try {
+            cloudResult = await new Promise((resolve, reject) => {
+                const uploadStream = cloudinary.uploader.upload_stream(
+                    {
+                        public_id: mediaId,
+                        folder: 'chat_media',
+                        resource_type: resourceType
+                    },
+                    (error, result) => {
+                        if (error) return reject(error);
+                        resolve(result);
+                    }
+                );
+                uploadStream.end(buffer);
+            });
+        } catch (uploadErr) {
+            if (tempFilePath && fs.existsSync(tempFilePath)) {
+                try { fs.unlinkSync(tempFilePath); } catch (e) { /* ignore */ }
+            }
+            logger.error(`Cloudinary upload error for owner ${ownerId}: ${uploadErr.message}`);
+            const cloudErr = new Error(`Cloud storage upload failed: ${uploadErr.message}`);
+            cloudErr.statusCode = 502;
+            throw cloudErr;
+        }
+
+        if (tempFilePath && fs.existsSync(tempFilePath)) {
+            try { fs.unlinkSync(tempFilePath); } catch (e) { /* ignore */ }
+        }
+
+        const storageKey = (cloudResult && cloudResult.public_id) ? cloudResult.public_id : `chat_media/${mediaId}`;
+
+        try {
+            const media = await Media.create({
+                mediaId,
+                owner: ownerId,
+                contentHash: serverHash,
+                mimeType,
+                fileSize: buffer.length,
+                fileName: sanitizeFileName(originalName),
+                storageProvider: 'cloudinary',
+                storageKey
+            });
+
+            return media;
+        } catch (err) {
+            if (err.code === 11000) {
+                logger.info(`Duplicate key race detected for owner ${ownerId} and contentHash ${serverHash}`);
+                try {
+                    await cloudinary.uploader.destroy(storageKey, { resource_type: resourceType });
+                } catch (e) { /* ignore */ }
+
+                const racedMedia = await Media.findOne({ owner: ownerId, contentHash: serverHash });
+                if (racedMedia) return racedMedia;
+            }
+            throw err;
+        }
+    }
+
+    // 7. Local Storage Provider Path
     const uniqueUuid = crypto.randomUUID();
     const mediaId = `med_${uniqueUuid}`;
     const safeExt = path.extname(originalName || '').toLowerCase().replace(/[^a-z0-9.]/g, '') || '.bin';
     const storageKey = `${mediaId}${safeExt}`;
     const destFilePath = getSafeFilePath(storageKey);
 
-    // 7. Write file content to target destination
     if (tempFilePath && fs.existsSync(tempFilePath)) {
         try {
             fs.renameSync(tempFilePath, destFilePath);
@@ -150,7 +244,6 @@ async function processAndSaveMedia({ fileBuffer, tempFilePath, originalName, mim
         fs.writeFileSync(destFilePath, buffer);
     }
 
-    // 8. Create Media record with race condition protection for E11000 duplicate keys
     try {
         const media = await Media.create({
             mediaId,
@@ -165,14 +258,11 @@ async function processAndSaveMedia({ fileBuffer, tempFilePath, originalName, mim
 
         return media;
     } catch (err) {
-        // Handle concurrent upload race condition (E11000 duplicate key on owner + contentHash)
         if (err.code === 11000) {
             logger.info(`Duplicate key race detected for owner ${ownerId} and contentHash ${serverHash}`);
-            // Clean up newly written redundant file
             if (fs.existsSync(destFilePath)) {
                 try { fs.unlinkSync(destFilePath); } catch (e) { /* ignore */ }
             }
-            // Return pre-existing media record created by concurrent request
             const racedMedia = await Media.findOne({ owner: ownerId, contentHash: serverHash });
             if (racedMedia) return racedMedia;
         }
@@ -187,7 +277,6 @@ async function processAndSaveMedia({ fileBuffer, tempFilePath, originalName, mim
  * - Media is attached to a Message in a Chat where requester is a participant.
  */
 async function getAuthorizedMedia(mediaId, userId) {
-    // Sanitize mediaId to prevent path traversal in ID
     if (!mediaId || typeof mediaId !== 'string' || mediaId.includes('/') || mediaId.includes('\\') || mediaId.includes('..')) {
         const err = new Error('Invalid media ID');
         err.statusCode = 400;
@@ -203,19 +292,28 @@ async function getAuthorizedMedia(mediaId, userId) {
 
     const requesterIdStr = userId.toString();
 
+    // Helper to format success return object based on provider
+    const resolveMediaAccess = () => {
+        if (media.storageProvider === 'cloudinary') {
+            const cloudinaryUrl = getCloudinaryUrl(media);
+            return { media, cloudinaryUrl };
+        } else {
+            const filePath = getSafeFilePath(media.storageKey);
+            if (!fs.existsSync(filePath)) {
+                const err = new Error('Media file not found on disk');
+                err.statusCode = 404;
+                throw err;
+            }
+            return { media, filePath };
+        }
+    };
+
     // Check 1: Owner access
     if (media.owner.toString() === requesterIdStr) {
-        const filePath = getSafeFilePath(media.storageKey);
-        if (!fs.existsSync(filePath)) {
-            const err = new Error('Media file not found on disk');
-            err.statusCode = 404;
-            throw err;
-        }
-        return { media, filePath };
+        return resolveMediaAccess();
     }
 
     // Check 2: Explicit Message / Chat membership authorization
-    // Find messages referencing this mediaId or mediaUrl/attachments containing mediaId
     const referencingMessages = await Message.find({
         $or: [
             { mediaId: media.mediaId },
@@ -234,17 +332,10 @@ async function getAuthorizedMedia(mediaId, userId) {
         });
 
         if (authorizedChat) {
-            const filePath = getSafeFilePath(media.storageKey);
-            if (!fs.existsSync(filePath)) {
-                const err = new Error('Media file not found on disk');
-                err.statusCode = 404;
-                throw err;
-            }
-            return { media, filePath };
+            return resolveMediaAccess();
         }
     }
 
-    // Reject un-associated or non-participant access
     const authErr = new Error('Not authorized to access this media');
     authErr.statusCode = 403;
     throw authErr;
@@ -277,8 +368,34 @@ async function deleteMediaObject(media) {
 
     if (media.storageProvider === 'cloudinary') {
         try {
-            logger.info(`Cloudinary provider deletion invoked for storageKey: ${media.storageKey}`);
-            return { success: true, provider: 'cloudinary' };
+            try { cloudinary.initCloudinary(); } catch (e) { /* ignore */ }
+
+            if (!cloudinary.config().cloud_name) {
+                logger.info(`Cloudinary provider deletion unconfigured in dev/test for storageKey: ${media.storageKey}`);
+                return { success: true, provider: 'cloudinary', wasMissing: false };
+            }
+
+            const resourceType = getCloudinaryResourceType(media.mimeType);
+            const destroyResult = await cloudinary.uploader.destroy(media.storageKey, {
+                resource_type: resourceType,
+                invalidate: true
+            });
+
+            logger.info(`Cloudinary destroy for ${media.storageKey} result: ${JSON.stringify(destroyResult)}`);
+
+            if (destroyResult && (destroyResult.result === 'ok' || destroyResult.result === 'not found')) {
+                return {
+                    success: true,
+                    provider: 'cloudinary',
+                    wasMissing: destroyResult.result === 'not found'
+                };
+            } else {
+                return {
+                    success: false,
+                    provider: 'cloudinary',
+                    error: destroyResult ? destroyResult.result : 'Unknown destroy result'
+                };
+            }
         } catch (err) {
             logger.error(`Cloudinary deletion error for key ${media.storageKey}: ${err.message}`);
             return { success: false, provider: 'cloudinary', error: err.message };
@@ -294,5 +411,7 @@ module.exports = {
     getAuthorizedMedia,
     deleteMediaObject,
     getStorageProvider,
+    getCloudinaryUrl,
+    getCloudinaryResourceType,
     STORAGE_ROOT
 };
