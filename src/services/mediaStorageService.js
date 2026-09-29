@@ -104,9 +104,23 @@ function getCloudinaryUrl(media) {
     } catch (e) {
         // Fallback
     }
-    return cloudinary.url(media.storageKey, {
+
+    // Legacy public upload assets (Phase 7B.2) use legacy URL syntax until Phase 7B.6.2 migration
+    if (media.deliveryType === 'upload') {
+        return cloudinary.url(media.storageKey, {
+            resource_type: resourceType,
+            secure: true
+        });
+    }
+
+    // Authenticated assets MUST use private_download_url with expires_at signature (Fail-Closed)
+    const ext = path.extname(media.fileName || media.storageKey).replace(/^\./, '') || 'bin';
+    const expiresAt = Math.floor(Date.now() / 1000) + 300; // 5-minute signature lease
+
+    return cloudinary.utils.private_download_url(media.storageKey, ext, {
         resource_type: resourceType,
-        secure: true
+        type: 'authenticated',
+        expires_at: expiresAt
     });
 }
 
@@ -179,7 +193,7 @@ async function processAndSaveMedia({ fileBuffer, tempFilePath, originalName, mim
     const provider = getStorageProvider();
 
     // Helper for handling duplicate key race (E11000) during concurrent Media.create
-    const handleDuplicateKeyRace = async (storageProvider, storageKey, resourceType, destFilePath) => {
+    const handleDuplicateKeyRace = async (storageProvider, storageKey, resourceType, destFilePath, targetDeliveryType = 'authenticated') => {
         logger.info(`Duplicate key race detected for owner ${ownerId} and contentHash ${serverHash}`);
         
         for (let attempt = 0; attempt < 10; attempt++) {
@@ -196,7 +210,7 @@ async function processAndSaveMedia({ fileBuffer, tempFilePath, originalName, mim
                 );
                 if (reclaimed) {
                     if (storageProvider === 'cloudinary') {
-                        try { await cloudinary.uploader.destroy(storageKey, { resource_type: resourceType }); } catch (e) {}
+                        try { await cloudinary.uploader.destroy(storageKey, { resource_type: resourceType, type: targetDeliveryType }); } catch (e) {}
                     } else if (destFilePath && fs.existsSync(destFilePath)) {
                         try { fs.unlinkSync(destFilePath); } catch (e) {}
                     }
@@ -204,7 +218,7 @@ async function processAndSaveMedia({ fileBuffer, tempFilePath, originalName, mim
                 }
             } else if (racedMedia.gcState !== 'DELETING' && racedMedia.gcState !== 'DELETED') {
                 if (storageProvider === 'cloudinary') {
-                    try { await cloudinary.uploader.destroy(storageKey, { resource_type: resourceType }); } catch (e) {}
+                    try { await cloudinary.uploader.destroy(storageKey, { resource_type: resourceType, type: targetDeliveryType }); } catch (e) {}
                 } else if (destFilePath && fs.existsSync(destFilePath)) {
                     try { fs.unlinkSync(destFilePath); } catch (e) {}
                 }
@@ -232,7 +246,8 @@ async function processAndSaveMedia({ fileBuffer, tempFilePath, originalName, mim
                     {
                         public_id: mediaId,
                         folder: 'chat_media',
-                        resource_type: resourceType
+                        resource_type: resourceType,
+                        type: 'authenticated'
                     },
                     (error, result) => {
                         if (error) return reject(error);
@@ -266,13 +281,14 @@ async function processAndSaveMedia({ fileBuffer, tempFilePath, originalName, mim
                 fileSize: buffer.length,
                 fileName: sanitizeFileName(originalName),
                 storageProvider: 'cloudinary',
-                storageKey
+                storageKey,
+                deliveryType: 'authenticated'
             });
 
             return media;
         } catch (err) {
             if (err.code === 11000) {
-                const raceResolved = await handleDuplicateKeyRace('cloudinary', storageKey, resourceType, null);
+                const raceResolved = await handleDuplicateKeyRace('cloudinary', storageKey, resourceType, null, 'authenticated');
                 if (raceResolved) return raceResolved;
                 
                 // Retry creating fresh document after clearing DELETING doc
@@ -284,7 +300,8 @@ async function processAndSaveMedia({ fileBuffer, tempFilePath, originalName, mim
                     fileSize: buffer.length,
                     fileName: sanitizeFileName(originalName),
                     storageProvider: 'cloudinary',
-                    storageKey
+                    storageKey,
+                    deliveryType: 'authenticated'
                 });
             }
             throw err;
@@ -448,8 +465,10 @@ async function deleteMediaObject(media) {
             }
 
             const resourceType = getCloudinaryResourceType(media.mimeType);
+            const targetType = media.deliveryType === 'authenticated' ? 'authenticated' : 'upload';
             const destroyResult = await cloudinary.uploader.destroy(media.storageKey, {
                 resource_type: resourceType,
+                type: targetType,
                 invalidate: true
             });
 
