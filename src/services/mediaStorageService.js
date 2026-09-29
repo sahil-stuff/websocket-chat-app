@@ -105,8 +105,8 @@ function getCloudinaryUrl(media) {
         // Fallback
     }
 
-    // Legacy public upload assets (Phase 7B.2) use legacy URL syntax until Phase 7B.6.2 migration
-    if (media.deliveryType === 'upload') {
+    // Legacy public upload assets (Phase 7B.2) and documents without deliveryType use legacy URL syntax until Phase 7B.6.2 migration
+    if (media.deliveryType !== 'authenticated') {
         return cloudinary.url(media.storageKey, {
             resource_type: resourceType,
             secure: true

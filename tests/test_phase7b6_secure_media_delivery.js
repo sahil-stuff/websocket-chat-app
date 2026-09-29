@@ -264,7 +264,7 @@ async function runPhase7B61Tests() {
         assert(authGcRes.success === true, 'TC-7B.6.1-12: GC deleteMediaObject succeeded for authenticated asset');
         assert(destroyParams?.type === 'authenticated', 'TC-7B.6.1-12: GC target type for authenticated asset is type: authenticated');
 
-        // --- TC-7B.6.1-13: Default Unset Record Classification ---
+        // --- TC-7B.6.1-13: Default Unset Record Classification & Lean/Raw Object Behavior ---
         const unsetDoc = await Media.create({
             mediaId: 'med_unset_default',
             owner: testUserOwner._id,
@@ -277,6 +277,17 @@ async function runPhase7B61Tests() {
             // deliveryType omitted to test default schema behavior
         });
         assert(unsetDoc.deliveryType === 'upload', 'TC-7B.6.1-13: Unset deliveryType defaults safely to upload for legacy compatibility');
+
+        // Verify plain object with deliveryType: undefined or missing field behaves as legacy upload in getCloudinaryUrl
+        const rawLeanObject = {
+            mediaId: 'med_raw_lean_123',
+            storageKey: 'chat_media/med_raw_lean_123',
+            mimeType: 'image/png',
+            fileName: 'raw.png'
+            // deliveryType is undefined
+        };
+        const rawLeanUrl = mediaStorageService.getCloudinaryUrl(rawLeanObject);
+        assert(rawLeanUrl.includes('/image/upload/'), 'TC-7B.6.1-13: Raw object with undefined deliveryType resolves to legacy upload URL');
 
         // --- TC-7B.6.1-14: Authenticated Asset Cannot Be Downgraded via Environment ---
         process.env.FORCE_LEGACY_CLOUDINARY_DELIVERY = 'true'; // Attempt environment downgrade
