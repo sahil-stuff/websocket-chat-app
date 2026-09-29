@@ -496,6 +496,69 @@ async function deleteMediaObject(media) {
     return { success: false, provider: media.storageProvider, error: `Unsupported storage provider: ${media.storageProvider}` };
 }
 
+/**
+ * Probe Cloudinary asset existence for a specific target type ('authenticated' or 'upload')
+ */
+async function probeCloudinaryAsset(storageKey, resourceType, targetType = 'authenticated') {
+    try {
+        try { cloudinary.initCloudinary(); } catch (e) {}
+        if (!cloudinary.config().cloud_name) {
+            return { exists: false, error: 'Unconfigured Cloudinary credentials' };
+        }
+        const result = await cloudinary.api.resource(storageKey, {
+            resource_type: resourceType,
+            type: targetType
+        });
+        return { exists: !!(result && result.public_id), details: result };
+    } catch (err) {
+        if (err && (err.http_code === 404 || (err.error && err.error.http_code === 404) || (err.message && err.message.includes('not found')))) {
+            return { exists: false, isNotFound: true };
+        }
+        return { exists: false, error: err.message };
+    }
+}
+
+/**
+ * Execute Cloudinary rename from 'upload' to 'authenticated'
+ */
+async function renameCloudinaryAssetToAuthenticated(storageKey, resourceType) {
+    try {
+        try { cloudinary.initCloudinary(); } catch (e) {}
+        if (!cloudinary.config().cloud_name) {
+            return { success: false, error: 'Unconfigured Cloudinary credentials' };
+        }
+        const renameResult = await cloudinary.uploader.rename(storageKey, storageKey, {
+            from_type: 'upload',
+            to_type: 'authenticated',
+            resource_type: resourceType,
+            overwrite: true
+        });
+        return { success: true, result: renameResult };
+    } catch (err) {
+        const isNotFound = err && (err.http_code === 404 || (err.error && err.error.http_code === 404) || (err.message && err.message.includes('not found')));
+        return { success: false, isNotFound, error: err.message };
+    }
+}
+
+/**
+ * Atomically update Media.deliveryType to 'authenticated' if gcState === 'ACTIVE'
+ */
+async function updateMediaDeliveryTypeAtomic(mediaId) {
+    const updatedMedia = await Media.findOneAndUpdate(
+        {
+            mediaId: mediaId,
+            gcState: 'ACTIVE',
+            storageProvider: 'cloudinary',
+            deliveryType: { $ne: 'authenticated' }
+        },
+        {
+            $set: { deliveryType: 'authenticated' }
+        },
+        { new: true }
+    );
+    return updatedMedia;
+}
+
 module.exports = {
     calculateFileHash,
     processAndSaveMedia,
@@ -504,5 +567,9 @@ module.exports = {
     getStorageProvider,
     getCloudinaryUrl,
     getCloudinaryResourceType,
+    probeCloudinaryAsset,
+    renameCloudinaryAssetToAuthenticated,
+    updateMediaDeliveryTypeAtomic,
     STORAGE_ROOT
 };
+
