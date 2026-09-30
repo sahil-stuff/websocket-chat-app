@@ -25,28 +25,28 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/161</span>
+                <span class='fraction'>0/168</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>0/88</span>
+                <span class='fraction'>0/93</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>0/18</span>
+                <span class='fraction'>0/19</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/156</span>
+                <span class='fraction'>0/162</span>
             </div>
         
             
@@ -567,7 +567,17 @@
 <a name='L502'></a><a href='#L502'>502</a>
 <a name='L503'></a><a href='#L503'>503</a>
 <a name='L504'></a><a href='#L504'>504</a>
-<a name='L505'></a><a href='#L505'>505</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
+<a name='L505'></a><a href='#L505'>505</a>
+<a name='L506'></a><a href='#L506'>506</a>
+<a name='L507'></a><a href='#L507'>507</a>
+<a name='L508'></a><a href='#L508'>508</a>
+<a name='L509'></a><a href='#L509'>509</a>
+<a name='L510'></a><a href='#L510'>510</a>
+<a name='L511'></a><a href='#L511'>511</a>
+<a name='L512'></a><a href='#L512'>512</a>
+<a name='L513'></a><a href='#L513'>513</a>
+<a name='L514'></a><a href='#L514'>514</a>
+<a name='L515'></a><a href='#L515'>515</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -999,6 +1009,16 @@
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1464,7 +1484,7 @@ class GroupService {
     /**
      * Discover public groups
      */
-<span class="fstat-no" title="function not covered" >    as</span>ync discoverGroups(filters = <span class="branch-0 cbranch-no" title="branch not covered" >{},</span> pagination = <span class="branch-0 cbranch-no" title="branch not covered" >{})</span> {
+<span class="fstat-no" title="function not covered" >    as</span>ync discoverGroups(filters = <span class="branch-0 cbranch-no" title="branch not covered" >{},</span> pagination = <span class="branch-0 cbranch-no" title="branch not covered" >{},</span> userId = <span class="branch-0 cbranch-no" title="branch not covered" >null)</span> {
         const { page = <span class="branch-0 cbranch-no" title="branch not covered" >1,</span> limit = <span class="branch-0 cbranch-no" title="branch not covered" >20 </span>} = <span class="cstat-no" title="statement not covered" >pagination;</span>
         const skip = <span class="cstat-no" title="statement not covered" >(page - 1) * limit;</span>
 &nbsp;
@@ -1503,6 +1523,16 @@ class GroupService {
 <span class="cstat-no" title="statement not covered" >                break;</span>
             default:
 <span class="cstat-no" title="statement not covered" >                sort = { lastActivity: -1 };</span>
+        }
+&nbsp;
+        // Exclude groups the user is already a member of
+<span class="cstat-no" title="statement not covered" >        if (userId) {</span>
+            const GroupMember = <span class="cstat-no" title="statement not covered" >require('../models/GroupMember');</span>
+            const userMemberships = <span class="cstat-no" title="statement not covered" >await GroupMember.find({ user: userId, isActive: true }).select('group');</span>
+            const joinedGroupIds = <span class="cstat-no" title="statement not covered" >userMemberships.map(<span class="fstat-no" title="function not covered" >m </span>=&gt; <span class="cstat-no" title="statement not covered" >m.group)</span>;</span>
+<span class="cstat-no" title="statement not covered" >            if (joinedGroupIds.length &gt; 0) {</span>
+<span class="cstat-no" title="statement not covered" >                query._id = { $nin: joinedGroupIds };</span>
+            }
         }
 &nbsp;
         // Execute query
@@ -1582,7 +1612,7 @@ class GroupService {
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-07-06T08:57:26.584Z
+                at 2026-09-28T06:46:12.812Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

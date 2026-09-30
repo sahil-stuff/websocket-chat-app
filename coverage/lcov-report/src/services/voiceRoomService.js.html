@@ -25,7 +25,7 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/127</span>
+                <span class='fraction'>0/130</span>
             </div>
         
             
@@ -46,7 +46,7 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/122</span>
+                <span class='fraction'>0/125</span>
             </div>
         
             
@@ -495,7 +495,14 @@
 <a name='L430'></a><a href='#L430'>430</a>
 <a name='L431'></a><a href='#L431'>431</a>
 <a name='L432'></a><a href='#L432'>432</a>
-<a name='L433'></a><a href='#L433'>433</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L433'></a><a href='#L433'>433</a>
+<a name='L434'></a><a href='#L434'>434</a>
+<a name='L435'></a><a href='#L435'>435</a>
+<a name='L436'></a><a href='#L436'>436</a>
+<a name='L437'></a><a href='#L437'>437</a>
+<a name='L438'></a><a href='#L438'>438</a>
+<a name='L439'></a><a href='#L439'>439</a>
+<a name='L440'></a><a href='#L440'>440</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -672,6 +679,11 @@
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -719,6 +731,7 @@
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -762,6 +775,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -1104,6 +1118,11 @@ async function <span class="fstat-no" title="function not covered" >joinVoiceRoo
 <span class="cstat-no" title="statement not covered" >  await room.save();</span>
 <span class="cstat-no" title="statement not covered" >  await room.populate('participants.user', 'username handle avatar');</span>
   
+  // Add to user room history
+<span class="cstat-no" title="statement not covered" >  await User.findByIdAndUpdate(userId, {</span>
+    $addToSet: { roomHistory: roomId }
+  });
+  
 <span class="cstat-no" title="statement not covered" >  logger.info('User joined voice room', { roomId, userId });</span>
   
   // Emit WebSocket event
@@ -1151,6 +1170,7 @@ async function <span class="fstat-no" title="function not covered" >leaveVoiceRo
 <span class="cstat-no" title="statement not covered" >  if (participant.role === 'owner' &amp;&amp; room.memberCount === 0) {</span>
 <span class="cstat-no" title="statement not covered" >    room.active = false;</span>
 <span class="cstat-no" title="statement not covered" >    room.isActive = false;</span>
+<span class="cstat-no" title="statement not covered" >    room.analytics.endedAt = new Date(); </span>// Permanently save end stats
   }
   // If owner left but room has members, transfer ownership
   else <span class="cstat-no" title="statement not covered" >if (participant.role === 'owner' &amp;&amp; room.memberCount &gt; 0) {</span>
@@ -1196,6 +1216,7 @@ async function <span class="fstat-no" title="function not covered" >deleteVoiceR
   // Soft delete
 <span class="cstat-no" title="statement not covered" >  room.active = false;</span>
 <span class="cstat-no" title="statement not covered" >  room.isActive = false;</span>
+<span class="cstat-no" title="statement not covered" >  room.analytics.endedAt = new Date(); </span>// Permanently save end stats
 <span class="cstat-no" title="statement not covered" >  await room.save();</span>
   
 <span class="cstat-no" title="statement not covered" >  logger.info('Voice room deleted', { roomId, userId });</span>
@@ -1366,7 +1387,7 @@ async function <span class="fstat-no" title="function not covered" >discoverRoom
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-07-06T08:57:26.584Z
+                at 2026-09-28T06:46:12.812Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

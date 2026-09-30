@@ -32,7 +32,7 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>0/52</span>
+                <span class='fraction'>0/62</span>
             </div>
         
             
@@ -470,7 +470,9 @@
 <a name='L405'></a><a href='#L405'>405</a>
 <a name='L406'></a><a href='#L406'>406</a>
 <a name='L407'></a><a href='#L407'>407</a>
-<a name='L408'></a><a href='#L408'>408</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L408'></a><a href='#L408'>408</a>
+<a name='L409'></a><a href='#L409'>409</a>
+<a name='L410'></a><a href='#L410'>410</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -590,6 +592,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -776,6 +779,7 @@
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -908,11 +912,11 @@ class SwipeInteractionService {
       }
 &nbsp;
       // Check daily limit
-      const canLike = <span class="cstat-no" title="statement not covered" >await this.checkDailyLimit(likerProfileId);</span>
+      const canLike = <span class="cstat-no" title="statement not covered" >await this.checkDailyLimit(likerProfileId, isSuperLike);</span>
 <span class="cstat-no" title="statement not covered" >      if (!canLike) {</span>
 <span class="cstat-no" title="statement not covered" >        throw new BusinessLogicError(</span>
-          'Daily like limit reached',
-          'DAILY_LIMIT_REACHED'
+          isSuperLike ? 'Daily super like limit reached' : 'Daily like limit reached',
+          isSuperLike ? 'DAILY_SUPER_LIKE_LIMIT_REACHED' : 'DAILY_LIMIT_REACHED'
         );
       }
 &nbsp;
@@ -953,7 +957,7 @@ class SwipeInteractionService {
       });
 &nbsp;
       // Increment like count
-<span class="cstat-no" title="statement not covered" >      await this.incrementLikeCount(likerProfileId);</span>
+      const updatedProfile = <span class="cstat-no" title="statement not covered" >await this.incrementLikeCount(likerProfileId, isSuperLike);</span>
 &nbsp;
       // Check for mutual like
       const isMatch = <span class="cstat-no" title="statement not covered" >await matchEngineService.checkForMatch(</span>
@@ -994,7 +998,8 @@ class SwipeInteractionService {
 <span class="cstat-no" title="statement not covered" >      return {</span>
         action,
         isMatch,
-        match
+        match,
+        superLikesRemaining: updatedProfile ? (updatedProfile.dailySuperLikeLimit - updatedProfile.superLikesUsedToday) : 0
       };
     } catch (error) {
 <span class="cstat-no" title="statement not covered" >      logger.error('Error liking profile', {</span>
@@ -1153,14 +1158,14 @@ class SwipeInteractionService {
   /**
    * Check if profile is within daily like limit
    */
-<span class="fstat-no" title="function not covered" >  as</span>ync checkDailyLimit(datingProfileId) {
+<span class="fstat-no" title="function not covered" >  as</span>ync checkDailyLimit(datingProfileId, isSuperLike = <span class="branch-0 cbranch-no" title="branch not covered" >false)</span> {
 <span class="cstat-no" title="statement not covered" >    try {</span>
       const profile = <span class="cstat-no" title="statement not covered" >await DatingProfile.findById(datingProfileId);</span>
 <span class="cstat-no" title="statement not covered" >      if (!profile) {</span>
 <span class="cstat-no" title="statement not covered" >        throw new NotFoundError('Dating profile not found');</span>
       }
 &nbsp;
-<span class="cstat-no" title="statement not covered" >      return await profile.canLike();</span>
+<span class="cstat-no" title="statement not covered" >      return isSuperLike ? await profile.canSuperLike() : await profile.canLike();</span>
     } catch (error) {
 <span class="cstat-no" title="statement not covered" >      logger.error('Error checking daily limit', {</span>
         error: error.message,
@@ -1173,21 +1178,22 @@ class SwipeInteractionService {
   /**
    * Increment like count for profile
    */
-<span class="fstat-no" title="function not covered" >  as</span>ync incrementLikeCount(datingProfileId) {
+<span class="fstat-no" title="function not covered" >  as</span>ync incrementLikeCount(datingProfileId, isSuperLike = <span class="branch-0 cbranch-no" title="branch not covered" >false)</span> {
 <span class="cstat-no" title="statement not covered" >    try {</span>
       const profile = <span class="cstat-no" title="statement not covered" >await DatingProfile.findById(datingProfileId);</span>
 <span class="cstat-no" title="statement not covered" >      if (!profile) {</span>
 <span class="cstat-no" title="statement not covered" >        throw new NotFoundError('Dating profile not found');</span>
       }
 &nbsp;
-<span class="cstat-no" title="statement not covered" >      await profile.incrementLikes();</span>
+<span class="cstat-no" title="statement not covered" >      await profile.incrementLikes(isSuperLike);</span>
 &nbsp;
 <span class="cstat-no" title="statement not covered" >      logger.info('Like count incremented', {</span>
         datingProfileId,
-        likesUsedToday: profile.likesUsedToday
+        likesUsedToday: profile.likesUsedToday,
+        superLikesUsedToday: profile.superLikesUsedToday
       });
 &nbsp;
-<span class="cstat-no" title="statement not covered" >      return profile.likesUsedToday;</span>
+<span class="cstat-no" title="statement not covered" >      return profile;</span>
     } catch (error) {
 <span class="cstat-no" title="statement not covered" >      logger.error('Error incrementing like count', {</span>
         error: error.message,
@@ -1291,7 +1297,7 @@ class SwipeInteractionService {
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-07-06T08:57:26.584Z
+                at 2026-09-28T06:46:12.812Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

@@ -25,14 +25,14 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/104</span>
+                <span class='fraction'>0/106</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>0/47</span>
+                <span class='fraction'>0/49</span>
             </div>
         
             
@@ -46,7 +46,7 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/96</span>
+                <span class='fraction'>0/98</span>
             </div>
         
             
@@ -339,7 +339,11 @@
 <a name='L274'></a><a href='#L274'>274</a>
 <a name='L275'></a><a href='#L275'>275</a>
 <a name='L276'></a><a href='#L276'>276</a>
-<a name='L277'></a><a href='#L277'>277</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
+<a name='L277'></a><a href='#L277'>277</a>
+<a name='L278'></a><a href='#L278'>278</a>
+<a name='L279'></a><a href='#L279'>279</a>
+<a name='L280'></a><a href='#L280'>280</a>
+<a name='L281'></a><a href='#L281'>281</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -478,21 +482,22 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -511,6 +516,9 @@
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -639,7 +647,7 @@ const { APIError } = <span class="cstat-no" title="statement not covered" >requi
     }
     
 <span class="cstat-no" title="statement not covered" >    if (isPrivate !== undefined) {</span>
-<span class="cstat-no" title="statement not covered" >      query.isPrivate = isPrivate === 'true';</span>
+<span class="cstat-no" title="statement not covered" >      query['settings.isPublic'] = isPrivate === 'false';</span>
     }
     
     const skip = <span class="cstat-no" title="statement not covered" >(page - 1) * limit;</span>
@@ -676,7 +684,7 @@ const { APIError } = <span class="cstat-no" title="statement not covered" >requi
     const communities = <span class="cstat-no" title="statement not covered" >await Community.find({</span>
       members: req.user.id
     })
-      .populate('creator', 'name photo handle')
+      .populate('owner', 'name photo handle')
       .sort('-createdAt');
     
 <span class="cstat-no" title="statement not covered" >    res.json({</span>
@@ -695,9 +703,9 @@ const { APIError } = <span class="cstat-no" title="statement not covered" >requi
 <span class="cstat-no" title="statement not covered" >  try {</span>
     const communities = <span class="cstat-no" title="statement not covered" >await Community.find({</span>
       members: { $ne: req.user.id },
-      isPrivate: false
+      'settings.isPublic': true
     })
-      .populate('creator', 'name photo handle')
+      .populate('owner', 'name photo handle')
       .sort('-memberCount')
       .limit(20);
     
@@ -716,7 +724,7 @@ const { APIError } = <span class="cstat-no" title="statement not covered" >requi
 <span class="cstat-no" title="statement not covered" >exports.getCommunity = <span class="fstat-no" title="function not covered" >as</span>ync (req, res, next) =&gt; {</span>
 <span class="cstat-no" title="statement not covered" >  try {</span>
     const community = <span class="cstat-no" title="statement not covered" >await Community.findById(req.params.id)</span>
-      .populate('creator', 'name avatar handle')
+      .populate('owner', 'name avatar handle')
       .populate('members', 'name avatar handle');
     
 <span class="cstat-no" title="statement not covered" >    if (!community) {</span>
@@ -747,9 +755,10 @@ const { APIError } = <span class="cstat-no" title="statement not covered" >requi
       handle: communityHandle,
       description,
       category: category || 'other',
-      isPrivate: isPrivate || false,
+      settings: {
+        isPublic: isPrivate === undefined ? true : !isPrivate
+      },
       owner: req.user.id,
-      creator: req.user.id,
       members: [req.user.id],
       admins: [req.user.id]
     });
@@ -786,7 +795,10 @@ const { APIError } = <span class="cstat-no" title="statement not covered" >requi
 <span class="cstat-no" title="statement not covered" >    if (name) <span class="cstat-no" title="statement not covered" >community.name = name;</span></span>
 <span class="cstat-no" title="statement not covered" >    if (description !== undefined) <span class="cstat-no" title="statement not covered" >community.description = description;</span></span>
 <span class="cstat-no" title="statement not covered" >    if (category) <span class="cstat-no" title="statement not covered" >community.category = category;</span></span>
-<span class="cstat-no" title="statement not covered" >    if (isPrivate !== undefined) <span class="cstat-no" title="statement not covered" >community.isPrivate = isPrivate;</span></span>
+<span class="cstat-no" title="statement not covered" >    if (isPrivate !== undefined) {</span>
+<span class="cstat-no" title="statement not covered" >      if (!community.settings) <span class="cstat-no" title="statement not covered" >community.settings = {};</span></span>
+<span class="cstat-no" title="statement not covered" >      community.settings.isPublic = !isPrivate;</span>
+    }
 <span class="cstat-no" title="statement not covered" >    if (icon) <span class="cstat-no" title="statement not covered" >community.icon = icon;</span></span>
 <span class="cstat-no" title="statement not covered" >    if (coverImage) <span class="cstat-no" title="statement not covered" >community.coverImage = coverImage;</span></span>
     
@@ -898,7 +910,7 @@ const { APIError } = <span class="cstat-no" title="statement not covered" >requi
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-07-06T08:57:26.584Z
+                at 2026-09-28T06:46:12.812Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

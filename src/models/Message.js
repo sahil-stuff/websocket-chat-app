@@ -26,6 +26,11 @@ const messageSchema = new mongoose.Schema({
         index: true
     },
     
+    clientMessageId: {
+        type: String,
+        default: null
+    },
+    
     type: {
         type: String,
         enum: ['text', 'image', 'video', 'audio', 'file', 'location', 'contact', 'poll', 'system', 'call'],
@@ -42,6 +47,12 @@ const messageSchema = new mongoose.Schema({
     },
     
     // ===== MEDIA FIELDS =====
+    mediaId: {
+        type: String,
+        default: null,
+        index: true
+    },
+    
     mediaUrl: {
         type: String,
         default: null
@@ -622,6 +633,10 @@ messageSchema.post('save', async function(doc) {
         }
     }
 });
+
+// ===== INDEXES FOR MIGRATION & PAGINATION =====
+messageSchema.index({ chat: 1, createdAt: -1, _id: -1 });
+messageSchema.index({ chat: 1, sender: 1, clientMessageId: 1 }, { unique: true, partialFilterExpression: { clientMessageId: { $type: 'string' } } });
 
 const Message = mongoose.model('Message', messageSchema);
 

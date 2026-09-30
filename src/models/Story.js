@@ -839,6 +839,9 @@ storySchema.pre('save', function(next) {
     next();
 });
 
+// 24-Hour TTL index: Automatically purges active story documents from MongoDB at 24 hours
+storySchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
 /**
  * Pre-save: Update counts
  */

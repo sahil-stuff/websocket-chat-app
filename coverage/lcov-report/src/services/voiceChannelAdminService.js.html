@@ -1753,7 +1753,7 @@ async function <span class="fstat-no" title="function not covered" >kickParticip
 &nbsp;
   // Emit WebSocket event
 <span class="cstat-no" title="statement not covered" >  if (global.io) {</span>
-<span class="cstat-no" title="statement not covered" >    global.io.to(channelId).emit('voice:participant-kicked', {</span>
+<span class="cstat-no" title="statement not covered" >    global.io.to(`voice-channel:${channelId}`).emit('voice:participant-kicked', {</span>
       channelId,
       participantId,
       reason
@@ -1819,7 +1819,7 @@ async function <span class="fstat-no" title="function not covered" >muteParticip
 &nbsp;
   // Emit WebSocket event
 <span class="cstat-no" title="statement not covered" >  if (global.io) {</span>
-<span class="cstat-no" title="statement not covered" >    global.io.to(channelId).emit('voice:participant-muted', {</span>
+<span class="cstat-no" title="statement not covered" >    global.io.to(`voice-channel:${channelId}`).emit('voice:participant-muted', {</span>
       channelId,
       participantId,
       isMuted: true
@@ -1879,7 +1879,7 @@ async function <span class="fstat-no" title="function not covered" >unmutePartic
 &nbsp;
   // Emit WebSocket event
 <span class="cstat-no" title="statement not covered" >  if (global.io) {</span>
-<span class="cstat-no" title="statement not covered" >    global.io.to(channelId).emit('voice:participant-muted', {</span>
+<span class="cstat-no" title="statement not covered" >    global.io.to(`voice-channel:${channelId}`).emit('voice:participant-muted', {</span>
       channelId,
       participantId,
       isMuted: false
@@ -1935,7 +1935,7 @@ async function <span class="fstat-no" title="function not covered" >muteAllParti
 &nbsp;
   // Emit WebSocket event
 <span class="cstat-no" title="statement not covered" >  if (global.io) {</span>
-<span class="cstat-no" title="statement not covered" >    global.io.to(channelId).emit('voice:all-muted', {</span>
+<span class="cstat-no" title="statement not covered" >    global.io.to(`voice-channel:${channelId}`).emit('voice:all-muted', {</span>
       channelId
     });
   }
@@ -1998,7 +1998,7 @@ async function <span class="fstat-no" title="function not covered" >promoteToMod
 &nbsp;
   // Emit WebSocket event
 <span class="cstat-no" title="statement not covered" >  if (global.io) {</span>
-<span class="cstat-no" title="statement not covered" >    global.io.to(channelId).emit('voice:participant-promoted', {</span>
+<span class="cstat-no" title="statement not covered" >    global.io.to(`voice-channel:${channelId}`).emit('voice:participant-promoted', {</span>
       channelId,
       participantId,
       role: 'moderator'
@@ -2063,7 +2063,7 @@ async function <span class="fstat-no" title="function not covered" >demoteToPart
 &nbsp;
   // Emit WebSocket event
 <span class="cstat-no" title="statement not covered" >  if (global.io) {</span>
-<span class="cstat-no" title="statement not covered" >    global.io.to(channelId).emit('voice:participant-demoted', {</span>
+<span class="cstat-no" title="statement not covered" >    global.io.to(`voice-channel:${channelId}`).emit('voice:participant-demoted', {</span>
       channelId,
       participantId,
       role: 'member'
@@ -2112,7 +2112,7 @@ async function <span class="fstat-no" title="function not covered" >lockChannel(
 &nbsp;
   // Emit WebSocket event
 <span class="cstat-no" title="statement not covered" >  if (global.io) {</span>
-<span class="cstat-no" title="statement not covered" >    global.io.to(channelId).emit('voice:channel-locked', {</span>
+<span class="cstat-no" title="statement not covered" >    global.io.to(`voice-channel:${channelId}`).emit('voice:channel-locked', {</span>
       channelId,
       isLocked: true
     });
@@ -2160,7 +2160,7 @@ async function <span class="fstat-no" title="function not covered" >unlockChanne
 &nbsp;
   // Emit WebSocket event
 <span class="cstat-no" title="statement not covered" >  if (global.io) {</span>
-<span class="cstat-no" title="statement not covered" >    global.io.to(channelId).emit('voice:channel-locked', {</span>
+<span class="cstat-no" title="statement not covered" >    global.io.to(`voice-channel:${channelId}`).emit('voice:channel-locked', {</span>
       channelId,
       isLocked: false
     });
@@ -2262,7 +2262,7 @@ async function <span class="fstat-no" title="function not covered" >updateChanne
 &nbsp;
   // Emit WebSocket event
 <span class="cstat-no" title="statement not covered" >  if (global.io) {</span>
-<span class="cstat-no" title="statement not covered" >    global.io.to(channelId).emit('voice:settings-updated', {</span>
+<span class="cstat-no" title="statement not covered" >    global.io.to(`voice-channel:${channelId}`).emit('voice:settings-updated', {</span>
       channelId,
       settings: {
         joinMode: channel.joinMode,
@@ -2378,7 +2378,7 @@ async function <span class="fstat-no" title="function not covered" >approveWaiti
       channelId
     });
 &nbsp;
-<span class="cstat-no" title="statement not covered" >    global.io.to(channelId).emit('voice:user-joined', {</span>
+<span class="cstat-no" title="statement not covered" >    global.io.to(`voice-channel:${channelId}`).emit('voice:user-joined', {</span>
       channelId,
       userId,
       participants: channel.participants,
@@ -2497,7 +2497,7 @@ async function <span class="fstat-no" title="function not covered" >getChannelAu
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-07-06T08:57:26.584Z
+                at 2026-09-28T06:46:12.812Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

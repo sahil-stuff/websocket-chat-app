@@ -104,13 +104,16 @@ module.exports = (app) => {
         name: file.originalname,
         size: file.size,
         path: useCloudinary ? file.path : 'uploads/' + file.filename,
-        type: file.mimetype
+        type: file.mimetype,
+        isTransient: true,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
       }));
       
       res.json({ 
         success: true, 
         files: files,
-        message: `${files.length} file(s) uploaded successfully`
+        isTransientBuffer: true,
+        message: `${files.length} transient file(s) uploaded for delivery`
       });
     } catch (err) {
       console.error('Error uploading files:', err);

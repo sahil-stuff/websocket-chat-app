@@ -36,13 +36,13 @@ exports.getChatMessages = async (req, res, next) => {
  */
 exports.sendMessage = async (req, res, next) => {
     try {
-        const { chatId, content, type = 'text', mediaUrl, attachments, replyTo } = req.body;
+        const { chatId, content, type = 'text', mediaUrl, attachments, replyTo, clientMessageId } = req.body;
         const userId = req.user.id;
         
         const message = await messageService.sendMessage(
             chatId,
             userId,
-            { content, type, mediaUrl, attachments, replyTo }
+            { content, type, mediaUrl, attachments, replyTo, clientMessageId }
         );
         
         res.status(201).json({
@@ -51,6 +51,81 @@ exports.sendMessage = async (req, res, next) => {
             data: { message }
         });
     } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * Acknowledge message persistence (Recipient ACK)
+ * POST /api/messages/ack
+ */
+exports.acknowledgeMessagePersistence = async (req, res, next) => {
+    try {
+        const { messageId } = req.body;
+        const recipientId = req.user.id || req.user._id;
+        
+        if (!messageId) {
+            return res.status(400).json({ success: false, message: 'Message ID is required' });
+        }
+        
+        await messageService.acknowledgeMessagePersistence(messageId, recipientId);
+        
+        res.json({
+            success: true,
+            message: 'Persistence ACK received. Server copy purged.'
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * Get pending transient messages for reconnecting recipient
+ * GET /api/messages/pending
+ */
+exports.getPendingMessages = async (req, res, next) => {
+    try {
+        const recipientId = req.user.id || req.user._id;
+        const pendingMessages = await messageService.getPendingMessages(recipientId);
+        
+        res.json({
+            success: true,
+            data: { pendingMessages }
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+/**
+ * Migration Endpoint for Client History Download (Read-Only)
+ * GET /api/messages/migrate?chatId=xxx&limit=100&cursor=yyy
+ */
+exports.migrateChatMessages = async (req, res, next) => {
+    try {
+        const { chatId, limit = 100, cursor } = req.query;
+        const userId = req.user ? (req.user.id || req.user._id) : null;
+
+        if (!chatId) {
+            return res.status(400).json({
+                success: false,
+                message: 'Chat ID (chatId) query parameter is required'
+            });
+        }
+
+        const result = await messageService.getMigrationMessages(chatId, userId, limit, cursor);
+
+        res.json({
+            success: true,
+            data: result
+        });
+    } catch (error) {
+        if (error.statusCode) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error.message
+            });
+        }
         next(error);
     }
 };

@@ -25,7 +25,7 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/14</span>
+                <span class='fraction'>0/28</span>
             </div>
         
             
@@ -46,7 +46,7 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/14</span>
+                <span class='fraction'>0/28</span>
             </div>
         
             
@@ -94,7 +94,33 @@
 <a name='L29'></a><a href='#L29'>29</a>
 <a name='L30'></a><a href='#L30'>30</a>
 <a name='L31'></a><a href='#L31'>31</a>
-<a name='L32'></a><a href='#L32'>32</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
+<a name='L32'></a><a href='#L32'>32</a>
+<a name='L33'></a><a href='#L33'>33</a>
+<a name='L34'></a><a href='#L34'>34</a>
+<a name='L35'></a><a href='#L35'>35</a>
+<a name='L36'></a><a href='#L36'>36</a>
+<a name='L37'></a><a href='#L37'>37</a>
+<a name='L38'></a><a href='#L38'>38</a>
+<a name='L39'></a><a href='#L39'>39</a>
+<a name='L40'></a><a href='#L40'>40</a>
+<a name='L41'></a><a href='#L41'>41</a>
+<a name='L42'></a><a href='#L42'>42</a>
+<a name='L43'></a><a href='#L43'>43</a>
+<a name='L44'></a><a href='#L44'>44</a>
+<a name='L45'></a><a href='#L45'>45</a>
+<a name='L46'></a><a href='#L46'>46</a>
+<a name='L47'></a><a href='#L47'>47</a>
+<a name='L48'></a><a href='#L48'>48</a>
+<a name='L49'></a><a href='#L49'>49</a>
+<a name='L50'></a><a href='#L50'>50</a>
+<a name='L51'></a><a href='#L51'>51</a>
+<a name='L52'></a><a href='#L52'>52</a>
+<a name='L53'></a><a href='#L53'>53</a>
+<a name='L54'></a><a href='#L54'>54</a>
+<a name='L55'></a><a href='#L55'>55</a>
+<a name='L56'></a><a href='#L56'>56</a>
+<a name='L57'></a><a href='#L57'>57</a>
+<a name='L58'></a><a href='#L58'>58</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -111,8 +137,6 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -122,6 +146,34 @@
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -141,19 +193,45 @@ const { verifyGroupCode } = <span class="cstat-no" title="statement not covered"
 <span class="cstat-no" title="statement not covered" >router.get('/', groupController.getUserGroups);</span>
 &nbsp;
 // Get specific group
+<span class="cstat-no" title="statement not covered" >router.get('/discover', groupController.discoverGroups);</span>
 <span class="cstat-no" title="statement not covered" >router.get('/:groupId', groupController.getGroup);</span>
+&nbsp;
+// Get group members
+<span class="cstat-no" title="statement not covered" >router.get('/:groupId/members', groupController.getMembers);</span>
+&nbsp;
+// Join group directly
+<span class="cstat-no" title="statement not covered" >router.post('/:groupId/join', groupController.joinGroup);</span>
 &nbsp;
 // Add member to group (with code verification for private groups)
 <span class="cstat-no" title="statement not covered" >router.post('/:groupId/members', verifyGroupCode, groupController.addMember);</span>
 &nbsp;
 // Remove member from group
-<span class="cstat-no" title="statement not covered" >router.delete('/:groupId/members/:handle', groupController.removeMember);</span>
+<span class="cstat-no" title="statement not covered" >router.delete('/:groupId/members/:identifier', groupController.removeMember);</span>
 &nbsp;
 // Get group messages
 <span class="cstat-no" title="statement not covered" >router.get('/:groupId/messages', groupController.getMessages);</span>
+<span class="cstat-no" title="statement not covered" >router.post('/:groupId/messages', groupController.sendMessage);</span>
+&nbsp;
+// Message options
+<span class="cstat-no" title="statement not covered" >router.patch('/:groupId/messages/:messageId', groupController.editMessage);</span>
+<span class="cstat-no" title="statement not covered" >router.delete('/:groupId/messages/:messageId', groupController.deleteMessage);</span>
+<span class="cstat-no" title="statement not covered" >router.post('/:groupId/messages/:messageId/react', groupController.reactToMessage);</span>
+<span class="cstat-no" title="statement not covered" >router.delete('/:groupId/messages/:messageId/react', groupController.removeReaction);</span>
+&nbsp;
+// Update group settings
+<span class="cstat-no" title="statement not covered" >router.patch('/:groupId/settings', groupController.updateSettings);</span>
 &nbsp;
 // End group for all members (owner only)
 <span class="cstat-no" title="statement not covered" >router.post('/:groupId/end', groupController.endGroup);</span>
+&nbsp;
+// Invite routes
+<span class="cstat-no" title="statement not covered" >router.post('/:groupId/invites', groupController.createInvite);</span>
+<span class="cstat-no" title="statement not covered" >router.get('/:groupId/invites', groupController.getInvites);</span>
+<span class="cstat-no" title="statement not covered" >router.delete('/:groupId/invites/:inviteId', groupController.revokeInvite);</span>
+&nbsp;
+// Invite link resolution routes
+<span class="cstat-no" title="statement not covered" >router.get('/invites/:code/validate', groupController.validateInvite);</span>
+<span class="cstat-no" title="statement not covered" >router.post('/invites/:code/join', groupController.joinViaInvite);</span>
 &nbsp;
 <span class="cstat-no" title="statement not covered" >module.exports = router;</span>
 &nbsp;</pre></td></tr></table></pre>
@@ -163,7 +241,7 @@ const { verifyGroupCode } = <span class="cstat-no" title="statement not covered"
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-07-06T08:57:26.584Z
+                at 2026-09-28T06:46:12.812Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

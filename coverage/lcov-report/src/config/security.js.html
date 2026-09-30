@@ -32,7 +32,7 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>0/22</span>
+                <span class='fraction'>0/24</span>
             </div>
         
             
@@ -318,8 +318,7 @@
 <a name='L253'></a><a href='#L253'>253</a>
 <a name='L254'></a><a href='#L254'>254</a>
 <a name='L255'></a><a href='#L255'>255</a>
-<a name='L256'></a><a href='#L256'>256</a>
-<a name='L257'></a><a href='#L257'>257</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L256'></a><a href='#L256'>256</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -336,22 +335,21 @@
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -592,6 +590,14 @@ const cors = <span class="cstat-no" title="statement not covered" >require('cors
 const corsOptions = <span class="cstat-no" title="statement not covered" >{</span>
     // Allow requests from these origins
     origin: <span class="fstat-no" title="function not covered" >fu</span>nction (origin, callback) {
+        // Allow requests with no origin (mobile apps, Postman, etc.)
+<span class="cstat-no" title="statement not covered" >        if (!origin) <span class="cstat-no" title="statement not covered" >return callback(null, true);</span></span>
+        
+        // In development mode or if CORS_ORIGIN is *, allow all origins (including local network IPs &amp; Expo)
+<span class="cstat-no" title="statement not covered" >        if (process.env.NODE_ENV !== 'production' || process.env.CORS_ORIGIN === '*') {</span>
+<span class="cstat-no" title="statement not covered" >            return callback(null, true);</span>
+        }
+&nbsp;
         const allowedOrigins = <span class="cstat-no" title="statement not covered" >[</span>
             process.env.CLIENT_URL || 'http://localhost:5173',
             process.env.CLIENT_URL_PROD || 'https://yourdomain.com',
@@ -600,16 +606,7 @@ const corsOptions = <span class="cstat-no" title="statement not covered" >{</spa
             'http://localhost:5174'
         ];
         
-        // Allow requests with no origin (mobile apps, Postman, etc.)
-<span class="cstat-no" title="statement not covered" >        if (!origin) <span class="cstat-no" title="statement not covered" >return callback(null, true);</span></span>
-        
-        // Allow configured origins + common local dev ports
-        const devOrigins = <span class="cstat-no" title="statement not covered" >process.env.NODE_ENV === 'development'</span>
-            ? ['http://localhost:3000', 'http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175']
-            : [];
-        const allOrigins = <span class="cstat-no" title="statement not covered" >[...allowedOrigins, ...devOrigins];</span>
-        
-<span class="cstat-no" title="statement not covered" >        if (allOrigins.indexOf(origin) !== -1) {</span>
+<span class="cstat-no" title="statement not covered" >        if (allowedOrigins.indexOf(origin) !== -1) {</span>
 <span class="cstat-no" title="statement not covered" >            callback(null, true);</span>
         } else {
 <span class="cstat-no" title="statement not covered" >            callback(new Error('Not allowed by CORS'));</span>
@@ -838,7 +835,7 @@ const applySecurityMiddleware = <span class="cstat-no" title="statement not cove
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-07-06T08:57:26.584Z
+                at 2026-09-28T06:46:12.812Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

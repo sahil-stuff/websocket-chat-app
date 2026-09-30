@@ -10,7 +10,25 @@ const express = require('express');
 const router = express.Router();
 const { body, param } = require('express-validator');
 const messageController = require('../controllers/messageController');
-const { authenticate, validate, messageLimiter } = require('../middleware');
+const { authenticate, optionalAuth, validate, messageLimiter } = require('../middleware');
+
+// Get pending transient messages for reconnecting recipient
+router.get('/pending',
+    authenticate,
+    messageController.getPendingMessages
+);
+
+// Acknowledge message persistence (Recipient ACK)
+router.post('/ack',
+    authenticate,
+    messageController.acknowledgeMessagePersistence
+);
+
+// Migration Endpoint for Client History Download (Read-Only)
+router.get('/migrate',
+    optionalAuth,
+    messageController.migrateChatMessages
+);
 
 // Get starred messages
 router.get('/starred',

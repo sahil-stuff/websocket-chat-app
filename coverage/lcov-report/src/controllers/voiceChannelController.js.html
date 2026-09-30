@@ -721,7 +721,7 @@ async function <span class="fstat-no" title="function not covered" >getChannels(
  */
 async function <span class="fstat-no" title="function not covered" >createChannel(</span>req, res, next) {
 <span class="cstat-no" title="statement not covered" >  try {</span>
-    const userId = <span class="cstat-no" title="statement not covered" >req.user._id;</span>
+    const userId = <span class="cstat-no" title="statement not covered" >req.user.id;</span>
     const channel = <span class="cstat-no" title="statement not covered" >await voiceChannelService.createVoiceChannel(userId, req.body);</span>
 <span class="cstat-no" title="statement not covered" >    res.status(201).json({ success: true, data: channel });</span>
   } catch (error) {
@@ -748,7 +748,7 @@ async function <span class="fstat-no" title="function not covered" >getChannel(<
 async function <span class="fstat-no" title="function not covered" >updateChannel(</span>req, res, next) {
 <span class="cstat-no" title="statement not covered" >  try {</span>
     const { id } = <span class="cstat-no" title="statement not covered" >req.params;</span>
-    const userId = <span class="cstat-no" title="statement not covered" >req.user._id;</span>
+    const userId = <span class="cstat-no" title="statement not covered" >req.user.id;</span>
     const channel = <span class="cstat-no" title="statement not covered" >await voiceChannelService.updateVoiceChannel(id, userId, req.body);</span>
 <span class="cstat-no" title="statement not covered" >    res.json({ success: true, data: channel });</span>
   } catch (error) {
@@ -762,7 +762,7 @@ async function <span class="fstat-no" title="function not covered" >updateChanne
 async function <span class="fstat-no" title="function not covered" >deleteChannel(</span>req, res, next) {
 <span class="cstat-no" title="statement not covered" >  try {</span>
     const { id } = <span class="cstat-no" title="statement not covered" >req.params;</span>
-    const userId = <span class="cstat-no" title="statement not covered" >req.user._id;</span>
+    const userId = <span class="cstat-no" title="statement not covered" >req.user.id;</span>
 <span class="cstat-no" title="statement not covered" >    await voiceChannelService.deleteVoiceChannel(id, userId);</span>
 <span class="cstat-no" title="statement not covered" >    res.json({ success: true, message: 'Channel deleted successfully' });</span>
   } catch (error) {
@@ -776,7 +776,7 @@ async function <span class="fstat-no" title="function not covered" >deleteChanne
 async function <span class="fstat-no" title="function not covered" >joinChannel(</span>req, res, next) {
 <span class="cstat-no" title="statement not covered" >  try {</span>
     const { id } = <span class="cstat-no" title="statement not covered" >req.params;</span>
-    const userId = <span class="cstat-no" title="statement not covered" >req.user._id;</span>
+    const userId = <span class="cstat-no" title="statement not covered" >req.user.id;</span>
     const channel = <span class="cstat-no" title="statement not covered" >await voiceChannelService.joinVoiceChannel(id, userId);</span>
 <span class="cstat-no" title="statement not covered" >    res.json({ success: true, data: channel });</span>
   } catch (error) {
@@ -790,7 +790,7 @@ async function <span class="fstat-no" title="function not covered" >joinChannel(
 async function <span class="fstat-no" title="function not covered" >leaveChannel(</span>req, res, next) {
 <span class="cstat-no" title="statement not covered" >  try {</span>
     const { id } = <span class="cstat-no" title="statement not covered" >req.params;</span>
-    const userId = <span class="cstat-no" title="statement not covered" >req.user._id;</span>
+    const userId = <span class="cstat-no" title="statement not covered" >req.user.id;</span>
     const channel = <span class="cstat-no" title="statement not covered" >await voiceChannelService.leaveVoiceChannel(id, userId);</span>
 <span class="cstat-no" title="statement not covered" >    res.json({ success: true, data: channel });</span>
   } catch (error) {
@@ -804,7 +804,7 @@ async function <span class="fstat-no" title="function not covered" >leaveChannel
 async function <span class="fstat-no" title="function not covered" >joinByCode(</span>req, res, next) {
 <span class="cstat-no" title="statement not covered" >  try {</span>
     const { code } = <span class="cstat-no" title="statement not covered" >req.body;</span>
-    const userId = <span class="cstat-no" title="statement not covered" >req.user._id;</span>
+    const userId = <span class="cstat-no" title="statement not covered" >req.user.id;</span>
     const channel = <span class="cstat-no" title="statement not covered" >await voiceChannelService.joinByCode(code, userId);</span>
 <span class="cstat-no" title="statement not covered" >    res.json({ success: true, data: channel });</span>
   } catch (error) {
@@ -819,7 +819,7 @@ async function <span class="fstat-no" title="function not covered" >inviteUser(<
 <span class="cstat-no" title="statement not covered" >  try {</span>
     const { id } = <span class="cstat-no" title="statement not covered" >req.params;</span>
     const { userId: inviteeId } = <span class="cstat-no" title="statement not covered" >req.body;</span>
-    const inviterId = <span class="cstat-no" title="statement not covered" >req.user._id;</span>
+    const inviterId = <span class="cstat-no" title="statement not covered" >req.user.id;</span>
     const invitation = <span class="cstat-no" title="statement not covered" >await voiceChannelService.createInvitation(id, inviterId, inviteeId);</span>
 <span class="cstat-no" title="statement not covered" >    res.json({ success: true, data: invitation });</span>
   } catch (error) {
@@ -832,7 +832,7 @@ async function <span class="fstat-no" title="function not covered" >inviteUser(<
  */
 async function <span class="fstat-no" title="function not covered" >getInvitations(</span>req, res, next) {
 <span class="cstat-no" title="statement not covered" >  try {</span>
-    const userId = <span class="cstat-no" title="statement not covered" >req.user._id;</span>
+    const userId = <span class="cstat-no" title="statement not covered" >req.user.id;</span>
     const invitations = <span class="cstat-no" title="statement not covered" >await voiceChannelService.getInvitations(userId);</span>
 <span class="cstat-no" title="statement not covered" >    res.json({ success: true, data: invitations });</span>
   } catch (error) {
@@ -846,7 +846,7 @@ async function <span class="fstat-no" title="function not covered" >getInvitatio
 async function <span class="fstat-no" title="function not covered" >acceptInvitation(</span>req, res, next) {
 <span class="cstat-no" title="statement not covered" >  try {</span>
     const { id } = <span class="cstat-no" title="statement not covered" >req.params;</span>
-    const userId = <span class="cstat-no" title="statement not covered" >req.user._id;</span>
+    const userId = <span class="cstat-no" title="statement not covered" >req.user.id;</span>
     const channel = <span class="cstat-no" title="statement not covered" >await voiceChannelService.acceptInvitation(id, userId);</span>
 <span class="cstat-no" title="statement not covered" >    res.json({ success: true, data: channel });</span>
   } catch (error) {
@@ -860,7 +860,7 @@ async function <span class="fstat-no" title="function not covered" >acceptInvita
 async function <span class="fstat-no" title="function not covered" >declineInvitation(</span>req, res, next) {
 <span class="cstat-no" title="statement not covered" >  try {</span>
     const { id } = <span class="cstat-no" title="statement not covered" >req.params;</span>
-    const userId = <span class="cstat-no" title="statement not covered" >req.user._id;</span>
+    const userId = <span class="cstat-no" title="statement not covered" >req.user.id;</span>
 <span class="cstat-no" title="statement not covered" >    await voiceChannelService.declineInvitation(id, userId);</span>
 <span class="cstat-no" title="statement not covered" >    res.json({ success: true, message: 'Invitation declined' });</span>
   } catch (error) {
@@ -874,7 +874,7 @@ async function <span class="fstat-no" title="function not covered" >declineInvit
 async function <span class="fstat-no" title="function not covered" >bookmarkChannel(</span>req, res, next) {
 <span class="cstat-no" title="statement not covered" >  try {</span>
     const { id } = <span class="cstat-no" title="statement not covered" >req.params;</span>
-    const userId = <span class="cstat-no" title="statement not covered" >req.user._id;</span>
+    const userId = <span class="cstat-no" title="statement not covered" >req.user.id;</span>
     const bookmark = <span class="cstat-no" title="statement not covered" >await voiceChannelService.bookmarkChannel(id, userId);</span>
 <span class="cstat-no" title="statement not covered" >    res.json({ success: true, data: bookmark });</span>
   } catch (error) {
@@ -888,7 +888,7 @@ async function <span class="fstat-no" title="function not covered" >bookmarkChan
 async function <span class="fstat-no" title="function not covered" >unbookmarkChannel(</span>req, res, next) {
 <span class="cstat-no" title="statement not covered" >  try {</span>
     const { id } = <span class="cstat-no" title="statement not covered" >req.params;</span>
-    const userId = <span class="cstat-no" title="statement not covered" >req.user._id;</span>
+    const userId = <span class="cstat-no" title="statement not covered" >req.user.id;</span>
 <span class="cstat-no" title="statement not covered" >    await voiceChannelService.unbookmarkChannel(id, userId);</span>
 <span class="cstat-no" title="statement not covered" >    res.json({ success: true, message: 'Bookmark removed' });</span>
   } catch (error) {
@@ -901,7 +901,7 @@ async function <span class="fstat-no" title="function not covered" >unbookmarkCh
  */
 async function <span class="fstat-no" title="function not covered" >getBookmarks(</span>req, res, next) {
 <span class="cstat-no" title="statement not covered" >  try {</span>
-    const userId = <span class="cstat-no" title="statement not covered" >req.user._id;</span>
+    const userId = <span class="cstat-no" title="statement not covered" >req.user.id;</span>
     const channels = <span class="cstat-no" title="statement not covered" >await voiceChannelService.getBookmarkedChannels(userId);</span>
 <span class="cstat-no" title="statement not covered" >    res.json({ success: true, data: channels });</span>
   } catch (error) {
@@ -916,7 +916,7 @@ async function <span class="fstat-no" title="function not covered" >moderateUser
 <span class="cstat-no" title="statement not covered" >  try {</span>
     const { id } = <span class="cstat-no" title="statement not covered" >req.params;</span>
     const { action, userId: targetUserId, reason } = <span class="cstat-no" title="statement not covered" >req.body;</span>
-    const moderatorId = <span class="cstat-no" title="statement not covered" >req.user._id;</span>
+    const moderatorId = <span class="cstat-no" title="statement not covered" >req.user.id;</span>
     const channel = <span class="cstat-no" title="statement not covered" >await voiceChannelService.moderateUser(id, moderatorId, targetUserId, action, reason);</span>
 <span class="cstat-no" title="statement not covered" >    res.json({ success: true, data: channel });</span>
   } catch (error) {
@@ -930,7 +930,7 @@ async function <span class="fstat-no" title="function not covered" >moderateUser
 async function <span class="fstat-no" title="function not covered" >getActivity(</span>req, res, next) {
 <span class="cstat-no" title="statement not covered" >  try {</span>
     const { id } = <span class="cstat-no" title="statement not covered" >req.params;</span>
-    const userId = <span class="cstat-no" title="statement not covered" >req.user._id;</span>
+    const userId = <span class="cstat-no" title="statement not covered" >req.user.id;</span>
     const filters = <span class="cstat-no" title="statement not covered" >req.query;</span>
     const activities = <span class="cstat-no" title="statement not covered" >await voiceChannelService.getChannelActivity(id, userId, filters);</span>
 <span class="cstat-no" title="statement not covered" >    res.json({ success: true, data: activities });</span>
@@ -971,7 +971,7 @@ async function <span class="fstat-no" title="function not covered" >searchByTags
  */
 async function <span class="fstat-no" title="function not covered" >getOnlineFriends(</span>req, res, next) {
 <span class="cstat-no" title="statement not covered" >  try {</span>
-    const userId = <span class="cstat-no" title="statement not covered" >req.user._id;</span>
+    const userId = <span class="cstat-no" title="statement not covered" >req.user.id;</span>
     const friends = <span class="cstat-no" title="statement not covered" >await voiceChannelService.getOnlineFriends(userId);</span>
 <span class="cstat-no" title="statement not covered" >    res.json({ success: true, data: friends });</span>
   } catch (error) {
@@ -985,7 +985,7 @@ async function <span class="fstat-no" title="function not covered" >getOnlineFri
 async function <span class="fstat-no" title="function not covered" >endChannel(</span>req, res, next) {
 <span class="cstat-no" title="statement not covered" >  try {</span>
     const { id } = <span class="cstat-no" title="statement not covered" >req.params;</span>
-    const userId = <span class="cstat-no" title="statement not covered" >req.user._id;</span>
+    const userId = <span class="cstat-no" title="statement not covered" >req.user.id;</span>
     const result = <span class="cstat-no" title="statement not covered" >await voiceChannelService.endChannelForAll(id, userId);</span>
 <span class="cstat-no" title="statement not covered" >    res.json({ </span>
       success: true, 
@@ -1027,7 +1027,7 @@ async function <span class="fstat-no" title="function not covered" >endChannel(<
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-07-06T08:57:26.584Z
+                at 2026-09-28T06:46:12.812Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

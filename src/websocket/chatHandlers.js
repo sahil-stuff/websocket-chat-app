@@ -119,63 +119,32 @@ module.exports = (io, socket) => {
      */
     socket.on('chat:message', async (data, ack) => {
         try {
-            const { chatId, content, type = 'text', media, replyTo } = data;
+            const { chatId, content, type = 'text', media, mediaUrl, mediaId, attachments, replyTo, clientMessageId } = data;
 
-            logger.info(`[ChatHandlers] User ${userId} sending message to chat ${chatId}`);
+            logger.info(`[ChatHandlers] User ${userId} sending message to chat ${chatId} (clientMessageId: ${clientMessageId}, mediaId: ${mediaId})`);
 
-            // Verify access
-            const chat = await Chat.findById(chatId);
-            if (!chat) {
-                logger.error(`[ChatHandlers] Chat not found: ${chatId}`);
-                if (typeof ack === 'function') ack({ success: false, error: 'Chat not found' });
-                return socket.emit('error', { message: 'Chat not found' });
-            }
-
-            if (!chat.isParticipant(userId)) {
-                logger.error(`[ChatHandlers] User ${userId} not authorized for chat ${chatId}`);
-                if (typeof ack === 'function') ack({ success: false, error: 'Not authorized' });
-                return socket.emit('error', { message: 'Not authorized' });
-            }
-
-            // Create message
-            const message = await Message.create({
-                chat: chatId,
-                sender: userId,
+            const messageService = require('../services/messageService');
+            const message = await messageService.sendMessage(chatId, userId, {
                 content,
                 type,
-                media,
-                replyTo
+                mediaUrl: mediaUrl || media,
+                mediaId,
+                attachments,
+                replyTo,
+                clientMessageId
             });
 
-            await message.populate('sender', 'name handle avatar');
+            logger.info(`[ChatHandlers] Message processed:`, message._id);
 
-            logger.info(`[ChatHandlers] Message created:`, message._id);
-
-            // Update chat last message
-            chat.lastMessage = message._id;
-            chat.lastMessageAt = new Date();
-            await chat.save();
-
-            // Broadcast to chat room
-            io.to(`chat:${chatId}`).emit('chat:message', {
-                chatId,
-                message
-            });
-
-            // Acknowledge successful delivery to sender
+            // Acknowledge SERVER_ACCEPTED to sender with both IDs
             if (typeof ack === 'function') {
-                ack({ success: true, messageId: message._id });
+                ack({
+                    success: true,
+                    messageId: message._id,
+                    clientMessageId: message.clientMessageId || clientMessageId || null,
+                    status: 'SERVER_ACCEPTED'
+                });
             }
-
-            // Send notification to offline users
-            const onlineUsers = await getOnlineUsersInChat(chatId);
-            const offlineParticipants = chat.participants.filter(
-                p => !onlineUsers.includes(p.toString())
-            );
-
-            logger.info(`[ChatHandlers] Offline participants:`, offlineParticipants.length);
-
-            // TODO: Send push notifications to offline users
 
         } catch (error) {
             logger.error(`[ChatHandlers] Error sending message:`, error);
@@ -282,6 +251,32 @@ module.exports = (io, socket) => {
 
         } catch (error) {
             socket.emit('error', { message: error.message });
+        }
+    });
+
+    /**
+     * Recipient Persistence ACK (Store-and-Forward Deletion Gateway)
+     */
+    socket.on('message:persisted', async (data) => {
+        try {
+            const { messageId, clientMessageId, senderId } = data;
+            if (!messageId) return;
+
+            const messageService = require('../services/messageService');
+            await messageService.acknowledgeMessagePersistence(messageId, userId);
+
+            // Broadcast delivery receipt to sender if senderId is provided
+            if (senderId) {
+                io.to(`user:${senderId}`).emit('message:delivery_receipt', {
+                    messageId,
+                    clientMessageId: clientMessageId || null,
+                    recipientId: userId,
+                    status: 'RECIPIENT_PERSISTED',
+                    timestamp: new Date()
+                });
+            }
+        } catch (error) {
+            logger.error('[ChatHandlers] Error in message:persisted socket ACK:', error);
         }
     });
 };

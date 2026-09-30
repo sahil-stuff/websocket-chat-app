@@ -25,14 +25,14 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/138</span>
+                <span class='fraction'>0/140</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>0/91</span>
+                <span class='fraction'>0/94</span>
             </div>
         
             
@@ -46,7 +46,7 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/138</span>
+                <span class='fraction'>0/140</span>
             </div>
         
             
@@ -505,7 +505,13 @@
 <a name='L440'></a><a href='#L440'>440</a>
 <a name='L441'></a><a href='#L441'>441</a>
 <a name='L442'></a><a href='#L442'>442</a>
-<a name='L443'></a><a href='#L443'>443</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
+<a name='L443'></a><a href='#L443'>443</a>
+<a name='L444'></a><a href='#L444'>444</a>
+<a name='L445'></a><a href='#L445'>445</a>
+<a name='L446'></a><a href='#L446'>446</a>
+<a name='L447'></a><a href='#L447'>447</a>
+<a name='L448'></a><a href='#L448'>448</a>
+<a name='L449'></a><a href='#L449'>449</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -606,6 +612,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -697,6 +704,7 @@
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -708,11 +716,15 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1045,7 +1057,8 @@ class GroupMessageService {
         // Build query
         const query = <span class="cstat-no" title="statement not covered" >{</span>
             group: groupId,
-            isDeleted: false
+            isDeleted: false,
+            deletedFor: { $ne: userId }
         };
 &nbsp;
 <span class="cstat-no" title="statement not covered" >        if (cursor) {</span>
@@ -1133,31 +1146,36 @@ class GroupMessageService {
     /**
      * Delete message
      */
-<span class="fstat-no" title="function not covered" >    as</span>ync deleteMessage(messageId, userId) {
+<span class="fstat-no" title="function not covered" >    as</span>ync deleteMessage(messageId, userId, forEveryone = <span class="branch-0 cbranch-no" title="branch not covered" >true)</span> {
         const message = <span class="cstat-no" title="statement not covered" >await GroupMessage.findById(messageId);</span>
 <span class="cstat-no" title="statement not covered" >        if (!message) {</span>
 <span class="cstat-no" title="statement not covered" >            throw new NotFoundError('Message not found');</span>
         }
 &nbsp;
-        // Check permission
-        const member = <span class="cstat-no" title="statement not covered" >await GroupMember.findOne({</span>
-            group: message.group,
-            user: userId
-        });
+<span class="cstat-no" title="statement not covered" >        if (forEveryone) {</span>
+            // Check permission
+            const member = <span class="cstat-no" title="statement not covered" >await GroupMember.findOne({</span>
+                group: message.group,
+                user: userId
+            });
 &nbsp;
-        const canDelete = <span class="cstat-no" title="statement not covered" >message.sender.equals(userId) || </span>
-                         ['owner', 'admin', 'moderator'].includes(member?.role);
+            const canDelete = <span class="cstat-no" title="statement not covered" >message.sender.equals(userId) || </span>
+                             ['owner', 'admin', 'moderator'].includes(member?.role);
 &nbsp;
-<span class="cstat-no" title="statement not covered" >        if (!canDelete) {</span>
-<span class="cstat-no" title="statement not covered" >            throw new ForbiddenError('You do not have permission to delete this message');</span>
+<span class="cstat-no" title="statement not covered" >            if (!canDelete) {</span>
+<span class="cstat-no" title="statement not covered" >                throw new ForbiddenError('You do not have permission to delete this message for everyone');</span>
+            }
+&nbsp;
+<span class="cstat-no" title="statement not covered" >            await message.deleteForEveryone(userId);</span>
+        } else {
+<span class="cstat-no" title="statement not covered" >            await message.deleteForUser(userId);</span>
         }
-&nbsp;
-<span class="cstat-no" title="statement not covered" >        await message.softDelete(userId);</span>
 &nbsp;
 <span class="cstat-no" title="statement not covered" >        logger.info('Group message deleted', {</span>
             messageId,
             groupId: message.group,
-            deletedBy: userId
+            deletedBy: userId,
+            forEveryone
         });
 &nbsp;
 <span class="cstat-no" title="statement not covered" >        return { message: 'Message deleted successfully' };</span>
@@ -1396,7 +1414,7 @@ class GroupMessageService {
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-07-06T08:57:26.584Z
+                at 2026-09-28T06:46:12.812Z
             </div>
         <script src="../../prettify.js"></script>
         <script>
