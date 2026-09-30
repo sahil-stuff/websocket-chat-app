@@ -23,7 +23,7 @@
     "test:browser:verify": "node tests/browser/verify-setup.js",
     "test:all": "npm run test && npm run test:browser",
     "start": "node index.js",
-    "build": "cd client && npm install --legacy-peer-deps && npm run build",
+    "build": "cd client && npm ci --legacy-peer-deps && npm run build",
     "tunnel": "node start-tunnel.js",
     "dev": "node start-app.js",
     "local": "node index.js",

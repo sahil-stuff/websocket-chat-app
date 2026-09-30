@@ -2,15 +2,22 @@ services:
   - type: web
     name: websocket-chat
     runtime: node
-    buildCommand: npm install && npm run build
+    buildCommand: cd client && npm ci --legacy-peer-deps && npm run build && cd .. && npm ci --omit=dev
     startCommand: node index.js
     rootDir: .
     envVars:
       - key: NODE_ENV
         value: production
+      - key: PUPPETEER_SKIP_CHROMIUM_DOWNLOAD
+        value: "true"
+      - key: PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD
+        value: "1"
+      - key: CYPRESS_INSTALL_BINARY
+        value: "0"
       - key: MONGODB_URI
         sync: false
       - key: EMAIL_USER
         sync: false
       - key: EMAIL_PASSWORD
         sync: false
+
