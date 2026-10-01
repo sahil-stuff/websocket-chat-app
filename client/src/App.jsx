@@ -71,6 +71,7 @@ const GeofenceManager = lazy(() => import('./pages/maps/GeofenceManager'))
 const PrivacySettings = lazy(() => import('./pages/privacy/PrivacySettings'))
 const LocationHistory = lazy(() => import('./pages/privacy/LocationHistory'))
 const LocationAnalytics = lazy(() => import('./pages/analytics/LocationAnalytics'))
+const LudoPage = lazy(() => import('./pages/ludo/LudoPage'))
 const Map = lazy(() => import('./pages/Map'))
 const NotFound = lazy(() => import('./pages/NotFound'))
 
@@ -266,6 +267,22 @@ function App() {
         <ProtectedRoute>
           <MainLayout>
             <Settings />
+          </MainLayout>
+        </ProtectedRoute>
+      } />
+      
+      <Route path="/ludo" element={
+        <ProtectedRoute>
+          <MainLayout>
+            <LudoPage />
+          </MainLayout>
+        </ProtectedRoute>
+      } />
+
+      <Route path="/ludo/:gameId" element={
+        <ProtectedRoute>
+          <MainLayout>
+            <LudoPage />
           </MainLayout>
         </ProtectedRoute>
       } />

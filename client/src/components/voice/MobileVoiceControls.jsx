@@ -108,6 +108,20 @@ export default function MobileVoiceControls({
               <span className="text-[10px] font-bold">{viewMode === 'spatial' ? 'Spatial 2D' : 'Grid'}</span>
             </button>
 
+            {/* Play Ludo Launcher */}
+            <button
+              data-testid="play-ludo-btn"
+              onClick={() => {
+                if (typeof window !== 'undefined') {
+                  window.location.href = `/ludo?channel=${channelId || ''}`;
+                }
+              }}
+              className="p-3 rounded-2xl flex flex-col items-center justify-center gap-1 border transition-all min-h-[56px] bg-gradient-to-br from-amber-500/20 to-red-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30"
+            >
+              <SparklesIcon className="w-5 h-5 text-amber-400" />
+              <span className="text-[10px] font-bold">Play Ludo</span>
+            </button>
+
             {/* Hand Raise */}
             <div className="flex flex-col items-center justify-center bg-white/10 border border-white/10 rounded-2xl p-1 min-h-[56px]">
               <HandRaiseButton isHandRaised={isHandRaised} onToggle={onToggleHandRaise} />
