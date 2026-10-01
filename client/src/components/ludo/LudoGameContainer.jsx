@@ -19,19 +19,25 @@ export const LudoGameContainer = ({ gameId: propGameId, voiceChannelId = null, o
     // 1. Initialize Socket.IO Ludo event listeners
     ludoSocketService.initializeLudoSocket();
 
-    const targetGameId = propGameId || gameId;
+    const currentStoreGameId = useLudoStore.getState().gameId;
+    const currentStoreStatus = useLudoStore.getState().status;
 
-    if (targetGameId && !gameId) {
-      // Reconnect/sync to existing game ID if route or prop specifies it
-      ludoSocketService.reconnectGame({ gameId: targetGameId });
-    } else if (!gameId && !propGameId) {
-      // Create a new game if no game ID is active
+    if (propGameId) {
+      if (currentStoreGameId === propGameId && currentStoreStatus === 'IN_PROGRESS') {
+        // C. RECONNECT TO EXISTING GAME SESSION
+        ludoSocketService.reconnectGame({ gameId: propGameId });
+      } else if (currentStoreGameId !== propGameId || !currentStoreStatus) {
+        // B. FIRST-TIME JOIN TO A SPECIFIED GAME ID
+        ludoSocketService.joinGame({ gameId: propGameId });
+      }
+    } else if (!currentStoreGameId || currentStoreStatus === 'COMPLETED' || currentStoreStatus === 'ABANDONED') {
+      // A. NEW GAME CREATE (No active game in store)
       ludoSocketService.createGame({ voiceChannelId, maxPlayers: 4 });
     }
 
     // 2. Lifecycle Cleanup: Unmount MUST NOT call leaveGame()
     return () => {
-      // Socket listeners cleanup handled without leaving active player slot on server
+      // Unmount preserves game state in store & socket session without leaving active player slot on server
     };
   }, [propGameId, voiceChannelId]);
 

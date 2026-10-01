@@ -23,10 +23,16 @@ export const initializeLudoSocket = () => {
     return socket;
   }
 
-  // 1. Authoritative State Synchronization
+  // 1. Authoritative State Synchronization (Scoped to Active gameId)
   socket.on('ludo:state-sync', (data) => {
-    if (data && data.gameState) {
+    if (!data || !data.gameState) return;
+    const activeGameId = useLudoStore.getState().gameId;
+    const incomingGameId = data.gameId || data.gameState.gameId;
+
+    if (!activeGameId || activeGameId === incomingGameId) {
       useLudoStore.getState().setGameState(data.gameState);
+    } else {
+      console.log(`[LudoSocketService] Ignored stale ludo:state-sync for game ${incomingGameId} (active: ${activeGameId})`);
     }
   });
 
@@ -38,28 +44,38 @@ export const initializeLudoSocket = () => {
     }
   });
 
-  // 3. Player Joined Broadcast
+  // 3. Player Joined Broadcast (Scoped to Active gameId)
   socket.on('ludo:player-joined', (data) => {
-    if (data && data.joinedUser) {
-      toast.info(`Player joined (${data.joinedUser.color})`);
+    const activeGameId = useLudoStore.getState().gameId;
+    if (data && (!activeGameId || activeGameId === data.gameId)) {
+      if (data.joinedUser) {
+        toast.info(`Player joined (${data.joinedUser.color})`);
+      }
     }
   });
 
-  // 4. Game Started Broadcast
+  // 4. Game Started Broadcast (Scoped to Active gameId)
   socket.on('ludo:game-started', (data) => {
-    toast.success('Ludo game has started!');
+    const activeGameId = useLudoStore.getState().gameId;
+    if (data && (!activeGameId || activeGameId === data.gameId)) {
+      toast.success('Ludo game has started!');
+    }
   });
 
-  // 5. Dice Rolled Broadcast
+  // 5. Dice Rolled Broadcast (Scoped to Active gameId)
   socket.on('ludo:dice-rolled', (data) => {
-    if (data) {
+    if (!data) return;
+    const activeGameId = useLudoStore.getState().gameId;
+    if (!activeGameId || activeGameId === data.gameId) {
       useLudoStore.getState().setDiceRolled(data);
     }
   });
 
-  // 6. Token Moved Broadcast
+  // 6. Token Moved Broadcast (Scoped to Active gameId)
   socket.on('ludo:token-moved', (data) => {
-    if (data) {
+    if (!data) return;
+    const activeGameId = useLudoStore.getState().gameId;
+    if (!activeGameId || activeGameId === data.gameId) {
       useLudoStore.getState().setTokenMoved(data);
     }
   });
@@ -100,6 +116,7 @@ export const cleanupLudoSocket = () => {
 export const createGame = ({ voiceChannelId = null, maxPlayers = 4 } = {}) => {
   const socket = socketService.getSocket();
   if (socket) {
+    useLudoStore.getState().resetStore();
     socket.emit('ludo:create', { voiceChannelId, maxPlayers });
   }
 };
@@ -107,6 +124,11 @@ export const createGame = ({ voiceChannelId = null, maxPlayers = 4 } = {}) => {
 export const joinGame = ({ gameId, requestedColor = null }) => {
   const socket = socketService.getSocket();
   if (socket && gameId) {
+    const activeGameId = useLudoStore.getState().gameId;
+    if (activeGameId !== gameId) {
+      useLudoStore.getState().resetStore();
+      useLudoStore.setState({ gameId });
+    }
     socket.emit('ludo:join', { gameId, requestedColor });
   }
 };

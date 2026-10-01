@@ -125,7 +125,30 @@ export const useLudoStore = create((set, get) => ({
   /**
    * Reset store to initial state
    */
-  resetStore: () => set({ ...initialGameState })
+  resetStore: () => set({
+    gameId: null,
+    voiceChannelId: null,
+    maxPlayers: 4,
+    status: null,
+    players: [],
+    currentTurnColor: 'RED',
+    consecutiveSixesCount: 0,
+    diceState: { value: null, hasRolled: false, canRollAgain: false },
+    tokens: {
+      RED: [
+        { id: 0, position: -1 },
+        { id: 1, position: -1 },
+        { id: 2, position: -1 },
+        { id: 3, position: -1 }
+      ]
+    },
+    winner: null,
+    history: [],
+    validMoves: [],
+    isRolling: false,
+    animatingTokenId: null,
+    error: null
+  })
 }));
 
 export default useLudoStore;

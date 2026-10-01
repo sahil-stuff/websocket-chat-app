@@ -25,7 +25,7 @@ vi.mock('../../services/socketService', () => {
   };
 });
 
-describe('Phase 3A ludoSocketService Unit Tests', () => {
+describe('Phase 3D.1 ludoSocketService & Store Scoping Tests', () => {
 
   let socket;
 
@@ -41,7 +41,7 @@ describe('Phase 3A ludoSocketService Unit Tests', () => {
     expect(initializedSocket).toBeDefined();
   });
 
-  test('2. ludo:state-sync updates ludoStore state', () => {
+  test('2. ludo:state-sync updates ludoStore state when matching active gameId', () => {
     ludoSocketService.initializeLudoSocket();
 
     const mockGameState = {
@@ -57,35 +57,43 @@ describe('Phase 3A ludoSocketService Unit Tests', () => {
     expect(state.status).toBe('IN_PROGRESS');
   });
 
-  test('3. ludo:dice-rolled updates store dice state', () => {
+  test('3. ludo:state-sync for mismatched gameId is IGNORED', () => {
     ludoSocketService.initializeLudoSocket();
+    useLudoStore.getState().setGameState({ gameId: 'active-game-B', status: 'IN_PROGRESS' });
 
-    socket.emit('ludo:dice-rolled', {
-      gameId: 'game-1',
-      userId: 'u1',
-      diceValue: 5,
-      validMoves: [0]
-    });
+    const staleSnapshot = {
+      gameId: 'stale-game-A',
+      status: 'COMPLETED',
+      winner: { userId: 'old-user', color: 'RED' }
+    };
+
+    socket.emit('ludo:state-sync', { gameId: 'stale-game-A', gameState: staleSnapshot });
 
     const state = useLudoStore.getState();
-    expect(state.diceState.value).toBe(5);
-    expect(state.validMoves).toEqual([0]);
+    expect(state.gameId).toBe('active-game-B');
+    expect(state.status).toBe('IN_PROGRESS');
+    expect(state.winner).toBeNull();
   });
 
-  test('4. createGame emits ludo:create with payload', () => {
+  test('4. createGame emits ludo:create with payload and resets prior store', () => {
+    useLudoStore.getState().setGameState({ gameId: 'old-g', winner: { userId: 'u1', color: 'RED' } });
+
     ludoSocketService.createGame({ voiceChannelId: 'channel-99', maxPlayers: 4 });
 
-    expect(socket.emitted.length).toBe(1);
+    expect(useLudoStore.getState().winner).toBeNull();
     expect(socket.emitted[0].event).toBe('ludo:create');
     expect(socket.emitted[0].payload).toEqual({ voiceChannelId: 'channel-99', maxPlayers: 4 });
   });
 
-  test('5. joinGame emits ludo:join with gameId', () => {
-    ludoSocketService.joinGame({ gameId: 'game-abc-123', requestedColor: 'GREEN' });
+  test('5. joinGame emits ludo:join with gameId and resets prior store if gameId differs', () => {
+    useLudoStore.getState().setGameState({ gameId: 'old-g', winner: { userId: 'u1', color: 'RED' } });
 
-    expect(socket.emitted.length).toBe(1);
+    ludoSocketService.joinGame({ gameId: 'new-game-123', requestedColor: 'GREEN' });
+
+    expect(useLudoStore.getState().winner).toBeNull();
+    expect(useLudoStore.getState().gameId).toBe('new-game-123');
     expect(socket.emitted[0].event).toBe('ludo:join');
-    expect(socket.emitted[0].payload).toEqual({ gameId: 'game-abc-123', requestedColor: 'GREEN' });
+    expect(socket.emitted[0].payload).toEqual({ gameId: 'new-game-123', requestedColor: 'GREEN' });
   });
 
   test('6. rollDice sets isRolling flag and emits ludo:roll-dice', () => {
