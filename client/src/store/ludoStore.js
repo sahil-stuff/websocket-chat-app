@@ -46,17 +46,24 @@ export const useLudoStore = create((set, get) => ({
     if (!gameState) return;
 
     set({
-      gameId: gameState.gameId || get().gameId,
-      voiceChannelId: gameState.voiceChannelId ?? get().voiceChannelId,
-      maxPlayers: gameState.maxPlayers || get().maxPlayers || 4,
-      status: gameState.status || get().status,
-      players: gameState.players || [],
+      gameId: gameState.gameId !== undefined ? gameState.gameId : get().gameId,
+      voiceChannelId: gameState.voiceChannelId !== undefined ? gameState.voiceChannelId : get().voiceChannelId,
+      maxPlayers: typeof gameState.maxPlayers === 'number' ? gameState.maxPlayers : 4,
+      status: gameState.status !== undefined ? gameState.status : null,
+      players: Array.isArray(gameState.players) ? gameState.players : [],
       currentTurnColor: gameState.currentTurnColor || 'RED',
-      consecutiveSixesCount: gameState.consecutiveSixesCount || 0,
+      consecutiveSixesCount: typeof gameState.consecutiveSixesCount === 'number' ? gameState.consecutiveSixesCount : 0,
       diceState: gameState.diceState || { value: null, hasRolled: false, canRollAgain: false },
-      tokens: gameState.tokens || get().tokens,
-      winner: gameState.winner || null,
-      history: gameState.history || [],
+      tokens: gameState.tokens || {
+        RED: [
+          { id: 0, position: -1 },
+          { id: 1, position: -1 },
+          { id: 2, position: -1 },
+          { id: 3, position: -1 }
+        ]
+      },
+      winner: gameState.winner !== undefined ? gameState.winner : null,
+      history: Array.isArray(gameState.history) ? gameState.history : [],
       error: null
     });
   },

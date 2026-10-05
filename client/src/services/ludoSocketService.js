@@ -98,51 +98,86 @@ export const initializeLudoSocket = () => {
 export const cleanupLudoSocket = () => {
   const socket = socketService.getSocket();
   if (socket && listenersRegistered) {
-    socket.off('ludo:state-sync');
-    socket.off('ludo:created');
-    socket.off('ludo:player-joined');
-    socket.off('ludo:game-started');
-    socket.off('ludo:dice-rolled');
-    socket.off('ludo:token-moved');
-    socket.off('ludo:error');
+    const ludoEvents = [
+      'ludo:state-sync',
+      'ludo:created',
+      'ludo:player-joined',
+      'ludo:game-started',
+      'ludo:dice-rolled',
+      'ludo:token-moved',
+      'ludo:error'
+    ];
+    ludoEvents.forEach(evt => {
+      if (typeof socket.removeAllListeners === 'function') {
+        socket.removeAllListeners(evt);
+      } else if (typeof socket.off === 'function') {
+        socket.off(evt);
+      }
+    });
     listenersRegistered = false;
   }
 };
+
+let isPendingLaunch = false;
 
 /**
  * Client -> Server Emissions (Approved Phase 3 Events Only)
  */
 
-export const createGame = ({ voiceChannelId = null, maxPlayers = 4 } = {}) => {
-  const socket = socketService.getSocket();
-  if (socket) {
-    useLudoStore.getState().resetStore();
-    socket.emit('ludo:create', { voiceChannelId, maxPlayers });
+export const createGame = async ({ voiceChannelId = null, maxPlayers = 4 } = {}) => {
+  if (isPendingLaunch) return;
+  isPendingLaunch = true;
+
+  // Unconditionally reset store to clear stale previous-game state
+  useLudoStore.getState().resetStore();
+
+  try {
+    const socket = await socketService.waitForSocketReady(7000);
+    if (socket && socket.connected) {
+      socket.emit('ludo:create', { voiceChannelId, maxPlayers });
+    }
+  } catch (error) {
+    useLudoStore.getState().setError({
+      code: 'SOCKET_DISCONNECTED',
+      message: error.message || 'Failed to connect to server. Please check your network.'
+    });
+  } finally {
+    isPendingLaunch = false;
   }
 };
 
-export const joinGame = ({ gameId, requestedColor = null }) => {
-  const socket = socketService.getSocket();
-  if (socket && gameId) {
-    const activeGameId = useLudoStore.getState().gameId;
-    if (activeGameId !== gameId) {
-      useLudoStore.getState().resetStore();
-      useLudoStore.setState({ gameId });
+export const joinGame = async ({ gameId, requestedColor = null }) => {
+  if (!gameId) return;
+
+  const activeGameId = useLudoStore.getState().gameId;
+  if (activeGameId !== gameId) {
+    useLudoStore.getState().resetStore();
+    useLudoStore.setState({ gameId });
+  }
+
+  try {
+    const socket = await socketService.waitForSocketReady(7000);
+    if (socket && socket.connected) {
+      socket.emit('ludo:join', { gameId, requestedColor });
     }
-    socket.emit('ludo:join', { gameId, requestedColor });
+  } catch (error) {
+    useLudoStore.getState().setError({
+      code: 'SOCKET_DISCONNECTED',
+      message: error.message || 'Failed to connect to server.'
+    });
   }
 };
 
 export const startGame = ({ gameId }) => {
   const socket = socketService.getSocket();
-  if (socket && gameId) {
+  if (socket && socket.connected && gameId) {
     socket.emit('ludo:start', { gameId });
   }
 };
 
 export const rollDice = ({ gameId }) => {
   const socket = socketService.getSocket();
-  if (socket && gameId) {
+  if (socket && socket.connected && gameId) {
     useLudoStore.getState().setIsRolling(true);
     socket.emit('ludo:roll-dice', { gameId });
   }
@@ -150,23 +185,34 @@ export const rollDice = ({ gameId }) => {
 
 export const moveToken = ({ gameId, tokenId }) => {
   const socket = socketService.getSocket();
-  if (socket && gameId && tokenId !== undefined) {
+  if (socket && socket.connected && gameId && tokenId !== undefined) {
     useLudoStore.getState().setAnimatingTokenId(tokenId);
     socket.emit('ludo:move-token', { gameId, tokenId });
   }
 };
 
-export const reconnectGame = ({ gameId }) => {
-  const socket = socketService.getSocket();
-  if (socket && gameId) {
-    socket.emit('ludo:reconnect', { gameId });
+export const reconnectGame = async ({ gameId }) => {
+  if (!gameId) return;
+
+  try {
+    const socket = await socketService.waitForSocketReady(7000);
+    if (socket && socket.connected) {
+      socket.emit('ludo:reconnect', { gameId });
+    }
+  } catch (error) {
+    useLudoStore.getState().setError({
+      code: 'SOCKET_DISCONNECTED',
+      message: error.message || 'Failed to reconnect to game server.'
+    });
   }
 };
 
 export const leaveGame = ({ gameId }) => {
   const socket = socketService.getSocket();
-  if (socket && gameId) {
-    socket.emit('ludo:leave', { gameId });
+  if (gameId) {
+    if (socket && socket.connected) {
+      socket.emit('ludo:leave', { gameId });
+    }
     useLudoStore.getState().resetStore();
   }
 };

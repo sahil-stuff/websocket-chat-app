@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   MicrophoneIcon,
   SpeakerWaveIcon,
@@ -61,6 +62,7 @@ export default function MobileVoiceControls({
   formatDuration
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const navigate = useNavigate();
 
   return (
     <div className="fixed bottom-0 left-0 right-0 z-40 md:hidden bg-slate-950/95 backdrop-blur-2xl border-t border-violet-500/30 shadow-2xl">
@@ -112,9 +114,7 @@ export default function MobileVoiceControls({
             <button
               data-testid="play-ludo-btn"
               onClick={() => {
-                if (typeof window !== 'undefined') {
-                  window.location.href = `/ludo?channel=${channelId || ''}`;
-                }
+                navigate(`/ludo?channel=${channelId || ''}`);
               }}
               className="p-3 rounded-2xl flex flex-col items-center justify-center gap-1 border transition-all min-h-[56px] bg-gradient-to-br from-amber-500/20 to-red-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30"
             >

@@ -40,9 +40,12 @@ const initializeSocketUrl = async () => {
   if (isLocalSocketAvailable) {
     SOCKET_URL = LOCAL_SOCKET_URL
     console.log('[SocketService] ✅ Localhost socket detected, using:', SOCKET_URL)
-  } else {
+  } else if (!import.meta.env.DEV) {
     SOCKET_URL = PRODUCTION_SOCKET_URL
     console.log('[SocketService] ⚠️ Localhost socket not available, using production:', SOCKET_URL)
+  } else {
+    SOCKET_URL = LOCAL_SOCKET_URL
+    console.log('[SocketService] ⚠️ Localhost socket not detected in DEV mode, keeping local URL:', SOCKET_URL)
   }
 }
 
@@ -55,6 +58,7 @@ class SocketService {
     this.lastPresenceBroadcast = 0
     this.PRESENCE_DEBOUNCE = 5000 // 5 seconds debounce for presence updates
     this.pendingMessages = [] // Queue for unacknowledged messages
+    this.readinessPromise = null
   }
 
   async connect(token) {
@@ -133,8 +137,8 @@ class SocketService {
       console.error('[SocketService] Connection error:', error.message)
       console.error('[SocketService] Error details:', error)
       
-      // If localhost fails and we haven't tried production yet, switch to production
-      if (SOCKET_URL === LOCAL_SOCKET_URL && !import.meta.env.VITE_SOCKET_URL) {
+      // If localhost fails and we haven't tried production yet (only in non-DEV mode)
+      if (SOCKET_URL === LOCAL_SOCKET_URL && !import.meta.env.VITE_SOCKET_URL && !import.meta.env.DEV) {
         console.log('[SocketService] Localhost connection failed, switching to production')
         SOCKET_URL = PRODUCTION_SOCKET_URL
         
@@ -839,6 +843,71 @@ class SocketService {
       console.log('[SocketService] Requesting notification count');
       this.socket.emit('notification:count');
     }
+  }
+
+  /**
+   * Idempotent socket readiness waiter.
+   * Shared among concurrent callers until connection resolves or fails.
+   */
+  async waitForSocketReady(timeoutMs = 7000) {
+    if (this.socket && this.socket.connected) {
+      this.connected = true;
+      return this.socket;
+    }
+
+    if (this.readinessPromise) {
+      return this.readinessPromise;
+    }
+
+    this.readinessPromise = new Promise((resolve, reject) => {
+      let timer = null;
+
+      const cleanup = () => {
+        if (timer) clearTimeout(timer);
+        if (this.socket) {
+          this.socket.off('connect', onConnect);
+          this.socket.off('connect_error', onConnectError);
+        }
+        this.readinessPromise = null;
+      };
+
+      const onConnect = () => {
+        this.connected = true;
+        const sock = this.socket;
+        cleanup();
+        resolve(sock);
+      };
+
+      const onConnectError = (err) => {
+        if (!this.socket || !this.socket.io?.reconnection()) {
+          cleanup();
+          reject(err || new Error('Socket connection error'));
+        }
+      };
+
+      timer = setTimeout(() => {
+        cleanup();
+        reject(new Error('Socket connection timeout'));
+      }, timeoutMs);
+
+      if (!this.socket) {
+        const token = typeof localStorage !== 'undefined' ? localStorage.getItem('token') : null;
+        this.connect(token).catch((err) => {
+          cleanup();
+          reject(err);
+        });
+      } else if (this.socket.connected) {
+        onConnect();
+        return;
+      }
+
+      if (this.socket) {
+        this.socket.once('connect', onConnect);
+        this.socket.once('connect_error', onConnectError);
+      }
+    });
+
+    return this.readinessPromise;
   }
 
   // Get socket instance

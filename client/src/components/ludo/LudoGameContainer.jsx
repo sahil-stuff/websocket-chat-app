@@ -62,7 +62,7 @@ export const LudoGameContainer = ({ gameId: propGameId, voiceChannelId = null, o
         <LudoWaitingRoomModal currentUserId={currentUserId} />
       )}
 
-      {(status === 'IN_PROGRESS' || status === 'COMPLETED' || !status) && (
+      {(status === 'IN_PROGRESS' || status === 'COMPLETED' || (!status && !error)) && (
         <>
           <div className="w-full flex justify-center">
             <LudoBoard onTokenPress={handleTokenPress} />
