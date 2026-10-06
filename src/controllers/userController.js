@@ -145,14 +145,25 @@ exports.getUserProfile = async (req, res) => {
         let isFriend = false;
         if (viewerObjectId && !isSelf) {
             const Friendship = require('../models/Friendship');
-            const friendship = await Friendship.findOne({
-                $or: [
-                    { user1: viewerObjectId, user2: user._id },
-                    { user1: user._id, user2: viewerObjectId }
-                ]
-            });
+            const FriendRequest = require('../models/FriendRequest');
+            
+            const [friendship, acceptedRequest] = await Promise.all([
+                Friendship.findOne({
+                    $or: [
+                        { user1: viewerObjectId, user2: user._id },
+                        { user1: user._id, user2: viewerObjectId }
+                    ]
+                }),
+                FriendRequest.findOne({
+                    $or: [
+                        { sender: viewerObjectId, receiver: user._id, status: 'accepted' },
+                        { sender: user._id, receiver: viewerObjectId, status: 'accepted' }
+                    ]
+                })
+            ]);
+            
             const isFriendInArray = Array.isArray(user.friends) && user.friends.some(fId => fId && fId.toString() === currentUserId);
-            isFriend = !!friendship || isFriendInArray;
+            isFriend = !!friendship || !!acceptedRequest || isFriendInArray;
         }
 
         const { toPublicUserDTO } = require('../dtos/PublicUserDTO');

@@ -3,8 +3,9 @@ const userController = require('../../controllers/userController');
 const dashboardController = require('../../controllers/dashboardController');
 const User = require('../../models/User');
 const Friendship = require('../../models/Friendship');
+const FriendRequest = require('../../models/FriendRequest');
 
-console.log('🧪 Running Phase 1 API Verification Tests...');
+console.log('🧪 Running Phase 1 API Verification & Privacy/Friendship Regression Tests...');
 
 async function runApiVerification() {
     try {
@@ -62,6 +63,9 @@ async function runApiVerification() {
         assert.strictEqual(onlineUser.password, undefined);
         console.log('  ✅ Test 1 Passed: GET /api/dashboard/online-users returns sanitized PublicUserDTO (zero email leak)');
 
+        // Restore User.find
+        User.find = originalFind;
+
         // 2. Test getUserProfile without Friend.js crash
         const mockUserDoc = {
             _id: { toString: () => '60d5ecb8b3b3a123456789bb' },
@@ -78,8 +82,9 @@ async function runApiVerification() {
         User.findById = async () => mockUserDoc;
         User.findByHandle = async () => mockUserDoc;
 
-        // Mock Friendship.findOne to return null (no crash on missing Friend.js)
+        // Mock Friendship and FriendRequest to return null
         Friendship.findOne = async () => null;
+        FriendRequest.findOne = async () => null;
 
         let profileResData = null;
         const mockResUser = {
@@ -111,10 +116,74 @@ async function runApiVerification() {
 
         console.log('  ✅ Test 2 Passed: GET /api/users/:identifier executes cleanly without Friend.js crash & returns PublicUserDTO');
 
-        // Restore User.find
-        User.find = originalFind;
+        // 3. FRIENDSHIP & PRIVACY REGRESSION SUITE
+        console.log('\n🔒 Running Specific Friendship & Privacy Status Regression Tests...');
 
-        console.log('\n🎉 ALL PHASE 1 API VERIFICATION TESTS PASSED SUCCESSFULLY!');
+        const privateUserDoc = {
+            _id: { toString: () => '60d5ecb8b3b3a123456789dd' },
+            handle: 'private_user',
+            name: 'Private Account',
+            bio: 'Top secret bio content',
+            accountStatus: 'active',
+            privacySettings: { profileVisibility: 'private' },
+            save: async function() {},
+            toObject: function() { return this; }
+        };
+        User.findByHandle = async () => privateUserDoc;
+
+        // 3A. Test Pending Friend Request (MUST NOT grant isFriend = true or unredact bio)
+        Friendship.findOne = async () => null;
+        FriendRequest.findOne = async (query) => {
+            if (query.$or && query.$or.some(q => q.status === 'accepted')) {
+                return null; // Pending request, not accepted!
+            }
+            return { status: 'pending' };
+        };
+
+        let pendingResData = null;
+        const mockResPending = { status(c) { this.statusCode = c; return this; }, json(p) { pendingResData = p; return this; } };
+        const mockReqPending = { params: { identifier: 'private_user' }, user: { id: '60d5ecb8b3b3a123456789ee' } };
+
+        await userController.getUserProfile(mockReqPending, mockResPending);
+        const pendingUserRes = pendingResData.data.user;
+
+        assert.strictEqual(pendingUserRes.isFriend, false);
+        assert.strictEqual(pendingUserRes.isPrivateAccount, true);
+        assert.strictEqual(pendingUserRes.bio, 'This account is private.');
+        console.log('  ✅ Regression Test 3A Passed: Pending request yields isFriend === false and redacts private bio');
+
+        // 3B. Test Accepted Friendship (MUST grant isFriend = true and reveal bio)
+        Friendship.findOne = async () => ({ user1: '60d5ecb8b3b3a123456789ee', user2: '60d5ecb8b3b3a123456789dd' });
+
+        let acceptedResData = null;
+        const mockResAccepted = { status(c) { this.statusCode = c; return this; }, json(p) { acceptedResData = p; return this; } };
+        const mockReqAccepted = { params: { identifier: 'private_user' }, user: { id: '60d5ecb8b3b3a123456789ee' } };
+
+        await userController.getUserProfile(mockReqAccepted, mockResAccepted);
+        const acceptedUserRes = acceptedResData.data.user;
+
+        assert.strictEqual(acceptedUserRes.isFriend, true);
+        assert.strictEqual(acceptedUserRes.isPrivateAccount, true);
+        assert.strictEqual(acceptedUserRes.bio, 'Top secret bio content');
+        console.log('  ✅ Regression Test 3B Passed: Accepted friendship yields isFriend === true and unredacts bio');
+
+        // 3C. Test Self View (MUST grant isFriend = true and reveal bio even for private account)
+        Friendship.findOne = async () => null;
+        FriendRequest.findOne = async () => null;
+
+        let selfResData = null;
+        const mockResSelf = { status(c) { this.statusCode = c; return this; }, json(p) { selfResData = p; return this; } };
+        const mockReqSelf = { params: { identifier: 'private_user' }, user: { id: '60d5ecb8b3b3a123456789dd' } }; // Self ID
+
+        await userController.getUserProfile(mockReqSelf, mockResSelf);
+        const selfUserRes = selfResData.data.user;
+
+        assert.strictEqual(selfUserRes.isFriend, true);
+        assert.strictEqual(selfUserRes.isPrivateAccount, true);
+        assert.strictEqual(selfUserRes.bio, 'Top secret bio content');
+        console.log('  ✅ Regression Test 3C Passed: Self view yields isFriend === true and unredacts bio for own private profile');
+
+        console.log('\n🎉 ALL PHASE 1 API & PRIVACY REGRESSION TESTS PASSED SUCCESSFULLY!');
     } catch (err) {
         console.error('❌ Phase 1 API Verification Failed:', err);
         process.exit(1);
