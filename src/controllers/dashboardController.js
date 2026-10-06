@@ -7,6 +7,8 @@
 
 const { User, Community, VoiceChannel, Post, Vlog } = require('../models');
 
+const { toPublicUserDTO } = require('../dtos/PublicUserDTO');
+
 /**
  * Get online users
  * Returns list of users currently online
@@ -15,13 +17,15 @@ const getOnlineUsers = async (req, res) => {
   try {
     // Get users with isOnline = true
     const onlineUsers = await User.find({ isOnline: true })
-      .select('_id handle email name avatar isOnline lastActive')
+      .select('-password -salt -phoneNumber -walletBalance -securityQuestions')
       .limit(100);
+
+    const sanitizedUsers = onlineUsers.map(user => toPublicUserDTO(user));
 
     return res.status(200).json({
       success: true,
-      users: onlineUsers,
-      count: onlineUsers.length
+      users: sanitizedUsers,
+      count: sanitizedUsers.length
     });
   } catch (error) {
     console.error('❌ Error fetching online users:', error.message);

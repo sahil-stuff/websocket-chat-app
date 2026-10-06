@@ -139,43 +139,24 @@ exports.getUserProfile = async (req, res) => {
         
         // Check privacy & relationship status
         const mongoose = require('mongoose');
-        const viewerObjectId = currentUserId ? new mongoose.Types.ObjectId(currentUserId) : null;
-        const isSelf = currentUserId && currentUserId === user._id.toString();
+        const viewerObjectId = currentUserId && mongoose.Types.ObjectId.isValid(currentUserId) ? new mongoose.Types.ObjectId(currentUserId) : null;
+        const isSelf = !!(currentUserId && currentUserId === user._id.toString());
         
         let isFriend = false;
         if (viewerObjectId && !isSelf) {
-            const Friend = require('../models/Friend');
-            const friendship = await Friend.findOne({
+            const Friendship = require('../models/Friendship');
+            const friendship = await Friendship.findOne({
                 $or: [
-                    { requester: viewerObjectId, recipient: user._id, status: 'accepted' },
-                    { requester: user._id, recipient: viewerObjectId, status: 'accepted' }
+                    { user1: viewerObjectId, user2: user._id },
+                    { user1: user._id, user2: viewerObjectId }
                 ]
             });
-            isFriend = !!friendship;
+            const isFriendInArray = Array.isArray(user.friends) && user.friends.some(fId => fId && fId.toString() === currentUserId);
+            isFriend = !!friendship || isFriendInArray;
         }
 
-        const isPrivate = user.privacySettings?.profileVisibility === 'private';
-        
-        // Remove sensitive data
-        const userResponse = user.toObject();
-        delete userResponse.password;
-        delete userResponse.refreshToken;
-        delete userResponse.passwordReset;
-        delete userResponse.security;
-
-        if (isPrivate && !isSelf && !isFriend) {
-            // Redact private fields
-            userResponse.isPrivateAccount = true;
-            userResponse.isFriend = false;
-            userResponse.bio = 'This account is private. Connect to see their activity and posts.';
-            userResponse.location = null;
-            userResponse.posts = [];
-            userResponse.stories = [];
-            userResponse.interests = [];
-        } else {
-            userResponse.isPrivateAccount = isPrivate;
-            userResponse.isFriend = isSelf ? true : isFriend;
-        }
+        const { toPublicUserDTO } = require('../dtos/PublicUserDTO');
+        const userResponse = toPublicUserDTO(user, { isSelf, isFriend });
 
         // Increment profile views
         if (currentUserId && !isSelf) {
