@@ -28,6 +28,7 @@ const Stories = lazy(() => import('./pages/Stories'))
 const Vlogging = lazy(() => import('./pages/Vlogging'))
 const Profile = lazy(() => import('./pages/Profile'))
 const ProfileEdit = lazy(() => import('./pages/ProfileEdit'))
+const ProfileHandleResolver = lazy(() => import('./pages/profile/ProfileHandleResolver'))
 const SocialProfile = lazy(() => import('./pages/SocialProfile'))
 const Settings = lazy(() => import('./pages/Settings'))
 const Communities = lazy(() => import('./pages/Communities'))
@@ -246,8 +247,8 @@ function App() {
           </MainLayout>
         </ProtectedRoute>
       } />
-      
-      <Route path="/profile/:userId?" element={
+
+      <Route path="/@:handle" element={
         <ProtectedRoute>
           <MainLayout>
             <Profile />
@@ -255,10 +256,26 @@ function App() {
         </ProtectedRoute>
       } />
       
+      <Route path="/profile" element={
+        <ProtectedRoute>
+          <MainLayout>
+            <Profile />
+          </MainLayout>
+        </ProtectedRoute>
+      } />
+
+      <Route path="/profile/:userId" element={
+        <ProtectedRoute>
+          <MainLayout>
+            <ProfileHandleResolver />
+          </MainLayout>
+        </ProtectedRoute>
+      } />
+      
       <Route path="/social-profile/:userId?" element={
         <ProtectedRoute>
           <MainLayout>
-            <SocialProfile />
+            <ProfileHandleResolver />
           </MainLayout>
         </ProtectedRoute>
       } />

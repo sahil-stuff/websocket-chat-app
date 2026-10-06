@@ -14,7 +14,8 @@ import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils'
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api'
 
 export default function Profile() {
-  const { userId } = useParams()
+  const { userId, handle } = useParams()
+  const activeIdentifier = handle || userId
   const navigate = useNavigate()
   const { user: currentUser, token } = useSelector((state) => state.auth)
   const [profile, setProfile] = useState(null)
@@ -46,7 +47,7 @@ export default function Profile() {
   const [isOnline, setIsOnline] = useState(false)
   const [lastSeen, setLastSeen] = useState(null)
   
-  const isOwn = !userId || userId === currentUser.handle
+  const isOwn = !activeIdentifier || activeIdentifier === currentUser?.handle
   
   // Profile data with proper counts
   const profileData = profile || currentUser
@@ -54,11 +55,11 @@ export default function Profile() {
   useEffect(() => {
     loadProfile()
     loadStories()
-    if (!isOwn && userId) {
+    if (!isOwn && activeIdentifier) {
       checkFriendshipStatus()
       loadRelationshipStatus()
     }
-  }, [userId, token])
+  }, [activeIdentifier, token])
   
   // Real-time presence updates
   useEffect(() => {
@@ -196,7 +197,7 @@ export default function Profile() {
       const response = await storyService.getStories()
       if (response.success) {
         // Filter stories for this profile user
-        const targetHandle = userId || currentUser.handle
+        const targetHandle = activeIdentifier || currentUser?.handle
         const storiesData = response.data?.stories || []
         const userStories = storiesData.filter(
           story => story.user.handle === targetHandle
@@ -232,7 +233,7 @@ export default function Profile() {
         
         // Check if the profile user is in the friends list
         const friendData = friendsList.find(
-          friend => friend.handle === userId || friend._id === userId
+          friend => friend.handle === activeIdentifier || friend._id === activeIdentifier
         )
         
         if (friendData) {
@@ -257,7 +258,7 @@ export default function Profile() {
       if (receivedRequestsResponse && receivedRequestsResponse.success) {
         const receivedRequests = receivedRequestsResponse.data?.requests || receivedRequestsResponse.data || []
         const hasReceivedRequest = receivedRequests.some(
-          req => req.sender?.handle === userId
+          req => req.sender?.handle === activeIdentifier
         )
         if (hasReceivedRequest) {
           setHasPendingRequest(true)
@@ -272,7 +273,7 @@ export default function Profile() {
       if (sentRequestsResponse && sentRequestsResponse.success) {
         const sentRequests = sentRequestsResponse.data?.requests || sentRequestsResponse.data || []
         const hasSentRequest = sentRequests.some(
-          req => req.receiver?.handle === userId
+          req => req.receiver?.handle === activeIdentifier
         )
         if (hasSentRequest) {
           setFriendRequestSent(true)
@@ -298,7 +299,7 @@ export default function Profile() {
 
   const loadProfile = async () => {
     try {
-      const targetHandle = userId || currentUser.handle
+      const targetHandle = activeIdentifier || currentUser?.handle
 
       // Use api instance which has interceptors configured
       const [profileRes, postsRes, friendsRes] = await Promise.allSettled([
@@ -321,7 +322,7 @@ export default function Profile() {
         const friendsData = friendsRes.value.data?.friends || friendsRes.value.data || []
         // Filter friends to show only the target user's friends
         // Note: /api/friends returns current user's friends, need different logic for other users
-        if (userId && userId !== currentUser.handle) {
+        if (!isOwn) {
           // For other users, we need a different approach or accept showing empty for now
           setFriends([])
         } else {
