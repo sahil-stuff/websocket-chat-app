@@ -187,8 +187,9 @@ function App() {
       <LayoutProvider>
         <CallProvider>
           <Suspense fallback={<div style={{ width: '100%', height: '100vh', background: '#09080f' }} />}>
-          <Routes>
-        {/* Public Routes */}
+            <OnboardingGuard>
+              <Routes>
+                {/* Public Routes */}
         <Route path="/login" element={
           <PublicRoute>
             <AuthLayout>
@@ -214,6 +215,12 @@ function App() {
       } />
 
       {/* Public/Protected Routes */}
+      <Route path="/onboarding" element={
+        <ProtectedRoute>
+          <Onboarding />
+        </ProtectedRoute>
+      } />
+
       <Route path="/" element={
         <Home />
       } />

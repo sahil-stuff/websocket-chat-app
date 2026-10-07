@@ -23,6 +23,31 @@ exports.getFriends = async (req, res) => {
 };
 
 /**
+ * Get friend suggestions
+ * GET /api/friends/suggestions
+ */
+exports.getSuggestions = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const suggestions = await friendService.getSuggestions(userId);
+        
+        const { toPublicUserDTO } = require('../dtos/PublicUserDTO');
+        const sanitizedSuggestions = suggestions.map(user => toPublicUserDTO(user, req.user));
+
+        res.json({
+            success: true,
+            data: { suggestions: sanitizedSuggestions }
+        });
+    } catch (error) {
+        console.error('Error getting friend suggestions:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Failed to get friend suggestions'
+        });
+    }
+};
+
+/**
  * Get friend requests
  * GET /api/friends/requests
  */

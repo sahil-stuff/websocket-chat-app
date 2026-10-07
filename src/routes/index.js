@@ -7,6 +7,7 @@
  */
 
 const authRoutes = require('./auth.routes');
+const onboardingRoutes = require('./onboarding.routes');
 const userRoutes = require('./user.routes');
 const chatRoutes = require('./chat.routes');
 const messageRoutes = require('./message.routes');
@@ -69,6 +70,7 @@ function registerRoutes(app) {
     
     // Auth routes
     v1Router.use('/auth', authRoutes);
+    v1Router.use('/onboarding', onboardingRoutes);
     
     // Friend routes MUST come before user routes to avoid conflict with /:identifier
     v1Router.use('/friends', friendRoutes);

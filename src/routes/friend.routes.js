@@ -9,6 +9,9 @@ router.use(authenticate);
 // Get friends list
 router.get('/', friendController.getFriends);
 
+// Get friend suggestions
+router.get('/suggestions', friendController.getSuggestions);
+
 // Get friend requests
 router.get('/requests', friendController.getFriendRequests);
 

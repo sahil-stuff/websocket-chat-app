@@ -2,8 +2,8 @@ import { useState, useEffect } from 'react'
 import { useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import { getAvatarUrl, getFallbackAvatarUrl } from '../../utils/avatarUtils'
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
+import { UserIdentity } from '../common/UserIdentity'
+import api from '../../services/api'
 
 export default function FriendSuggestions({ currentUserId }) {
   const [suggestions, setSuggestions] = useState([])
@@ -17,51 +17,10 @@ export default function FriendSuggestions({ currentUserId }) {
 
   const loadSuggestions = async () => {
     try {
-      // For now, using mock data
-      // In production, this would call: /api/friend-suggestions
-      
-      setSuggestions([
-        {
-          _id: '1',
-          name: 'Alex Rodriguez',
-          handle: 'alexr',
-          photo: null,
-          mutualFriends: 12,
-          bio: 'Software Engineer | Tech Enthusiast'
-        },
-        {
-          _id: '2',
-          name: 'Emma Watson',
-          handle: 'emmaw',
-          photo: null,
-          mutualFriends: 8,
-          bio: 'Designer & Artist'
-        },
-        {
-          _id: '3',
-          name: 'David Kim',
-          handle: 'davidk',
-          photo: null,
-          mutualFriends: 5,
-          bio: 'Photographer | Travel Lover'
-        },
-        {
-          _id: '4',
-          name: 'Lisa Chen',
-          handle: 'lisachen',
-          photo: null,
-          mutualFriends: 15,
-          bio: 'Content Creator'
-        },
-        {
-          _id: '5',
-          name: 'Ryan Taylor',
-          handle: 'ryantaylor',
-          photo: null,
-          mutualFriends: 6,
-          bio: 'Fitness Coach'
-        }
-      ])
+      const response = await api.get('/friends/suggestions')
+      if (response.data && response.data.success) {
+        setSuggestions(response.data.data.suggestions)
+      }
     } catch (error) {
       console.error('Failed to load friend suggestions:', error)
     } finally {
@@ -69,18 +28,17 @@ export default function FriendSuggestions({ currentUserId }) {
     }
   }
 
-  const handleAddFriend = async (friendId) => {
+  const handleAddFriend = async (friendHandle) => {
     try {
-      // API call to add friend
-      // Remove from suggestions after adding
-      setSuggestions(suggestions.filter(s => s._id !== friendId))
+      await api.post('/friends/request', { handle: friendHandle })
+      setSuggestions(suggestions.filter(s => s.handle !== friendHandle))
     } catch (error) {
       console.error('Failed to add friend:', error)
     }
   }
 
   const handleViewProfile = (handle) => {
-    navigate(`/profile/${handle}`)
+    navigate(`/@${handle}`)
   }
 
   if (loading) {
@@ -134,15 +92,7 @@ export default function FriendSuggestions({ currentUserId }) {
                 />
                 
                 <div className="flex-1 min-w-0">
-                  <h4
-                    className="font-bold text-sm text-slate-900 dark:text-white truncate cursor-pointer hover:text-[#0d59f2] transition-colors"
-                    onClick={() => handleViewProfile(suggestion.handle)}
-                  >
-                    {suggestion.name}
-                  </h4>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
-                    @{suggestion.handle}
-                  </p>
+                  <UserIdentity user={suggestion} className="hover:text-[#0d59f2] transition-colors" />
                   {suggestion.mutualFriends > 0 && (
                     <p className="text-xs text-slate-500 dark:text-slate-500 mt-1 flex items-center gap-1">
                       <span className="material-symbols-outlined text-xs">people</span>
@@ -162,7 +112,7 @@ export default function FriendSuggestions({ currentUserId }) {
               {/* Action Buttons */}
               <div className="flex gap-2">
                 <button
-                  onClick={() => handleAddFriend(suggestion._id)}
+                  onClick={() => handleAddFriend(suggestion.handle)}
                   className="flex-1 px-3 py-2 bg-[#0d59f2] hover:bg-[#0d59f2]/90 text-white rounded-lg font-medium transition-colors text-xs flex items-center justify-center gap-1"
                 >
                   <span className="material-symbols-outlined text-sm">person_add</span>
