@@ -1,13 +1,9 @@
 import { useState, useEffect, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
-import axios from 'axios'
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
+import { userAPI } from '../../services/api'
+import { UserIdentity } from '../common/UserIdentity'
 
 export default function GlobalSearch({ isOpen, onClose }) {
-  const navigate = useNavigate()
-  const { token } = useSelector((state) => state.auth)
   const [query, setQuery] = useState('')
   const [activeTab, setActiveTab] = useState('all')
   const [results, setResults] = useState({
@@ -18,6 +14,10 @@ export default function GlobalSearch({ isOpen, onClose }) {
   })
   const [loading, setLoading] = useState(false)
   const searchInputRef = useRef(null)
+  
+  const abortControllerRef = useRef(null)
+  const debounceTimeoutRef = useRef(null)
+  const lastCompletedRequestIdRef = useRef(0)
 
   useEffect(() => {
     if (isOpen && searchInputRef.current) {
@@ -26,45 +26,66 @@ export default function GlobalSearch({ isOpen, onClose }) {
   }, [isOpen])
 
   useEffect(() => {
-    if (query.length > 2) {
-      performSearch()
+    if (query.trim().length > 1) {
+      performSearch(query)
     } else {
       setResults({ users: [], posts: [], communities: [], hashtags: [] })
+      setLoading(false)
+      
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort()
+      }
+      if (debounceTimeoutRef.current) {
+        clearTimeout(debounceTimeoutRef.current)
+      }
+    }
+    
+    return () => {
+      if (debounceTimeoutRef.current) clearTimeout(debounceTimeoutRef.current)
     }
   }, [query])
 
-  const performSearch = async () => {
-    setLoading(true)
-    try {
-      const headers = { Authorization: `Bearer ${token}` }
-      // Using users search endpoint - backend doesn't have global /api/search
-      const response = await axios.get(`${API_URL}/users/search?q=${encodeURIComponent(query)}`, { headers })
-      if (response.data.success) {
-        setResults(response.data.results || response.data.users)
+  const performSearch = (searchQuery) => {
+    if (debounceTimeoutRef.current) {
+      clearTimeout(debounceTimeoutRef.current)
+    }
+    
+    debounceTimeoutRef.current = setTimeout(async () => {
+      setLoading(true)
+      
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort()
       }
-    } catch (error) {
-      console.error('Search failed:', error)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleResultClick = (type, id) => {
-    switch (type) {
-      case 'user':
-        navigate(`/profile/${id}`)
-        break
-      case 'post':
-        navigate(`/post/${id}`)
-        break
-      case 'community':
-        navigate(`/communities/${id}`)
-        break
-      case 'hashtag':
-        navigate(`/hashtag/${id}`)
-        break
-    }
-    onClose()
+      
+      abortControllerRef.current = new AbortController()
+      
+      const currentRequestId = Date.now()
+      
+      try {
+        const response = await userAPI.searchUsers(searchQuery, { 
+          signal: abortControllerRef.current.signal 
+        })
+        
+        // Stale-response protection
+        if (currentRequestId > lastCompletedRequestIdRef.current) {
+          lastCompletedRequestIdRef.current = currentRequestId
+          if (response.success) {
+            setResults(prev => ({
+              ...prev,
+              users: response.data.users
+            }))
+          }
+        }
+      } catch (error) {
+        if (error.name !== 'CanceledError' && error.name !== 'AbortError') {
+          console.error('Search failed:', error)
+        }
+      } finally {
+        if (currentRequestId >= lastCompletedRequestIdRef.current) {
+          setLoading(false)
+        }
+      }
+    }, 300)
   }
 
   const getFilteredResults = () => {
@@ -76,15 +97,15 @@ export default function GlobalSearch({ isOpen, onClose }) {
         hashtags: results.hashtags.slice(0, 3)
       }
     }
-    return { [activeTab]: results[activeTab] }
+    return { [activeTab]: results[activeTab] || [] }
   }
 
   const tabs = [
-    { id: 'all', label: 'All', count: Object.values(results).reduce((sum, arr) => sum + arr.length, 0) },
-    { id: 'users', label: 'Users', count: results.users.length },
-    { id: 'posts', label: 'Posts', count: results.posts.length },
-    { id: 'communities', label: 'Communities', count: results.communities.length },
-    { id: 'hashtags', label: 'Hashtags', count: results.hashtags.length }
+    { id: 'all', label: 'All', count: Object.values(results).reduce((sum, arr) => sum + (arr?.length || 0), 0) },
+    { id: 'users', label: 'Users', count: results.users?.length || 0 },
+    { id: 'posts', label: 'Posts', count: results.posts?.length || 0 },
+    { id: 'communities', label: 'Communities', count: results.communities?.length || 0 },
+    { id: 'hashtags', label: 'Hashtags', count: results.hashtags?.length || 0 }
   ]
 
   if (!isOpen) return null
@@ -109,7 +130,7 @@ export default function GlobalSearch({ isOpen, onClose }) {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search for users, posts, communities, hashtags..."
+                placeholder="Search for users..."
                 className="flex-1 bg-transparent text-slate-900 dark:text-white placeholder-slate-400 outline-none text-lg"
               />
               {query && (
@@ -120,13 +141,13 @@ export default function GlobalSearch({ isOpen, onClose }) {
             </div>
           </div>
 
-          {query.length > 0 && query.length <= 2 && (
+          {query.trim().length > 0 && query.trim().length < 2 && (
             <div className="p-8 text-center text-slate-400">
-              Type at least 3 characters to search
+              Type at least 2 characters to search
             </div>
           )}
 
-          {query.length > 2 && (
+          {query.trim().length >= 2 && (
             <>
               {/* Tabs */}
               <div className="flex gap-2 p-4 border-b border-slate-200/50 dark:border-white/10 overflow-x-auto">
@@ -159,104 +180,15 @@ export default function GlobalSearch({ isOpen, onClose }) {
                         {activeTab === 'all' && <h3 className="text-sm font-semibold text-slate-400 mb-3">USERS</h3>}
                         <div className="space-y-2">
                           {getFilteredResults().users.map((user) => (
-                            <div
-                              key={user._id}
-                              onClick={() => handleResultClick('user', user._id)}
-                              className="flex items-center gap-3 p-3 rounded-lg hover:bg-white/5 cursor-pointer transition-colors"
-                            >
-                              <img
-                                src={user.avatar || `https://ui-avatars.com/api/?name=${user.fullName}`}
-                                alt={user.fullName}
-                                className="w-12 h-12 rounded-full object-cover"
+                            <div key={user.id} className="p-2 rounded-lg hover:bg-white/5 transition-colors">
+                              <UserIdentity 
+                                user={user}
+                                showHandle={true}
+                                showName={true}
+                                showAvatar={true}
+                                size="md"
+                                onClick={onClose}
                               />
-                              <div className="flex-1 min-w-0">
-                                <p className="font-semibold text-slate-900 dark:text-white truncate">{user.fullName}</p>
-                                <p className="text-sm text-slate-400 truncate">@{user.username}</p>
-                              </div>
-                              <span className="material-symbols-outlined text-slate-400">chevron_right</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Posts */}
-                    {getFilteredResults().posts?.length > 0 && (
-                      <div className="p-4">
-                        {activeTab === 'all' && <h3 className="text-sm font-semibold text-slate-400 mb-3">POSTS</h3>}
-                        <div className="space-y-2">
-                          {getFilteredResults().posts.map((post) => (
-                            <div
-                              key={post._id}
-                              onClick={() => handleResultClick('post', post._id)}
-                              className="flex items-start gap-3 p-3 rounded-lg hover:bg-white/5 cursor-pointer transition-colors"
-                            >
-                              <img
-                                src={post.userId?.avatar || `https://ui-avatars.com/api/?name=${post.userId?.fullName}`}
-                                alt={post.userId?.fullName}
-                                className="w-12 h-12 rounded-full object-cover"
-                              />
-                              <div className="flex-1 min-w-0">
-                                <p className="font-semibold text-slate-900 dark:text-white text-sm mb-1">{post.userId?.fullName}</p>
-                                <p className="text-slate-600 dark:text-slate-300 text-sm line-clamp-2">{post.content}</p>
-                              </div>
-                              {post.media?.[0] && (
-                                <img
-                                  src={post.media[0].url}
-                                  alt="Post"
-                                  className="w-16 h-16 rounded-lg object-cover"
-                                />
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Communities */}
-                    {getFilteredResults().communities?.length > 0 && (
-                      <div className="p-4">
-                        {activeTab === 'all' && <h3 className="text-sm font-semibold text-slate-400 mb-3">COMMUNITIES</h3>}
-                        <div className="space-y-2">
-                          {getFilteredResults().communities.map((community) => (
-                            <div
-                              key={community._id}
-                              onClick={() => handleResultClick('community', community._id)}
-                              className="flex items-center gap-3 p-3 rounded-lg hover:bg-white/5 cursor-pointer transition-colors"
-                            >
-                              <div className="w-12 h-12 rounded-lg bg-[#0d59f2]/20 flex items-center justify-center">
-                                <span className="material-symbols-outlined text-[#0d59f2]">diversity_3</span>
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <p className="font-semibold text-slate-900 dark:text-white truncate">{community.name}</p>
-                                <p className="text-sm text-slate-400 truncate">{community.memberCount} members</p>
-                              </div>
-                              <span className="material-symbols-outlined text-slate-400">chevron_right</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Hashtags */}
-                    {getFilteredResults().hashtags?.length > 0 && (
-                      <div className="p-4">
-                        {activeTab === 'all' && <h3 className="text-sm font-semibold text-slate-400 mb-3">HASHTAGS</h3>}
-                        <div className="space-y-2">
-                          {getFilteredResults().hashtags.map((hashtag) => (
-                            <div
-                              key={hashtag._id}
-                              onClick={() => handleResultClick('hashtag', hashtag.tag)}
-                              className="flex items-center gap-3 p-3 rounded-lg hover:bg-white/5 cursor-pointer transition-colors"
-                            >
-                              <div className="w-12 h-12 rounded-lg bg-purple-500/20 flex items-center justify-center">
-                                <span className="material-symbols-outlined text-purple-500">tag</span>
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <p className="font-semibold text-slate-900 dark:text-white truncate">#{hashtag.tag}</p>
-                                <p className="text-sm text-slate-400 truncate">{hashtag.count} posts</p>
-                              </div>
-                              <span className="material-symbols-outlined text-slate-400">chevron_right</span>
                             </div>
                           ))}
                         </div>
@@ -264,7 +196,7 @@ export default function GlobalSearch({ isOpen, onClose }) {
                     )}
 
                     {/* No Results */}
-                    {!loading && Object.values(getFilteredResults()).every(arr => arr?.length === 0) && (
+                    {!loading && Object.values(getFilteredResults()).every(arr => !arr || arr.length === 0) && (
                       <div className="p-8 text-center">
                         <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-white/5 flex items-center justify-center">
                           <span className="material-symbols-outlined text-slate-400 text-4xl">search_off</span>

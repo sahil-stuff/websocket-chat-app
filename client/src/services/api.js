@@ -170,6 +170,9 @@ export const userAPI = {
   
   // Get user following
   getFollowing: (userId, params = {}) => api.get(`/users/${userId}/following`, { params }),
+  
+  // Search users
+  searchUsers: (query, config = {}) => api.get(`/users/search`, { params: { q: query }, ...config }),
 }
 
 export default api

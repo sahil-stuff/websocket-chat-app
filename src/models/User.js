@@ -762,14 +762,84 @@ userSchema.statics.findByEmail = function(email) {
  * @param {number} limit - Maximum results
  * @returns {Promise<User[]>} Array of matching users
  */
-userSchema.statics.searchUsers = function(query, limit = 20) {
-    return this.find(
+userSchema.statics.searchUsers = async function(query, limit = 20) {
+    if (!query || typeof query !== 'string') return [];
+    
+    let lowerQuery = query.trim().toLowerCase();
+    
+    if (lowerQuery.includes('@@')) {
+        return [];
+    }
+    
+    if (lowerQuery.startsWith('@')) {
+        lowerQuery = lowerQuery.substring(1);
+    }
+    
+    if (lowerQuery.length < 2) {
+        return [];
+    }
+    
+    const parsedLimit = parseInt(limit, 10);
+    const validLimit = isNaN(parsedLimit) ? 20 : Math.max(1, Math.min(50, parsedLimit));
+    
+    const escapedQuery = lowerQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    
+    const exactMatches = await this.find({
+        handle: lowerQuery,
+        accountStatus: 'active'
+    }).lean();
+    
+    const prefixMatches = await this.aggregate([
+        {
+            $match: { 
+                handle: { $regex: '^' + escapedQuery }, 
+                accountStatus: 'active' 
+            }
+        },
+        {
+            $addFields: { handleLength: { $strLenCP: "$handle" } }
+        },
+        {
+            $sort: { handleLength: 1, handle: 1, _id: 1 }
+        },
+        {
+            $limit: validLimit
+        },
+        {
+            $project: { handleLength: 0 }
+        }
+    ]);
+    
+    const textMatches = await this.find(
         { $text: { $search: query }, accountStatus: 'active' },
         { score: { $meta: 'textScore' } }
     )
-    .sort({ score: { $meta: 'textScore' } })
-    .limit(limit)
-    .select('handle name avatar bio isVerified');
+    .sort({ score: { $meta: 'textScore' }, createdAt: -1, _id: 1 })
+    .limit(validLimit)
+    .lean();
+    
+    const merged = [];
+    const seen = new Set();
+    
+    const addMatches = (matches) => {
+        for (const user of matches) {
+            const idStr = user._id.toString();
+            if (!seen.has(idStr)) {
+                seen.add(idStr);
+                merged.push(user);
+            }
+            if (merged.length >= validLimit) {
+                return true;
+            }
+        }
+        return false;
+    };
+    
+    if (addMatches(exactMatches)) return merged;
+    if (addMatches(prefixMatches)) return merged;
+    addMatches(textMatches);
+    
+    return merged;
 };
 
 /**

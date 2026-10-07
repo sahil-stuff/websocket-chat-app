@@ -250,7 +250,7 @@ exports.searchUsers = async (req, res) => {
     try {
         const { q, limit = 20 } = req.query;
         
-        if (!q || q.length < 2) {
+        if (!q || q.trim().length < 2) {
             return res.status(400).json({
                 success: false,
                 message: 'Search query must be at least 2 characters'
@@ -259,11 +259,59 @@ exports.searchUsers = async (req, res) => {
         
         const users = await User.searchUsers(q, parseInt(limit));
         
+        const viewerId = req.user ? req.user._id : null;
+        let finalUsers = users;
+        
+        const { toPublicUserDTO } = require('../dtos/PublicUserDTO');
+
+        if (viewerId && users.length > 0) {
+            const Friendship = require('../models/Friendship');
+            const FriendRequest = require('../models/FriendRequest');
+            
+            const candidateIds = users.map(u => u._id);
+            
+            // Get all accepted friend requests involving the viewer and any of the candidates
+            const friendships = await FriendRequest.find({
+                status: 'accepted',
+                $or: [
+                    { sender: viewerId, receiver: { $in: candidateIds } },
+                    { sender: { $in: candidateIds }, receiver: viewerId }
+                ]
+            }).lean();
+            
+            // For older schema compatibility (Friendship collection)
+            const legacyFriendships = await Friendship.find({
+                $or: [
+                    { user1: viewerId, user2: { $in: candidateIds } },
+                    { user1: { $in: candidateIds }, user2: viewerId }
+                ]
+            }).lean();
+            
+            const friendSet = new Set();
+            friendships.forEach(f => {
+                friendSet.add(f.sender.toString());
+                friendSet.add(f.receiver.toString());
+            });
+            legacyFriendships.forEach(f => {
+                friendSet.add(f.user1.toString());
+                friendSet.add(f.user2.toString());
+            });
+            
+            finalUsers = users.map(u => {
+                const isSelf = u._id.toString() === viewerId.toString();
+                const isFriend = friendSet.has(u._id.toString());
+                return toPublicUserDTO(u, { isSelf, isFriend });
+            });
+        } else {
+            // Unauthenticated or empty results
+            finalUsers = users.map(u => toPublicUserDTO(u, { isSelf: false, isFriend: false }));
+        }
+        
         res.json({
             success: true,
             data: { 
-                users,
-                count: users.length
+                users: finalUsers,
+                count: finalUsers.length
             }
         });
         
