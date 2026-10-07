@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import GlassCard from '../ui/GlassCard'
 import { getAvatarUrl } from '../../utils/avatarUtils'
+import { UserIdentity } from '../common/UserIdentity'
 
 /**
  * GroupCard Component
@@ -105,7 +106,8 @@ export default function GroupCard({ group, showJoinButton = false, onJoin }) {
               <>
                 <div className="flex items-center gap-1">
                   <span className="material-symbols-outlined text-xs">admin_panel_settings</span>
-                  <span>Admin: {group.owner.name}</span>
+                  <span className="text-xs">Admin:</span>
+                  <UserIdentity user={group.owner} />
                 </div>
                 <span>•</span>
               </>

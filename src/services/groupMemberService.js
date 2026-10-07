@@ -240,7 +240,7 @@ class GroupMemberService {
     /**
      * List members
      */
-    async listMembers(groupId, filters = {}, pagination = {}) {
+    async listMembers(groupId, filters = {}, pagination = {}, currentUserId = null) {
         const { page = 1, limit = 50 } = pagination;
         const skip = (page - 1) * limit;
 
@@ -254,19 +254,46 @@ class GroupMemberService {
             query.role = filters.role;
         }
 
-        if (filters.search) {
-            // Search by user name (requires population)
-            const users = await User.find({
-                name: new RegExp(filters.search, 'i')
-            }).select('_id').lean();
+        let aggregatedExcludedIds = [];
+        
+        // Fetch inactive users
+        const inactiveUsers = await User.find({ accountStatus: { $ne: 'active' } }).select('_id');
+        aggregatedExcludedIds.push(...inactiveUsers.map(u => u._id));
 
+        if (currentUserId) {
+            const currentUser = await User.findById(currentUserId).select('blockedUsers');
+            if (currentUser) {
+                // Find users who have blocked current user
+                const blockingUsers = await User.find({ blockedUsers: currentUserId }).select('_id');
+                const blockingIds = blockingUsers.map(u => u._id);
+                const myBlockedIds = currentUser.blockedUsers || [];
+                
+                aggregatedExcludedIds.push(...blockingIds, ...myBlockedIds);
+            }
+        }
+
+        if (aggregatedExcludedIds.length > 0) {
+            query.user = { $nin: aggregatedExcludedIds };
+        }
+
+        if (filters.search) {
+            // Search by user name
+            const userSearchQuery = {
+                name: new RegExp(filters.search, 'i')
+            };
+            if (aggregatedExcludedIds.length > 0) {
+                userSearchQuery._id = { $nin: aggregatedExcludedIds };
+            }
+            const users = await User.find(userSearchQuery).select('_id').lean();
+            // $in and $nin can conflict if on the same field in some mongoose queries, 
+            // so we just override it with the filtered $in
             query.user = { $in: users.map(u => u._id) };
         }
 
         // Execute query
         const [members, total] = await Promise.all([
             GroupMember.find(query)
-                .populate('user', 'name avatar email isOnline')
+                .populate('user') // We'll let the controller sanitize via toPublicUserDTO
                 .sort({ joinedAt: -1 })
                 .skip(skip)
                 .limit(limit)

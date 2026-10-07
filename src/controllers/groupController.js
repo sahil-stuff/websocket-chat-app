@@ -73,6 +73,32 @@ exports.discoverGroups = async (req, res) => {
         
         const result = await groupService.discoverGroups(filters, pagination, req.user.id);
         
+        const currentUserId = req.user.id;
+        const Friendship = require('../models/Friendship');
+        const { toPublicUserDTO } = require('../dtos/PublicUserDTO');
+        
+        let friendIds = new Set();
+        if (currentUserId) {
+            const friendships = await Friendship.find({
+                $or: [{ requester: currentUserId }, { recipient: currentUserId }],
+                status: 'accepted'
+            });
+            friendships.forEach(f => {
+                const friendId = f.requester.toString() === currentUserId.toString() ? f.recipient.toString() : f.requester.toString();
+                friendIds.add(friendId);
+            });
+        }
+        
+        result.groups = result.groups.map(group => {
+            const groupObj = typeof group.toObject === 'function' ? group.toObject() : { ...group };
+            if (groupObj.owner) {
+                const isSelf = currentUserId && groupObj.owner._id && groupObj.owner._id.toString() === currentUserId.toString();
+                const isFriend = currentUserId && groupObj.owner._id && friendIds.has(groupObj.owner._id.toString());
+                groupObj.owner = toPublicUserDTO(groupObj.owner, { isSelf, isFriend });
+            }
+            return groupObj;
+        });
+
         res.json({ 
             success: true, 
             data: result 
@@ -124,18 +150,45 @@ exports.getGroup = async (req, res) => {
 exports.getMembers = async (req, res) => {
     try {
         const { groupId } = req.params;
+        const currentUserId = req.user ? req.user.id : null;
         const groupMemberService = require('../services/groupMemberService');
+        const Friendship = require('../models/Friendship');
+        const { toPublicUserDTO } = require('../dtos/PublicUserDTO');
         const filters = req.query;
         const pagination = {
             page: parseInt(req.query.page) || 1,
             limit: parseInt(req.query.limit) || 50
         };
         
-        const result = await groupMemberService.listMembers(groupId, filters, pagination);
+        const result = await groupMemberService.listMembers(groupId, filters, pagination, currentUserId);
         
+        // Fetch friend IDs for the current user to pass to PublicUserDTO
+        let friendIds = new Set();
+        if (currentUserId) {
+            const friendships = await Friendship.find({
+                $or: [{ requester: currentUserId }, { recipient: currentUserId }],
+                status: 'accepted'
+            });
+            friendships.forEach(f => {
+                const friendId = f.requester.toString() === currentUserId.toString() ? f.recipient.toString() : f.requester.toString();
+                friendIds.add(friendId);
+            });
+        }
+        
+        // Sanitize members
+        const sanitizedMembers = result.members.map(member => {
+            const memberObj = typeof member.toObject === 'function' ? member.toObject() : { ...member };
+            if (memberObj.user) {
+                const isSelf = currentUserId && memberObj.user._id && memberObj.user._id.toString() === currentUserId.toString();
+                const isFriend = currentUserId && memberObj.user._id && friendIds.has(memberObj.user._id.toString());
+                memberObj.user = toPublicUserDTO(memberObj.user, { isSelf, isFriend });
+            }
+            return memberObj;
+        });
+
         res.json({ 
             success: true, 
-            data: { members: result.members, pagination: result.pagination }
+            data: { members: sanitizedMembers, pagination: result.pagination }
         });
     } catch (error) {
         console.error('Error getting group members:', error);
@@ -166,6 +219,21 @@ exports.joinGroup = async (req, res) => {
         if (group.type !== 'public') {
             return res.status(403).json({ success: false, message: 'Cannot join private group directly' });
         }
+
+        // Phase 6: Blocked join prevention
+        if (group.owner.toString() !== userId.toString()) {
+            const User = require('../models/User');
+            const owner = await User.findById(group.owner).select('blockedUsers');
+            const currentUser = await User.findById(userId).select('blockedUsers');
+            
+            if (owner && owner.blockedUsers && owner.blockedUsers.includes(userId)) {
+                return res.status(403).json({ success: false, message: 'Cannot join this group' });
+            }
+            if (currentUser && currentUser.blockedUsers && currentUser.blockedUsers.includes(group.owner)) {
+                return res.status(403).json({ success: false, message: 'Cannot join this group' });
+            }
+        }
+        
         
         // Check if already a member
         let member = await GroupMember.findOne({ group: groupId, user: userId });

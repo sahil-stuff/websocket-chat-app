@@ -76,14 +76,62 @@ exports.getMyCommunities = async (req, res, next) => {
  */
 exports.discoverCommunities = async (req, res, next) => {
   try {
-    const communities = await Community.find({
-      members: { $ne: req.user.id },
-      'settings.isPublic': true
-    })
-      .populate('owner', 'name photo handle')
-      .sort('-memberCount')
-      .limit(20);
+    const userId = req.user.id;
+    const User = require('../models/User');
+    const Friendship = require('../models/Friendship');
+    const { toPublicUserDTO } = require('../dtos/PublicUserDTO');
+
+    // Find users who have blocked current user OR are not active
+    const blockingOrInactiveUsers = await User.find({
+        $or: [
+            { accountStatus: { $ne: 'active' } },
+            { blockedUsers: userId }
+        ]
+    }).select('_id');
+
+    const currentUser = await User.findById(userId).select('blockedUsers');
+    const blockingOrInactiveIds = blockingOrInactiveUsers.map(u => u._id);
+    const myBlockedIds = currentUser?.blockedUsers || [];
     
+    // Combine and deduplicate
+    const excludedOwnerIds = [...new Set([...blockingOrInactiveIds, ...myBlockedIds])];
+
+    const query = {
+      members: { $ne: userId },
+      'settings.isPublic': true,
+      owner: { $nin: excludedOwnerIds }
+    };
+
+    let communities = await Community.find(query)
+      .populate('owner', 'name photo avatar handle isOnline lastSeen lastActive privacySettings')
+      .sort('-memberCount')
+      .limit(20)
+      .lean();
+    
+    // Fetch friend IDs for context
+    const friendships = await Friendship.find({
+        $or: [{ requester: userId }, { recipient: userId }],
+        status: 'accepted'
+    });
+    const friendIds = new Set(friendships.map(f => 
+        f.requester.toString() === userId.toString() ? f.recipient.toString() : f.requester.toString()
+    ));
+
+    communities = communities.map(community => {
+        // Sanitize owner
+        if (community.owner) {
+            const isSelf = community.owner._id.toString() === userId.toString();
+            const isFriend = friendIds.has(community.owner._id.toString());
+            community.owner = toPublicUserDTO(community.owner, { isSelf, isFriend });
+        }
+
+        // Filter private channels
+        if (community.channels) {
+            community.channels = community.channels.filter(channel => !channel.isPrivate);
+        }
+        return community;
+    });
+
     res.json({
       success: true,
       communities
@@ -98,14 +146,68 @@ exports.discoverCommunities = async (req, res, next) => {
  */
 exports.getCommunity = async (req, res, next) => {
   try {
-    const community = await Community.findById(req.params.id)
-      .populate('owner', 'name avatar handle')
-      .populate('members', 'name avatar handle');
+    const userId = req.user.id;
+    const Friendship = require('../models/Friendship');
+    const { toPublicUserDTO } = require('../dtos/PublicUserDTO');
+
+    let community = await Community.findById(req.params.id)
+      .populate('owner', 'name avatar photo handle isOnline lastSeen lastActive privacySettings')
+      .populate('members', 'name avatar photo handle isOnline lastSeen lastActive privacySettings')
+      .lean();
     
     if (!community) {
       throw new APIError('Community not found', 404);
     }
     
+    // Fetch friend IDs for context
+    const friendships = await Friendship.find({
+        $or: [{ requester: userId }, { recipient: userId }],
+        status: 'accepted'
+    });
+    const friendIds = new Set(friendships.map(f => 
+        f.requester.toString() === userId.toString() ? f.recipient.toString() : f.requester.toString()
+    ));
+
+    // Sanitize owner
+    if (community.owner) {
+        const isSelf = community.owner._id.toString() === userId.toString();
+        const isFriend = friendIds.has(community.owner._id.toString());
+        community.owner = toPublicUserDTO(community.owner, { isSelf, isFriend });
+    }
+
+    // Sanitize members
+    if (community.members) {
+        community.members = community.members.map(member => {
+            if (!member) return member;
+            const isSelf = member._id.toString() === userId.toString();
+            const isFriend = friendIds.has(member._id.toString());
+            return toPublicUserDTO(member, { isSelf, isFriend });
+        }).filter(Boolean);
+    }
+
+    // Filter private channels
+    const isAdmin = community.admins && community.admins.some(admin => admin.toString() === userId.toString());
+    
+    // Find custom roles the user belongs to
+    let userCustomRoleIds = new Set();
+    if (community.customRoles) {
+        community.customRoles.forEach(role => {
+            if (role.members && role.members.some(m => m.toString() === userId.toString())) {
+                userCustomRoleIds.add(role._id.toString());
+            }
+        });
+    }
+    if (community.channels && !isAdmin) {
+        community.channels = community.channels.filter(channel => {
+            if (!channel.isPrivate) return true;
+            // It's private, check allowedRoles
+            if (channel.allowedRoles && channel.allowedRoles.length > 0) {
+                return channel.allowedRoles.some(roleId => userCustomRoleIds.has(roleId.toString()));
+            }
+            return false; // private with no roles allowed (should be admin only)
+        });
+    }
+
     res.json({
       success: true,
       community

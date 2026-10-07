@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { fetchCommunityById, joinCommunity, leaveCommunity } from '../store/slices/communitySlice';
+import { UserIdentity } from '../components/common/UserIdentity';
 import {
   ArrowLeftIcon,
   Cog6ToothIcon,
@@ -247,18 +248,17 @@ const MembersTab = ({ community }) => {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       {members.map((member) => (
-        <div key={member._id} className="card flex items-center gap-3">
-          <img
-            src={member.avatar || '/default-avatar.png'}
-            alt={member.name}
-            className="w-12 h-12 rounded-full"
-          />
+        <div key={member._id} className="card flex items-center gap-3 p-3 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
           <div className="flex-1 min-w-0">
-            <h3 className="font-medium text-gray-900 dark:text-white truncate">{member.name}</h3>
-            <p className="text-sm text-gray-500 dark:text-gray-400 truncate">@{member.handle || member.username}</p>
+            <UserIdentity 
+              user={member} 
+              className="text-gray-900 dark:text-white hover:text-blue-500 transition-colors font-medium"
+              showAvatar={true}
+              avatarSize="md"
+            />
           </div>
           {member.role && (
-            <span className="text-xs px-2 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 rounded">
+            <span className="text-xs px-2 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 rounded flex-shrink-0">
               {member.role}
             </span>
           )}

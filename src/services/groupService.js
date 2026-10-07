@@ -432,6 +432,41 @@ class GroupService {
                 sort = { lastActivity: -1 };
         }
 
+        const User = require('../models/User');
+        
+        let excludedOwnerIds = [];
+        let mutedOwnerIds = [];
+
+        if (userId) {
+            const currentUser = await User.findById(userId).select('blockedUsers mutedUsers');
+            if (currentUser) {
+                // Find users who have blocked current user OR are not active
+                const blockingOrInactiveUsers = await User.find({
+                    $or: [
+                        { accountStatus: { $ne: 'active' } },
+                        { blockedUsers: userId }
+                    ]
+                }).select('_id');
+
+                const blockingOrInactiveIds = blockingOrInactiveUsers.map(u => u._id);
+                const myBlockedIds = currentUser.blockedUsers || [];
+                
+                // Combine and deduplicate
+                const allExcluded = [...blockingOrInactiveIds, ...myBlockedIds];
+                // Convert to strings for Set deduplication, then back to ObjectIds if needed, 
+                // but mongoose $nin handles arrays of ObjectIds/strings well.
+                excludedOwnerIds = allExcluded;
+                mutedOwnerIds = currentUser.mutedUsers || [];
+            }
+        } else {
+            const inactiveUsers = await User.find({ accountStatus: { $ne: 'active' } }).select('_id');
+            excludedOwnerIds = inactiveUsers.map(u => u._id);
+        }
+
+        if (excludedOwnerIds.length > 0) {
+            query.owner = { $nin: excludedOwnerIds };
+        }
+
         // Exclude groups the user is already a member of
         if (userId) {
             const GroupMember = require('../models/GroupMember');
@@ -442,15 +477,67 @@ class GroupService {
             }
         }
 
-        // Execute query
+        // Execute query via aggregation for proper mute deprioritization before limit
+        const pipeline = [];
+
+        if (filters.search) {
+            pipeline.push({ $match: { $text: { $search: filters.search } } });
+        }
+
+        pipeline.push({ $match: query });
+
+        // Add isMutedOwner field for sorting
+        pipeline.push({
+            $addFields: {
+                isMutedOwner: { $in: ['$owner', mutedOwnerIds] }
+            }
+        });
+
+        // Ensure deterministic sort
+        const finalSort = {
+            isMutedOwner: 1, // false (0) first, true (1) last
+            ...sort,
+            _id: -1 // deterministic tie-break
+        };
+
+        pipeline.push({ $sort: finalSort });
+        pipeline.push({ $skip: skip });
+        pipeline.push({ $limit: limit });
+
+        // Lookup owner manually since we're in aggregate
+        pipeline.push({
+            $lookup: {
+                from: 'users',
+                localField: 'owner',
+                foreignField: '_id',
+                as: 'owner'
+            }
+        });
+        pipeline.push({ $unwind: { path: '$owner', preserveNullAndEmptyArrays: true } });
+
+        // Project necessary fields (to match .select('name description avatar type memberCount owner tags category joinMethod lastActivity'))
+        pipeline.push({
+            $project: {
+                name: 1,
+                description: 1,
+                avatar: 1,
+                type: 1,
+                memberCount: 1,
+                owner: {
+                    _id: 1,
+                    name: 1,
+                    avatar: 1,
+                    handle: 1
+                },
+                tags: 1,
+                category: 1,
+                joinMethod: 1,
+                lastActivity: 1
+            }
+        });
+
         const [groups, total] = await Promise.all([
-            Group.find(query)
-                .populate('owner', 'name avatar')
-                .select('name description avatar type memberCount owner tags category joinMethod lastActivity')
-                .sort(sort)
-                .skip(skip)
-                .limit(limit)
-                .lean(),
+            Group.aggregate(pipeline),
             Group.countDocuments(query)
         ]);
 
