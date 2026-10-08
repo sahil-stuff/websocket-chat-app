@@ -56,7 +56,6 @@ export default function Profile() {
     loadProfile()
     loadStories()
     if (!isOwn && activeIdentifier) {
-      checkFriendshipStatus()
       loadRelationshipStatus()
     }
   }, [activeIdentifier, token])
@@ -123,13 +122,23 @@ export default function Profile() {
   const loadRelationshipStatus = async () => {
     if (isOwn || !profileData?._id) return
     
+    setFriendshipLoading(true)
     try {
       const response = await userAPI.getRelationshipStatus(profileData._id)
       if (response.success) {
-        setRelationship(response.data.relationship)
+        const rel = response.data.relationship;
+        setRelationship(rel)
+        setIsFriend(rel.isFriend)
+        setHasPendingRequest(rel.hasReceivedFriendRequest)
+        setFriendRequestSent(rel.hasSentFriendRequest)
       }
     } catch (error) {
       console.error('Failed to load relationship status:', error)
+      setIsFriend(false)
+      setHasPendingRequest(false)
+      setFriendRequestSent(false)
+    } finally {
+      setFriendshipLoading(false)
     }
   }
   
@@ -219,83 +228,7 @@ export default function Profile() {
     }
   }
 
-  const checkFriendshipStatus = async () => {
-    try {
-      setFriendshipLoading(true)
-      
-      // Check if users are friends
-      const friendsResponse = await api.get('/friends')
-      
-      // api.get() from utils/api.js returns data directly
-      // Backend returns { success: true, data: [...friends] }
-      if (friendsResponse && friendsResponse.success) {
-        const friendsList = friendsResponse.data?.friends || friendsResponse.data || []
-        
-        // Check if the profile user is in the friends list
-        const friendData = friendsList.find(
-          friend => friend.handle === activeIdentifier || friend._id === activeIdentifier
-        )
-        
-        if (friendData) {
-          setIsFriend(true)
-          setHasPendingRequest(false)
-          setFriendRequestSent(false)
-          // Set friendship date if available
-          if (friendData.friendsSince) {
-            setFriendshipDate(friendData.friendsSince)
-          }
-          return // Already friends, no need to check requests
-        }
-      }
-      
-      // Not friends, check for pending friend requests
-      setIsFriend(false)
-      setFriendshipDate(null)
-      
-      // IMPORTANT: Check received requests FIRST (higher priority)
-      // If profile user sent request to current user → Show "Accept Request" button
-      const receivedRequestsResponse = await api.get('/friends/requests?type=received')
-      if (receivedRequestsResponse && receivedRequestsResponse.success) {
-        const receivedRequests = receivedRequestsResponse.data?.requests || receivedRequestsResponse.data || []
-        const hasReceivedRequest = receivedRequests.some(
-          req => req.sender?.handle === activeIdentifier
-        )
-        if (hasReceivedRequest) {
-          setHasPendingRequest(true)
-          setFriendRequestSent(false)
-          return // Show "Accept Request" button
-        }
-      }
-      
-      // Check sent requests (from current user to profile user)
-      // If current user sent request to profile user → Show "Request Sent" button
-      const sentRequestsResponse = await api.get('/friends/requests?type=sent')
-      if (sentRequestsResponse && sentRequestsResponse.success) {
-        const sentRequests = sentRequestsResponse.data?.requests || sentRequestsResponse.data || []
-        const hasSentRequest = sentRequests.some(
-          req => req.receiver?.handle === activeIdentifier
-        )
-        if (hasSentRequest) {
-          setFriendRequestSent(true)
-          setHasPendingRequest(false)
-          return // Show "Request Sent" button
-        }
-      }
-      
-      // No relationship at all
-      setHasPendingRequest(false)
-      setFriendRequestSent(false)
-      
-    } catch (error) {
-      console.error('Failed to check friendship status:', error)
-      setIsFriend(false)
-      setFriendshipDate(null)
-      setHasPendingRequest(false)
-      setFriendRequestSent(false)
-    } finally {
-      setFriendshipLoading(false)
-    }
-  }
+
 
   const loadProfile = async () => {
     try {
@@ -442,8 +375,8 @@ export default function Profile() {
         setHasPendingRequest(false)
         setFriendRequestSent(false)
         toast.success('Friend request accepted!')
-        // Reload to get friendship date
-        checkFriendshipStatus()
+        // Reload relationship status
+        loadRelationshipStatus()
       }
     } catch (error) {
       console.error('Failed to accept friend request:', error)

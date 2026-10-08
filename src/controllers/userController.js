@@ -7,7 +7,7 @@
  */
 
 const User = require('../models/User');
-const userService = require('../services/userService');
+const socialGraphService = require('../services/socialGraphService');
 const logger = require('../utils/logger');
 
 /**
@@ -19,7 +19,7 @@ exports.getRelationshipStatus = async (req, res, next) => {
         const { userId } = req.params;
         const currentUserId = req.user.id;
 
-        const relationship = await userService.getRelationshipStatus(currentUserId, userId);
+        const relationship = await socialGraphService.getRelationshipStatus(currentUserId, userId);
 
         res.json({
             success: true,
@@ -41,11 +41,11 @@ exports.followUser = async (req, res, next) => {
         const { userId } = req.params;
         const currentUserId = req.user.id;
 
-        const result = await userService.followUser(currentUserId, userId);
+        await socialGraphService.followUser(currentUserId, userId);
 
         res.json({
             success: true,
-            message: result.message
+            message: 'User followed successfully'
         });
 
     } catch (error) {
@@ -80,11 +80,11 @@ exports.unfollowUser = async (req, res, next) => {
         const { userId } = req.params;
         const currentUserId = req.user.id;
 
-        const result = await userService.unfollowUser(currentUserId, userId);
+        await socialGraphService.unfollowUser(currentUserId, userId);
 
         res.json({
             success: true,
-            message: result.message
+            message: 'User unfollowed successfully'
         });
 
     } catch (error) {
@@ -144,26 +144,10 @@ exports.getUserProfile = async (req, res) => {
         
         let isFriend = false;
         if (viewerObjectId && !isSelf) {
-            const Friendship = require('../models/Friendship');
-            const FriendRequest = require('../models/FriendRequest');
-            
-            const [friendship, acceptedRequest] = await Promise.all([
-                Friendship.findOne({
-                    $or: [
-                        { user1: viewerObjectId, user2: user._id },
-                        { user1: user._id, user2: viewerObjectId }
-                    ]
-                }),
-                FriendRequest.findOne({
-                    $or: [
-                        { sender: viewerObjectId, receiver: user._id, status: 'accepted' },
-                        { sender: user._id, receiver: viewerObjectId, status: 'accepted' }
-                    ]
-                })
-            ]);
-            
-            const isFriendInArray = Array.isArray(user.friends) && user.friends.some(fId => fId && fId.toString() === currentUserId);
-            isFriend = !!friendship || !!acceptedRequest || isFriendInArray;
+            const viewerUser = await User.findById(viewerObjectId).select('friends').lean();
+            if (viewerUser && viewerUser.friends) {
+                isFriend = viewerUser.friends.some(id => id.toString() === user._id.toString());
+            }
         }
 
         const { toPublicUserDTO } = require('../dtos/PublicUserDTO');
@@ -265,37 +249,11 @@ exports.searchUsers = async (req, res) => {
         const { toPublicUserDTO } = require('../dtos/PublicUserDTO');
 
         if (viewerId && users.length > 0) {
-            const Friendship = require('../models/Friendship');
-            const FriendRequest = require('../models/FriendRequest');
-            
-            const candidateIds = users.map(u => u._id);
-            
-            // Get all accepted friend requests involving the viewer and any of the candidates
-            const friendships = await FriendRequest.find({
-                status: 'accepted',
-                $or: [
-                    { sender: viewerId, receiver: { $in: candidateIds } },
-                    { sender: { $in: candidateIds }, receiver: viewerId }
-                ]
-            }).lean();
-            
-            // For older schema compatibility (Friendship collection)
-            const legacyFriendships = await Friendship.find({
-                $or: [
-                    { user1: viewerId, user2: { $in: candidateIds } },
-                    { user1: { $in: candidateIds }, user2: viewerId }
-                ]
-            }).lean();
-            
+            const viewerUser = await User.findById(viewerId).select('friends').lean();
             const friendSet = new Set();
-            friendships.forEach(f => {
-                friendSet.add(f.sender.toString());
-                friendSet.add(f.receiver.toString());
-            });
-            legacyFriendships.forEach(f => {
-                friendSet.add(f.user1.toString());
-                friendSet.add(f.user2.toString());
-            });
+            if (viewerUser && viewerUser.friends) {
+                viewerUser.friends.forEach(id => friendSet.add(id.toString()));
+            }
             
             finalUsers = users.map(u => {
                 const isSelf = u._id.toString() === viewerId.toString();
@@ -442,25 +400,7 @@ exports.blockUser = async (req, res) => {
             });
         }
         
-        const currentUser = await User.findById(currentUserId);
-        
-        if (currentUser.blockedUsers.some(bId => bId.toString() === targetId)) {
-            return res.status(400).json({
-                success: false,
-                message: 'User already blocked'
-            });
-        }
-        
-        await currentUser.blockUser(targetUser._id);
-        
-        // Remove any friendship documents between these users
-        const Friendship = require('../models/Friendship');
-        await Friendship.deleteMany({
-            $or: [
-                { user1: currentUserId, user2: targetUser._id },
-                { user1: targetUser._id, user2: currentUserId }
-            ]
-        });
+        await socialGraphService.blockUser(currentUserId, targetUser._id);
         
         return res.json({
             success: true,
@@ -505,16 +445,7 @@ exports.unblockUser = async (req, res) => {
         }
 
         const targetId = targetUser._id.toString();
-        const currentUser = await User.findById(currentUserId);
-        
-        if (!currentUser.isBlocked(targetUser._id)) {
-            return res.status(400).json({
-                success: false,
-                message: 'User is not blocked'
-            });
-        }
-        
-        await currentUser.unblockUser(targetUser._id);
+        await socialGraphService.unblockUser(currentUserId, targetUser._id);
         
         return res.json({
             success: true,

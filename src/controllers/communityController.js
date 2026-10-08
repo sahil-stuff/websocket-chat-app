@@ -78,7 +78,6 @@ exports.discoverCommunities = async (req, res, next) => {
   try {
     const userId = req.user.id;
     const User = require('../models/User');
-    const Friendship = require('../models/Friendship');
     const { toPublicUserDTO } = require('../dtos/PublicUserDTO');
 
     // Find users who have blocked current user OR are not active
@@ -109,13 +108,10 @@ exports.discoverCommunities = async (req, res, next) => {
       .lean();
     
     // Fetch friend IDs for context
-    const friendships = await Friendship.find({
-        $or: [{ requester: userId }, { recipient: userId }],
-        status: 'accepted'
-    });
-    const friendIds = new Set(friendships.map(f => 
-        f.requester.toString() === userId.toString() ? f.recipient.toString() : f.requester.toString()
-    ));
+    const friendIds = new Set();
+    if (currentUser && currentUser.friends) {
+        currentUser.friends.forEach(id => friendIds.add(id.toString()));
+    }
 
     communities = communities.map(community => {
         // Sanitize owner
@@ -147,7 +143,7 @@ exports.discoverCommunities = async (req, res, next) => {
 exports.getCommunity = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    const Friendship = require('../models/Friendship');
+    const User = require('../models/User');
     const { toPublicUserDTO } = require('../dtos/PublicUserDTO');
 
     let community = await Community.findById(req.params.id)
@@ -160,13 +156,13 @@ exports.getCommunity = async (req, res, next) => {
     }
     
     // Fetch friend IDs for context
-    const friendships = await Friendship.find({
-        $or: [{ requester: userId }, { recipient: userId }],
-        status: 'accepted'
-    });
-    const friendIds = new Set(friendships.map(f => 
-        f.requester.toString() === userId.toString() ? f.recipient.toString() : f.requester.toString()
-    ));
+    let friendIds = new Set();
+    if (userId) {
+        const currentUser = await User.findById(userId).select('friends').lean();
+        if (currentUser && currentUser.friends) {
+            currentUser.friends.forEach(id => friendIds.add(id.toString()));
+        }
+    }
 
     // Sanitize owner
     if (community.owner) {

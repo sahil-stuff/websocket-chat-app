@@ -34,23 +34,8 @@ exports.getHomeFeed = async (req, res) => {
         const usersWhoBlockedMe = usersWhoBlockedMeDocs.map(u => u._id);
         const allBlockedUserIds = [...blockedByMe, ...usersWhoBlockedMe];
         
-        // Get user's friends using ObjectId instead of handle
-        const friendships = await Friendship.find({
-            $or: [
-                { user1: currentUser._id },
-                { user2: currentUser._id }
-            ]
-        }).populate('user1', '_id handle name photo')
-          .populate('user2', '_id handle name photo');
-        
-        // Extract friend IDs
-        const friendIds = friendships.map(f => {
-            if (f.user1._id.equals(currentUser._id)) {
-                return f.user2._id;
-            } else {
-                return f.user1._id;
-            }
-        });
+        // Get user's friends from SOT
+        const friendIds = Array.isArray(currentUser.friends) ? currentUser.friends.map(id => id.toString()) : [];
         
         // Include current user's posts and friends' posts, filtering out blocked users
         const candidateAuthorIds = [currentUser._id, ...friendIds];

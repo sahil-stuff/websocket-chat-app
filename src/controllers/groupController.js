@@ -74,19 +74,15 @@ exports.discoverGroups = async (req, res) => {
         const result = await groupService.discoverGroups(filters, pagination, req.user.id);
         
         const currentUserId = req.user.id;
-        const Friendship = require('../models/Friendship');
+        const User = require('../models/User');
         const { toPublicUserDTO } = require('../dtos/PublicUserDTO');
         
         let friendIds = new Set();
         if (currentUserId) {
-            const friendships = await Friendship.find({
-                $or: [{ requester: currentUserId }, { recipient: currentUserId }],
-                status: 'accepted'
-            });
-            friendships.forEach(f => {
-                const friendId = f.requester.toString() === currentUserId.toString() ? f.recipient.toString() : f.requester.toString();
-                friendIds.add(friendId);
-            });
+            const currentUser = await User.findById(currentUserId).select('friends').lean();
+            if (currentUser && currentUser.friends) {
+                currentUser.friends.forEach(id => friendIds.add(id.toString()));
+            }
         }
         
         result.groups = result.groups.map(group => {
@@ -152,7 +148,7 @@ exports.getMembers = async (req, res) => {
         const { groupId } = req.params;
         const currentUserId = req.user ? req.user.id : null;
         const groupMemberService = require('../services/groupMemberService');
-        const Friendship = require('../models/Friendship');
+        const User = require('../models/User');
         const { toPublicUserDTO } = require('../dtos/PublicUserDTO');
         const filters = req.query;
         const pagination = {
@@ -165,14 +161,10 @@ exports.getMembers = async (req, res) => {
         // Fetch friend IDs for the current user to pass to PublicUserDTO
         let friendIds = new Set();
         if (currentUserId) {
-            const friendships = await Friendship.find({
-                $or: [{ requester: currentUserId }, { recipient: currentUserId }],
-                status: 'accepted'
-            });
-            friendships.forEach(f => {
-                const friendId = f.requester.toString() === currentUserId.toString() ? f.recipient.toString() : f.requester.toString();
-                friendIds.add(friendId);
-            });
+            const currentUser = await User.findById(currentUserId).select('friends').lean();
+            if (currentUser && currentUser.friends) {
+                currentUser.friends.forEach(id => friendIds.add(id.toString()));
+            }
         }
         
         // Sanitize members

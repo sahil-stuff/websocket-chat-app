@@ -1,4 +1,6 @@
 const friendService = require('../services/friendService');
+const socialGraphService = require('../services/socialGraphService');
+const User = require('../models/User');
 
 /**
  * Get friends list
@@ -79,6 +81,18 @@ exports.getFriendRequests = async (req, res) => {
     }
 };
 
+// Helper for finding user by handle or ID
+const findUserId = async (identifier) => {
+    let user;
+    if (identifier.match(/^[0-9a-fA-F]{24}$/)) {
+        user = await User.findById(identifier);
+    } else {
+        user = await User.findByHandle(identifier);
+    }
+    if (!user) throw new Error('User not found');
+    return user._id;
+};
+
 /**
  * Send friend request
  * POST /api/friends/request
@@ -95,7 +109,10 @@ exports.sendFriendRequest = async (req, res) => {
             });
         }
         
-        await friendService.sendFriendRequest(from, to);
+        const senderId = await findUserId(from);
+        const receiverId = await findUserId(to);
+
+        await socialGraphService.sendFriendRequest(senderId, receiverId);
         
         res.json({ 
             success: true, 
@@ -132,7 +149,10 @@ exports.acceptFriendRequest = async (req, res) => {
             });
         }
         
-        await friendService.acceptFriendRequest(from, to);
+        const senderId = await findUserId(from);
+        const receiverId = await findUserId(to);
+
+        await socialGraphService.acceptFriendRequest(senderId, receiverId);
         
         res.json({ 
             success: true, 
@@ -167,7 +187,10 @@ exports.rejectFriendRequest = async (req, res) => {
             });
         }
         
-        await friendService.rejectFriendRequest(from, to);
+        const senderId = await findUserId(from);
+        const receiverId = await findUserId(to);
+
+        await socialGraphService.rejectFriendRequest(senderId, receiverId);
         
         res.json({ 
             success: true, 
@@ -203,7 +226,10 @@ exports.removeFriend = async (req, res) => {
             });
         }
         
-        await friendService.removeFriend(handle, friendHandle);
+        const removerId = await findUserId(handle);
+        const targetId = await findUserId(friendHandle);
+
+        await socialGraphService.removeFriend(removerId, targetId);
         
         res.json({ 
             success: true, 
