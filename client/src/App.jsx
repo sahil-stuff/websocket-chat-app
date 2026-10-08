@@ -17,11 +17,13 @@ import './styles/map.css'
 // Layouts (keep static — needed on first paint)
 import MainLayout from './components/layouts/MainLayout'
 import AuthLayout from './components/layouts/AuthLayout'
+import OnboardingGuard from './components/auth/OnboardingGuard'
 
 // Pages — lazy loaded
 const Login = lazy(() => import('./pages/auth/Login'))
 const Register = lazy(() => import('./pages/auth/Register'))
 const ResetPassword = lazy(() => import('./pages/auth/ResetPassword'))
+const Onboarding = lazy(() => import('./pages/auth/Onboarding'))
 const Home = lazy(() => import('./pages/Home'))
 const Chat = lazy(() => import('./pages/Chat'))
 const Stories = lazy(() => import('./pages/Stories'))
