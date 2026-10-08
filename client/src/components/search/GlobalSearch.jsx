@@ -2,8 +2,10 @@ import { useState, useEffect, useRef } from 'react'
 import { useSelector } from 'react-redux'
 import { userAPI } from '../../services/api'
 import { UserIdentity } from '../common/UserIdentity'
+import { useUserProfileNavigation } from '../../hooks/useUserProfileNavigation'
 
 export default function GlobalSearch({ isOpen, onClose }) {
+  const { navigateToProfile } = useUserProfileNavigation()
   const [query, setQuery] = useState('')
   const [activeTab, setActiveTab] = useState('all')
   const [results, setResults] = useState({
@@ -86,6 +88,11 @@ export default function GlobalSearch({ isOpen, onClose }) {
         }
       }
     }, 300)
+  }
+
+  const handleUserClick = (user) => {
+    navigateToProfile(user)
+    if (onClose) onClose()
   }
 
   const getFilteredResults = () => {
@@ -180,14 +187,27 @@ export default function GlobalSearch({ isOpen, onClose }) {
                         {activeTab === 'all' && <h3 className="text-sm font-semibold text-slate-400 mb-3">USERS</h3>}
                         <div className="space-y-2">
                           {getFilteredResults().users.map((user) => (
-                            <div key={user.id} className="p-2 rounded-lg hover:bg-white/5 transition-colors">
+                            <div
+                              key={user._id || user.id}
+                              onClick={() => handleUserClick(user)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault()
+                                  handleUserClick(user)
+                                }
+                              }}
+                              role="button"
+                              tabIndex={0}
+                              className="p-2 rounded-lg hover:bg-white/5 transition-colors cursor-pointer w-full flex items-center"
+                            >
                               <UserIdentity 
                                 user={user}
                                 showHandle={true}
                                 showName={true}
                                 showAvatar={true}
                                 size="md"
-                                onClick={onClose}
+                                clickable={false}
+                                disableNavigation={true}
                               />
                             </div>
                           ))}

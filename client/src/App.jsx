@@ -614,6 +614,7 @@ function App() {
       {/* 404 */}
       <Route path="*" element={<NotFound />} />
     </Routes>
+            </OnboardingGuard>
           </Suspense>
       </CallProvider>
     </LayoutProvider>
