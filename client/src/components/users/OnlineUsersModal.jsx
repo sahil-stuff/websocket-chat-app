@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
-import Avatar from '../common/Avatar'
+import { UserIdentity } from '../common/UserIdentity'
 import axios from 'axios'
 
 const OnlineUsersModal = ({ isOpen, onClose }) => {
@@ -83,23 +83,19 @@ const OnlineUsersModal = ({ isOpen, onClose }) => {
             <div className="space-y-2">
               {onlineUsers.map((user) => (
                 <div
-                  key={user._id}
-                  onClick={() => handleUserClick(user.handle)}
-                  className="flex items-center gap-3 p-3 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl cursor-pointer transition-colors"
+                  key={user._id || user.id}
+                  className="flex items-center justify-between p-3 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors"
                 >
-                  <div className="relative">
-                    <Avatar user={user} size="md" />
-                    <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 border-2 border-white dark:border-slate-800 rounded-full"></div>
-                  </div>
-                  <div className="flex-1">
-                    <p className="font-semibold text-slate-900 dark:text-white">
-                      {user.name}
-                    </p>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">
-                      @{user.handle}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1 text-xs text-green-500">
+                  <UserIdentity
+                    user={{ ...user, isOnline: true }}
+                    showAvatar={true}
+                    showName={true}
+                    showHandle={true}
+                    showOnlineStatus={true}
+                    size="md"
+                    onClick={onClose}
+                  />
+                  <div className="flex items-center gap-1 text-xs text-green-500 flex-shrink-0">
                     <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
                     <span>Online</span>
                   </div>

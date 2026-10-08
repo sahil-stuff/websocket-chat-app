@@ -14,6 +14,7 @@ import { storyService } from '../services'
 import { getAvatarUrl, getFallbackAvatarUrl } from '../utils/avatarUtils'
 import { useMultipleUsersOnlineStatus } from '../hooks/useOnlineStatus'
 import { PostCardSkeleton, StoryRingSkeleton, UserCardSkeleton } from '../components/common/SkeletonLoader'
+import { UserIdentity } from '../components/common/UserIdentity'
 
 export default function Home() {
   const { user, isAuthenticated, token } = useSelector((state) => state.auth)
@@ -515,24 +516,19 @@ export default function Home() {
                 {!loading && stats.users > 0 && (
                   <div className="mt-3 space-y-2">
                     {/* Show max 5 users */}
-                    {onlineUsers.slice(0, 5).map((user) => (
+                    {onlineUsers.slice(0, 5).map((onlineUser) => (
                       <div
-                        key={user._id}
-                        onClick={() => navigate(`/profile/${user.handle}`)}
-                        className="flex items-center gap-2 p-2 hover:bg-white/10 rounded-lg cursor-pointer transition-colors"
+                        key={onlineUser._id || onlineUser.id}
+                        className="p-2 hover:bg-white/10 rounded-lg transition-colors"
                       >
-                        <div className="relative">
-                          <div
-                            className="w-8 h-8 rounded-full bg-cover bg-center"
-                            style={{ backgroundImage: `url(${getAvatarUrl(user) || getFallbackAvatarUrl(user)})` }}
-                          />
-                          <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 border-2 border-white dark:border-slate-800 rounded-full"></div>
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
-                            {user.name}
-                          </p>
-                        </div>
+                        <UserIdentity
+                          user={{ ...onlineUser, isOnline: true }}
+                          showAvatar={true}
+                          showName={true}
+                          showHandle={false}
+                          showOnlineStatus={true}
+                          size="sm"
+                        />
                       </div>
                     ))}
                     {/* See More Button */}
