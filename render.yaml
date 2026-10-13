@@ -2,7 +2,7 @@ services:
   - type: web
     name: websocket-chat
     runtime: node
-    buildCommand: cd client && npm ci --legacy-peer-deps && npm run build && cd .. && npm ci --omit=dev
+    buildCommand: npm ci --omit=dev
     startCommand: node index.js
     rootDir: .
     envVars:
