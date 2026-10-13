@@ -16,6 +16,10 @@ services:
         value: "0"
       - key: MAKEFLAGS
         value: "-j1"
+      - key: NODE_OPTIONS
+        value: "--max_old_space_size=4096"
+      - key: BCRYPT_INSTALL_BINARY
+        value: "true"
       - key: MONGODB_URI
         sync: false
       - key: EMAIL_USER
