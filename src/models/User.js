@@ -792,8 +792,11 @@ userSchema.statics.searchUsers = async function(query, limit = 20) {
     const prefixMatches = await this.aggregate([
         {
             $match: { 
-                handle: { $regex: '^' + escapedQuery }, 
-                accountStatus: 'active' 
+                accountStatus: 'active',
+                $or: [
+                    { handle: { $regex: '^' + escapedQuery, $options: 'i' } },
+                    { name: { $regex: '(^|\\s)' + escapedQuery, $options: 'i' } }
+                ]
             }
         },
         {
