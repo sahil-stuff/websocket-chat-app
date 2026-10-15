@@ -1,29 +1,23 @@
 services:
   - type: web
     name: websocket-chat
-    runtime: node
-    buildCommand: npm ci --omit=dev
-    startCommand: node index.js
-    rootDir: .
+    env: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     envVars:
       - key: NODE_ENV
         value: production
-      - key: PUPPETEER_SKIP_CHROMIUM_DOWNLOAD
-        value: "true"
-      - key: PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD
-        value: "1"
-      - key: CYPRESS_INSTALL_BINARY
-        value: "0"
-      - key: MAKEFLAGS
-        value: "-j1"
-      - key: NODE_OPTIONS
-        value: "--max_old_space_size=4096"
-      - key: BCRYPT_INSTALL_BINARY
-        value: "true"
       - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
         sync: false
       - key: EMAIL_USER
         sync: false
       - key: EMAIL_PASSWORD
         sync: false
-
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false

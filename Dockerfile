@@ -1,34 +1,32 @@
-# Backend Dockerfile
-FROM node:18-alpine
+# Backend Dockerfile - Optimized for minimal memory (<150MB) and fast builds
+FROM node:22-bookworm-slim
 
 # Set working directory
 WORKDIR /app
 
-# Install build tools for native C++ compilation (Mediasoup worker binary)
-RUN apk add --no-cache python3 make g++ gcc linux-headers
+# Set production environment
+ENV NODE_ENV=production
 
-# Install dependencies first (for better caching)
-COPY package*.json ./
-RUN npm ci --only=production
+# Pre-create required writable directories and assign ownership to node user
+RUN mkdir -p /app/logs /app/public/uploads && chown -R node:node /app
 
-# Copy application code
-COPY . .
+# Install production dependencies first (for better layer caching)
+# Using Debian glibc downloads official precompiled binaries for mediasoup and bcrypt
+COPY --chown=node:node package*.json ./
+USER node
+RUN npm ci --omit=dev --no-audit --no-fund
 
-# Create non-root user
-RUN addgroup -g 1001 -S nodejs && \
-    adduser -S nodejs -u 1001 && \
-    chown -R nodejs:nodejs /app
+# Copy backend application source
+COPY --chown=node:node . .
 
-USER nodejs
-
-# Expose HTTP port and WebRTC SFU RTC port range
-EXPOSE 3000
+# Expose standard port and SFU RTC ports
+EXPOSE 4000
 EXPOSE 10000-10100/udp
 EXPOSE 10000-10100/tcp
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD node -e "require('http').get('http://localhost:3000/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"
+# Healthcheck dynamically checking assigned PORT
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD node -e "require('http').get('http://localhost:' + (process.env.PORT || 4000) + '/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"
 
-# Start application
-CMD ["node", "src/server.js"]
+# Start backend server
+CMD ["node", "index.js"]

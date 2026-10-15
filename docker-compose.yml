@@ -45,6 +45,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        MAKEFLAGS: "-j1"
+        BCRYPT_INSTALL_BINARY: "true"
+        NODE_OPTIONS: "--max_old_space_size=4096"
     container_name: websocket-backend
     restart: unless-stopped
     ports:
@@ -91,6 +95,9 @@ services:
     build:
       context: ./client
       dockerfile: Dockerfile
+      args:
+        MAKEFLAGS: "-j1"
+        NODE_OPTIONS: "--max_old_space_size=4096"
     container_name: websocket-frontend
     restart: unless-stopped
     ports:
