@@ -30,6 +30,9 @@ if (!fs.existsSync(STORAGE_ROOT)) {
  * @returns {string} 'local' or 'cloudinary'
  */
 function getStorageProvider(env = process.env) {
+    if (env.STORAGE_PROVIDER === 'local') {
+        return 'local';
+    }
     const validation = cloudinary.validateMediaStorageConfig(env);
     if (!validation.valid) {
         throw new Error(validation.error);

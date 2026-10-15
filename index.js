@@ -27,8 +27,9 @@ const app = require('./src/app');
 const cloudinary = require('./src/config/cloudinary');
 const storageValidation = cloudinary.validateMediaStorageConfig();
 if (!storageValidation.valid) {
-  logger.error(storageValidation.error);
-  process.exit(1);
+  logger.warn(`Media storage: ${storageValidation.error} — falling back to local storage.`);
+} else {
+  logger.info(`Media storage initialized with provider: ${storageValidation.provider}`);
 }
 
 // JWT Configuration
