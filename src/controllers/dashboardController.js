@@ -15,9 +15,9 @@ const { toPublicUserDTO } = require('../dtos/PublicUserDTO');
  */
 const getOnlineUsers = async (req, res) => {
   try {
-    // Get users with isOnline = true
+    // Get users with isOnline = true using inclusive allowlist projection
     const onlineUsers = await User.find({ isOnline: true })
-      .select('-password -salt -phoneNumber -walletBalance -securityQuestions')
+      .select('_id handle name avatar bio isVerified isOnline lastSeen lastActive followers followersCount following followingCount friends privacySettings isPrivateAccount createdAt')
       .limit(100);
 
     const sanitizedUsers = onlineUsers.map(user => toPublicUserDTO(user));
