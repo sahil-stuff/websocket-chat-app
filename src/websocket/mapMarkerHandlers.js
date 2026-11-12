@@ -9,6 +9,7 @@
  */
 
 const logger = require('../utils/logger');
+const { handleMapSubscription, handleMapUnsubscribe } = require('./roomConvention');
 
 /**
  * Register map marker WebSocket handlers
@@ -85,19 +86,17 @@ function mapMarkerHandlers(io, socket) {
   });
 
   /**
-   * Join map updates room (for scoped broadcasts)
+   * Join map updates room (for scoped broadcasts) — handled via P1.01 convention
    */
-  socket.on('map:subscribe', () => {
-    socket.join('map:updates');
-    logger.info('User subscribed to map updates', { userId: socket.userId });
+  socket.on('map:subscribe', (data, callback) => {
+    handleMapSubscription(socket, data, callback);
   });
 
   /**
-   * Leave map updates room
+   * Leave map updates room — handled via P1.01 convention
    */
-  socket.on('map:unsubscribe', () => {
-    socket.leave('map:updates');
-    logger.info('User unsubscribed from map updates', { userId: socket.userId });
+  socket.on('map:unsubscribe', (callback) => {
+    handleMapUnsubscribe(socket, callback);
   });
 }
 

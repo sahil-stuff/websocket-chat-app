@@ -36,6 +36,9 @@ const mapMarkerHandlers = require('./mapMarkerHandlers');
 // Dating System handlers
 const datingHandlers = require('./datingHandlers');
 
+// Room Conventions & Security Guard (P1.01)
+const { protectSocketRooms, ROOM_CONVENTIONS } = require('./roomConvention');
+
 /**
  * Initialize WebSocket server
  */
@@ -221,15 +224,19 @@ function initializeWebSocket(server) {
             originalOnEvent.call(socket, packet);
         };
 
-        // Join user room for notifications and calls (both by ObjectId and by handle)
-        socket.join(roomName);
+        // Enforce room security and boundary protection (P1.01)
+        protectSocketRooms(socket);
+
+        // Join authenticated user room (both by ObjectId and by handle) via convention
+        const userRoom = ROOM_CONVENTIONS.user(socket.userId);
+        socket.join(userRoom);
         if (socket.user?.handle) {
-            socket.join(`user:${socket.user.handle}`);
+            socket.join(ROOM_CONVENTIONS.userHandle(socket.user.handle));
         }
         logger.info('User joined notification rooms', {
             userId: socket.userId,
             handle: socket.user?.handle,
-            room: roomName
+            room: userRoom
         });
 
         // Initialize handlers

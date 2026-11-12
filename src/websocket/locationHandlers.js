@@ -3,6 +3,7 @@ const { geofencingService, privacyService } = require('../services');
 const realTimeService = require('../services/realTimeService');
 const Event = require('../models/Event');
 const logger = require('../utils/logger');
+const { handleLocationRoomJoin, handleLocationRoomLeave } = require('./roomConvention');
 
 /**
  * Location WebSocket Handlers
@@ -108,34 +109,30 @@ module.exports = (io, socket) => {
     });
 
     /**
-     * Join location room (for nearby updates)
+     * Join location room (for nearby updates) — validated via P1.01 convention
      */
-    socket.on('location:join_room', async (data) => {
+    socket.on('location:join_room', async (data, callback) => {
         try {
-            const { latitude, longitude, radius } = data;
-            
-            // Join geographic room
-            const roomName = `location:${Math.floor(latitude)}_${Math.floor(longitude)}`;
-            socket.join(roomName);
-
-            logger.debug('User joined location room', { userId, roomName });
+            handleLocationRoomJoin(socket, data, callback);
         } catch (error) {
             logger.error('Error joining location room', { error: error.message, userId });
+            if (typeof callback === 'function') {
+                callback({ success: false, error: 'SERVER_ERROR' });
+            }
         }
     });
 
     /**
-     * Leave location room
+     * Leave location room — handled via P1.01 convention
      */
-    socket.on('location:leave_room', () => {
+    socket.on('location:leave_room', (callback) => {
         try {
-            // Leave all location rooms
-            const rooms = Array.from(socket.rooms).filter(room => room.startsWith('location:'));
-            rooms.forEach(room => socket.leave(room));
-
-            logger.debug('User left location rooms', { userId });
+            handleLocationRoomLeave(socket, callback);
         } catch (error) {
             logger.error('Error leaving location room', { error: error.message, userId });
+            if (typeof callback === 'function') {
+                callback({ success: false, error: 'SERVER_ERROR' });
+            }
         }
     });
 };
