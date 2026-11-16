@@ -183,10 +183,11 @@ class EventService {
                     .populate('organizer', 'name handle avatar')
                     .skip(skip)
                     .limit(limit)
-                    .sort({ startDate: 1 })
                     .lean();
 
-                total = await Event.countDocuments(query);
+                const countQuery = { ...query };
+                delete countQuery.location;
+                total = await Event.countDocuments(countQuery);
             } catch (geoErr) {
                 logger.warn('Geo $near query failed, falling back to basic event query', { error: geoErr.message });
                 delete query.location;

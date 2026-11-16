@@ -152,6 +152,12 @@ router.post('/reset-password-questions',
     authController.resetPasswordWithQuestions
 );
 
+// Reset Password - Using OTP
+router.post('/reset-password-otp',
+    authLimiter,
+    authController.resetPasswordWithOtp
+);
+
 // Custom OTP Engine - Send OTP
 router.post('/otp/send',
     authController.sendOtp

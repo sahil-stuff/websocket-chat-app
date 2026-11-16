@@ -234,8 +234,8 @@ const serviceConfigs = {
         host: process.env.SMTP_HOST || 'smtp.gmail.com',
         port: process.env.SMTP_PORT || 587,
         auth: {
-          user: process.env.EMAIL_USER,
-          pass: process.env.EMAIL_PASSWORD
+          user: (process.env.EMAIL_USER || '').trim().replace(/^["']|["']$/g, ''),
+          pass: (process.env.EMAIL_PASSWORD || '').trim().replace(/^["']|["']$/g, '')
         }
       },
       sendgrid: {

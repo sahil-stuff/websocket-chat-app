@@ -21,8 +21,8 @@ if (resendApiKey) {
 
 // 2. Dynamic Gmail / Custom SMTP Transporter Getter
 const getGmailTransporter = () => {
-    const emailUser = (process.env.EMAIL_USER || process.env.SMTP_USER || '').trim();
-    const emailPass = (process.env.EMAIL_PASSWORD || process.env.SMTP_PASS || '').trim();
+    const emailUser = (process.env.EMAIL_USER || process.env.SMTP_USER || '').trim().replace(/^["']|["']$/g, '');
+    const emailPass = (process.env.EMAIL_PASSWORD || process.env.SMTP_PASS || '').trim().replace(/^["']|["']$/g, '');
     if (!emailUser || !emailPass) return null;
 
     try {
@@ -31,7 +31,10 @@ const getGmailTransporter = () => {
             auth: {
                 user: emailUser,
                 pass: emailPass
-            }
+            },
+            connectionTimeout: 5000,
+            greetingTimeout: 5000,
+            socketTimeout: 8000
         });
         return { user: emailUser, transporter };
     } catch (err) {

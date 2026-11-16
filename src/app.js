@@ -11,11 +11,13 @@ const cors = require('cors');
 const helmet = require('helmet');
 const compression = require('compression');
 const mongoSanitize = require('express-mongo-sanitize');
+const path = require('path');
 const { registerRoutes } = require('./routes');
 const { errorHandler, notFound, apiLimiter } = require('./middleware');
 
 // Create Express app
 const app = express();
+app.set('trust proxy', 1);
 
 // Enable HTTP response compression
 app.use(compression());
@@ -91,6 +93,7 @@ app.use('/api/', apiLimiter);
 
 // Static files
 app.use(express.static('public'));
+app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
 // Register routes
 registerRoutes(app);

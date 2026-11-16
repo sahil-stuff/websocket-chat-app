@@ -761,6 +761,61 @@ exports.resetPasswordWithQuestions = async (req, res, next) => {
 };
 
 /**
+ * Reset password using OTP
+ * POST /api/auth/reset-password-otp
+ */
+exports.resetPasswordWithOtp = async (req, res, next) => {
+  try {
+    const { email, otp, newPassword } = req.body;
+    if (!email || !otp || !newPassword) {
+      return res.status(400).json({ success: false, message: 'Email, OTP code, and new password are required' });
+    }
+    if (String(newPassword).length < 6) {
+      return res.status(400).json({ success: false, message: 'Password must be at least 6 characters long' });
+    }
+
+    const otpEngine = require('../services/otpEngine');
+    const cleanEmail = email.trim().toLowerCase();
+
+    const user = await User.findOne({ email: cleanEmail })
+      .select('+otpData.codeHash +otpData.expiresAt +otpData.attempts +otpData.lastSentAt');
+
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'No account found with this email address' });
+    }
+
+    const otpRecord = user.otpData?.codeHash ? user.otpData : otpEngine.getPendingOtp(cleanEmail);
+    if (!otpRecord || !otpRecord.codeHash) {
+      return res.status(400).json({ success: false, message: 'No active OTP request found. Please request a new code.' });
+    }
+
+    const verification = otpEngine.verifyOtpRecord(otp, otpRecord);
+    if (!verification.valid) {
+      if (user.otpData) {
+        user.otpData.attempts = (user.otpData.attempts || 0) + 1;
+        await user.save();
+      }
+      otpEngine.incrementAttempts(cleanEmail);
+      return res.status(400).json({ success: false, message: verification.error });
+    }
+
+    // OTP is valid - update password
+    user.password = newPassword;
+    user.otpData = undefined;
+    user.passwordResetToken = undefined;
+    user.passwordResetExpires = undefined;
+    user.passwordLastChanged = new Date();
+    await user.save();
+
+    otpEngine.clearPendingOtp(cleanEmail);
+
+    res.json({ success: true, message: 'Password reset successfully! You can now log in.' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * Send OTP Code (Free Custom Generator & Delivery)
  * POST /api/auth/otp/send
  */
