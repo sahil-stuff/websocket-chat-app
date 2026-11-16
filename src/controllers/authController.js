@@ -185,11 +185,14 @@ exports.login = async (req, res) => {
             });
         }
         
-        // Find user by email or handle
+        // Find user by email, handle, or display name
+        const cleanIdentifier = email.trim();
+        const escapedIdentifier = cleanIdentifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const user = await User.findOne({
             $or: [
-                { email: email.toLowerCase() },
-                { handle: email.toLowerCase() }
+                { email: cleanIdentifier.toLowerCase() },
+                { handle: cleanIdentifier.toLowerCase() },
+                { name: { $regex: new RegExp('^' + escapedIdentifier + '$', 'i') } }
             ]
         }).select('+password');
         
@@ -830,11 +833,13 @@ exports.sendOtp = async (req, res, next) => {
         const otpDeliveryService = require('../services/otpDeliveryService');
 
         const cleanTarget = target.trim().toLowerCase();
+        const escapedTarget = target.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         let user = await User.findOne({
             $or: [
                 { email: cleanTarget },
                 { handle: cleanTarget },
                 { phoneNumber: target.trim() },
+                { name: { $regex: new RegExp('^' + escapedTarget + '$', 'i') } },
                 { 'otpData.target': cleanTarget }
             ]
         }).select('+otpData.codeHash +otpData.expiresAt +otpData.attempts +otpData.lastSentAt');
