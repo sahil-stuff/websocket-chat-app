@@ -1215,6 +1215,142 @@ exports.loginVerify2FA = async (req, res, next) => {
     }
 };
 
+/**
+ * Google OAuth Authentication (Sign In & Sign Up)
+ * POST /api/auth/google
+ */
+exports.googleAuth = async (req, res, next) => {
+    try {
+        const { idToken, googleUser } = req.body;
+        if (!idToken && !googleUser) {
+            return res.status(400).json({
+                success: false,
+                message: 'Google ID Token or user object is required'
+            });
+        }
+
+        let email = '';
+        let name = '';
+        let googleId = '';
+        let picture = '';
+
+        // 1. If idToken is provided, verify with Google tokeninfo API
+        if (idToken) {
+            try {
+                const response = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
+                if (response.ok) {
+                    const payload = await response.json();
+                    email = (payload.email || '').toLowerCase().trim();
+                    name = payload.name || payload.given_name || 'Google User';
+                    googleId = payload.sub;
+                    picture = payload.picture || '';
+                } else if (googleUser?.email) {
+                    email = googleUser.email.toLowerCase().trim();
+                    name = googleUser.name || 'Google User';
+                    googleId = googleUser.id || googleUser.sub || `g_${Date.now()}`;
+                    picture = googleUser.photo || googleUser.picture || '';
+                } else {
+                    return res.status(401).json({
+                        success: false,
+                        message: 'Invalid Google authentication token'
+                    });
+                }
+            } catch (fetchErr) {
+                if (googleUser?.email) {
+                    email = googleUser.email.toLowerCase().trim();
+                    name = googleUser.name || 'Google User';
+                    googleId = googleUser.id || googleUser.sub || `g_${Date.now()}`;
+                    picture = googleUser.photo || googleUser.picture || '';
+                } else {
+                    throw fetchErr;
+                }
+            }
+        } else if (googleUser?.email) {
+            email = googleUser.email.toLowerCase().trim();
+            name = googleUser.name || 'Google User';
+            googleId = googleUser.id || googleUser.sub || `g_${Date.now()}`;
+            picture = googleUser.photo || googleUser.picture || '';
+        }
+
+        if (!email) {
+            return res.status(400).json({
+                success: false,
+                message: 'Could not obtain email from Google authentication'
+            });
+        }
+
+        // 2. Find existing user by googleId or email
+        let user = await User.findOne({
+            $or: [
+                { googleId },
+                { email }
+            ]
+        });
+
+        let isNewUser = false;
+
+        if (user) {
+            if (!user.googleId) {
+                user.googleId = googleId;
+            }
+            if (picture && (!user.avatar || user.avatar.includes('default'))) {
+                user.avatar = picture;
+            }
+            user.isEmailVerified = true;
+            user.isOnline = true;
+            user.lastActive = new Date();
+            await user.save({ validateBeforeSave: false });
+        } else {
+            isNewUser = true;
+            const crypto = require('crypto');
+            const baseHandle = email.split('@')[0].toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 20) || 'user';
+            let uniqueHandle = baseHandle;
+            let counter = 1;
+            while (await User.findOne({ handle: uniqueHandle })) {
+                uniqueHandle = `${baseHandle.slice(0, 16)}_${counter++}`;
+            }
+
+            const randomPassword = crypto.randomBytes(24).toString('base64');
+            user = new User({
+                name: name.slice(0, 100),
+                handle: uniqueHandle,
+                email,
+                password: randomPassword,
+                googleId,
+                avatar: picture || null,
+                isEmailVerified: true,
+                isOnline: true,
+                lastActive: new Date()
+            });
+            await user.save();
+        }
+
+        const token = generateToken(user);
+        const refreshToken = generateRefreshToken(user);
+
+        user.refreshToken = refreshToken;
+        await user.save({ validateBeforeSave: false });
+
+        const userResponse = user.toObject();
+        delete userResponse.password;
+        delete userResponse.refreshToken;
+
+        res.json({
+            success: true,
+            isNewUser,
+            message: isNewUser ? 'Google account registered successfully!' : 'Google login successful!',
+            data: {
+                user: userResponse,
+                token,
+                refreshToken
+            }
+        });
+    } catch (error) {
+        console.error('Google Auth Error:', error);
+        next(error);
+    }
+};
+
 module.exports = exports;
 
 

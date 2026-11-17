@@ -52,6 +52,11 @@ router.post('/login',
     authController.login
 );
 
+// Google OAuth - Sign In & Sign Up
+router.post('/google',
+    authController.googleAuth
+);
+
 // Logout
 router.post('/logout',
     authenticate,

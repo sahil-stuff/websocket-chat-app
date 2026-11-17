@@ -237,9 +237,10 @@ exports.getUserPosts = async (req, res) => {
             }
         }
         
+        const isSelf = currentUserData?._id && targetUser._id && currentUserData._id.toString() === targetUser._id.toString();
         let query = { 
             author: targetUser._id,
-            status: { $ne: 'archived' }
+            status: (filter === 'archived' && isSelf) ? 'archived' : { $ne: 'archived' }
         };
         
         if (filter === 'photos') {
@@ -449,6 +450,106 @@ exports.archivePost = async (req, res) => {
         return res.status(500).json({ 
             success: false, 
             message: 'Failed to archive post',
+            error: error.message
+        });
+    }
+};
+
+/**
+ * Unarchive post
+ * PATCH /api/posts/:postId/unarchive
+ */
+exports.unarchivePost = async (req, res) => {
+    try {
+        const { postId } = req.params;
+        const userId = req.user?.id || req.user?._id;
+        const userHandle = req.user?.handle;
+        
+        const post = await Post.findById(postId);
+        if (!post) {
+            return res.status(404).json({ 
+                success: false, 
+                message: 'Post not found' 
+            });
+        }
+        
+        const authorId = post.author?._id ? post.author._id.toString() : post.author?.toString();
+        const isAuthor = (authorId === userId?.toString()) || (post.author?.handle === userHandle);
+        
+        if (!isAuthor && req.user?.role !== 'admin') {
+            return res.status(403).json({ 
+                success: false, 
+                message: 'Not authorized to unarchive this post' 
+            });
+        }
+        
+        post.status = 'published';
+        await post.save();
+        
+        const io = req.app.locals.io;
+        if (io) {
+            io.emit('post:unarchived', { postId });
+        }
+        
+        return res.json({ 
+            success: true, 
+            message: 'Post unarchived successfully',
+            data: { postId }
+        });
+    } catch (error) {
+        logger.error('Error unarchiving post:', { error: error.message, postId: req.params.postId });
+        return res.status(500).json({ 
+            success: false, 
+            message: 'Failed to unarchive post',
+            error: error.message
+        });
+    }
+};
+
+/**
+ * Get user's archived posts
+ * GET /api/posts/archived
+ */
+exports.getArchivedPosts = async (req, res) => {
+    try {
+        const userId = req.user?.id || req.user?._id;
+        if (!userId) {
+            return res.status(401).json({ success: false, message: 'Authentication required' });
+        }
+
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 20;
+        const skip = (page - 1) * limit;
+
+        const posts = await Post.find({
+            author: userId,
+            status: 'archived'
+        })
+        .populate('author', 'name handle avatar isVerified')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean();
+
+        const total = await Post.countDocuments({
+            author: userId,
+            status: 'archived'
+        });
+
+        return res.json({
+            success: true,
+            data: {
+                posts,
+                total,
+                page,
+                pages: Math.ceil(total / limit)
+            }
+        });
+    } catch (error) {
+        logger.error('Error fetching archived posts:', { error: error.message });
+        return res.status(500).json({
+            success: false,
+            message: 'Failed to fetch archived posts',
             error: error.message
         });
     }

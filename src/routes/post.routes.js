@@ -32,6 +32,12 @@ router.post('/:postId/report', postController.reportPost);
 // Archive post
 router.patch('/:postId/archive', postController.archivePost);
 
+// Unarchive post
+router.patch('/:postId/unarchive', postController.unarchivePost);
+
+// Get archived posts (defined before /:handle wildcard)
+router.get('/archived', postController.getArchivedPosts);
+
 // Hide post
 router.patch('/:postId/hide', postController.hidePost);
 
