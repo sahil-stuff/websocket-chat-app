@@ -12,12 +12,21 @@ const { breakers } = require('../utils/circuitBreaker');
 
 /**
  * Get map data for all requested layers
+ * Supports schemaVersion=1 (legacy radius) and schemaVersion=2 (bounded bbox)
  * @route GET /api/map/data
- * @access Private
+ * @access Public / Optional Auth
  */
 exports.getMapData = async (req, res, next) => {
   try {
     const {
+      schemaVersion,
+      bbox,
+      bounds,
+      minLng,
+      minLat,
+      maxLng,
+      maxLat,
+      limit,
       lat,
       lng,
       radius = 10,
@@ -32,7 +41,117 @@ exports.getMapData = async (req, res, next) => {
       friendsOnly
     } = req.query;
 
-    // Validate required params
+    const userId = req.user?.id || req.user?._id || null;
+
+    // Validate schemaVersion if supplied
+    if (schemaVersion !== undefined && schemaVersion !== null && schemaVersion !== '') {
+      const v = String(schemaVersion).trim();
+      if (v !== '1' && v !== '2') {
+        return res.status(400).json({
+          success: false,
+          error: 'UNSUPPORTED_SCHEMA_VERSION',
+          message: `Unsupported schema version: ${schemaVersion}. Supported versions are 1 and 2.`
+        });
+      }
+
+      // Schema Version 2: Bounded BBox Execution Path (Astra P1.02)
+      if (v === '2') {
+        let parsedBbox = null;
+
+        if (bbox) {
+          const parts = (typeof bbox === 'string' ? bbox.split(',') : bbox).map(s => Number(s));
+          if (parts.length !== 4 || parts.some(n => isNaN(n))) {
+            return res.status(400).json({
+              success: false,
+              error: 'INVALID_BBOX_FORMAT',
+              message: 'bbox parameter must be 4 comma-separated numbers: minLng,minLat,maxLng,maxLat'
+            });
+          }
+          parsedBbox = parts;
+        } else if (bounds) {
+          const parts = (typeof bounds === 'string' ? bounds.split(',') : bounds).map(s => Number(s));
+          if (parts.length !== 4 || parts.some(n => isNaN(n))) {
+            return res.status(400).json({
+              success: false,
+              error: 'INVALID_BOUNDS_FORMAT',
+              message: 'bounds parameter must be 4 comma-separated numbers: minLng,minLat,maxLng,maxLat'
+            });
+          }
+          parsedBbox = parts;
+        } else if (minLng !== undefined && minLat !== undefined && maxLng !== undefined && maxLat !== undefined) {
+          const parts = [Number(minLng), Number(minLat), Number(maxLng), Number(maxLat)];
+          if (parts.some(n => isNaN(n))) {
+            return res.status(400).json({
+              success: false,
+              error: 'INVALID_COORDINATES',
+              message: 'Coordinate bounds parameters must be valid numbers'
+            });
+          }
+          parsedBbox = parts;
+        } else {
+          return res.status(400).json({
+            success: false,
+            error: 'MISSING_BOUNDS',
+            message: 'A bounding box is required for schemaVersion=2 (bbox=minLng,minLat,maxLng,maxLat)'
+          });
+        }
+
+        const [pMinLng, pMinLat, pMaxLng, pMaxLat] = parsedBbox;
+
+        // Latitude range check [-90, 90]
+        if (pMinLat < -90 || pMinLat > 90 || pMaxLat < -90 || pMaxLat > 90) {
+          return res.status(400).json({
+            success: false,
+            error: 'COORDINATES_OUT_OF_RANGE',
+            message: 'Latitude must be between -90 and 90 degrees'
+          });
+        }
+
+        // Longitude range check [-180, 180]
+        if (pMinLng < -180 || pMinLng > 180 || pMaxLng < -180 || pMaxLng > 180) {
+          return res.status(400).json({
+            success: false,
+            error: 'COORDINATES_OUT_OF_RANGE',
+            message: 'Longitude must be between -180 and 180 degrees'
+          });
+        }
+
+        // Min latitude cannot exceed max latitude
+        if (pMinLat > pMaxLat) {
+          return res.status(400).json({
+            success: false,
+            error: 'INVALID_LATITUDE_RANGE',
+            message: 'minLat cannot be greater than maxLat'
+          });
+        }
+
+        // Limit validation (1..500)
+        let parsedLimit = 100;
+        if (limit !== undefined && limit !== null && limit !== '') {
+          const lNum = Number(limit);
+          if (isNaN(lNum) || !Number.isInteger(lNum) || lNum < 1 || lNum > 500) {
+            return res.status(400).json({
+              success: false,
+              error: 'INVALID_LIMIT',
+              message: 'limit must be an integer between 1 and 500'
+            });
+          }
+          parsedLimit = lNum;
+        }
+
+        const v2Response = await mapDataService.getMapDataV2({
+          bbox: parsedBbox,
+          layers,
+          limit: parsedLimit,
+          userId
+        });
+
+        return res.json(v2Response);
+      }
+    }
+
+    // Schema Version 1 (Legacy / Default Fallback Path)
+    // Validate required legacy params
     if (!lat || !lng) {
       return res.status(400).json({
         success: false,
@@ -45,7 +164,7 @@ exports.getMapData = async (req, res, next) => {
       longitude: parseFloat(lng)
     };
 
-    const requestedLayers = layers ? layers.split(',') : [];
+    const requestedLayers = layers ? (typeof layers === 'string' ? layers.split(',') : layers) : [];
     const searchRadius = parseFloat(radius);
 
     // Build filters object
@@ -59,8 +178,6 @@ exports.getMapData = async (req, res, next) => {
       onlineOnly: onlineOnly === 'true',
       friendsOnly: friendsOnly === 'true'
     };
-
-    const userId = req.user?.id || req.user?._id || null;
 
     const mapData = await mapDataService.getMapData(
       userId,

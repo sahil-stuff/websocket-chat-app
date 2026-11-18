@@ -11,6 +11,7 @@ const Group = require('../models/Group');
 const Friendship = require('../models/Friendship');
 const Location = require('../models/Location');
 const MapService = require('../models/MapService');
+const VoiceChannel = require('../models/VoiceChannel');
 const logger = require('../utils/logger');
 
 /**
@@ -345,7 +346,7 @@ exports.getBusinesses = async (location, radius, filters = {}) => {
     const maxDistanceMeters = radius > 500 ? radius : radius * 1000;
     const query = {
       isActive: true,
-      mapVisibility: { $ne: false },
+      mapVisibility: true,
       'location.coordinates': {
         $near: {
           $geometry: {
@@ -787,4 +788,347 @@ exports.getMapServices = async (serviceType, location, radius, filters = {}) => 
     logger.error(`Error fetching ${serviceType} map services:`, error);
     return [];
   }
+};
+
+/**
+ * Schema v2 Map Data Implementation (Astra P1.02)
+ * Bounded bbox spatial querying with deterministic quota allocation,
+ * antimeridian handling, count semantics, and verified fail-closed visibility.
+ *
+ * @param {Object} params
+ * @param {Array<number>} params.bbox - [minLng, minLat, maxLng, maxLat]
+ * @param {Array<string>|string} [params.layers] - Requested layers
+ * @param {number} [params.limit=100] - Global result limit (1..500)
+ * @param {string|ObjectId} [params.userId=null] - Authenticated user ID (optional)
+ * @returns {Promise<Object>} Schema v2 response payload
+ */
+exports.getMapDataV2 = async ({ bbox, layers, limit = 100, userId = null }) => {
+  const [minLng, minLat, maxLng, maxLat] = bbox;
+  const isAntimeridian = minLng > maxLng;
+
+  // 1. Canonical Layer Definitions & Aliases
+  const CANONICAL_MAP = {
+    business: 'businesses',
+    businesses: 'businesses',
+    group: 'groups',
+    groups: 'groups',
+    channel: 'channels',
+    channels: 'channels',
+    voice: 'channels',
+    voices: 'channels',
+    event: 'events',
+    events: 'events',
+    friend: 'friends',
+    friends: 'friends',
+    user: 'friends',
+    users: 'friends',
+    userlocation: 'userLocation',
+    userLocation: 'userLocation',
+    dating: 'dating',
+    story: 'stories',
+    stories: 'stories',
+    map_service: 'map_services',
+    map_services: 'map_services'
+  };
+
+  const ACTIVE_LAYERS = ['businesses', 'groups', 'channels'];
+  const PRIORITY_ORDER = ['businesses', 'groups', 'channels'];
+
+  // Normalize requested layers
+  let requestedTokens = [];
+  if (Array.isArray(layers)) {
+    requestedTokens = layers;
+  } else if (typeof layers === 'string' && layers.trim()) {
+    requestedTokens = layers.split(',').map(s => s.trim());
+  }
+
+  // Canonicalize & deduplicate preserving order
+  const seen = new Set();
+  const canonicalRequested = [];
+  for (const token of requestedTokens) {
+    if (!token) continue;
+    const lower = token.toLowerCase();
+    const canon = CANONICAL_MAP[lower] || CANONICAL_MAP[token] || token;
+    if (!seen.has(canon)) {
+      seen.add(canon);
+      canonicalRequested.push(canon);
+    }
+  }
+
+  // If no layers requested or empty, default to all active public layers
+  const finalRequested = canonicalRequested.length > 0 
+    ? canonicalRequested 
+    : ['businesses', 'groups', 'channels'];
+
+  const layersActive = finalRequested.filter(l => ACTIVE_LAYERS.includes(l));
+  const layersDeferred = finalRequested.filter(l => !ACTIVE_LAYERS.includes(l));
+
+  // 2. Deterministic Quota Allocation
+  const K = layersActive.length;
+  const L = Math.max(1, Math.min(500, parseInt(limit, 10) || 100));
+
+  const layerQuotas = {};
+
+  if (K === 0) {
+    // No active layers requested
+  } else if (L < K) {
+    // Waterfall Priority Selection (businesses > groups > channels)
+    const sortedActive = [...layersActive].sort((a, b) => {
+      return PRIORITY_ORDER.indexOf(a) - PRIORITY_ORDER.indexOf(b);
+    });
+    sortedActive.forEach((layer, idx) => {
+      layerQuotas[layer] = idx < L ? 1 : 0;
+    });
+  } else {
+    // Uniform floor allocation with driver cap
+    const q_i = Math.floor(L / K);
+    const d_i = Math.min(q_i, 100);
+    layersActive.forEach(layer => {
+      layerQuotas[layer] = d_i;
+    });
+  }
+
+  // 3. Helper: Build Spatial Query for a given geometry path
+  const buildSpatialPredicate = (geoPath) => {
+    if (!isAntimeridian) {
+      const polygon = [
+        [
+          [minLng, minLat],
+          [maxLng, minLat],
+          [maxLng, maxLat],
+          [minLng, maxLat],
+          [minLng, minLat]
+        ]
+      ];
+      return {
+        [geoPath]: {
+          $geoWithin: {
+            $geometry: {
+              type: 'Polygon',
+              coordinates: polygon
+            }
+          }
+        }
+      };
+    } else {
+      // Crosses antimeridian: split into East [minLng, 180] and West [-180, maxLng]
+      const polyEast = [
+        [
+          [minLng, minLat],
+          [180, minLat],
+          [180, maxLat],
+          [minLng, maxLat],
+          [minLng, minLat]
+        ]
+      ];
+      const polyWest = [
+        [
+          [-180, minLat],
+          [maxLng, minLat],
+          [maxLng, maxLat],
+          [-180, maxLat],
+          [-180, minLat]
+        ]
+      ];
+      return {
+        $or: [
+          { [geoPath]: { $geoWithin: { $geometry: { type: 'Polygon', coordinates: polyEast } } } },
+          { [geoPath]: { $geoWithin: { $geometry: { type: 'Polygon', coordinates: polyWest } } } }
+        ]
+      };
+    }
+  };
+
+  // 4. Model Configurations for Active Layers
+  const LAYER_CONFIGS = {
+    businesses: {
+      model: Business,
+      geoPath: 'location',
+      predicate: { isActive: true, mapVisibility: true },
+      projection: 'name category subcategory location address phone website hours photos logo coverImage rating reviewCount isVerified isPremium promotions'
+    },
+    groups: {
+      model: Group,
+      geoPath: 'location.coordinates',
+      predicate: { isActive: true, showOnMap: true, mapVisibility: 'public' },
+      projection: 'name description category location address mapSettings memberCount maxMembers'
+    },
+    channels: {
+      model: VoiceChannel,
+      geoPath: 'location.coordinates',
+      predicate: { active: true, showOnMap: true, mapVisibility: 'public', roomType: { $ne: 'meeting' } },
+      projection: 'name uniqueCode category location address mapSettings memberCount maxSpeakers active'
+    }
+  };
+
+  // 5. Execute Queries in Parallel
+  const layerResults = {};
+
+  // Initialize deferred layers
+  layersDeferred.forEach(layer => {
+    layerResults[layer] = {
+      status: 'deferred',
+      returnedCount: 0,
+      matchedCount: null,
+      entities: []
+    };
+  });
+
+  const queryPromises = layersActive.map(async (layer) => {
+    const d_i = layerQuotas[layer] || 0;
+
+    if (d_i === 0) {
+      layerResults[layer] = {
+        status: 'skipped_allocation',
+        returnedCount: 0,
+        matchedCount: null,
+        entities: []
+      };
+      return;
+    }
+
+    const config = LAYER_CONFIGS[layer];
+    if (!config || !config.model) {
+      layerResults[layer] = {
+        status: 'query_error',
+        returnedCount: 0,
+        matchedCount: null,
+        entities: []
+      };
+      return;
+    }
+
+    const spatialPart = buildSpatialPredicate(config.geoPath);
+    let fullQuery;
+    if (spatialPart.$or) {
+      fullQuery = {
+        $and: [
+          config.predicate,
+          { $or: spatialPart.$or }
+        ]
+      };
+    } else {
+      fullQuery = Object.assign({}, config.predicate, spatialPart);
+    }
+
+    let items = [];
+    let queryError = null;
+
+    try {
+      items = await config.model.find(fullQuery)
+        .select(config.projection)
+        .limit(d_i)
+        .lean();
+    } catch (err) {
+      queryError = err;
+      logger.error(`[P1.02] Error executing entities query on layer ${layer}:`, err.message);
+    }
+
+    if (queryError) {
+      layerResults[layer] = {
+        status: 'query_error',
+        returnedCount: 0,
+        matchedCount: null,
+        entities: []
+      };
+      return;
+    }
+
+    const r_i = items.length;
+
+    // Execute count query with 2000ms maxTimeMS
+    let matchedCount = null;
+    let countTimedOut = false;
+
+    try {
+      matchedCount = await config.model.countDocuments(fullQuery).maxTimeMS(2000);
+    } catch (countErr) {
+      countTimedOut = true;
+      logger.warn(`[P1.02] Count query timed out or failed on layer ${layer}:`, countErr.message);
+    }
+
+    // Determine Status
+    let status;
+    if (r_i === 0) {
+      status = 'empty';
+      matchedCount = countTimedOut ? null : 0;
+    } else if (countTimedOut) {
+      status = 'count_timeout';
+      matchedCount = null;
+    } else if (r_i === d_i && matchedCount > d_i) {
+      status = 'truncated';
+    } else {
+      status = 'success';
+    }
+
+    layerResults[layer] = {
+      status,
+      returnedCount: r_i,
+      matchedCount,
+      entities: items
+    };
+  });
+
+  await Promise.all(queryPromises);
+
+  // 6. Aggregate Top-Level Metadata
+  let totalReturned = 0;
+  let allMatchedCountValid = true;
+  let totalMatched = 0;
+  let isTruncated = false;
+  let hasCountTimeoutOnFull = false;
+
+  for (const layer of layersActive) {
+    const res = layerResults[layer];
+    if (!res) continue;
+    totalReturned += res.returnedCount;
+
+    if (res.status === 'truncated' || res.status === 'skipped_allocation') {
+      isTruncated = true;
+    }
+
+    if (res.status === 'count_timeout' && res.returnedCount === layerQuotas[layer]) {
+      hasCountTimeoutOnFull = true;
+    }
+
+    if (res.matchedCount === null || typeof res.matchedCount !== 'number') {
+      allMatchedCountValid = false;
+    } else {
+      totalMatched += res.matchedCount;
+    }
+  }
+
+  let finalIsTruncated = false;
+  if (isTruncated) {
+    finalIsTruncated = true;
+  } else if (hasCountTimeoutOnFull) {
+    finalIsTruncated = null;
+  } else {
+    finalIsTruncated = false;
+  }
+
+  const finalTotalMatched = allMatchedCountValid && layersActive.length > 0 ? totalMatched : (layersActive.length === 0 ? 0 : null);
+
+  const orderedLayers = {};
+  for (const layer of finalRequested) {
+    if (layerResults[layer]) {
+      orderedLayers[layer] = layerResults[layer];
+    }
+  }
+
+  return {
+    success: true,
+    schemaVersion: 2,
+    meta: {
+      totalReturned,
+      totalMatched: finalTotalMatched,
+      isTruncated: finalIsTruncated,
+      globalLimit: L,
+      bbox: [minLng, minLat, maxLng, maxLat],
+      layersRequested: finalRequested,
+      layersActive,
+      layersDeferred
+    },
+    layers: orderedLayers
+  };
 };
