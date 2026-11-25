@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">10.14% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/69</span>
+                <span class='fraction'>7/69</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">10.29% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/68</span>
+                <span class='fraction'>7/68</span>
             </div>
         
             
@@ -275,30 +275,30 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -478,16 +478,16 @@
  * @module websocket/presenceHandlers
  */
 &nbsp;
-const User = <span class="cstat-no" title="statement not covered" >require('../models/User');</span>
-const logger = <span class="cstat-no" title="statement not covered" >require('../utils/logger');</span>
-const debounce = <span class="cstat-no" title="statement not covered" >require('../utils/debounce');</span>
+const User = require('../models/User');
+const logger = require('../utils/logger');
+const debounce = require('../utils/debounce');
 &nbsp;
 // Track disconnect timers for grace period (30 seconds)
-const disconnectTimers = <span class="cstat-no" title="statement not covered" >new Map();</span>
-const GRACE_PERIOD = <span class="cstat-no" title="statement not covered" >30000;</span> // 30 seconds
+const disconnectTimers = new Map();
+const GRACE_PERIOD = 30000; // 30 seconds
 &nbsp;
 // Debounced status update function (1 second debounce)
-const updateUserStatusDebounced = <span class="cstat-no" title="statement not covered" >debounce(<span class="fstat-no" title="function not covered" >as</span>ync (userId, status) =&gt; {</span>
+const updateUserStatusDebounced = debounce(<span class="fstat-no" title="function not covered" >as</span>ync (userId, status) =&gt; {
 <span class="cstat-no" title="statement not covered" >    try {</span>
 <span class="cstat-no" title="statement not covered" >        await User.findByIdAndUpdate(userId, {</span>
             'presence.status': status,
@@ -501,7 +501,7 @@ const updateUserStatusDebounced = <span class="cstat-no" title="statement not co
     }
 }, 1000);
 &nbsp;
-<span class="cstat-no" title="statement not covered" >module.exports = <span class="fstat-no" title="function not covered" >(i</span>o, socket) =&gt; {</span>
+module.exports = <span class="fstat-no" title="function not covered" >(i</span>o, socket) =&gt; {
     const userId = <span class="cstat-no" title="statement not covered" >socket.userId;</span>
 &nbsp;
     /**
@@ -679,7 +679,7 @@ const updateUserStatusDebounced = <span class="cstat-no" title="statement not co
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-09-28T06:46:12.812Z
+                at 2026-11-23T10:59:10.894Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

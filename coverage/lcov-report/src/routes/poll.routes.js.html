@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/11</span>
+                <span class='fraction'>11/11</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/11</span>
+                <span class='fraction'>11/11</span>
             </div>
         
             
@@ -61,7 +61,7 @@
             </div>
         </template>
     </div>
-    <div class='status-line low'></div>
+    <div class='status-line high'></div>
     <pre><table class="coverage">
 <tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
 <a name='L2'></a><a href='#L2'>2</a>
@@ -84,10 +84,10 @@
 <a name='L19'></a><a href='#L19'>19</a>
 <a name='L20'></a><a href='#L20'>20</a>
 <a name='L21'></a><a href='#L21'>21</a>
-<a name='L22'></a><a href='#L22'>22</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<a name='L22'></a><a href='#L22'>22</a></td><td class="line-coverage quiet"><span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -95,20 +95,20 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">const express = <span class="cstat-no" title="statement not covered" >require('express');</span>
-const router = <span class="cstat-no" title="statement not covered" >express.Router();</span>
-const pollController = <span class="cstat-no" title="statement not covered" >require('../controllers/pollController');</span>
-const { authenticate } = <span class="cstat-no" title="statement not covered" >require('../middleware/auth');</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">const express = require('express');
+const router = express.Router();
+const pollController = require('../controllers/pollController');
+const { authenticate } = require('../middleware/auth');
 &nbsp;
 /**
  * Poll Routes
@@ -116,16 +116,16 @@ const { authenticate } = <span class="cstat-no" title="statement not covered" >r
  */
 &nbsp;
 // Meeting-level routes
-<span class="cstat-no" title="statement not covered" >router.post('/meetings/:meetingId/polls', authenticate, pollController.createPoll);</span>
-<span class="cstat-no" title="statement not covered" >router.get('/meetings/:meetingId/polls', authenticate, pollController.getPolls);</span>
+router.post('/meetings/:meetingId/polls', authenticate, pollController.createPoll);
+router.get('/meetings/:meetingId/polls', authenticate, pollController.getPolls);
 &nbsp;
 // Poll-level routes
-<span class="cstat-no" title="statement not covered" >router.post('/polls/:pollId/vote', authenticate, pollController.vote);</span>
-<span class="cstat-no" title="statement not covered" >router.post('/polls/:pollId/end', authenticate, pollController.endPoll);</span>
-<span class="cstat-no" title="statement not covered" >router.get('/polls/:pollId/results', authenticate, pollController.getPollResults);</span>
-<span class="cstat-no" title="statement not covered" >router.delete('/polls/:pollId', authenticate, pollController.deletePoll);</span>
+router.post('/polls/:pollId/vote', authenticate, pollController.vote);
+router.post('/polls/:pollId/end', authenticate, pollController.endPoll);
+router.get('/polls/:pollId/results', authenticate, pollController.getPollResults);
+router.delete('/polls/:pollId', authenticate, pollController.deletePoll);
 &nbsp;
-<span class="cstat-no" title="statement not covered" >module.exports = router;</span>
+module.exports = router;
 &nbsp;</pre></td></tr></table></pre>
 
                 <div class='push'></div><!-- for sticky footer -->
@@ -133,7 +133,7 @@ const { authenticate } = <span class="cstat-no" title="statement not covered" >r
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-09-28T06:46:12.812Z
+                at 2026-11-23T10:59:10.894Z
             </div>
         <script src="../../prettify.js"></script>
         <script>
