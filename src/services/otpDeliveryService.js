@@ -67,6 +67,18 @@ const getEtherealTransporter = async () => {
 };
 
 /**
+ * Check whether console OTP logging is explicitly enabled for staging.
+ * Requires BOTH APP_ENV === 'staging' AND ENABLE_CONSOLE_OTP_LOGGING === 'true'.
+ * Production and unconfigured environments always return false.
+ * @returns {boolean}
+ */
+const isConsoleOtpLoggingEnabled = () => {
+    const appEnv = (process.env.APP_ENV || '').trim().toLowerCase();
+    const allowConsoleOtp = (process.env.ENABLE_CONSOLE_OTP_LOGGING || '').trim().toLowerCase();
+    return appEnv === 'staging' && allowConsoleOtp === 'true';
+};
+
+/**
  * Dispatch OTP code via requested channel (email, socket, console)
  * @param {Object} params
  * @param {string} params.target - Email address, User ID, or Phone Number
@@ -76,11 +88,15 @@ const getEtherealTransporter = async () => {
  * @returns {Promise<{ success: boolean, channel: string, message: string, previewUrl?: string }>}
  */
 exports.dispatchOtp = async ({ target, code, type = 'email', userName = 'User' }) => {
-    // 1. Server Console Debugger (Always active)
-    console.log(`\n==================================================`);
-    console.log(`🔑 [OTP ENGINE] Generated 6-Digit Code for [${target}]`);
-    console.log(`👉 CODE: [ ${code} ] | Channel: ${type} | Valid for 5 Mins`);
-    console.log(`==================================================\n`);
+    // 1. Server Console Debugger (Strictly gated for explicitly enabled staging only)
+    let consoleOtpLogged = false;
+    if (isConsoleOtpLoggingEnabled()) {
+        console.log(`\n==================================================`);
+        console.log(`🔑 [OTP ENGINE] Generated 6-Digit Test Code`);
+        console.log(`👉 CODE: [ ${code} ] | Channel: ${type} | Valid for 5 Mins`);
+        console.log(`==================================================\n`);
+        consoleOtpLogged = true;
+    }
 
     const htmlTemplate = `
         <div style="font-family: Arial, sans-serif; background-color: #0f172a; color: #ffffff; padding: 24px; border-radius: 12px; max-width: 480px; margin: 0 auto;">
@@ -105,8 +121,8 @@ exports.dispatchOtp = async ({ target, code, type = 'email', userName = 'User' }
                     subject: `${code} is your Verification Code`,
                     html: htmlTemplate
                 });
-                console.log(`[OTP Delivery] Sent email to ${target} via Gmail SMTP (${gmailConfig.user})`);
-                return { success: true, channel: 'gmail_smtp', message: `Verification code sent to ${target}` };
+                console.log(`[OTP Delivery] Sent email via Gmail SMTP`);
+                return { success: true, channel: 'gmail_smtp', message: `Verification code sent.` };
             } catch (gmailErr) {
                 console.warn(`[OTP Delivery] Gmail SMTP error (${gmailConfig.user}):`, gmailErr.message);
             }
@@ -124,14 +140,23 @@ exports.dispatchOtp = async ({ target, code, type = 'email', userName = 'User' }
                 });
 
                 if (result && !result.error) {
-                    console.log(`[OTP Delivery] Sent email to ${target} via Resend (ID: ${result.data?.id})`);
-                    return { success: true, channel: 'resend_email', message: `Verification code sent to ${target}` };
+                    console.log(`[OTP Delivery] Sent email via Resend (ID: ${result.data?.id})`);
+                    return { success: true, channel: 'resend_email', message: `Verification code sent.` };
                 } else if (result && result.error) {
                     console.warn(`[OTP Delivery] Resend Notice (${result.error.statusCode}):`, result.error.message);
                 }
             } catch (resendErr) {
                 console.warn(`[OTP Delivery] Resend Error:`, resendErr.message);
             }
+        }
+
+        // If staging console OTP logging was explicitly enabled and logged, skip Ethereal SMTP
+        if (consoleOtpLogged) {
+            return {
+                success: true,
+                channel: 'console_sandbox',
+                message: 'Test OTP generated and logged to staging server console.'
+            };
         }
 
         // Fallback to Nodemailer Ethereal Live Test Mailer
@@ -146,10 +171,6 @@ exports.dispatchOtp = async ({ target, code, type = 'email', userName = 'User' }
                 });
 
                 const previewUrl = nodemailer.getTestMessageUrl(info);
-                console.log(`\n==================================================`);
-                console.log(`📧 [LIVE TEST EMAIL DELIVERED] Recipient: ${target}`);
-                console.log(`🔗 VIEW EMAIL ONLINE: ${previewUrl}`);
-                console.log(`==================================================\n`);
 
                 return {
                     success: true,
@@ -163,9 +184,9 @@ exports.dispatchOtp = async ({ target, code, type = 'email', userName = 'User' }
         }
 
         return {
-            success: true,
-            channel: 'console_sandbox',
-            message: `OTP generated! Check server console or enter test code 123456.`
+            success: false,
+            channel: 'none',
+            message: 'Failed to deliver verification code. Please try again later.'
         };
     }
 
@@ -179,5 +200,17 @@ exports.dispatchOtp = async ({ target, code, type = 'email', userName = 'User' }
         return { success: true, channel: 'socket', message: 'OTP dispatched via in-app notification' };
     }
 
-    return { success: true, channel: 'console', message: 'OTP dispatched successfully' };
+    if (consoleOtpLogged) {
+        return {
+            success: true,
+            channel: 'console_sandbox',
+            message: 'Test OTP generated and logged to staging server console.'
+        };
+    }
+
+    return {
+        success: false,
+        channel: 'none',
+        message: 'Failed to deliver verification code. No delivery channel available.'
+    };
 };

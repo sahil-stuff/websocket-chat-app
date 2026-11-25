@@ -51,6 +51,7 @@ const pollRoutes = require('./poll.routes');
 const questionRoutes = require('./question.routes');
 
 const express = require('express');
+const { isRedisConnected } = require('../config/redis');
 
 /**
  * Register all routes with Express app
@@ -64,7 +65,8 @@ function registerRoutes(app) {
         res.json({
             success: true,
             message: 'Server is running',
-            timestamp: new Date().toISOString()
+            timestamp: new Date().toISOString(),
+            redis: isRedisConnected()
         });
     });
     
@@ -134,7 +136,8 @@ function registerRoutes(app) {
         res.json({
             success: true,
             message: 'Server is running',
-            timestamp: new Date().toISOString()
+            timestamp: new Date().toISOString(),
+            redis: isRedisConnected()
         });
     });
     

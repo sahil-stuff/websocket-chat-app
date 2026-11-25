@@ -197,6 +197,12 @@ exports.login = async (req, res) => {
         }).select('+password');
         
         if (!user) {
+            // Mitigate user enumeration timing leak (SEC-04): constant-time dummy bcrypt comparison
+            const DUMMY_HASH = '$2b$10$AvmtttS8ioWFLuWF81h/qOxTQxV9CxjMn7kB/3jE9VrR3w0Uc4ujq';
+            await bcrypt.compare(password, DUMMY_HASH).catch(() => {});
+
+            const { recordLoginFailure } = require('../middleware/rateLimiter');
+            await recordLoginFailure(cleanIdentifier);
             return res.status(401).json({
                 success: false,
                 message: 'Invalid credentials'
@@ -227,6 +233,8 @@ exports.login = async (req, res) => {
         if (!isPasswordValid) {
             // Increment failed login attempts
             await user.incrementLoginAttempts();
+            const { recordLoginFailure } = require('../middleware/rateLimiter');
+            await recordLoginFailure(cleanIdentifier);
             
             return res.status(401).json({
                 success: false,
@@ -237,6 +245,10 @@ exports.login = async (req, res) => {
         
         // Reset login attempts on successful login
         await user.resetLoginAttempts();
+        const { resetLoginFailures } = require('../middleware/rateLimiter');
+        await resetLoginFailures(cleanIdentifier);
+        if (user.email) await resetLoginFailures(user.email.toLowerCase());
+        if (user.handle) await resetLoginFailures(user.handle.toLowerCase());
         
         // Check if 2-Factor Authentication is enabled for user
         if (user.twoFactorAuth && user.twoFactorAuth.enabled === true) {
@@ -799,18 +811,42 @@ exports.resetPasswordWithOtp = async (req, res, next) => {
         await user.save();
       }
       otpEngine.incrementAttempts(cleanEmail);
+
+      const { recordOtpVerificationFailure } = require('../middleware/rateLimiter');
+      const failCount = await recordOtpVerificationFailure(cleanEmail);
+      if (failCount >= 5 || (user.otpData?.attempts && user.otpData.attempts >= 5)) {
+        await User.updateOne(
+          { _id: user._id, 'otpData.codeHash': otpRecord.codeHash },
+          { $unset: { otpData: 1 } }
+        );
+        otpEngine.clearPendingOtpConditional(cleanEmail, otpRecord.codeHash);
+        res.setHeader('Retry-After', '900');
+        return res.status(429).json({
+          success: false,
+          message: 'Too many failed verification attempts. This OTP has been invalidated. Please wait 15 minutes before requesting a new code.',
+          retryAfter: 900
+        });
+      }
+
       return res.status(400).json({ success: false, message: verification.error });
     }
 
-    // OTP is valid - update password
-    user.password = newPassword;
-    user.otpData = undefined;
-    user.passwordResetToken = undefined;
-    user.passwordResetExpires = undefined;
-    user.passwordLastChanged = new Date();
-    await user.save();
+    // OTP is valid - update password atomically conditional on codeHash
+    const { resetOtpVerificationFailures } = require('../middleware/rateLimiter');
+    await resetOtpVerificationFailures(cleanEmail);
 
-    otpEngine.clearPendingOtp(cleanEmail);
+    const updateRes = await User.updateOne(
+      { _id: user._id, 'otpData.codeHash': otpRecord.codeHash },
+      {
+        $unset: { otpData: 1, passwordResetToken: 1, passwordResetExpires: 1 },
+        $set: { password: newPassword, passwordLastChanged: new Date() }
+      }
+    );
+    if (user.otpData?.codeHash && updateRes.matchedCount === 0) {
+      return res.status(400).json({ success: false, message: 'OTP already consumed or invalidated.' });
+    }
+
+    otpEngine.clearPendingOtpConditional(cleanEmail, otpRecord.codeHash);
 
     res.json({ success: true, message: 'Password reset successfully! You can now log in.' });
   } catch (error) {
@@ -847,13 +883,16 @@ exports.sendOtp = async (req, res, next) => {
         const pendingOtp = otpEngine.getPendingOtp(cleanTarget);
         const lastSentAt = user?.otpData?.lastSentAt || pendingOtp?.lastSentAt;
 
-        // Check cooldown
-        const cooldown = otpEngine.checkResendCooldown(lastSentAt);
-        if (!cooldown.allowed) {
-            return res.status(429).json({
-                success: false,
-                message: `Please wait ${cooldown.waitSeconds} seconds before requesting a new OTP.`
-            });
+        // Check cooldown fallback if Redis rate limiter is not active
+        const { isRedisConnected } = require('../config/redis');
+        if (!isRedisConnected()) {
+            const cooldown = otpEngine.checkResendCooldown(lastSentAt);
+            if (!cooldown.allowed) {
+                return res.status(429).json({
+                    success: false,
+                    message: `Please wait ${cooldown.waitSeconds} seconds before requesting a new OTP.`
+                });
+            }
         }
 
         const rawCode = otpEngine.generateOtp();
@@ -875,12 +914,31 @@ exports.sendOtp = async (req, res, next) => {
             await user.save();
         }
 
-        const dispatchRes = await otpDeliveryService.dispatchOtp({
-            target: cleanTarget,
-            code: rawCode,
-            type,
-            userName: user?.name || 'User'
-        });
+        let dispatchRes;
+        try {
+            dispatchRes = await otpDeliveryService.dispatchOtp({
+                target: cleanTarget,
+                code: rawCode,
+                type,
+                userName: user?.name || 'User'
+            });
+        } catch (dispatchErr) {
+            dispatchRes = { success: false };
+        }
+
+        if (!dispatchRes || dispatchRes.success !== true) {
+            otpEngine.clearPendingOtpConditional(cleanTarget, codeHash);
+            if (user) {
+                await User.updateOne(
+                    { _id: user._id, 'otpData.codeHash': codeHash },
+                    { $unset: { otpData: 1 } }
+                );
+            }
+            return res.status(503).json({
+                success: false,
+                message: 'Failed to deliver verification code. Please try again later.'
+            });
+        }
 
         res.json({
             success: true,
@@ -931,18 +989,48 @@ exports.verifyOtp = async (req, res, next) => {
                 await user.save();
             }
             otpEngine.incrementAttempts(cleanTarget);
+
+            const { recordOtpVerificationFailure } = require('../middleware/rateLimiter');
+            const failCount = await recordOtpVerificationFailure(cleanTarget);
+            if (failCount >= 5 || (user?.otpData?.attempts && user.otpData.attempts >= 5)) {
+                if (user) {
+                    await User.updateOne(
+                        { _id: user._id, 'otpData.codeHash': otpRecord.codeHash },
+                        { $unset: { otpData: 1 } }
+                    );
+                }
+                otpEngine.clearPendingOtpConditional(cleanTarget, otpRecord.codeHash);
+                res.setHeader('Retry-After', '900');
+                return res.status(429).json({
+                    success: false,
+                    message: 'Too many failed verification attempts. This OTP has been invalidated. Please wait 15 minutes before requesting a new code.',
+                    retryAfter: 900
+                });
+            }
+
             return res.status(400).json({ success: false, message: verification.error });
         }
 
         // OTP Verified successfully! Clear OTP & update flags
+        const { resetOtpVerificationFailures } = require('../middleware/rateLimiter');
+        await resetOtpVerificationFailures(cleanTarget);
+        if (user?.email) await resetOtpVerificationFailures(user.email.toLowerCase());
+        if (user?.handle) await resetOtpVerificationFailures(user.handle.toLowerCase());
+
         if (user) {
-            user.otpData = undefined;
+            const updateQuery = { $unset: { otpData: 1 } };
             if (otpRecord.type === 'phone' || target.startsWith('+')) {
-                user.isPhoneVerified = true;
+                updateQuery.$set = { isPhoneVerified: true };
             }
-            await user.save();
+            const updateRes = await User.updateOne(
+                { _id: user._id, 'otpData.codeHash': otpRecord.codeHash },
+                updateQuery
+            );
+            if (user.otpData?.codeHash && updateRes.matchedCount === 0) {
+                return res.status(400).json({ success: false, message: 'OTP already consumed or invalidated.' });
+            }
         }
-        otpEngine.clearPendingOtp(cleanTarget);
+        otpEngine.clearPendingOtpConditional(cleanTarget, otpRecord.codeHash);
 
         res.json({
             success: true,
@@ -991,17 +1079,47 @@ exports.loginWithOtp = async (req, res, next) => {
                 await user.save();
             }
             otpEngine.incrementAttempts(cleanTarget);
+
+            const { recordOtpVerificationFailure } = require('../middleware/rateLimiter');
+            const failCount = await recordOtpVerificationFailure(cleanTarget);
+            if (failCount >= 5 || (user?.otpData?.attempts && user.otpData.attempts >= 5)) {
+                if (user) {
+                    await User.updateOne(
+                        { _id: user._id, 'otpData.codeHash': otpRecord.codeHash },
+                        { $unset: { otpData: 1 } }
+                    );
+                }
+                otpEngine.clearPendingOtpConditional(cleanTarget, otpRecord.codeHash);
+                res.setHeader('Retry-After', '900');
+                return res.status(429).json({
+                    success: false,
+                    message: 'Too many failed verification attempts. This OTP has been invalidated. Please wait 15 minutes before requesting a new code.',
+                    retryAfter: 900
+                });
+            }
+
             return res.status(400).json({ success: false, message: verification.error });
         }
 
         // Clear OTP Data
+        const { resetOtpVerificationFailures } = require('../middleware/rateLimiter');
+        await resetOtpVerificationFailures(cleanTarget);
+        if (user?.email) await resetOtpVerificationFailures(user.email.toLowerCase());
+        if (user?.handle) await resetOtpVerificationFailures(user.handle.toLowerCase());
+
         if (user) {
-            user.otpData = undefined;
-            user.isOnline = true;
-            user.lastSeen = new Date();
-            await user.save();
+            const updateRes = await User.updateOne(
+                { _id: user._id, 'otpData.codeHash': otpRecord.codeHash },
+                {
+                    $unset: { otpData: 1 },
+                    $set: { isOnline: true, lastSeen: new Date() }
+                }
+            );
+            if (user.otpData?.codeHash && updateRes.matchedCount === 0) {
+                return res.status(400).json({ success: false, message: 'OTP already consumed or invalidated.' });
+            }
         }
-        otpEngine.clearPendingOtp(cleanTarget);
+        otpEngine.clearPendingOtpConditional(cleanTarget, otpRecord.codeHash);
 
         if (!user) {
             return res.json({
@@ -1169,6 +1287,8 @@ exports.loginVerify2FA = async (req, res, next) => {
 
         const user = await User.findById(decoded.id).select('+twoFactorAuth.secret +twoFactorAuth.backupCodes');
         if (!user || !user.twoFactorAuth || !user.twoFactorAuth.secret) {
+            const { record2FAFailure } = require('../middleware/rateLimiter');
+            await record2FAFailure(tempToken);
             return res.status(400).json({ success: false, message: '2FA configuration invalid' });
         }
 
@@ -1185,8 +1305,22 @@ exports.loginVerify2FA = async (req, res, next) => {
         }
 
         if (!isValid) {
+            const { record2FAFailure } = require('../middleware/rateLimiter');
+            const failCount = await record2FAFailure(tempToken);
+            if (failCount >= 5) {
+                res.setHeader('Retry-After', '900');
+                return res.status(429).json({
+                    success: false,
+                    message: 'Too many invalid 2FA verification attempts. This temporary session has been revoked. Please log in again.',
+                    retryAfter: 900
+                });
+            }
             return res.status(400).json({ success: false, message: 'Invalid 6-digit TOTP token or recovery code' });
         }
+
+        // Reset 2FA failure counter on success
+        const { reset2FAFailures } = require('../middleware/rateLimiter');
+        await reset2FAFailures(tempToken);
 
         user.isOnline = true;
         user.lastActive = new Date();

@@ -15,17 +15,6 @@ let isConnected = false;
  * Create Redis client
  */
 const createRedisClient = () => {
-    const redisConfig = {
-        host: process.env.REDIS_HOST || 'localhost',
-        port: process.env.REDIS_PORT || 6379,
-        password: process.env.REDIS_PASSWORD || undefined,
-        db: process.env.REDIS_DB || 0,
-        retryStrategy: (times) => {
-            const delay = Math.min(times * 50, 2000);
-            return delay;
-        }
-    };
-    
     // Use URL if provided
     if (process.env.REDIS_URL) {
         client = redis.createClient({
@@ -35,7 +24,15 @@ const createRedisClient = () => {
             }
         });
     } else {
-        client = redis.createClient(redisConfig);
+        client = redis.createClient({
+            socket: {
+                host: process.env.REDIS_HOST || 'localhost',
+                port: process.env.REDIS_PORT ? parseInt(process.env.REDIS_PORT, 10) : 6379,
+                reconnectStrategy: (retries) => Math.min(retries * 50, 2000)
+            },
+            password: process.env.REDIS_PASSWORD || undefined,
+            database: process.env.REDIS_DB ? parseInt(process.env.REDIS_DB, 10) : 0
+        });
     }
     
     // Event listeners
@@ -70,14 +67,14 @@ const connectRedis = async () => {
             client = createRedisClient();
         }
         
-        if (!isConnected) {
+        if (!isConnected && !client.isOpen) {
             await client.connect();
         }
         
         return client;
     } catch (error) {
         console.error('Error connecting to Redis:', error);
-        // Don't exit process, app can work without Redis
+        isConnected = false;
         return null;
     }
 };
@@ -93,7 +90,7 @@ const getRedisClient = () => {
  * Check if Redis is connected
  */
 const isRedisConnected = () => {
-    return isConnected && client && client.isOpen;
+    return Boolean(isConnected && client && client.isOpen);
 };
 
 /**
@@ -101,12 +98,15 @@ const isRedisConnected = () => {
  */
 const disconnectRedis = async () => {
     try {
-        if (client && isConnected) {
+        if (client && (isConnected || client.isOpen)) {
             await client.quit();
             console.log('Redis disconnected gracefully');
         }
     } catch (error) {
         console.error('Error disconnecting from Redis:', error);
+    } finally {
+        isConnected = false;
+        client = null;
     }
 };
 

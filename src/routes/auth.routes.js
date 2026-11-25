@@ -11,7 +11,7 @@ const router = express.Router();
 const { body } = require('express-validator');
 const multer = require('multer');
 const authController = require('../controllers/authController');
-const { authenticate, validate, authLimiter } = require('../middleware');
+const { authenticate, validate, authLimiter, loginLimiter, otpSendLimiter, otpVerifyLimiter, twoFactorLimiter, refreshLimiter, googleLimiter } = require('../middleware');
 
 // Parse multipart/form-data fields (no file storage) — used when browser
 // sends registration as multipart instead of JSON due to <input type="file">
@@ -29,7 +29,7 @@ const acceptJsonOrMultipart = (req, res, next) => {
 // Registration
 router.post('/register',
     acceptJsonOrMultipart,
-    // authLimiter, // Temporarily disabled for development
+    authLimiter,
     [
         body('email').isEmail().normalizeEmail().withMessage('Valid email required'),
         body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
@@ -43,7 +43,7 @@ router.post('/register',
 
 // Login
 router.post('/login',
-    // authLimiter, // Temporarily disabled for development
+    loginLimiter,
     [
         body('email').notEmpty().withMessage('Email or handle required'),
         body('password').notEmpty().withMessage('Password is required')
@@ -54,6 +54,7 @@ router.post('/login',
 
 // Google OAuth - Sign In & Sign Up
 router.post('/google',
+    googleLimiter,
     authController.googleAuth
 );
 
@@ -71,6 +72,7 @@ router.post('/2fa/enable',
 
 // Refresh token
 router.post('/refresh',
+    refreshLimiter,
     [
         body('refreshToken').notEmpty().withMessage('Refresh token is required')
     ],
@@ -159,22 +161,25 @@ router.post('/reset-password-questions',
 
 // Reset Password - Using OTP
 router.post('/reset-password-otp',
-    authLimiter,
+    otpVerifyLimiter,
     authController.resetPasswordWithOtp
 );
 
 // Custom OTP Engine - Send OTP
 router.post('/otp/send',
+    otpSendLimiter,
     authController.sendOtp
 );
 
 // Custom OTP Engine - Verify OTP
 router.post('/otp/verify',
+    otpVerifyLimiter,
     authController.verifyOtp
 );
 
 // Custom OTP Engine - Password-less OTP Login
 router.post('/otp/login',
+    otpVerifyLimiter,
     authController.loginWithOtp
 );
 
@@ -195,6 +200,7 @@ router.post('/2fa/disable',
 );
 
 router.post('/2fa/login-verify',
+    twoFactorLimiter,
     authController.loginVerify2FA
 );
 

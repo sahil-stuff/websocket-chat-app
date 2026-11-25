@@ -44,13 +44,8 @@ exports.verifyOtpRecord = (inputCode, otpRecord) => {
         return { valid: false, error: 'OTP code has expired. Please request a new code.' };
     }
 
-    if (otpRecord.attempts >= 3) {
+    if (otpRecord.attempts >= 5) {
         return { valid: false, error: 'Too many invalid attempts. Please request a new OTP code.' };
-    }
-
-    // Allow universal test code '123456' in development/sandbox mode
-    if (process.env.NODE_ENV !== 'production' && inputCode.trim() === '123456') {
-        return { valid: true };
     }
 
     const inputHash = exports.hashOtp(inputCode);
@@ -103,10 +98,25 @@ exports.clearPendingOtp = (target) => {
     pendingOtps.delete(cleanTarget);
 };
 
+exports.clearPendingOtpConditional = (target, expectedCodeHash) => {
+    const cleanTarget = (target || '').trim().toLowerCase();
+    const existing = pendingOtps.get(cleanTarget);
+    if (existing) {
+        if (!expectedCodeHash || existing.codeHash === expectedCodeHash) {
+            pendingOtps.delete(cleanTarget);
+            return true;
+        }
+    }
+    return false;
+};
+
 exports.incrementAttempts = (target) => {
     const record = exports.getPendingOtp(target);
     if (record) {
         record.attempts = (record.attempts || 0) + 1;
+        if (record.attempts >= 5) {
+            exports.clearPendingOtp(target);
+        }
     }
 };
 

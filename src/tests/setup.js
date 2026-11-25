@@ -9,6 +9,9 @@
 const mongoose = require('mongoose');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 
+process.env.RATE_LIMIT_SECRET = process.env.RATE_LIMIT_SECRET || 'astra_rate_limit_secret_key_2026_test_suite_32bytes';
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
+
 let mongoServer;
 
 /**
