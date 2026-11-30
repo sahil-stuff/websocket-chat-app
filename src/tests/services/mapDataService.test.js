@@ -10,6 +10,7 @@ const Event = require('../../models/Event');
 const User = require('../../models/User');
 const Group = require('../../models/Group');
 const Friendship = require('../../models/Friendship');
+const Location = require('../../models/Location');
 
 // Mock the models
 jest.mock('../../models/DatingProfile');
@@ -18,6 +19,7 @@ jest.mock('../../models/Event');
 jest.mock('../../models/User');
 jest.mock('../../models/Group');
 jest.mock('../../models/Friendship');
+jest.mock('../../models/Location');
 
 describe('Map Data Service', () => {
   const mockUserId = '507f1f77bcf86cd799439011';
@@ -246,10 +248,11 @@ describe('Map Data Service', () => {
         {
           _id: 'event1',
           title: 'Tech Meetup',
-          date: futureDate,
+          startDate: futureDate,
+          endDate: futureDate,
           category: 'technology',
           description: 'A tech event',
-          attendees: ['user1', 'user2'],
+          attendeeCount: 2,
           location: {
             type: 'Point',
             coordinates: [-74.0060, 40.7128]
@@ -258,6 +261,7 @@ describe('Map Data Service', () => {
       ];
 
       const mockQuery = {
+        populate: jest.fn().mockReturnThis(),
         limit: jest.fn().mockReturnThis(),
         lean: jest.fn().mockResolvedValue(mockEvents)
       };
@@ -272,11 +276,11 @@ describe('Map Data Service', () => {
 
       expect(Event.find).toHaveBeenCalled();
       const query = Event.find.mock.calls[0][0];
-      
-      // Should only fetch future events
-      expect(query.date).toHaveProperty('$gte');
-      expect(query.date.$gte).toBeInstanceOf(Date);
-      
+
+      // Should only fetch events that have not ended yet
+      expect(query.endDate).toHaveProperty('$gte');
+      expect(query.endDate.$gte).toBeInstanceOf(Date);
+
       expect(result).toHaveLength(1);
       expect(result[0].title).toBe('Tech Meetup');
       expect(result[0].attendees).toBe(2);
@@ -284,6 +288,7 @@ describe('Map Data Service', () => {
 
     test('should apply category filters', async () => {
       const mockQuery = {
+        populate: jest.fn().mockReturnThis(),
         limit: jest.fn().mockReturnThis(),
         lean: jest.fn().mockResolvedValue([])
       };
@@ -311,13 +316,12 @@ describe('Map Data Service', () => {
       const mockFriends = [
         {
           _id: 'friend1',
-          username: 'alice',
-          displayName: 'Alice',
+          handle: 'alice',
+          name: 'Alice',
           avatar: 'alice.jpg',
           isOnline: true,
           location: {
-            type: 'Point',
-            coordinates: [-74.0060, 40.7128]
+            coordinates: { latitude: 40.7128, longitude: -74.0060 }
           }
         }
       ];
@@ -333,6 +337,10 @@ describe('Map Data Service', () => {
       };
 
       User.find = jest.fn().mockReturnValue(mockQuery);
+      Location.find = jest.fn().mockReturnValue({
+        sort: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockResolvedValue([])
+      });
 
       const result = await mapDataService.getFriends(
         mockUserId,
@@ -349,11 +357,11 @@ describe('Map Data Service', () => {
         ]
       });
 
-      // Should query User model with friend IDs
+      // Should query User and Location models with friend IDs
       expect(User.find).toHaveBeenCalled();
+      expect(Location.find).toHaveBeenCalled();
       const userQuery = User.find.mock.calls[0][0];
       expect(userQuery._id).toHaveProperty('$in');
-      expect(userQuery['location.coordinates']).toHaveProperty('$near');
 
       expect(result).toHaveLength(1);
       expect(result[0].username).toBe('alice');

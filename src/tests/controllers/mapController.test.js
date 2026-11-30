@@ -5,10 +5,12 @@
 
 const mapController = require('../../controllers/mapController');
 const routingService = require('../../services/routingService');
+const { getLocalRoute } = require('../../services/localRoutingEngine');
 const { Cache } = require('../../utils/cache');
 const { breakers } = require('../../utils/circuitBreaker');
 
 jest.mock('../../services/routingService');
+jest.mock('../../services/localRoutingEngine');
 jest.mock('../../utils/cache');
 jest.mock('../../utils/circuitBreaker');
 jest.mock('../../utils/logger', () => ({
@@ -23,6 +25,7 @@ describe('mapController.getRoutePreview', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     Cache.getOrSet = jest.fn((key, fn) => fn());
+    getLocalRoute.mockReturnValue(null);
     req = {
       query: {
         from: '28.6139,77.2090',
@@ -343,6 +346,38 @@ describe('mapController.getRoutePreview', () => {
         expect.any(Object),
         'driving-car'
       );
+    });
+  });
+
+  describe('local routing primary provider', () => {
+    it('uses localRoutingEngine as primary provider when it returns a route', async () => {
+      getLocalRoute.mockReturnValue({
+        distance: 11200,
+        duration: 840,
+        geometry: {
+          type: 'LineString',
+          coordinates: [[77.209, 28.6139], [77.2172, 28.5222]],
+        },
+        steps: [{ instruction: 'Head south', distance: 11200, duration: 840 }],
+      });
+
+      await mapController.getRoutePreview(req, res, next);
+
+      expect(getLocalRoute).toHaveBeenCalledWith(
+        { lat: 28.6139, lng: 77.209 },
+        { lat: 28.5222, lng: 77.2172 },
+        'driving'
+      );
+      expect(routingService.getRoute).not.toHaveBeenCalled();
+      expect(res.json).toHaveBeenCalledWith({
+        success: true,
+        data: expect.objectContaining({
+          profile: 'driving',
+          distance: 11200,
+          duration: 840,
+          provider: 'local',
+        }),
+      });
     });
   });
 });
