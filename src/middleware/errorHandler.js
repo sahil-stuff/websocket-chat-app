@@ -80,7 +80,7 @@ exports.errorHandler = (err, req, res, next) => {
     
     // Default error — never leak internal details in production
     const isProduction = process.env.NODE_ENV === 'production';
-    const status = err.status || 500;
+    const status = err.status || err.statusCode || 500;
     res.status(status).json({
         success: false,
         message: status === 500 && isProduction ? 'Internal server error' : (err.message || 'Internal server error'),
