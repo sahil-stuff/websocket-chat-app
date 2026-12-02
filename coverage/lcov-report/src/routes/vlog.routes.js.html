@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">100% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>13/13</span>
+                <span class='fraction'>0/13</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">100% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>13/13</span>
+                <span class='fraction'>0/13</span>
             </div>
         
             
@@ -61,7 +61,7 @@
             </div>
         </template>
     </div>
-    <div class='status-line high'></div>
+    <div class='status-line low'></div>
     <pre><table class="coverage">
 <tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
 <a name='L2'></a><a href='#L2'>2</a>
@@ -105,34 +105,34 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">/**
  * Vlog Routes
  * 
@@ -140,34 +140,34 @@
  * @module routes/vlog
  */
 &nbsp;
-const express = require('express');
-const router = express.Router();
-const vlogController = require('../controllers/vlogController');
-const { authenticate, optionalAuth } = require('../middleware');
+const express = <span class="cstat-no" title="statement not covered" >require('express');</span>
+const router = <span class="cstat-no" title="statement not covered" >express.Router();</span>
+const vlogController = <span class="cstat-no" title="statement not covered" >require('../controllers/vlogController');</span>
+const { authenticate, optionalAuth } = <span class="cstat-no" title="statement not covered" >require('../middleware');</span>
 &nbsp;
 // Public endpoints - discover vlogs feed
-router.get('/', optionalAuth, vlogController.discoverVlogs);
-router.get('/discover', optionalAuth, vlogController.discoverVlogs);
+<span class="cstat-no" title="statement not covered" >router.get('/', optionalAuth, vlogController.discoverVlogs);</span>
+<span class="cstat-no" title="statement not covered" >router.get('/discover', optionalAuth, vlogController.discoverVlogs);</span>
 &nbsp;
 // Get single vlog by ID
-router.get('/:vlogId', optionalAuth, vlogController.getVlogById);
+<span class="cstat-no" title="statement not covered" >router.get('/:vlogId', optionalAuth, vlogController.getVlogById);</span>
 &nbsp;
 // User's vlogs
-router.get('/my-vlogs/:handle', optionalAuth, vlogController.getUserVlogs);
+<span class="cstat-no" title="statement not covered" >router.get('/my-vlogs/:handle', optionalAuth, vlogController.getUserVlogs);</span>
 &nbsp;
 // Protected endpoints - require authentication
-router.use(authenticate);
+<span class="cstat-no" title="statement not covered" >router.use(authenticate);</span>
 &nbsp;
 // Create vlog
-router.post('/', vlogController.createVlog);
+<span class="cstat-no" title="statement not covered" >router.post('/', vlogController.createVlog);</span>
 &nbsp;
 // Like/unlike vlog
-router.post('/:vlogId/like', vlogController.toggleLikeVlog);
+<span class="cstat-no" title="statement not covered" >router.post('/:vlogId/like', vlogController.toggleLikeVlog);</span>
 &nbsp;
 // Delete vlog
-router.delete('/:vlogId', vlogController.deleteVlog);
+<span class="cstat-no" title="statement not covered" >router.delete('/:vlogId', vlogController.deleteVlog);</span>
 &nbsp;
-module.exports = router;
+<span class="cstat-no" title="statement not covered" >module.exports = router;</span>
 &nbsp;</pre></td></tr></table></pre>
 
                 <div class='push'></div><!-- for sticky footer -->
@@ -175,7 +175,7 @@ module.exports = router;
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-11-23T10:59:10.894Z
+                at 2026-11-30T05:06:09.573Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

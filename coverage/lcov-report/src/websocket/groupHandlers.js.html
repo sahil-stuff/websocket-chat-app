@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">3.26% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>8/245</span>
+                <span class='fraction'>0/245</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">3.33% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>8/240</span>
+                <span class='fraction'>0/240</span>
             </div>
         
             
@@ -750,24 +750,24 @@
 <a name='L685'></a><a href='#L685'>685</a>
 <a name='L686'></a><a href='#L686'>686</a>
 <a name='L687'></a><a href='#L687'>687</a>
-<a name='L688'></a><a href='#L688'>688</a></td><td class="line-coverage quiet"><span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
+<a name='L688'></a><a href='#L688'>688</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1437,24 +1437,24 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">const { GroupMember, GroupMessage } = require('../models');
-const groupMessageService = require('../services/groupMessageService');
-const logger = require('../utils/logger');
-const { v4: uuidv4 } = require('uuid');
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">const { GroupMember, GroupMessage } = <span class="cstat-no" title="statement not covered" >require('../models');</span>
+const groupMessageService = <span class="cstat-no" title="statement not covered" >require('../services/groupMessageService');</span>
+const logger = <span class="cstat-no" title="statement not covered" >require('../utils/logger');</span>
+const { v4: uuidv4 } = <span class="cstat-no" title="statement not covered" >require('uuid');</span>
 &nbsp;
 // In-memory store for active group calls: callId -&gt; { groupId, callerId, callerName, callType, participants: Map&lt;userId, {name,avatar}&gt; }
-const activeGroupCalls = new Map();
+const activeGroupCalls = <span class="cstat-no" title="statement not covered" >new Map();</span>
 // groupId -&gt; callId reverse index for quick lookup
-const activeCallByGroup = new Map();
+const activeCallByGroup = <span class="cstat-no" title="statement not covered" >new Map();</span>
 // Grace-period timers: socketId -&gt; { timer, userId, callId, groupId }
-const disconnectTimers = new Map();
+const disconnectTimers = <span class="cstat-no" title="statement not covered" >new Map();</span>
 &nbsp;
 /**
  * Group WebSocket Handlers
  * Handles real-time group communication
  */
 &nbsp;
-module.exports = <span class="fstat-no" title="function not covered" >(i</span>o, socket) =&gt; {
+<span class="cstat-no" title="statement not covered" >module.exports = <span class="fstat-no" title="function not covered" >(i</span>o, socket) =&gt; {</span>
     const userId = <span class="cstat-no" title="statement not covered" >socket.userId;</span>
 &nbsp;
     /**
@@ -2131,7 +2131,7 @@ module.exports = <span class="fstat-no" title="function not covered" >(i</span>o
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-11-23T10:59:10.894Z
+                at 2026-11-30T05:06:09.573Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

@@ -1,28 +1,30 @@
 import { useState, useCallback, useRef } from 'react';
 
-const MAX_ANIMATIONS = 3;
+// ASTRA 01_design_system.md & 02_motion_interaction.md: max 8 simultaneous pulses
+const MAX_ANIMATIONS = 8;
 
-export function useAnimationBudget() {
+export function useAnimationBudget(maxAnimations = MAX_ANIMATIONS) {
   const [activeSet, setActiveSet] = useState(new Set());
   const orderRef = useRef([]);
 
   const canAnimate = useCallback((id) => {
-    return activeSet.has(id) || activeSet.size < MAX_ANIMATIONS;
-  }, [activeSet]);
+    return activeSet.has(id) || activeSet.size < maxAnimations;
+  }, [activeSet, maxAnimations]);
 
   const register = useCallback((id) => {
     setActiveSet((prev) => {
       if (prev.has(id)) return prev;
       const next = new Set(prev);
-      if (next.size >= MAX_ANIMATIONS) {
+      while (next.size >= maxAnimations) {
         const oldest = orderRef.current.shift();
-        if (oldest) next.delete(oldest);
+        if (!oldest) break;
+        next.delete(oldest);
       }
       next.add(id);
       orderRef.current.push(id);
       return next;
     });
-  }, []);
+  }, [maxAnimations]);
 
   const unregister = useCallback((id) => {
     setActiveSet((prev) => {
@@ -34,5 +36,5 @@ export function useAnimationBudget() {
     });
   }, []);
 
-  return { canAnimate, register, unregister };
+  return { canAnimate, register, unregister, maxAnimations };
 }

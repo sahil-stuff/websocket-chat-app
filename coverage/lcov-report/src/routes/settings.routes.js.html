@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">100% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>12/12</span>
+                <span class='fraction'>0/12</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">100% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>12/12</span>
+                <span class='fraction'>0/12</span>
             </div>
         
             
@@ -61,7 +61,7 @@
             </div>
         </template>
     </div>
-    <div class='status-line high'></div>
+    <div class='status-line low'></div>
     <pre><table class="coverage">
 <tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
 <a name='L2'></a><a href='#L2'>2</a>
@@ -107,36 +107,36 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">/**
  * Settings Routes
  * 
@@ -144,36 +144,36 @@
  * @module routes/settings
  */
 &nbsp;
-const express = require('express');
-const router = express.Router();
-const settingsController = require('../controllers/settingsController');
-const { authenticate } = require('../middleware');
+const express = <span class="cstat-no" title="statement not covered" >require('express');</span>
+const router = <span class="cstat-no" title="statement not covered" >express.Router();</span>
+const settingsController = <span class="cstat-no" title="statement not covered" >require('../controllers/settingsController');</span>
+const { authenticate } = <span class="cstat-no" title="statement not covered" >require('../middleware');</span>
 const { 
   validateAccountSettings,
   validatePrivacySettings,
   validateAppearanceSettings,
   validateNotificationSettings
-} = require('../middleware/validate');
+} = <span class="cstat-no" title="statement not covered" >require('../middleware/validate');</span>
 &nbsp;
 // All settings endpoints require authentication
-router.use(authenticate);
+<span class="cstat-no" title="statement not covered" >router.use(authenticate);</span>
 &nbsp;
 // Get user settings
-router.get('/', settingsController.getSettings);
+<span class="cstat-no" title="statement not covered" >router.get('/', settingsController.getSettings);</span>
 &nbsp;
 // Update account settings
-router.put('/account', validateAccountSettings, settingsController.updateAccount);
+<span class="cstat-no" title="statement not covered" >router.put('/account', validateAccountSettings, settingsController.updateAccount);</span>
 &nbsp;
 // Update privacy settings
-router.put('/privacy', validatePrivacySettings, settingsController.updatePrivacy);
+<span class="cstat-no" title="statement not covered" >router.put('/privacy', validatePrivacySettings, settingsController.updatePrivacy);</span>
 &nbsp;
 // Update appearance settings
-router.put('/appearance', validateAppearanceSettings, settingsController.updateAppearance);
+<span class="cstat-no" title="statement not covered" >router.put('/appearance', validateAppearanceSettings, settingsController.updateAppearance);</span>
 &nbsp;
 // Update notification settings
-router.put('/notifications', validateNotificationSettings, settingsController.updateNotifications);
+<span class="cstat-no" title="statement not covered" >router.put('/notifications', validateNotificationSettings, settingsController.updateNotifications);</span>
 &nbsp;
-module.exports = router;
+<span class="cstat-no" title="statement not covered" >module.exports = router;</span>
 &nbsp;</pre></td></tr></table></pre>
 
                 <div class='push'></div><!-- for sticky footer -->
@@ -181,7 +181,7 @@ module.exports = router;
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-11-23T10:59:10.894Z
+                at 2026-11-30T05:06:09.573Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

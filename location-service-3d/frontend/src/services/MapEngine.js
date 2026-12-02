@@ -1,12 +1,21 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
 
+export const ASTRA_3D_PALETTE = Object.freeze({
+  canvas: 0x09080f,
+  dating: 0x7c3aed,
+  match: 0xf43f5e,
+  event: 0x22d3ee,
+  active: 0x10b981,
+  deal: 0xf59e0b,
+});
+
 /**
  * MapEngine - Core 3D Map Rendering Engine
  * Handles Three.js scene, camera, rendering, and tile management
  */
 class MapEngine {
-  constructor(container) {
+  constructor(container, options = {}) {
     this.container = container;
     this.scene = null;
     this.camera = null;
@@ -16,6 +25,11 @@ class MapEngine {
     this.tiles = new Map();
     this.animationId = null;
     this.isInitialized = false;
+    this.contextLost = false;
+    this.onContextLost = options.onContextLost || null;
+    this._boundHandleResize = null;
+    this._boundContextLost = null;
+    this._boundContextRestored = null;
     
     // Performance tracking
     this.stats = {
@@ -31,15 +45,15 @@ class MapEngine {
   init() {
     if (this.isInitialized) return;
 
-    // Scene
+    // Scene (ASTRA P3.06 canvas & fog)
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0a0a0a);
-    this.scene.fog = new THREE.Fog(0x0a0a0a, 100, 500);
+    this.scene.background = new THREE.Color(ASTRA_3D_PALETTE.canvas);
+    this.scene.fog = new THREE.Fog(ASTRA_3D_PALETTE.canvas, 400, 25000);
 
-    // Camera
-    const aspect = this.container.clientWidth / this.container.clientHeight;
-    this.camera = new THREE.PerspectiveCamera(60, aspect, 0.1, 1000);
-    this.camera.position.set(0, 50, 100);
+    // Camera (ASTRA P2.06 zoom 12-20 city-scale meter frustum)
+    const aspect = this.container.clientWidth / Math.max(1, this.container.clientHeight);
+    this.camera = new THREE.PerspectiveCamera(60, aspect, 1, 50000);
+    this.camera.position.set(0, 250, 400);
     this.camera.lookAt(0, 0, 0);
 
     // Renderer
@@ -49,17 +63,17 @@ class MapEngine {
       powerPreference: 'high-performance'
     });
     this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.container.appendChild(this.renderer.domElement);
 
-    // Controls
+    // Controls (zoom 12-20 meter-scale distance limits)
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.05;
-    this.controls.minDistance = 10;
-    this.controls.maxDistance = 500;
+    this.controls.minDistance = 25;
+    this.controls.maxDistance = 12000;
     this.controls.maxPolarAngle = Math.PI / 2.1;
 
     // Lighting
@@ -68,8 +82,22 @@ class MapEngine {
     // Ground plane
     this.createGroundPlane();
 
-    // Handle resize
-    window.addEventListener('resize', this.handleResize.bind(this));
+    // Handle resize & WebGL context loss cleanly
+    this._boundHandleResize = this.handleResize.bind(this);
+    window.addEventListener('resize', this._boundHandleResize);
+
+    this._boundContextLost = (e) => {
+      e.preventDefault();
+      this.contextLost = true;
+      if (this.animationId) cancelAnimationFrame(this.animationId);
+      if (this.onContextLost) this.onContextLost();
+    };
+    this._boundContextRestored = () => {
+      this.contextLost = false;
+      this.animate();
+    };
+    this.renderer.domElement.addEventListener('webglcontextlost', this._boundContextLost);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this._boundContextRestored);
 
     this.isInitialized = true;
     this.animate();
@@ -321,8 +349,19 @@ class MapEngine {
     return this.stats;
   }
 
+  setQualityTier(tier) {
+    if (!this.renderer) return;
+    if (tier === 'LOW_30FPS' || tier === 'MEDIUM_NO_BLUR') {
+      this.renderer.shadowMap.enabled = false;
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    } else {
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    }
+  }
+
   /**
-   * Dispose and cleanup
+   * Remove event listeners
    */
   dispose() {
     console.log('[MapEngine] Disposing...');
@@ -333,7 +372,13 @@ class MapEngine {
     }
 
     // Remove event listeners
-    window.removeEventListener('resize', this.handleResize);
+    if (this._boundHandleResize) {
+      window.removeEventListener('resize', this._boundHandleResize);
+    }
+    if (this.renderer?.domElement) {
+      if (this._boundContextLost) this.renderer.domElement.removeEventListener('webglcontextlost', this._boundContextLost);
+      if (this._boundContextRestored) this.renderer.domElement.removeEventListener('webglcontextrestored', this._boundContextRestored);
+    }
 
     // Dispose markers
     this.clearMarkers();

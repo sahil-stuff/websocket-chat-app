@@ -23,16 +23,16 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">5.6% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>13/232</span>
+                <span class='fraction'>0/232</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0.58% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>1/172</span>
+                <span class='fraction'>0/172</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">6.16% </span>
+                <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>13/211</span>
+                <span class='fraction'>0/211</span>
             </div>
         
             
@@ -650,21 +650,21 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -684,7 +684,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -693,7 +693,7 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1205,7 +1205,7 @@
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1228,20 +1228,20 @@
  * @module services/mediaStorageService
  */
 &nbsp;
-const fs = require('fs');
-const path = require('path');
-const crypto = require('crypto');
-const Media = require('../models/Media');
-const Message = require('../models/Message');
-const Chat = require('../models/Chat');
-const logger = require('../utils/logger');
-const cloudinary = require('../config/cloudinary');
+const fs = <span class="cstat-no" title="statement not covered" >require('fs');</span>
+const path = <span class="cstat-no" title="statement not covered" >require('path');</span>
+const crypto = <span class="cstat-no" title="statement not covered" >require('crypto');</span>
+const Media = <span class="cstat-no" title="statement not covered" >require('../models/Media');</span>
+const Message = <span class="cstat-no" title="statement not covered" >require('../models/Message');</span>
+const Chat = <span class="cstat-no" title="statement not covered" >require('../models/Chat');</span>
+const logger = <span class="cstat-no" title="statement not covered" >require('../utils/logger');</span>
+const cloudinary = <span class="cstat-no" title="statement not covered" >require('../config/cloudinary');</span>
 &nbsp;
 // Canonical Storage Directory
-const STORAGE_ROOT = path.resolve(__dirname, '../../public/uploads');
+const STORAGE_ROOT = <span class="cstat-no" title="statement not covered" >path.resolve(__dirname, '../../public/uploads');</span>
 &nbsp;
 // Ensure storage directory exists
-<span class="missing-if-branch" title="if path not taken" >I</span>if (!fs.existsSync(STORAGE_ROOT)) {
+<span class="cstat-no" title="statement not covered" >if (!fs.existsSync(STORAGE_ROOT)) {</span>
 <span class="cstat-no" title="statement not covered" >    fs.mkdirSync(STORAGE_ROOT, { recursive: true });</span>
 }
 &nbsp;
@@ -1262,7 +1262,7 @@ function <span class="fstat-no" title="function not covered" >getStorageProvider
 }
 &nbsp;
 // Allowed MIME types whitelist
-const ALLOWED_MIME_TYPES = new Set([
+const ALLOWED_MIME_TYPES = <span class="cstat-no" title="statement not covered" >new Set([</span>
     'image/jpeg', 'image/png', 'image/gif', 'image/webp',
     'video/mp4', 'video/webm', 'video/quicktime', 'video/x-msvideo',
     'audio/mp3', 'audio/mpeg', 'audio/wav', 'audio/webm', 'audio/ogg', 'audio/m4a', 'audio/x-m4a',
@@ -1271,7 +1271,7 @@ const ALLOWED_MIME_TYPES = new Set([
     'text/plain', 'application/zip', 'application/x-rar-compressed'
 ]);
 &nbsp;
-const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
+const MAX_FILE_SIZE = <span class="cstat-no" title="statement not covered" >50 * 1024 * 1024;</span> // 50MB
 &nbsp;
 /**
  * Calculate SHA-256 hash over raw file content bytes
@@ -1783,7 +1783,7 @@ async function <span class="fstat-no" title="function not covered" >updateMediaD
 <span class="cstat-no" title="statement not covered" >    return updatedMedia;</span>
 }
 &nbsp;
-module.exports = {
+<span class="cstat-no" title="statement not covered" >module.exports = {</span>
     calculateFileHash,
     processAndSaveMedia,
     getAuthorizedMedia,
@@ -1804,7 +1804,7 @@ module.exports = {
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-11-23T10:59:10.894Z
+                at 2026-11-30T05:06:09.573Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

@@ -31,3 +31,8 @@ tasks/
 !.kiro/logs/activity/.gitkeep
 !.kiro/logs/packages/.gitkeep
 !.kiro/logs/errors/.gitkeep
+
+# Orchestrator Local Engine State & Runtime Artifacts
+.orchestrator/
+*.db-wal
+*.db-shm

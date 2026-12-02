@@ -1,0 +1,124 @@
+/**
+ * P3.01 — Alive Map Visual Design Tokens & Layer Stack
+ *
+ * Exact tokens, halos, surface blur/fallback, and pane/overlay z-index layers
+ * per ASTRA Visual & Spatial Design System (01_design_system.md).
+ */
+
+:root {
+  /* Core Surfaces & Text */
+  --astra-canvas: #09080f;
+  --astra-surface: rgba(18, 17, 26, 0.88);
+  --astra-surface-solid: #12111a;
+  --astra-surface-raised: #1b1926;
+  --astra-text-primary: #f5f3ff;
+  --astra-text-secondary: #c5c1d3;
+  --astra-text-muted: #9e99b0;
+  --astra-border: rgba(221, 214, 254, 0.16);
+  --astra-focus: #f5f3ff;
+
+  /* Category & Semantic Accents */
+  --astra-dating: #7c3aed;
+  --astra-match: #f43f5e;
+  --astra-dating-text: #c4b5fd;
+  --astra-match-text: #fda4af;
+  --astra-event: #22d3ee;
+  --astra-active: #10b981;
+  --astra-active-text: #6ee7b7;
+  --astra-deal: #f59e0b;
+  --astra-danger: #fb7185;
+
+  /* Geofence Geometry */
+  --astra-fence-fill: rgba(124, 58, 237, 0.12);
+  --astra-fence-stroke: rgba(167, 139, 250, 0.72);
+  --astra-fence-selected: rgba(196, 181, 253, 0.95);
+
+  /* Surface Elevation & Radii */
+  --astra-radius-surface: 8px;
+  --astra-shadow-surface: 0 8px 24px rgba(0, 0, 0, 0.32);
+  --astra-border-top-gradient: linear-gradient(
+    110deg,
+    rgba(221, 214, 254, 0.28),
+    rgba(221, 214, 254, 0.06)
+  );
+
+  /* Functional Halos */
+  --astra-halo-dating: 0 0 8px rgba(124, 58, 237, 0.45), 0 0 20px rgba(124, 58, 237, 0.18);
+  --astra-halo-match: 0 0 8px rgba(244, 63, 94, 0.45), 0 0 20px rgba(244, 63, 94, 0.18);
+  --astra-halo-live-event: 0 0 8px rgba(34, 211, 238, 0.5), 0 0 24px rgba(16, 185, 129, 0.2);
+  --astra-halo-deal: 0 0 8px rgba(245, 158, 11, 0.45), 0 0 18px rgba(245, 158, 11, 0.18);
+
+  /* Overlay DOM Z-Index Layers */
+  --astra-z-header: 800;
+  --astra-z-toolbar: 810;
+  --astra-z-horizon: 820;
+  --astra-z-drawer-backdrop: 900;
+  --astra-z-drawer: 910;
+  --astra-z-alerts: 1000;
+}
+
+.astra-glass-header {
+  background: var(--astra-surface);
+  backdrop-filter: blur(16px) saturate(120%);
+  -webkit-backdrop-filter: blur(16px) saturate(120%);
+  border: 1px solid var(--astra-border);
+  border-radius: var(--astra-radius-surface);
+  box-shadow: var(--astra-shadow-surface);
+  color: var(--astra-text-primary);
+}
+
+.astra-glass-sheet {
+  background: var(--astra-surface);
+  backdrop-filter: blur(20px) saturate(110%);
+  -webkit-backdrop-filter: blur(20px) saturate(110%);
+  border: 1px solid var(--astra-border);
+  border-radius: var(--astra-radius-surface);
+  box-shadow: var(--astra-shadow-surface);
+  color: var(--astra-text-primary);
+}
+
+@supports not (backdrop-filter: blur(16px)) {
+  .astra-glass-header,
+  .astra-glass-sheet {
+    background: var(--astra-surface-solid);
+  }
+}
+
+.astra-low-quality .astra-glass-header,
+.astra-low-quality .astra-glass-sheet {
+  background: var(--astra-surface-solid);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.astra-focus-ring:focus-visible {
+  outline: 2px solid var(--astra-focus);
+  outline-offset: 2px;
+}
+
+.astra-tabular-counter {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+@keyframes astra-live-event-pulse {
+  0% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+
+.astra-halo-live-pulse {
+  animation: astra-live-event-pulse 1800ms ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .astra-halo-live-pulse {
+    animation: none;
+  }
+}
+

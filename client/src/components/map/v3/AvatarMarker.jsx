@@ -4,6 +4,15 @@ import L from 'leaflet';
 import { getAvatarUrl, getUserInitials } from '../../../utils/avatarUtils';
 import { ACTIVITY_COLORS, ACTIVITY_LABELS, ACTIVITY_STATES } from './ActivityState';
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function getPosition(data) {
   if (data?.position?.lat != null && data?.position?.lng != null) {
     return [data.position.lat, data.position.lng];
@@ -63,20 +72,25 @@ function AvatarMarker({ data, isSelected, onClick, onHover, zIndexOffset, canAni
     if (activityState === ACTIVITY_STATES.MOVING) ringColor = ACTIVITY_COLORS.moving;
     else if (isOnline) ringColor = 'rgba(34, 211, 154, 0.9)';
 
-    const avatarContent = avatarUrl
-      ? `<img src="${avatarUrl}" alt="" class="v3-avatar-img" />`
-      : `<span class="v3-avatar-initials">${initials}</span>`;
+    const safeName = escapeHtml(displayName);
+    const safeInitials = escapeHtml(initials);
+    const safeAvatarUrl = avatarUrl ? escapeHtml(avatarUrl) : '';
+    const safeProximity = proximityLabel ? escapeHtml(proximityLabel) : '';
 
-    const labelHtml = proximityLabel
-      ? `<div class="v3-proximity-label">${proximityLabel}</div>`
+    const avatarContent = safeAvatarUrl
+      ? `<img src="${safeAvatarUrl}" alt="" class="v3-avatar-img" />`
+      : `<span class="v3-avatar-initials">${safeInitials}</span>`;
+
+    const labelHtml = safeProximity
+      ? `<div class="v3-proximity-label">${safeProximity}</div>`
       : '';
 
     const activityHtml = activityState && activityState !== ACTIVITY_STATES.OFFLINE
-      ? `<div class="v3-activity-badge" style="background:${ACTIVITY_COLORS[activityState]};">${ACTIVITY_LABELS[activityState]}</div>`
+      ? `<div class="v3-activity-badge" style="background:${ACTIVITY_COLORS[activityState]};">${escapeHtml(ACTIVITY_LABELS[activityState])}</div>`
       : '';
 
     const html = `
-      <div class="v3-avatar-marker${selectedClass}${pulseClass}${movingClass}" style="width:${size}px;height:${size}px;" role="button" aria-label="${displayName}, friend${isOnline ? ', online' : ''}${proximityLabel ? ', ' + proximityLabel : ''}">
+      <div class="v3-avatar-marker${selectedClass}${pulseClass}${movingClass}" style="width:${size}px;height:${size}px;" role="button" aria-label="${safeName}, friend${isOnline ? ', online' : ''}${safeProximity ? ', ' + safeProximity : ''}">
         <div class="v3-status-ring" style="border-color:${ringColor};"></div>
         <div class="v3-avatar-inner">
           ${avatarContent}
@@ -111,8 +125,6 @@ function AvatarMarker({ data, isSelected, onClick, onHover, zIndexOffset, canAni
     if (onHover) onHover(null);
   }, [onHover]);
 
-  if (!position) return null;
-
   const markerName = displayName;
 
   useEffect(() => {
@@ -121,7 +133,9 @@ function AvatarMarker({ data, isSelected, onClick, onHover, zIndexOffset, canAni
       markerRef.current.options.markerName = markerName;
       markerRef.current.options.markerId = markerId;
     }
-  }, [markerName, markerId]);
+  }, [markerName, markerId, position]);
+
+  if (!position) return null;
 
   return (
     <Marker
@@ -139,7 +153,14 @@ function AvatarMarker({ data, isSelected, onClick, onHover, zIndexOffset, canAni
 }
 
 function arePropsEqual(prev, next) {
+  const prevPos = getPosition(prev.data);
+  const nextPos = getPosition(next.data);
+  const posEqual =
+    (prevPos === null && nextPos === null) ||
+    (prevPos !== null && nextPos !== null && prevPos[0] === nextPos[0] && prevPos[1] === nextPos[1]);
+
   return (
+    posEqual &&
     (prev.data?._id || prev.data?.id) === (next.data?._id || next.data?.id) &&
     prev.isSelected === next.isSelected &&
     prev.data?.data?.isOnline === next.data?.data?.isOnline &&
