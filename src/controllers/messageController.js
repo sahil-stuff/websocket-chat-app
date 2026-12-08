@@ -36,13 +36,13 @@ exports.getChatMessages = async (req, res, next) => {
  */
 exports.sendMessage = async (req, res, next) => {
     try {
-        const { chatId, content, type = 'text', mediaUrl, attachments, replyTo, clientMessageId } = req.body;
+        const { chatId, content, type = 'text', mediaUrl, media, mediaId, attachments, replyTo, clientMessageId } = req.body;
         const userId = req.user.id;
         
         const message = await messageService.sendMessage(
             chatId,
             userId,
-            { content, type, mediaUrl, attachments, replyTo, clientMessageId }
+            { content, type, mediaUrl: mediaUrl || media, mediaId, attachments, replyTo, clientMessageId }
         );
         
         res.status(201).json({

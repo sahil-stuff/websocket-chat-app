@@ -58,6 +58,7 @@ exports.getChatMessages = async (chatId, userId, limit = 50, before = null) => {
  */
 exports.sendMessage = async (chatId, userId, messageData) => {
     const { content, type, mediaUrl, mediaId, attachments, replyTo, clientMessageId } = messageData;
+    const normalizedClientMsgId = typeof clientMessageId === 'string' && clientMessageId.trim().length > 0 ? clientMessageId.trim() : null;
     
     if (!chatId) {
         throw new Error('Chat ID is required');
@@ -85,11 +86,11 @@ exports.sendMessage = async (chatId, userId, messageData) => {
     }
 
     // Idempotency check: If clientMessageId is provided, check for existing document
-    if (clientMessageId && typeof clientMessageId === 'string' && clientMessageId.trim().length > 0) {
+    if (normalizedClientMsgId) {
         const existingMessage = await Message.findOne({
             chat: chatId,
             sender: userId,
-            clientMessageId: clientMessageId.trim()
+            clientMessageId: normalizedClientMsgId
         }).populate([
             { path: 'sender', select: 'handle name avatar' },
             { path: 'replyTo', select: 'content sender' }
@@ -140,7 +141,7 @@ exports.sendMessage = async (chatId, userId, messageData) => {
         message = await Message.create({
             chat: chatId,
             sender: userId,
-            clientMessageId: clientMessageId || null,
+            clientMessageId: normalizedClientMsgId,
             content,
             type: messageType,
             mediaUrl,
@@ -151,11 +152,11 @@ exports.sendMessage = async (chatId, userId, messageData) => {
         });
     } catch (createErr) {
         // Handle E11000 duplicate key race condition for clientMessageId
-        if (createErr.code === 11000 && clientMessageId) {
+        if (createErr.code === 11000 && normalizedClientMsgId) {
             const raceExisting = await Message.findOne({
                 chat: chatId,
                 sender: userId,
-                clientMessageId: clientMessageId.trim()
+                clientMessageId: normalizedClientMsgId
             }).populate([
                 { path: 'sender', select: 'handle name avatar' },
                 { path: 'replyTo', select: 'content sender' }

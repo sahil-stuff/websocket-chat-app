@@ -18,6 +18,63 @@ const callDisconnectTimers = new Map();
 // Active call rooms: callId → Set<userId>
 const activeCallRooms = new Map();
 
+/**
+ * Authorization helper: checks if userId (and optionally targetUserId) are participants of callId.
+ * First checks activeCallRooms, then falls back to CallLog.findById.
+ * Validates callId is a non-empty string before querying.
+ * @param {string} callId
+ * @param {string} userId
+ * @param {string|null} [targetUserId=null]
+ * @returns {Promise<{ authorized: boolean, callLog: Object|null, participants: string[] }>}
+ */
+async function isAuthorizedCallParticipant(callId, userId, targetUserId = null) {
+    // Validate callId is a non-empty string
+    if (!callId || typeof callId !== 'string' || callId.trim() === '') {
+        return { authorized: false, callLog: null, participants: [] };
+    }
+
+    // Validate userId
+    if (!userId || typeof userId !== 'string' || userId.trim() === '') {
+        return { authorized: false, callLog: null, participants: [] };
+    }
+
+    let participants = new Set();
+
+    // 1. Check activeCallRooms first (in-memory)
+    const room = activeCallRooms.get(callId);
+    if (room && room instanceof Set) {
+        room.forEach(id => participants.add(id.toString()));
+    }
+
+    // 2. Fall back to CallLog for authoritative participant list
+    let callLog = null;
+    try {
+        callLog = await CallLog.findById(callId).lean();
+        if (callLog) {
+            // Add caller, receiver, and all participants
+            if (callLog.caller) participants.add(callLog.caller.toString());
+            if (callLog.receiver) participants.add(callLog.receiver.toString());
+            if (Array.isArray(callLog.participants)) {
+                callLog.participants.forEach(p => {
+                    if (p && p.user) participants.add(p.user.toString());
+                });
+            }
+        }
+    } catch (err) {
+        logger.warn('[CallHandlers] isAuthorizedCallParticipant CallLog.findById error:', err.message);
+    }
+
+    const participantArray = Array.from(participants);
+    const userAuthorized = participantArray.includes(userId);
+    const targetAuthorized = targetUserId ? participantArray.includes(targetUserId) : true;
+
+    return {
+        authorized: userAuthorized && targetAuthorized,
+        callLog,
+        participants: participantArray
+    };
+}
+
 function clearCallTimer(callId) {
     const timer = activeCallTimers.get(callId);
     if (timer) {
@@ -37,6 +94,14 @@ module.exports = (io, socket) => {
             const { callId } = data;
             const userName = socket.user?.name || socket.user?.handle || 'User';
             
+            // Authorization check
+            const auth = await isAuthorizedCallParticipant(callId, userId);
+            if (!auth.authorized) {
+                logger.warn(`[CallHandlers] Unauthorized call:join attempt by ${userId} for call ${callId}`);
+                socket.emit('call:error', { code: 'UNAUTHORIZED', message: 'Not a participant of this call' });
+                return;
+            }
+
             logger.info(`[CallHandlers] User ${userId} joining call ${callId}`);
 
             // Cancel any grace-period timer for this user in this call
@@ -79,7 +144,22 @@ module.exports = (io, socket) => {
     socket.on('call:leave', async (data) => {
         try {
             const { callId } = data;
-            
+
+            // Validate required fields
+            if (!callId || typeof callId !== 'string' || callId.trim() === '') {
+                logger.warn(`[CallHandlers] Malformed call:leave payload from ${userId}: missing or invalid callId`);
+                socket.emit('call:error', { code: 'INVALID_PAYLOAD', message: 'Missing or invalid callId' });
+                return;
+            }
+
+            // Authorization check
+            const auth = await isAuthorizedCallParticipant(callId, userId);
+            if (!auth.authorized) {
+                logger.warn(`[CallHandlers] Unauthorized call:leave attempt by ${userId} for call ${callId}`);
+                socket.emit('call:error', { code: 'UNAUTHORIZED', message: 'Not a participant of this call' });
+                return;
+            }
+
             logger.info(`[CallHandlers] User ${userId} intentionally leaving call ${callId}`);
 
             clearCallTimer(callId);
@@ -192,57 +272,132 @@ module.exports = (io, socket) => {
     /**
      * WebRTC Offer
      */
-    socket.on('call:offer', (data) => {
-        const { callId, offer, to } = data;
-        
-        logger.info(`[CallHandlers] Relaying offer from ${userId} to ${to} in call ${callId}`);
-        
-        // Relay offer to specific user
-        io.to(`user:${to}`).emit('call:offer', {
-            callId,
-            offer,
-            from: userId
-        });
+    socket.on('call:offer', async (data) => {
+        try {
+            const { callId, offer, to } = data;
+
+            // Validate required fields
+            if (!callId || !offer || !to) {
+                logger.warn(`[CallHandlers] Malformed call:offer payload from ${userId}: missing callId, offer, or to`);
+                socket.emit('call:error', { code: 'INVALID_PAYLOAD', message: 'Missing required fields: callId, offer, to' });
+                return;
+            }
+
+            // Authorization check: userId must be participant, and 'to' must be participant
+            const auth = await isAuthorizedCallParticipant(callId, userId, to);
+            if (!auth.authorized) {
+                logger.warn(`[CallHandlers] Unauthorized call:offer attempt by ${userId} to ${to} for call ${callId}`);
+                socket.emit('call:error', { code: 'UNAUTHORIZED', message: 'Not a participant of this call' });
+                return;
+            }
+
+            logger.info(`[CallHandlers] Relaying offer from ${userId} to ${to} in call ${callId}`);
+
+            // Relay offer to specific user
+            io.to(`user:${to}`).emit('call:offer', {
+                callId,
+                offer,
+                from: userId
+            });
+        } catch (error) {
+            logger.error('[CallHandlers] call:offer error:', error);
+            socket.emit('call:error', { code: 'SERVER_ERROR', message: error.message });
+        }
     });
 
     /**
      * WebRTC Answer
      */
-    socket.on('call:answer', (data) => {
-        const { callId, answer, to } = data;
-        
-        logger.info(`[CallHandlers] Relaying answer from ${userId} to ${to} in call ${callId}`);
-        
-        // Relay answer to specific user
-        io.to(`user:${to}`).emit('call:answer', {
-            callId,
-            answer,
-            from: userId
-        });
+    socket.on('call:answer', async (data) => {
+        try {
+            const { callId, answer, to } = data;
+
+            // Validate required fields
+            if (!callId || typeof callId !== 'string' || callId.trim() === '') {
+                logger.warn(`[CallHandlers] Malformed call:answer payload from ${userId}: missing or invalid callId`);
+                socket.emit('call:error', { code: 'INVALID_PAYLOAD', message: 'Missing or invalid callId' });
+                return;
+            }
+            if (!answer) {
+                logger.warn(`[CallHandlers] Malformed call:answer payload from ${userId}: missing answer`);
+                socket.emit('call:error', { code: 'INVALID_PAYLOAD', message: 'Missing answer' });
+                return;
+            }
+            if (!to || typeof to !== 'string' || to.trim() === '') {
+                logger.warn(`[CallHandlers] Malformed call:answer payload from ${userId}: missing or invalid to`);
+                socket.emit('call:error', { code: 'INVALID_PAYLOAD', message: 'Missing or invalid to' });
+                return;
+            }
+
+            // Authorization check: userId must be participant, and 'to' must be participant
+            const auth = await isAuthorizedCallParticipant(callId, userId, to);
+            if (!auth.authorized) {
+                logger.warn(`[CallHandlers] Unauthorized call:answer attempt by ${userId} to ${to} for call ${callId}`);
+                socket.emit('call:error', { code: 'UNAUTHORIZED', message: 'Not a participant of this call' });
+                return;
+            }
+
+            logger.info(`[CallHandlers] Relaying answer from ${userId} to ${to} in call ${callId}`);
+
+            // Relay answer to specific user
+            io.to(`user:${to}`).emit('call:answer', {
+                callId,
+                answer,
+                from: userId
+            });
+        } catch (error) {
+            logger.error('[CallHandlers] call:answer error:', error);
+            socket.emit('call:error', { code: 'SERVER_ERROR', message: error.message });
+        }
     });
 
     /**
      * ICE candidate exchange
      */
-    socket.on('call:ice-candidate', (data) => {
-        const { callId, candidate, to } = data;
+    socket.on('call:ice-candidate', async (data) => {
+        try {
+            const { callId, candidate, to } = data;
 
-        logger.info(`[CallHandlers] Relaying ICE candidate from ${userId} in call ${callId}`);
+            // Validate required fields
+            if (!callId || typeof callId !== 'string' || callId.trim() === '') {
+                logger.warn(`[CallHandlers] Malformed call:ice-candidate payload from ${userId}: missing or invalid callId`);
+                socket.emit('call:error', { code: 'INVALID_PAYLOAD', message: 'Missing or invalid callId' });
+                return;
+            }
+            if (!candidate) {
+                logger.warn(`[CallHandlers] Malformed call:ice-candidate payload from ${userId}: missing candidate`);
+                socket.emit('call:error', { code: 'INVALID_PAYLOAD', message: 'Missing candidate' });
+                return;
+            }
 
-        if (to) {
-            // Send to specific user
-            io.to(`user:${to}`).emit('call:ice-candidate', {
-                callId,
-                candidate,
-                from: userId
-            });
-        } else {
-            // Broadcast to call room
-            socket.to(`call:${callId}`).emit('call:ice-candidate', {
-                callId,
-                candidate,
-                from: userId
-            });
+            // Authorization check: userId must be participant, and 'to' (if provided) must be participant
+            const auth = await isAuthorizedCallParticipant(callId, userId, to || null);
+            if (!auth.authorized) {
+                logger.warn(`[CallHandlers] Unauthorized call:ice-candidate attempt by ${userId} for call ${callId}`);
+                socket.emit('call:error', { code: 'UNAUTHORIZED', message: 'Not a participant of this call' });
+                return;
+            }
+
+            logger.info(`[CallHandlers] Relaying ICE candidate from ${userId} in call ${callId}`);
+
+            if (to) {
+                // Send to specific user
+                io.to(`user:${to}`).emit('call:ice-candidate', {
+                    callId,
+                    candidate,
+                    from: userId
+                });
+            } else {
+                // Broadcast to call room
+                socket.to(`call:${callId}`).emit('call:ice-candidate', {
+                    callId,
+                    candidate,
+                    from: userId
+                });
+            }
+        } catch (error) {
+            logger.error('[CallHandlers] call:ice-candidate error:', error);
+            socket.emit('call:error', { code: 'SERVER_ERROR', message: error.message });
         }
     });
 
@@ -448,6 +603,21 @@ module.exports = (io, socket) => {
         try {
             const { callId, answer } = data;
 
+            // Validate required fields
+            if (!callId || typeof callId !== 'string' || callId.trim() === '') {
+                logger.warn(`[CallHandlers] Malformed call:accept payload from ${userId}: missing or invalid callId`);
+                socket.emit('call:error', { code: 'INVALID_PAYLOAD', message: 'Missing or invalid callId' });
+                return;
+            }
+
+            // Authorization check
+            const auth = await isAuthorizedCallParticipant(callId, userId);
+            if (!auth.authorized) {
+                logger.warn(`[CallHandlers] Unauthorized call:accept attempt by ${userId} for call ${callId}`);
+                socket.emit('call:error', { code: 'UNAUTHORIZED', message: 'Not a participant of this call' });
+                return;
+            }
+
             logger.info(`[CallHandlers] User ${userId} accepting call ${callId}`);
 
             clearCallTimer(callId);
@@ -455,7 +625,7 @@ module.exports = (io, socket) => {
             const callLog = await CallLog.findById(callId);
             
             if (!callLog) {
-                return socket.emit('error', { message: 'Call not found' });
+                return socket.emit('call:error', { code: 'NOT_FOUND', message: 'Call not found' });
             }
 
             callLog.status = 'answered';
@@ -503,6 +673,21 @@ module.exports = (io, socket) => {
         try {
             const { callId, reason } = data;
 
+            // Validate required fields
+            if (!callId || typeof callId !== 'string' || callId.trim() === '') {
+                logger.warn(`[CallHandlers] Malformed call:reject payload from ${userId}: missing or invalid callId`);
+                socket.emit('call:error', { code: 'INVALID_PAYLOAD', message: 'Missing or invalid callId' });
+                return;
+            }
+
+            // Authorization check
+            const auth = await isAuthorizedCallParticipant(callId, userId);
+            if (!auth.authorized) {
+                logger.warn(`[CallHandlers] Unauthorized call:reject attempt by ${userId} for call ${callId}`);
+                socket.emit('call:error', { code: 'UNAUTHORIZED', message: 'Not a participant of this call' });
+                return;
+            }
+
             logger.info(`[CallHandlers] User ${userId} rejecting call ${callId}, reason: ${reason}`);
 
             clearCallTimer(callId);
@@ -510,7 +695,7 @@ module.exports = (io, socket) => {
             const callLog = await CallLog.findById(callId);
             
             if (!callLog) {
-                return socket.emit('error', { message: 'Call not found' });
+                return socket.emit('call:error', { code: 'NOT_FOUND', message: 'Call not found' });
             }
 
             callLog.status = reason === 'busy' ? 'busy' : 'declined';
@@ -568,6 +753,21 @@ module.exports = (io, socket) => {
         try {
             const { callId } = data;
 
+            // Validate required fields
+            if (!callId || typeof callId !== 'string' || callId.trim() === '') {
+                logger.warn(`[CallHandlers] Malformed call:end payload from ${userId}: missing or invalid callId`);
+                socket.emit('call:error', { code: 'INVALID_PAYLOAD', message: 'Missing or invalid callId' });
+                return;
+            }
+
+            // Authorization check
+            const auth = await isAuthorizedCallParticipant(callId, userId);
+            if (!auth.authorized) {
+                logger.warn(`[CallHandlers] Unauthorized call:end attempt by ${userId} for call ${callId}`);
+                socket.emit('call:error', { code: 'UNAUTHORIZED', message: 'Not a participant of this call' });
+                return;
+            }
+
             logger.info(`[CallHandlers] User ${userId} ending call ${callId}`);
 
             clearCallTimer(callId);
@@ -575,7 +775,7 @@ module.exports = (io, socket) => {
             const callLog = await CallLog.findById(callId);
             
             if (!callLog) {
-                return socket.emit('error', { message: 'Call not found' });
+                return socket.emit('call:error', { code: 'NOT_FOUND', message: 'Call not found' });
             }
 
             callLog.status = 'ended';
@@ -637,30 +837,62 @@ module.exports = (io, socket) => {
     /**
      * Toggle video
      */
-    socket.on('call:toggle-video', (data) => {
-        const { callId, enabled } = data;
+    socket.on('call:toggle-video', async (data) => {
+        try {
+            // Validate payload
+            if (!data || typeof data !== 'object' || !data.callId || typeof data.callId !== 'string' || typeof data.enabled !== 'boolean') {
+                logger.warn(`[CallHandlers] Malformed call:toggle-video payload from ${userId}:`, data);
+                return;
+            }
 
-        logger.info(`[CallHandlers] User ${userId} toggled video to ${enabled} in call ${callId}`);
+            // Authorization check
+            const auth = await isAuthorizedCallParticipant(data.callId, userId);
+            if (!auth.authorized) {
+                logger.warn(`[CallHandlers] Unauthorized call:toggle-video attempt by ${userId} for call ${data.callId}`);
+                return;
+            }
 
-        socket.to(`call:${callId}`).emit('call:video-toggled', {
-            callId,
-            userId,
-            enabled
-        });
+            logger.info(`[CallHandlers] User ${userId} toggled video to ${data.enabled} in call ${data.callId}`);
+
+            // Emit to call room (other participants)
+            socket.to(`call:${data.callId}`).emit('call:video-toggled', {
+                callId: data.callId,
+                userId,
+                enabled: data.enabled
+            });
+        } catch (error) {
+            logger.error('[CallHandlers] call:toggle-video error:', error);
+        }
     });
 
     /**
      * Toggle audio
      */
-    socket.on('call:toggle-audio', (data) => {
-        const { callId, enabled } = data;
+    socket.on('call:toggle-audio', async (data) => {
+        try {
+            // Validate payload
+            if (!data || typeof data !== 'object' || !data.callId || typeof data.callId !== 'string' || typeof data.enabled !== 'boolean') {
+                logger.warn(`[CallHandlers] Malformed call:toggle-audio payload from ${userId}:`, data);
+                return;
+            }
 
-        logger.info(`[CallHandlers] User ${userId} toggled audio to ${enabled} in call ${callId}`);
+            // Authorization check
+            const auth = await isAuthorizedCallParticipant(data.callId, userId);
+            if (!auth.authorized) {
+                logger.warn(`[CallHandlers] Unauthorized call:toggle-audio attempt by ${userId} for call ${data.callId}`);
+                return;
+            }
 
-        socket.to(`call:${callId}`).emit('call:audio-toggled', {
-            callId,
-            userId,
-            enabled
-        });
+            logger.info(`[CallHandlers] User ${userId} toggled audio to ${data.enabled} in call ${data.callId}`);
+
+            // Emit to call room (other participants)
+            socket.to(`call:${data.callId}`).emit('call:audio-toggled', {
+                callId: data.callId,
+                userId,
+                enabled: data.enabled
+            });
+        } catch (error) {
+            logger.error('[CallHandlers] call:toggle-audio error:', error);
+        }
     });
 };
