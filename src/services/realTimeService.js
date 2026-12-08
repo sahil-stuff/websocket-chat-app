@@ -208,8 +208,10 @@ class RealTimeService {
                         this.io.to(`user:${uid}`).emit('event:updated', payload);
                     }
                 }
-            } else {
+            } else if (options.isPublicEvent === true) {
                 this.io.to('map:updates').emit('event:updated', payload);
+            } else {
+                this.io.to(`event:${eventId}`).emit('event:updated', payload);
             }
 
             logger.debug('Event update broadcasted (scoped)', { eventId });

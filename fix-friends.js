@@ -3,7 +3,7 @@ const User = require('./src/models/User');
 const Friendship = require('./src/models/Friendship');
 
 async function fix() {
-    await mongoose.connect('mongodb+srv://websocketchathelp_db_user:5E0WUGjy2s7xb64l@cluster0.u8ops6h.mongodb.net/websocket_chat?retryWrites=true&w=majority&appName=Cluster0');
+    await mongoose.connect(process.env.MONGODB_URI);
     console.log('Connected to DB');
     
     const friendships = await Friendship.find({});

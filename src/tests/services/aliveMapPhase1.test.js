@@ -247,23 +247,66 @@ describe('ASTRA Alive Map Phase 1 (P1.03–P1.10 & P1.06a)', () => {
     expect(emitted.location.latitude).not.toBe(12.9716123);
   });
 
-  test('P1.03c: realTimeService.notifyEventUpdate scopes to map:updates or subscriberIds without global io.emit', () => {
+  test('P1.03c: realTimeService.notifyEventUpdate scopes to event:<id>, subscriberIds, or map:updates only when public', () => {
     const realTimeService = require('../../services/realTimeService');
     const globalEmit = jest.fn();
     const roomEmit = jest.fn();
     const toMock = jest.fn(() => ({ emit: roomEmit }));
     realTimeService.setIO({ emit: globalEmit, to: toMock });
 
-    realTimeService.notifyEventUpdate('ev_1', { title: 'Party', __v: 9 });
+    realTimeService.notifyEventUpdate('ev_1', { title: 'PrivateParty', __v: 9 });
     expect(globalEmit).not.toHaveBeenCalled();
-    expect(toMock).toHaveBeenCalledWith('map:updates');
+    expect(toMock).toHaveBeenCalledWith('event:ev_1');
     expect(roomEmit).toHaveBeenCalledWith('event:updated', expect.objectContaining({ eventId: 'ev_1' }));
+
+    roomEmit.mockClear();
+    realTimeService.notifyEventUpdate('ev_pub', { title: 'PublicFest' }, { isPublicEvent: true });
+    expect(toMock).toHaveBeenCalledWith('map:updates');
 
     roomEmit.mockClear();
     realTimeService.notifyEventUpdate('ev_2', { title: 'VIP' }, { subscriberIds: ['u10', 'u20'] });
     expect(globalEmit).not.toHaveBeenCalled();
     expect(toMock).toHaveBeenCalledWith('user:u10');
     expect(toMock).toHaveBeenCalledWith('user:u20');
+  });
+
+  test('P1.06b: eventHandlers enforces fail-closed organizer auth and derives RSVP acting user from socket.userId', async () => {
+    const Event = require('../../models/Event');
+    const eventHandlers = require('../../websocket/eventHandlers');
+    const handlers = {};
+    const roomEmit = jest.fn();
+    const io = { to: jest.fn(() => ({ emit: roomEmit })) };
+    const socket = { userId: 'attacker_1', on: (ev, fn) => { handlers[ev] = fn; } };
+    eventHandlers(io, socket);
+
+    // Fail-closed when owner fields are missing on event:notify_update
+    jest.spyOn(Event, 'findById').mockReturnValueOnce({
+      select: () => ({ lean: async () => ({ _id: 'ev_no_owner' }) }),
+    });
+    await handlers['event:notify_update']({ eventId: 'ev_no_owner', updates: { title: 'Hijack' } });
+    expect(roomEmit).not.toHaveBeenCalled();
+
+    // Non-organizer rejected on event:notify_cancellation
+    jest.spyOn(Event, 'findById').mockReturnValueOnce({
+      select: () => ({ lean: async () => ({ _id: 'ev_1', organizer: 'org_1', title: 'Meetup' }) }),
+    });
+    await handlers['event:notify_cancellation']({ eventId: 'ev_1', reason: 'Fake cancel' });
+    expect(roomEmit).not.toHaveBeenCalled();
+
+    // event:notify_rsvp rejects invalid status and derives userId from socket.userId (ignores spoofed rsvpUserId)
+    await handlers['event:notify_rsvp']({ eventId: 'ev_1', rsvpUserId: 'victim_99', status: 'admin_override' });
+    expect(roomEmit).not.toHaveBeenCalled();
+
+    jest.spyOn(Event, 'findById').mockReturnValueOnce({
+      select: () => ({ lean: async () => ({ _id: 'ev_1', organizer: 'org_1', visibility: 'public', isActive: true, isCancelled: false }) }),
+    });
+    await handlers['event:notify_rsvp']({ eventId: 'ev_1', rsvpUserId: 'victim_99', status: 'going' });
+    expect(io.to).toHaveBeenCalledWith('user:org_1');
+    expect(roomEmit).toHaveBeenCalledWith('event:new_rsvp', expect.objectContaining({
+      eventId: 'ev_1',
+      userId: 'attacker_1',
+      status: 'going',
+    }));
   });
 
   test('P1.05b: LocationPersistenceWorker uses Redis eval CAS and restores pendingBuffer on bulkWrite failure', async () => {
