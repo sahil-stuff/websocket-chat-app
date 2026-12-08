@@ -1,6 +1,8 @@
 const { Location } = require('../models');
 const { geofencingService, privacyService } = require('../services');
 const realTimeService = require('../services/realTimeService');
+const locationIngestionService = require('../services/locationIngestionService');
+const locationPersistenceWorker = require('../services/locationPersistenceWorker');
 const Event = require('../models/Event');
 const logger = require('../utils/logger');
 const { handleLocationRoomJoin, handleLocationRoomLeave } = require('./roomConvention');
@@ -14,29 +16,16 @@ module.exports = (io, socket) => {
     const userId = socket.userId;
 
     /**
-     * Update location
+     * Update location (P1.04 unified ingestion + P1.05 coalesced persistence)
      */
     socket.on('location:update', async (data) => {
         try {
-            // Accept both payload formats:
-            // Client sends: { location: { lat, lng }, timestamp }
-            // Legacy:       { latitude, longitude, accuracy }
-            let latitude, longitude, accuracy;
-
-            if (data.location && data.location.lat != null) {
-                latitude = data.location.lat;
-                longitude = data.location.lng;
-                accuracy = data.accuracy;
-            } else {
-                latitude = data.latitude;
-                longitude = data.longitude;
-                accuracy = data.accuracy;
-            }
-
-            if (latitude == null || longitude == null) {
-                logger.debug('Invalid location data received', { userId, data });
+            const ingested = locationIngestionService.ingest(userId, data);
+            if (!ingested.accepted) {
+                logger.debug('Location sample rejected by ingestion gate', { userId, reason: ingested.reason });
                 return;
             }
+            const { latitude, longitude, accuracy } = ingested.sample;
 
             // Update location
             let location = await Location.getUserLocation(userId);
@@ -56,6 +45,12 @@ module.exports = (io, socket) => {
                 await location.updateCoordinates(latitude, longitude, accuracy);
             }
 
+            await locationPersistenceWorker.publishCurrentState(userId, ingested.sample, {
+                ghostMode: Boolean(location.ghostMode),
+                visibility: location.visibility || 'friends',
+                policyRevision: location.policyRevision || 0,
+            });
+
             // Check geofences
             const geofenceEvents = await geofencingService.checkGeofences(userId, { latitude, longitude });
             
@@ -64,44 +59,12 @@ module.exports = (io, socket) => {
                 realTimeService.notifyGeofenceEvent(userId, geofence, event);
             });
 
-            // Check for nearby events (within 1km) and notify
-            try {
-                const nearbyEvents = await Event.find({
-                    'location.coordinates': {
-                        $near: {
-                            $geometry: { type: 'Point', coordinates: [longitude, latitude] },
-                            $maxDistance: 1000 // 1km
-                        }
-                    },
-                    isActive: true,
-                    isCancelled: false,
-                    startDate: {
-                        $gte: new Date(),
-                        $lte: new Date(Date.now() + 24 * 60 * 60 * 1000) // Starting within 24h
-                    }
-                }).select('title startDate location').limit(3).lean();
-
-                if (nearbyEvents.length > 0) {
-                    socket.emit('events:nearby', {
-                        events: nearbyEvents.map(e => ({
-                            id: e._id,
-                            title: e.title,
-                            startDate: e.startDate,
-                            latitude: e.location?.coordinates?.[1],
-                            longitude: e.location?.coordinates?.[0]
-                        }))
-                    });
-                }
-            } catch (eventError) {
-                logger.debug('Nearby events check failed', { error: eventError.message });
-            }
-
-            // Broadcast location update to nearby users (skip if ghost mode)
+            // Broadcast location update to authorized friends (privacyService + coarse projection enforced in realTimeService)
             if (!location.ghostMode) {
                 realTimeService.broadcastLocationUpdate(userId, location);
             }
 
-            logger.debug('Location updated', { userId, latitude, longitude });
+            logger.debug('Location updated', { userId });
         } catch (error) {
             logger.error('Error updating location', { error: error.message, userId });
             socket.emit('error', { message: 'Failed to update location' });

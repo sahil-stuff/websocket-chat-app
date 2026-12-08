@@ -54,7 +54,11 @@ async function testWebSocketBroadcast() {
   try {
     // Connect to MongoDB
     console.log('\n📝 Step 1: Connecting to MongoDB...');
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb+srv://websocketchathelp_db_user:5E0WUGjy2s7xb64l@cluster0.u8ops6h.mongodb.net/websocket_chat?retryWrites=true&w=majority&appName=Cluster0');
+    const mongoUri = process.env.MONGODB_URI;
+    if (!mongoUri) {
+      throw new Error('MONGODB_URI environment variable is required');
+    }
+    await mongoose.connect(mongoUri);
     console.log('✅ Connected to MongoDB');
     
     // Get a test user

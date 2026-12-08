@@ -3,6 +3,7 @@ import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { AliveMapOverlay } from './AliveMapOverlay.jsx';
+import DiscoverySheet from './DiscoverySheet.jsx';
 import { createMapActionAdapter } from '../utils/mapActionAdapter.js';
 
 afterEach(() => {
@@ -72,6 +73,23 @@ describe('P4.01 / P4.03 / P4.04 / P4.05 / P4.07 AliveMapOverlay', () => {
       status: 'actionUnavailable',
       reason: 'DEAL_CLAIM_UNAVAILABLE',
     });
+  });
+
+  it('supports DiscoverySheet ARIA tabpanel and ArrowRight/ArrowLeft keyboard navigation', () => {
+    render(
+      <DiscoverySheet
+        horizonBar={<div data-testid="horizon-slot">Horizon</div>}
+      />
+    );
+
+    expect(screen.getByTestId('horizon-slot')).toBeTruthy();
+    const tablist = screen.getByRole('tablist', { name: 'Discovery tabs' });
+    expect(tablist).toBeTruthy();
+    const peopleTab = screen.getByRole('tab', { name: /People/i });
+    fireEvent.keyDown(peopleTab, { key: 'ArrowRight' });
+    const activityTab = screen.getByRole('tab', { name: /Activity/i });
+    expect(activityTab.getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tabpanel')).toBeTruthy();
   });
 });
 

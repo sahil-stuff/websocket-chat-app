@@ -25,14 +25,14 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/50</span>
+                <span class='fraction'>0/48</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>0/18</span>
+                <span class='fraction'>0/16</span>
             </div>
         
             
@@ -46,7 +46,7 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/50</span>
+                <span class='fraction'>0/48</span>
             </div>
         
             
@@ -196,12 +196,9 @@
 <a name='L131'></a><a href='#L131'>131</a>
 <a name='L132'></a><a href='#L132'>132</a>
 <a name='L133'></a><a href='#L133'>133</a>
-<a name='L134'></a><a href='#L134'>134</a>
-<a name='L135'></a><a href='#L135'>135</a>
-<a name='L136'></a><a href='#L136'>136</a>
-<a name='L137'></a><a href='#L137'>137</a>
-<a name='L138'></a><a href='#L138'>138</a>
-<a name='L139'></a><a href='#L139'>139</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
+<a name='L134'></a><a href='#L134'>134</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -221,25 +218,12 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -257,6 +241,12 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -342,6 +332,8 @@
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">const { Location } = <span class="cstat-no" title="statement not covered" >require('../models');</span>
 const { geofencingService, privacyService } = <span class="cstat-no" title="statement not covered" >require('../services');</span>
 const realTimeService = <span class="cstat-no" title="statement not covered" >require('../services/realTimeService');</span>
+const locationIngestionService = <span class="cstat-no" title="statement not covered" >require('../services/locationIngestionService');</span>
+const locationPersistenceWorker = <span class="cstat-no" title="statement not covered" >require('../services/locationPersistenceWorker');</span>
 const Event = <span class="cstat-no" title="statement not covered" >require('../models/Event');</span>
 const logger = <span class="cstat-no" title="statement not covered" >require('../utils/logger');</span>
 const { handleLocationRoomJoin, handleLocationRoomLeave } = <span class="cstat-no" title="statement not covered" >require('./roomConvention');</span>
@@ -355,29 +347,16 @@ const { handleLocationRoomJoin, handleLocationRoomLeave } = <span class="cstat-n
     const userId = <span class="cstat-no" title="statement not covered" >socket.userId;</span>
 &nbsp;
     /**
-     * Update location
+     * Update location (P1.04 unified ingestion + P1.05 coalesced persistence)
      */
 <span class="cstat-no" title="statement not covered" >    socket.on('location:update', <span class="fstat-no" title="function not covered" >as</span>ync (data) =&gt; {</span>
 <span class="cstat-no" title="statement not covered" >        try {</span>
-            // Accept both payload formats:
-            // Client sends: { location: { lat, lng }, timestamp }
-            // Legacy:       { latitude, longitude, accuracy }
-            let latitude, longitude, accuracy;
-&nbsp;
-<span class="cstat-no" title="statement not covered" >            if (data.location &amp;&amp; data.location.lat != null) {</span>
-<span class="cstat-no" title="statement not covered" >                latitude = data.location.lat;</span>
-<span class="cstat-no" title="statement not covered" >                longitude = data.location.lng;</span>
-<span class="cstat-no" title="statement not covered" >                accuracy = data.accuracy;</span>
-            } else {
-<span class="cstat-no" title="statement not covered" >                latitude = data.latitude;</span>
-<span class="cstat-no" title="statement not covered" >                longitude = data.longitude;</span>
-<span class="cstat-no" title="statement not covered" >                accuracy = data.accuracy;</span>
-            }
-&nbsp;
-<span class="cstat-no" title="statement not covered" >            if (latitude == null || longitude == null) {</span>
-<span class="cstat-no" title="statement not covered" >                logger.debug('Invalid location data received', { userId, data });</span>
+            const ingested = <span class="cstat-no" title="statement not covered" >locationIngestionService.ingest(userId, data);</span>
+<span class="cstat-no" title="statement not covered" >            if (!ingested.accepted) {</span>
+<span class="cstat-no" title="statement not covered" >                logger.debug('Location sample rejected by ingestion gate', { userId, reason: ingested.reason });</span>
 <span class="cstat-no" title="statement not covered" >                return;</span>
             }
+            const { latitude, longitude, accuracy } = <span class="cstat-no" title="statement not covered" >ingested.sample;</span>
 &nbsp;
             // Update location
             let location = <span class="cstat-no" title="statement not covered" >await Location.getUserLocation(userId);</span>
@@ -396,6 +375,12 @@ const { handleLocationRoomJoin, handleLocationRoomLeave } = <span class="cstat-n
             } else {
 <span class="cstat-no" title="statement not covered" >                await location.updateCoordinates(latitude, longitude, accuracy);</span>
             }
+&nbsp;
+<span class="cstat-no" title="statement not covered" >            await locationPersistenceWorker.publishCurrentState(userId, ingested.sample, {</span>
+                ghostMode: Boolean(location.ghostMode),
+                visibility: location.visibility || 'friends',
+                policyRevision: location.policyRevision || 0,
+            });
 &nbsp;
             // Check geofences
             const geofenceEvents = <span class="cstat-no" title="statement not covered" >await geofencingService.checkGeofences(userId, { latitude, longitude });</span>
@@ -484,7 +469,7 @@ const { handleLocationRoomJoin, handleLocationRoomLeave } = <span class="cstat-n
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-11-30T05:06:09.573Z
+                at 2026-12-07T10:35:17.897Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

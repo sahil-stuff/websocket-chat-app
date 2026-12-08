@@ -25,21 +25,16 @@ class RealTimeService {
     }
 
     /**
-     * Broadcast location update only to user's accepted friends (not all users)
+     * Broadcast location update only to authorized accepted friends,
+     * respecting privacyService.evaluateLocationAccess and coarse projection.
      */
     async broadcastLocationUpdate(userId, location) {
         try {
-            if (!this.io) return;
+            if (!this.io || !location) return;
+            if (location.ghostMode || location.visibility === 'nobody') return;
 
-            const payload = {
-                userId,
-                location: {
-                    latitude: location.latitude,
-                    longitude: location.longitude,
-                    accuracy: location.accuracy,
-                    lastUpdate: location.lastUpdate
-                }
-            };
+            const privacyService = require('./privacyService');
+            const { projectUserEntity } = require('./mapProjectionService');
 
             // Only send to friends, never broadcast to all users
             let friendIds = [];
@@ -62,11 +57,34 @@ class RealTimeService {
                 }
             }
 
-            friendIds.forEach(friendId => {
-                this.io.to(`user:${friendId}`).emit('location:update', payload);
-            });
+            let emittedCount = 0;
+            for (const friendId of friendIds) {
+                const decision = await privacyService.evaluateLocationAccess(
+                    friendId,
+                    userId,
+                    location,
+                    { layer: 'friends' }
+                );
+                if (!decision || !decision.allowed) continue;
 
-            logger.debug('Location update broadcasted to friends', { userId, friendCount: friendIds.length });
+                const projected = projectUserEntity(friendId, location, decision);
+                if (!projected) continue;
+
+                this.io.to(`user:${friendId}`).emit('location:update', {
+                    userId,
+                    location: {
+                        latitude: projected.latitude,
+                        longitude: projected.longitude,
+                        accuracy: projected.precision === 'coarse' ? projected.coarseRadiusMeters : location.accuracy,
+                        isApproximate: projected.precision === 'coarse',
+                        coarseRadiusMeters: projected.coarseRadiusMeters ?? null,
+                        lastUpdate: location.lastUpdate
+                    }
+                });
+                emittedCount++;
+            }
+
+            logger.debug('Location update broadcasted to authorized friends', { userId, friendCount: emittedCount });
         } catch (error) {
             logger.error('Error broadcasting location update', { error: error.message, userId });
         }
@@ -76,14 +94,14 @@ class RealTimeService {
         try {
             if (!this.io) return;
 
-            // Notify both users
-            this.io.to(user1Id.toString()).emit('discovery:new_match', {
+            // Notify both users via scoped user:<id> room
+            this.io.to(`user:${user1Id}`).emit('discovery:new_match', {
                 matchId: match._id,
                 user: user2Id,
                 compatibilityScore: match.compatibilityScore
             });
 
-            this.io.to(user2Id.toString()).emit('discovery:new_match', {
+            this.io.to(`user:${user2Id}`).emit('discovery:new_match', {
                 matchId: match._id,
                 user: user1Id,
                 compatibilityScore: match.compatibilityScore
@@ -99,7 +117,7 @@ class RealTimeService {
         try {
             if (!this.io) return;
 
-            this.io.to(likedId.toString()).emit('discovery:like_received', {
+            this.io.to(`user:${likedId}`).emit('discovery:like_received', {
                 userId: likerId,
                 compatibilityScore
             });
@@ -115,7 +133,7 @@ class RealTimeService {
             if (!this.io) return;
 
             const eventName = `geofence:${eventType}`;
-            this.io.to(userId.toString()).emit(eventName, {
+            this.io.to(`user:${userId}`).emit(eventName, {
                 geofenceId: geofence._id,
                 geofenceName: geofence.name,
                 message: eventType === 'enter' ? geofence.enterMessage : geofence.exitMessage,
@@ -132,7 +150,7 @@ class RealTimeService {
         try {
             if (!this.io) return;
 
-            this.io.to(userId.toString()).emit('promotion:nearby', {
+            this.io.to(`user:${userId}`).emit('promotion:nearby', {
                 promotionId: promotion._id,
                 business: {
                     id: business._id,
@@ -158,7 +176,7 @@ class RealTimeService {
         try {
             if (!this.io) return;
 
-            this.io.to(userId.toString()).emit('event:reminder', {
+            this.io.to(`user:${userId}`).emit('event:reminder', {
                 eventId: event._id,
                 eventName: event.title,
                 startsIn
@@ -170,16 +188,31 @@ class RealTimeService {
         }
     }
 
-    notifyEventUpdate(eventId, update) {
+    notifyEventUpdate(eventId, update, options = {}) {
         try {
-            if (!this.io) return;
+            if (!this.io || !eventId) return;
 
-            this.io.emit('event:updated', {
-                eventId,
-                updates: update
-            });
+            const safeUpdates = update && typeof update === 'object' ? {
+                title: update.title,
+                status: update.status,
+                startDate: update.startDate,
+                endDate: update.endDate,
+                location: update.location,
+                category: update.category,
+            } : {};
+            const payload = { eventId: String(eventId), updates: safeUpdates };
 
-            logger.debug('Event update broadcasted', { eventId });
+            if (Array.isArray(options.subscriberIds) && options.subscriberIds.length > 0) {
+                for (const uid of options.subscriberIds) {
+                    if (uid) {
+                        this.io.to(`user:${uid}`).emit('event:updated', payload);
+                    }
+                }
+            } else {
+                this.io.to('map:updates').emit('event:updated', payload);
+            }
+
+            logger.debug('Event update broadcasted (scoped)', { eventId });
         } catch (error) {
             logger.error('Error broadcasting event update', { error: error.message });
         }

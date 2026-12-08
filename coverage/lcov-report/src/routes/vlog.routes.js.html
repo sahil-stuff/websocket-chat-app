@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/13</span>
+                <span class='fraction'>13/13</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/13</span>
+                <span class='fraction'>13/13</span>
             </div>
         
             
@@ -61,7 +61,7 @@
             </div>
         </template>
     </div>
-    <div class='status-line low'></div>
+    <div class='status-line high'></div>
     <pre><table class="coverage">
 <tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
 <a name='L2'></a><a href='#L2'>2</a>
@@ -105,34 +105,34 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">/**
  * Vlog Routes
  * 
@@ -140,34 +140,34 @@
  * @module routes/vlog
  */
 &nbsp;
-const express = <span class="cstat-no" title="statement not covered" >require('express');</span>
-const router = <span class="cstat-no" title="statement not covered" >express.Router();</span>
-const vlogController = <span class="cstat-no" title="statement not covered" >require('../controllers/vlogController');</span>
-const { authenticate, optionalAuth } = <span class="cstat-no" title="statement not covered" >require('../middleware');</span>
+const express = require('express');
+const router = express.Router();
+const vlogController = require('../controllers/vlogController');
+const { authenticate, optionalAuth } = require('../middleware');
 &nbsp;
 // Public endpoints - discover vlogs feed
-<span class="cstat-no" title="statement not covered" >router.get('/', optionalAuth, vlogController.discoverVlogs);</span>
-<span class="cstat-no" title="statement not covered" >router.get('/discover', optionalAuth, vlogController.discoverVlogs);</span>
+router.get('/', optionalAuth, vlogController.discoverVlogs);
+router.get('/discover', optionalAuth, vlogController.discoverVlogs);
 &nbsp;
 // Get single vlog by ID
-<span class="cstat-no" title="statement not covered" >router.get('/:vlogId', optionalAuth, vlogController.getVlogById);</span>
+router.get('/:vlogId', optionalAuth, vlogController.getVlogById);
 &nbsp;
 // User's vlogs
-<span class="cstat-no" title="statement not covered" >router.get('/my-vlogs/:handle', optionalAuth, vlogController.getUserVlogs);</span>
+router.get('/my-vlogs/:handle', optionalAuth, vlogController.getUserVlogs);
 &nbsp;
 // Protected endpoints - require authentication
-<span class="cstat-no" title="statement not covered" >router.use(authenticate);</span>
+router.use(authenticate);
 &nbsp;
 // Create vlog
-<span class="cstat-no" title="statement not covered" >router.post('/', vlogController.createVlog);</span>
+router.post('/', vlogController.createVlog);
 &nbsp;
 // Like/unlike vlog
-<span class="cstat-no" title="statement not covered" >router.post('/:vlogId/like', vlogController.toggleLikeVlog);</span>
+router.post('/:vlogId/like', vlogController.toggleLikeVlog);
 &nbsp;
 // Delete vlog
-<span class="cstat-no" title="statement not covered" >router.delete('/:vlogId', vlogController.deleteVlog);</span>
+router.delete('/:vlogId', vlogController.deleteVlog);
 &nbsp;
-<span class="cstat-no" title="statement not covered" >module.exports = router;</span>
+module.exports = router;
 &nbsp;</pre></td></tr></table></pre>
 
                 <div class='push'></div><!-- for sticky footer -->
@@ -175,7 +175,7 @@ const { authenticate, optionalAuth } = <span class="cstat-no" title="statement n
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-11-30T05:06:09.573Z
+                at 2026-12-07T10:35:17.897Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

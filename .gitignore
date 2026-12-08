@@ -36,3 +36,7 @@ tasks/
 .orchestrator/
 *.db-wal
 *.db-shm
+coverage/
+.ai-debug.pid
+check-password.js
+check-user.js

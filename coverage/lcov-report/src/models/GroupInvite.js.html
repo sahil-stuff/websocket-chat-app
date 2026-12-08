@@ -23,9 +23,9 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">40% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/30</span>
+                <span class='fraction'>12/30</span>
             </div>
         
             
@@ -44,9 +44,9 @@
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">46.15% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/26</span>
+                <span class='fraction'>12/26</span>
             </div>
         
             
@@ -185,10 +185,10 @@
 <a name='L120'></a><a href='#L120'>120</a>
 <a name='L121'></a><a href='#L121'>121</a>
 <a name='L122'></a><a href='#L122'>122</a>
-<a name='L123'></a><a href='#L123'>123</a></td><td class="line-coverage quiet"><span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<a name='L123'></a><a href='#L123'>123</a></td><td class="line-coverage quiet"><span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -272,31 +272,17 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">3x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -304,13 +290,27 @@
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
 <span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">const mongoose = <span class="cstat-no" title="statement not covered" >require('mongoose');</span>
-const crypto = <span class="cstat-no" title="statement not covered" >require('crypto');</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">const mongoose = require('mongoose');
+const crypto = require('crypto');
 &nbsp;
-const groupInviteSchema = <span class="cstat-no" title="statement not covered" >new mongoose.Schema({</span>
+const groupInviteSchema = new mongoose.Schema({
     // ===== RELATIONSHIPS =====
     group: {
         type: mongoose.Schema.Types.ObjectId,
@@ -394,17 +394,17 @@ const groupInviteSchema = <span class="cstat-no" title="statement not covered" >
 });
 &nbsp;
 // ===== INDEXES =====
-<span class="cstat-no" title="statement not covered" >groupInviteSchema.index({ code: 1 }, { unique: true });</span>
-<span class="cstat-no" title="statement not covered" >groupInviteSchema.index({ group: 1, isActive: 1 });</span>
-<span class="cstat-no" title="statement not covered" >groupInviteSchema.index({ expiresAt: 1 });</span>
+groupInviteSchema.index({ code: 1 }, { unique: true });
+groupInviteSchema.index({ group: 1, isActive: 1 });
+groupInviteSchema.index({ expiresAt: 1 });
 &nbsp;
 // ===== STATIC METHODS =====
-<span class="cstat-no" title="statement not covered" >groupInviteSchema.statics.generateCode = <span class="fstat-no" title="function not covered" >fu</span>nction() {</span>
+groupInviteSchema.statics.generateCode = <span class="fstat-no" title="function not covered" >fu</span>nction() {
 <span class="cstat-no" title="statement not covered" >    return crypto.randomBytes(8).toString('hex');</span>
 };
 &nbsp;
 // ===== INSTANCE METHODS =====
-<span class="cstat-no" title="statement not covered" >groupInviteSchema.methods.isValid = <span class="fstat-no" title="function not covered" >fu</span>nction() {</span>
+groupInviteSchema.methods.isValid = <span class="fstat-no" title="function not covered" >fu</span>nction() {
 <span class="cstat-no" title="statement not covered" >    if (!this.isActive) <span class="cstat-no" title="statement not covered" >return false;</span></span>
 <span class="cstat-no" title="statement not covered" >    if (this.revokedAt) <span class="cstat-no" title="statement not covered" >return false;</span></span>
 <span class="cstat-no" title="statement not covered" >    if (this.expiresAt &amp;&amp; this.expiresAt &lt; new Date()) <span class="cstat-no" title="statement not covered" >return false;</span></span>
@@ -412,13 +412,13 @@ const groupInviteSchema = <span class="cstat-no" title="statement not covered" >
 <span class="cstat-no" title="statement not covered" >    return true;</span>
 };
 &nbsp;
-<span class="cstat-no" title="statement not covered" >groupInviteSchema.methods.incrementUses = <span class="fstat-no" title="function not covered" >as</span>ync function() {</span>
+groupInviteSchema.methods.incrementUses = <span class="fstat-no" title="function not covered" >as</span>ync function() {
 <span class="cstat-no" title="statement not covered" >    this.usesCount += 1;</span>
 <span class="cstat-no" title="statement not covered" >    await this.save();</span>
 <span class="cstat-no" title="statement not covered" >    return this;</span>
 };
 &nbsp;
-<span class="cstat-no" title="statement not covered" >groupInviteSchema.methods.revoke = <span class="fstat-no" title="function not covered" >as</span>ync function(revokedBy) {</span>
+groupInviteSchema.methods.revoke = <span class="fstat-no" title="function not covered" >as</span>ync function(revokedBy) {
 <span class="cstat-no" title="statement not covered" >    this.isActive = false;</span>
 <span class="cstat-no" title="statement not covered" >    this.revokedAt = new Date();</span>
 <span class="cstat-no" title="statement not covered" >    this.revokedBy = revokedBy;</span>
@@ -426,9 +426,9 @@ const groupInviteSchema = <span class="cstat-no" title="statement not covered" >
 <span class="cstat-no" title="statement not covered" >    return this;</span>
 };
 &nbsp;
-const GroupInvite = <span class="cstat-no" title="statement not covered" >mongoose.model('GroupInvite', groupInviteSchema);</span>
+const GroupInvite = mongoose.model('GroupInvite', groupInviteSchema);
 &nbsp;
-<span class="cstat-no" title="statement not covered" >module.exports = GroupInvite;</span>
+module.exports = GroupInvite;
 &nbsp;</pre></td></tr></table></pre>
 
                 <div class='push'></div><!-- for sticky footer -->
@@ -436,7 +436,7 @@ const GroupInvite = <span class="cstat-no" title="statement not covered" >mongoo
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-11-30T05:06:09.573Z
+                at 2026-12-07T10:35:17.897Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

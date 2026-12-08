@@ -101,16 +101,33 @@ module.exports = (io, socket) => {
      */
     socket.on('event:notify_update', async (data) => {
         try {
+            if (!userId || !data || !data.eventId) return;
             const { eventId, updates } = data;
+            const Event = require('../models/Event');
+            const ev = await Event.findById(eventId).select('organizer creator createdBy').lean();
+            if (!ev) return;
+            const ownerId = ev.organizer || ev.creator || ev.createdBy;
+            if (ownerId && String(ownerId) !== String(userId)) {
+                logger.warn('Unauthorized event:notify_update rejected', { userId, eventId });
+                return;
+            }
+            const safeUpdates = updates && typeof updates === 'object' ? {
+                title: updates.title,
+                status: updates.status,
+                startDate: updates.startDate,
+                endDate: updates.endDate,
+                location: updates.location,
+                category: updates.category,
+            } : {};
 
             // Broadcast to all event attendees
             io.to(`event:${eventId}`).emit('event:updated', {
                 eventId,
-                updates,
+                updates: safeUpdates,
                 timestamp: new Date()
             });
 
-            logger.info('Event update notification sent', { eventId, updates });
+            logger.info('Event update notification sent', { eventId });
         } catch (error) {
             logger.error('Error notifying event update', { error: error.message, userId });
         }

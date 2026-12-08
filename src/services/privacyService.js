@@ -43,46 +43,108 @@ class PrivacyService {
     }
 
     calculateApproximateLocation(exactLocation, blurRadius) {
-        const angle = Math.random() * 2 * Math.PI;
-        const distance = Math.random() * blurRadius;
-
-        const deltaLat = (distance / 111000) * Math.cos(angle);
-        const deltaLng = (distance / (111000 * Math.cos(exactLocation.latitude * Math.PI / 180))) * Math.sin(angle);
+        const { coarsenCoordinates } = require('./mapProjectionService');
+        const radius = typeof blurRadius === 'number' && blurRadius > 0 ? blurRadius : 250;
+        const snapped = coarsenCoordinates(exactLocation.latitude, exactLocation.longitude, radius);
 
         return {
-            latitude: exactLocation.latitude + deltaLat,
-            longitude: exactLocation.longitude + deltaLng,
-            accuracy: blurRadius,
+            latitude: snapped.latitude,
+            longitude: snapped.longitude,
+            accuracy: radius,
+            coarseRadiusMeters: radius,
             isApproximate: true
         };
     }
 
-    async canUserSeeLocation(viewerId, targetUserId) {
+    /**
+     * P1.03 — Central deny-first location access policy.
+     * Evaluates Ghost Mode, visibility, blocks, and precision (exact vs coarse).
+     */
+    async evaluateLocationAccess(viewerId, targetUserId, targetLocationOverride = null, options = {}) {
         try {
-            const targetLocation = await Location.getUserLocation(targetUserId);
-            if (!targetLocation) return false;
+            const targetLocation = targetLocationOverride || (await Location.getUserLocation(targetUserId));
+            if (!targetLocation) {
+                return { allowed: false, reason: 'NO_LOCATION', precision: 'none', policyRevision: 0 };
+            }
 
-            // Check visibility settings
-            if (targetLocation.visibility === 'nobody') return false;
-            if (targetLocation.visibility === 'everyone') return true;
+            if (targetLocation.ghostMode === true) {
+                return { allowed: false, reason: 'GHOST_MODE', precision: 'none', policyRevision: targetLocation.policyRevision || 0 };
+            }
 
-            // Check if friends
-            const Friendship = require('../models/Friendship');
-            const areFriends = await Friendship.areFriends(viewerId, targetUserId);
-            
-            if (targetLocation.visibility === 'friends') return areFriends;
+            if (targetLocation.visibility === 'nobody') {
+                return { allowed: false, reason: 'VISIBILITY_NOBODY', precision: 'none', policyRevision: targetLocation.policyRevision || 0 };
+            }
 
-            // Check specific sharing
-            const isShared = targetLocation.sharedWith.some(s => 
-                s.user && s.user.equals(viewerId) && 
-                (!s.expiresAt || s.expiresAt > new Date())
-            );
+            let isBlocked = options.isBlocked;
+            if (isBlocked === undefined && viewerId && targetUserId && String(viewerId) !== String(targetUserId)) {
+                try {
+                    const Friendship = require('../models/Friendship');
+                    if (typeof Friendship.findOne === 'function') {
+                        const blockedEdge = await Friendship.findOne({
+                            $or: [
+                                { requester: viewerId, recipient: targetUserId, status: 'blocked' },
+                                { requester: targetUserId, recipient: viewerId, status: 'blocked' },
+                            ],
+                        }).select('_id').lean();
+                        if (blockedEdge) {
+                            isBlocked = true;
+                        }
+                    }
+                } catch (blockErr) {
+                    logger.warn('Block lookup failed in evaluateLocationAccess; failing closed', {
+                        error: blockErr?.message || String(blockErr),
+                        viewerId,
+                        targetUserId,
+                    });
+                    return { allowed: false, reason: 'POLICY_ERROR', precision: 'none', policyRevision: targetLocation.policyRevision || 0 };
+                }
+            }
 
-            return isShared;
+            if (isBlocked === true) {
+                return { allowed: false, reason: 'BLOCKED', precision: 'none', policyRevision: targetLocation.policyRevision || 0 };
+            }
+
+            const isSelf = viewerId && String(viewerId) === String(targetUserId);
+            if (!isSelf) {
+                const vis = targetLocation.visibility;
+                if (vis === 'everyone') {
+                    // allowed
+                } else if (vis === 'friends') {
+                    const Friendship = require('../models/Friendship');
+                    const areFriends = await Friendship.areFriends(viewerId, targetUserId);
+                    if (!areFriends) {
+                        return { allowed: false, reason: 'NOT_FRIENDS', precision: 'none', policyRevision: targetLocation.policyRevision || 0 };
+                    }
+                } else if (vis === 'custom') {
+                    const isShared = (targetLocation.sharedWith || []).some(
+                        (s) => s.user && (typeof s.user.equals === 'function' ? s.user.equals(viewerId) : String(s.user) === String(viewerId)) && (!s.expiresAt || s.expiresAt > new Date())
+                    );
+                    if (!isShared) {
+                        return { allowed: false, reason: 'NOT_SHARED', precision: 'none', policyRevision: targetLocation.policyRevision || 0 };
+                    }
+                } else {
+                    return { allowed: false, reason: 'UNKNOWN_VISIBILITY', precision: 'none', policyRevision: targetLocation.policyRevision || 0 };
+                }
+            }
+
+            const coarseRequired = Boolean(targetLocation.isApproximate) || options.layer === 'dating';
+            return {
+                allowed: true,
+                reason: 'ALLOWED',
+                precision: coarseRequired ? 'coarse' : 'exact',
+                coarseRadiusMeters: coarseRequired ? (targetLocation.blurRadius || 250) : null,
+                layer: options.layer || 'friends',
+                policyRevision: targetLocation.policyRevision || 0,
+            };
         } catch (error) {
-            logger.error('Error checking location visibility', { error: error.message, viewerId, targetUserId });
-            return false;
+            logger.error('Error evaluating location access', { error: error.message, viewerId, targetUserId });
+            return { allowed: false, reason: 'POLICY_ERROR', precision: 'none', policyRevision: 0 };
         }
+    }
+
+    async canUserSeeLocation(viewerId, targetUserId) {
+        const decision = await this.evaluateLocationAccess(viewerId, targetUserId);
+        return decision.allowed;
     }
 
     async getVisibleLocation(viewerId, targetUserId) {
@@ -93,7 +155,7 @@ class PrivacyService {
             const location = await Location.getUserLocation(targetUserId);
             if (!location) return null;
 
-            if (location.isApproximate && location.blurRadius > 0) {
+            if (location.isApproximate) {
                 return this.calculateApproximateLocation(location, location.blurRadius);
             }
 
