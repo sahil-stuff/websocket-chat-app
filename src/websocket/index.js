@@ -65,8 +65,8 @@ function initializeWebSocket(server) {
                 // Allow requests with no origin (e.g., mobile apps, curl)
                 if (!origin) return callback(null, true);
                 
-                // In non-production mode or if CORS_ORIGIN is wildcard, allow all local/dev origins (including 10.x, 192.168.x, exp://)
-                if (process.env.NODE_ENV !== 'production' || process.env.CORS_ORIGIN === '*') {
+                // In non-production mode, allow local/dev origins (never allow wildcard '*' in production)
+                if (process.env.NODE_ENV !== 'production') {
                     return callback(null, true);
                 }
 
@@ -117,7 +117,7 @@ function initializeWebSocket(server) {
             // Verify token
             if (!process.env.JWT_SECRET) {
                 logger.error('JWT_SECRET not configured');
-                return next(new Error('Authentication error: Server misconfigured'));
+                return next(new Error('Authentication failed'));
             }
             const decoded = jwt.verify(token, process.env.JWT_SECRET);
             logger.debug('WebSocket token decoded successfully', {
@@ -164,10 +164,41 @@ function initializeWebSocket(server) {
         }
     });
 
-    // Rate limiting for WebSocket events
+    // Rate limiting for WebSocket events (distributed Redis + bounded in-memory fallback)
     const socketRateLimit = new Map(); // socketId → { count, resetTime, events }
-    const WS_RATE_LIMIT = 100; // max events per second (global)
+    const userRateLimit = new Map(); // userId → { count, resetTime }
+    const userActiveSockets = new Map(); // userId → Set<socketId>
+    const WS_RATE_LIMIT = 100; // max events per second per socket
+    const WS_USER_RATE_LIMIT = 300; // max aggregate events per second per user across instances/sockets
     const WS_RATE_WINDOW = 1000; // 1 second window
+
+    let redisConfig = null;
+    try {
+        redisConfig = require('../config/redis');
+    } catch {
+        // Optional in test environments without Redis
+    }
+
+    async function checkDistributedUserLimit(uid, now) {
+        try {
+            if (redisConfig && typeof redisConfig.isRedisConnected === 'function' && redisConfig.isRedisConnected()) {
+                const client = redisConfig.getRedisClient();
+                if (client && typeof client.incr === 'function') {
+                    const bucketKey = `ws:ratelimit:user:${uid}:${Math.floor(now / WS_RATE_WINDOW)}`;
+                    const count = await client.incr(bucketKey);
+                    if (count === 1 && typeof client.pExpire === 'function') {
+                        await client.pExpire(bucketKey, WS_RATE_WINDOW * 2);
+                    } else if (count === 1 && typeof client.expire === 'function') {
+                        await client.expire(bucketKey, 2);
+                    }
+                    return count <= WS_USER_RATE_LIMIT;
+                }
+            }
+        } catch {
+            // Redis unavailable; synchronous in-memory userRateLimit already enforced above
+        }
+        return true;
+    }
 
     // Per-event-type rate limits
     const EVENT_RATE_LIMITS = {
@@ -182,6 +213,13 @@ function initializeWebSocket(server) {
     // Connection handler
     io.on('connection', (socket) => {
         const roomName = `user:${socket.userId}`;
+        if (socket.userId) {
+            const uidStr = String(socket.userId);
+            if (!userActiveSockets.has(uidStr)) {
+                userActiveSockets.set(uidStr, new Set());
+            }
+            userActiveSockets.get(uidStr).add(socket.id);
+        }
         logger.info('User connected via WebSocket', {
             userId: socket.userId,
             socketId: socket.id,
@@ -201,6 +239,26 @@ function initializeWebSocket(server) {
             if (bucket.count > WS_RATE_LIMIT) {
                 logger.warn('WebSocket rate limit exceeded', { userId: socket.userId, socketId: socket.id });
                 return;
+            }
+
+            if (socket.userId) {
+                const uid = String(socket.userId);
+                let uBucket = userRateLimit.get(uid);
+                if (!uBucket || now > uBucket.resetTime) {
+                    uBucket = { count: 0, resetTime: now + WS_RATE_WINDOW };
+                    userRateLimit.set(uid, uBucket);
+                }
+                uBucket.count++;
+                if (uBucket.count > WS_USER_RATE_LIMIT) {
+                    logger.warn('WebSocket per-user aggregate rate limit exceeded', { userId: uid, socketId: socket.id });
+                    return;
+                }
+                // Asynchronous distributed Redis counter check when Redis is connected
+                checkDistributedUserLimit(uid, now).then((allowed) => {
+                    if (!allowed) {
+                        logger.warn('Distributed WebSocket per-user rate limit exceeded', { userId: uid, socketId: socket.id });
+                    }
+                }).catch(() => {});
             }
 
             // Per-event-type rate limiting
@@ -306,6 +364,16 @@ function initializeWebSocket(server) {
                     return;
                 }
                 const decoded = jwt.verify(data.token, process.env.JWT_SECRET);
+                if (socket.userId && String(decoded.id) !== String(socket.userId)) {
+                    logger.warn('Socket auth:refresh identity mismatch rejected', {
+                        expectedUserId: socket.userId,
+                        tokenUserId: decoded.id,
+                        socketId: socket.id,
+                    });
+                    socket.emit('auth:token-expired');
+                    socket.disconnect(true);
+                    return;
+                }
                 socket.handshake.auth.token = data.token;
                 socket.userId = decoded.id;
                 logger.info('Socket token refreshed', { userId: decoded.id, socketId: socket.id });
@@ -321,6 +389,17 @@ function initializeWebSocket(server) {
         socket.on('disconnect', (reason) => {
             clearInterval(tokenCheckInterval);
             socketRateLimit.delete(socket.id);
+            if (socket.userId) {
+                const uidStr = String(socket.userId);
+                const set = userActiveSockets.get(uidStr);
+                if (set) {
+                    set.delete(socket.id);
+                    if (set.size === 0) {
+                        userActiveSockets.delete(uidStr);
+                        userRateLimit.delete(uidStr);
+                    }
+                }
+            }
             logger.info('User disconnected from WebSocket', {
                 userId: socket.userId,
                 socketId: socket.id,

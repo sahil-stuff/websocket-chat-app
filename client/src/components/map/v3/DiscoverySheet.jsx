@@ -8,7 +8,7 @@ const TABS = [
   { id: 'explore', label: 'Explore', icon: '🧭' },
 ];
 
-function DiscoverySheet({ children, isMobile, sheetState, onSheetStateChange }) {
+function DiscoverySheet({ children, isMobile, sheetState, onSheetStateChange, horizonBar = null }) {
   const [activeTab, setActiveTab] = useState('people');
   const sheetRef = useRef(null);
   const dragStartY = useRef(null);
@@ -88,21 +88,48 @@ function DiscoverySheet({ children, isMobile, sheetState, onSheetStateChange }) 
         onTouchEnd={handleDragEnd}
       >
         {/* Handle */}
-        <div className="v3-sheet-handle-zone" onClick={handleToggle} role="button" tabIndex={0} aria-label="Toggle discovery sheet">
+        <div
+          className="v3-sheet-handle-zone"
+          onClick={handleToggle}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              handleToggle();
+            } else if (e.key === 'Escape' && sheetState !== SHEET_STATES.COLLAPSED) {
+              onSheetStateChange(SHEET_STATES.COLLAPSED);
+            }
+          }}
+          role="button"
+          tabIndex={0}
+          aria-expanded={sheetState !== SHEET_STATES.COLLAPSED}
+          aria-controls="v3-discovery-tabpanel"
+          aria-label="Toggle discovery sheet"
+        >
           <div className="v3-sheet-handle" />
         </div>
+
+        {/* P4.04 Horizon Intelligence Bar slot */}
+        {horizonBar}
 
         {/* Tabs */}
         {sheetState !== SHEET_STATES.COLLAPSED && (
           <nav className="v3-sheet-tabs" role="tablist" aria-label="Discovery tabs">
-            {TABS.map((tab) => (
+            {TABS.map((tab, idx) => (
               <button
                 key={tab.id}
                 type="button"
                 role="tab"
                 aria-selected={activeTab === tab.id}
+                aria-controls="v3-discovery-tabpanel"
                 className={`v3-sheet-tab${activeTab === tab.id ? ' active' : ''}`}
                 onClick={() => setActiveTab(tab.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowRight') {
+                    setActiveTab(TABS[(idx + 1) % TABS.length].id);
+                  } else if (e.key === 'ArrowLeft') {
+                    setActiveTab(TABS[(idx - 1 + TABS.length) % TABS.length].id);
+                  }
+                }}
               >
                 <span className="v3-sheet-tab-icon">{tab.icon}</span>
                 <span className="v3-sheet-tab-label">{tab.label}</span>
@@ -113,7 +140,7 @@ function DiscoverySheet({ children, isMobile, sheetState, onSheetStateChange }) 
 
         {/* Content */}
         {sheetState !== SHEET_STATES.COLLAPSED && (
-          <div className="v3-sheet-content">
+          <div id="v3-discovery-tabpanel" role="tabpanel" className="v3-sheet-content">
             {activeChild}
           </div>
         )}

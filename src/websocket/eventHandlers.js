@@ -101,16 +101,33 @@ module.exports = (io, socket) => {
      */
     socket.on('event:notify_update', async (data) => {
         try {
+            if (!userId || !data || !data.eventId) return;
             const { eventId, updates } = data;
+            const Event = require('../models/Event');
+            const ev = await Event.findById(eventId).select('organizer creator createdBy').lean();
+            if (!ev) return;
+            const ownerId = ev.organizer || ev.creator || ev.createdBy;
+            if (!ownerId || String(ownerId) !== String(userId)) {
+                logger.warn('Unauthorized event:notify_update rejected', { userId, eventId });
+                return;
+            }
+            const safeUpdates = updates && typeof updates === 'object' ? {
+                title: updates.title,
+                status: updates.status,
+                startDate: updates.startDate,
+                endDate: updates.endDate,
+                location: updates.location,
+                category: updates.category,
+            } : {};
 
             // Broadcast to all event attendees
             io.to(`event:${eventId}`).emit('event:updated', {
                 eventId,
-                updates,
+                updates: safeUpdates,
                 timestamp: new Date()
             });
 
-            logger.info('Event update notification sent', { eventId, updates });
+            logger.info('Event update notification sent', { eventId });
         } catch (error) {
             logger.error('Error notifying event update', { error: error.message, userId });
         }
@@ -121,14 +138,22 @@ module.exports = (io, socket) => {
      */
     socket.on('event:notify_cancellation', async (data) => {
         try {
+            if (!userId || !data || !data.eventId) return;
             const { eventId, reason } = data;
 
-            // Get event details
+            // Get event details & enforce fail-closed organizer authorization
             const event = await Event.findById(eventId)
-                .select('title startDate')
+                .select('title startDate organizer creator createdBy')
                 .lean();
 
             if (!event) return;
+            const ownerId = event.organizer || event.creator || event.createdBy;
+            if (!ownerId || String(ownerId) !== String(userId)) {
+                logger.warn('Unauthorized event:notify_cancellation rejected', { userId, eventId });
+                return;
+            }
+
+            const safeReason = typeof reason === 'string' ? reason.slice(0, 500) : '';
 
             // Broadcast to all event attendees
             io.to(`event:${eventId}`).emit('event:cancelled', {
@@ -137,43 +162,63 @@ module.exports = (io, socket) => {
                     title: event.title,
                     startDate: event.startDate
                 },
-                reason,
+                reason: safeReason,
                 timestamp: new Date()
             });
 
-            logger.info('Event cancellation notification sent', { eventId, reason });
+            logger.info('Event cancellation notification sent', { eventId });
         } catch (error) {
             logger.error('Error notifying event cancellation', { error: error.message, userId });
         }
     });
 
     /**
-     * Notify organizer of new RSVP
+     * Notify organizer of new RSVP (derives acting user strictly from authenticated socket.userId)
      */
     socket.on('event:notify_rsvp', async (data) => {
         try {
-            const { eventId, rsvpUserId, status } = data;
+            if (!userId || !data || !data.eventId) return;
+            const ALLOWED_RSVP_STATUSES = new Set(['going', 'interested', 'not_going']);
+            if (!ALLOWED_RSVP_STATUSES.has(data.status)) {
+                logger.warn('Invalid RSVP status rejected in event:notify_rsvp', { userId, status: data.status });
+                return;
+            }
+            const { eventId, status } = data;
+            const actingUserId = String(userId);
 
-            // Get event organizer
-            const event = await Event.findById(eventId).select('organizer').lean();
-            if (!event) return;
+            // Get event organizer & visibility/membership rules
+            const event = await Event.findById(eventId)
+                .select('organizer isActive isCancelled visibility invitedUsers attendees')
+                .lean();
+            if (!event || event.isCancelled || event.isActive === false) return;
 
-            // Emit to organizer
-            io.to(`user:${event.organizer}`).emit('event:new_rsvp', {
-                eventId,
-                userId: rsvpUserId,
-                status,
-                timestamp: new Date()
-            });
+            if (event.visibility === 'private' || event.visibility === 'invite_only') {
+                const isOrganizer = event.organizer && String(event.organizer) === actingUserId;
+                const isInvited = Array.isArray(event.invitedUsers) && event.invitedUsers.some((u) => String(u) === actingUserId);
+                const isAttendee = Array.isArray(event.attendees) && event.attendees.some((a) => String(a?.user || a) === actingUserId);
+                if (!isOrganizer && !isInvited && !isAttendee) {
+                    logger.warn('Unauthorized private event:notify_rsvp rejected', { userId: actingUserId, eventId });
+                    return;
+                }
+            }
+
+            if (event.organizer) {
+                io.to(`user:${event.organizer}`).emit('event:new_rsvp', {
+                    eventId,
+                    userId: actingUserId,
+                    status,
+                    timestamp: new Date()
+                });
+            }
 
             // Also broadcast to event room
             io.to(`event:${eventId}`).emit('event:rsvp_update', {
                 eventId,
-                userId: rsvpUserId,
+                userId: actingUserId,
                 status
             });
 
-            logger.info('RSVP notification sent', { eventId, rsvpUserId, status });
+            logger.info('RSVP notification sent', { eventId, userId: actingUserId, status });
         } catch (error) {
             logger.error('Error notifying RSVP', { error: error.message, userId });
         }

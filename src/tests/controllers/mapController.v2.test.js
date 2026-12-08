@@ -578,4 +578,327 @@ describe('Astra P1.02 — Schema v2 Map Data & Bounding Box Validation', () => {
       expect(res.body.schemaVersion).toBe(2);
     });
   });
+
+  // =========================================================================
+  // 7. Groups & Channels Visibility and Partial Failure Handling
+  // =========================================================================
+  describe('7. Groups & Channels Visibility and Partial Failure Handling', () => {
+    it('admits ONLY active, showOnMap: true, mapVisibility: "public" groups; excludes false, non-public, missing, and inactive', async () => {
+      const coords = [77.2, 28.6];
+
+      await Group.create([
+        {
+          name: 'Visible Public Group',
+          category: 'technology',
+          uniqueCode: 'GRPVIS01',
+          isActive: true,
+          showOnMap: true,
+          mapVisibility: 'public',
+          owner: testUser._id,
+          createdBy: testUser._id,
+          location: { type: 'Point', coordinates: coords }
+        },
+        {
+          name: 'Hidden Group showOnMap False',
+          category: 'technology',
+          uniqueCode: 'GRPVIS02',
+          isActive: true,
+          showOnMap: false,
+          mapVisibility: 'public',
+          owner: testUser._id,
+          createdBy: testUser._id,
+          location: { type: 'Point', coordinates: coords }
+        },
+        {
+          name: 'Hidden Group Members Only',
+          category: 'technology',
+          uniqueCode: 'GRPVIS03',
+          isActive: true,
+          showOnMap: true,
+          mapVisibility: 'members_only',
+          owner: testUser._id,
+          createdBy: testUser._id,
+          location: { type: 'Point', coordinates: coords }
+        },
+        {
+          name: 'Hidden Group Visibility Hidden',
+          category: 'technology',
+          uniqueCode: 'GRPVIS04',
+          isActive: true,
+          showOnMap: true,
+          mapVisibility: 'hidden',
+          owner: testUser._id,
+          createdBy: testUser._id,
+          location: { type: 'Point', coordinates: coords }
+        },
+        {
+          name: 'Inactive Public Group',
+          category: 'technology',
+          uniqueCode: 'GRPVIS05',
+          isActive: false,
+          showOnMap: true,
+          mapVisibility: 'public',
+          owner: testUser._id,
+          createdBy: testUser._id,
+          location: { type: 'Point', coordinates: coords }
+        }
+      ]);
+
+      // Missing mapVisibility (raw insert to bypass Mongoose schema default)
+      await Group.collection.insertOne({
+        name: 'Legacy Group Missing MapVisibility',
+        category: 'technology',
+        uniqueCode: 'GRPVIS06',
+        isActive: true,
+        showOnMap: true,
+        owner: testUser._id,
+        createdBy: testUser._id,
+        location: { type: 'Point', coordinates: coords },
+        createdAt: new Date(),
+        updatedAt: new Date()
+      });
+
+      const res = await request(app)
+        .get('/api/map/data')
+        .query({
+          schemaVersion: '2',
+          bbox: '77.0,28.0,78.0,29.0',
+          layers: 'groups'
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.layers.groups.status).toBe('success');
+      expect(res.body.layers.groups.returnedCount).toBe(1);
+      expect(res.body.layers.groups.matchedCount).toBe(1);
+      expect(res.body.layers.groups.entities).toHaveLength(1);
+      expect(res.body.layers.groups.entities[0].name).toBe('Visible Public Group');
+    });
+
+    it('admits ONLY active, showOnMap: true, mapVisibility: "public", non-meeting channels; excludes meetings, false, private, missing, and inactive', async () => {
+      const coords = [77.2, 28.6];
+
+      await VoiceChannel.create([
+        {
+          name: 'Visible Public Channel',
+          uniqueCode: 'VCHVIS01',
+          roomType: 'channel',
+          category: 'Gaming',
+          active: true,
+          showOnMap: true,
+          mapVisibility: 'public',
+          creator: testUser._id,
+          createdBy: testUser._id,
+          location: { type: 'Point', coordinates: coords }
+        },
+        {
+          name: 'Excluded Meeting Room',
+          uniqueCode: 'VCHVIS02',
+          roomType: 'meeting',
+          category: 'Work',
+          active: true,
+          showOnMap: true,
+          mapVisibility: 'public',
+          creator: testUser._id,
+          createdBy: testUser._id,
+          location: { type: 'Point', coordinates: coords }
+        },
+        {
+          name: 'Hidden Channel showOnMap False',
+          uniqueCode: 'VCHVIS03',
+          roomType: 'channel',
+          category: 'Gaming',
+          active: true,
+          showOnMap: false,
+          mapVisibility: 'public',
+          creator: testUser._id,
+          createdBy: testUser._id,
+          location: { type: 'Point', coordinates: coords }
+        },
+        {
+          name: 'Hidden Channel Private',
+          uniqueCode: 'VCHVIS04',
+          roomType: 'channel',
+          category: 'Gaming',
+          active: true,
+          showOnMap: true,
+          mapVisibility: 'private',
+          creator: testUser._id,
+          createdBy: testUser._id,
+          location: { type: 'Point', coordinates: coords }
+        },
+        {
+          name: 'Inactive Public Channel',
+          uniqueCode: 'VCHVIS05',
+          roomType: 'channel',
+          category: 'Gaming',
+          active: false,
+          showOnMap: true,
+          mapVisibility: 'public',
+          creator: testUser._id,
+          createdBy: testUser._id,
+          location: { type: 'Point', coordinates: coords }
+        }
+      ]);
+
+      // Missing mapVisibility (raw insert to bypass Mongoose schema default)
+      await VoiceChannel.collection.insertOne({
+        name: 'Legacy Channel Missing MapVisibility',
+        uniqueCode: 'VCHVIS06',
+        roomType: 'channel',
+        category: 'Gaming',
+        active: true,
+        showOnMap: true,
+        creator: testUser._id,
+        createdBy: testUser._id,
+        location: { type: 'Point', coordinates: coords },
+        createdAt: new Date(),
+        updatedAt: new Date()
+      });
+
+      const res = await request(app)
+        .get('/api/map/data')
+        .query({
+          schemaVersion: '2',
+          bbox: '77.0,28.0,78.0,29.0',
+          layers: 'channels'
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.layers.channels.status).toBe('success');
+      expect(res.body.layers.channels.returnedCount).toBe(1);
+      expect(res.body.layers.channels.matchedCount).toBe(1);
+      expect(res.body.layers.channels.entities).toHaveLength(1);
+      expect(res.body.layers.channels.entities[0].name).toBe('Visible Public Channel');
+    });
+
+    it('isolates query_error to the failing layer while returning healthy layers and null totalMatched', async () => {
+      const coords = [77.2, 28.6];
+
+      await Business.create({
+        name: 'Healthy Business',
+        category: 'cafe',
+        isActive: true,
+        mapVisibility: true,
+        owner: testUser._id,
+        location: { type: 'Point', coordinates: coords }
+      });
+
+      const findSpy = jest.spyOn(Group, 'find').mockImplementationOnce(() => ({
+        select: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockRejectedValueOnce(new Error('Simulated DB find failure'))
+      }));
+
+      try {
+        const res = await request(app)
+          .get('/api/map/data')
+          .query({
+            schemaVersion: '2',
+            bbox: '77.0,28.0,78.0,29.0',
+            layers: 'businesses,groups'
+          });
+
+        expect(res.status).toBe(200);
+        expect(res.body.success).toBe(true);
+        expect(res.body.layers.businesses.status).toBe('success');
+        expect(res.body.layers.businesses.returnedCount).toBe(1);
+        expect(res.body.layers.businesses.matchedCount).toBe(1);
+        expect(res.body.layers.businesses.entities).toHaveLength(1);
+
+        expect(res.body.layers.groups).toEqual({
+          status: 'query_error',
+          returnedCount: 0,
+          matchedCount: null,
+          entities: []
+        });
+
+        expect(res.body.meta.layersActive).toEqual(expect.arrayContaining(['businesses', 'groups']));
+        expect(res.body.meta.totalReturned).toBe(1);
+        expect(res.body.meta.totalMatched).toBeNull();
+        expect(res.body.meta.isTruncated).toBe(false);
+      } finally {
+        findSpy.mockRestore();
+      }
+    });
+
+    it('sets count_timeout with meta.isTruncated null when countDocuments fails at full quota', async () => {
+      const coords = [77.2, 28.6];
+
+      await Business.create({
+        name: 'Full Quota Business',
+        category: 'cafe',
+        isActive: true,
+        mapVisibility: true,
+        owner: testUser._id,
+        location: { type: 'Point', coordinates: coords }
+      });
+
+      const countSpy = jest.spyOn(Business, 'countDocuments').mockReturnValueOnce({
+        maxTimeMS: jest.fn().mockRejectedValueOnce(new Error('operation exceeded time limit'))
+      });
+
+      try {
+        const res = await request(app)
+          .get('/api/map/data')
+          .query({
+            schemaVersion: '2',
+            bbox: '77.0,28.0,78.0,29.0',
+            layers: 'businesses',
+            limit: '1'
+          });
+
+        expect(res.status).toBe(200);
+        expect(res.body.success).toBe(true);
+        expect(res.body.layers.businesses.status).toBe('count_timeout');
+        expect(res.body.layers.businesses.returnedCount).toBe(1);
+        expect(res.body.layers.businesses.matchedCount).toBeNull();
+        expect(res.body.layers.businesses.entities).toHaveLength(1);
+        expect(res.body.meta.totalReturned).toBe(1);
+        expect(res.body.meta.totalMatched).toBeNull();
+        expect(res.body.meta.isTruncated).toBeNull();
+      } finally {
+        countSpy.mockRestore();
+      }
+    });
+
+    it('sets count_timeout with meta.isTruncated false when countDocuments fails below quota', async () => {
+      const coords = [77.2, 28.6];
+
+      await Business.create({
+        name: 'Under Quota Business',
+        category: 'cafe',
+        isActive: true,
+        mapVisibility: true,
+        owner: testUser._id,
+        location: { type: 'Point', coordinates: coords }
+      });
+
+      const countSpy = jest.spyOn(Business, 'countDocuments').mockReturnValueOnce({
+        maxTimeMS: jest.fn().mockRejectedValueOnce(new Error('operation exceeded time limit'))
+      });
+
+      try {
+        const res = await request(app)
+          .get('/api/map/data')
+          .query({
+            schemaVersion: '2',
+            bbox: '77.0,28.0,78.0,29.0',
+            layers: 'businesses',
+            limit: '10'
+          });
+
+        expect(res.status).toBe(200);
+        expect(res.body.success).toBe(true);
+        expect(res.body.layers.businesses.status).toBe('count_timeout');
+        expect(res.body.layers.businesses.returnedCount).toBe(1);
+        expect(res.body.layers.businesses.matchedCount).toBeNull();
+        expect(res.body.layers.businesses.entities).toHaveLength(1);
+        expect(res.body.meta.totalReturned).toBe(1);
+        expect(res.body.meta.totalMatched).toBeNull();
+        expect(res.body.meta.isTruncated).toBe(false);
+      } finally {
+        countSpy.mockRestore();
+      }
+    });
+  });
 });

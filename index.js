@@ -203,6 +203,15 @@ async function startServer(customPort = null) {
     logger.error('SFU initialization error', { error: err.message });
   }
 
+  try {
+    const locationPersistenceWorker = require('./src/services/locationPersistenceWorker');
+    const mapOutboxWorker = require('./src/services/mapOutboxWorker');
+    locationPersistenceWorker.start();
+    mapOutboxWorker.start();
+  } catch (err) {
+    logger.warn('Alive Map worker startup warning', { error: err.message });
+  }
+
   return { app, server, io };
 }
 
@@ -223,6 +232,17 @@ async function shutdownServer(closeDatabase = (process.env.NODE_ENV !== 'test'))
     }
     io = null;
     global.io = null;
+  }
+
+  try {
+    const locationPersistenceWorker = require('./src/services/locationPersistenceWorker');
+    const mapOutboxWorker = require('./src/services/mapOutboxWorker');
+    await Promise.all([
+      locationPersistenceWorker.drainAndStop(5000),
+      mapOutboxWorker.drainAndStop(5000),
+    ]);
+  } catch (err) {
+    logger.warn('Alive Map worker drain warning', { error: err.message });
   }
 
   await redisConfig.disconnectRedis();

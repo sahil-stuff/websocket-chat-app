@@ -9,6 +9,10 @@
 const { Geofence, GeofenceEvent, Location, LocationAnalytics } = require('../models');
 const { NotFoundError, ForbiddenError } = require('../utils/errors');
 const logger = require('../utils/logger');
+const { haversineDistanceMeters } = require('./locationFilterService');
+const mapOutboxWorker = require('./mapOutboxWorker');
+
+const HYSTERESIS_EXIT_BUFFER_M = 15;
 
 class GeofencingService {
     async createGeofence(userId, data) {
@@ -101,6 +105,20 @@ class GeofencingService {
                 const isInside = geofence.containsPoint(location.latitude, location.longitude);
                 const wasInside = await GeofenceEvent.isUserInside(userId, geofence._id);
 
+                // P1.07: Edge-hysteresis — suppress exit oscillation within +15m buffer beyond fence radius
+                let confirmedExit = !isInside && wasInside;
+                if (confirmedExit && Array.isArray(geofence.center?.coordinates) && geofence.center.coordinates.length === 2 && geofence.radius) {
+                    const distM = haversineDistanceMeters(
+                        location.latitude,
+                        location.longitude,
+                        geofence.center.coordinates[1],
+                        geofence.center.coordinates[0]
+                    );
+                    if (distM <= geofence.radius + HYSTERESIS_EXIT_BUFFER_M) {
+                        confirmedExit = false;
+                    }
+                }
+
                 if (isInside && !wasInside && geofence.notifyOnEnter) {
                     const event = await GeofenceEvent.create({
                         geofence: geofence._id,
@@ -108,6 +126,13 @@ class GeofencingService {
                         eventType: 'enter',
                         location: { latitude: location.latitude, longitude: location.longitude }
                     });
+                    await mapOutboxWorker.enqueueEvent({
+                        dedupeKey: `geofence:enter:${userId}:${geofence._id}:${Math.floor(Date.now() / 10000)}`,
+                        eventType: 'geofence:enter',
+                        userId,
+                        entityId: String(geofence._id),
+                        payload: { geofenceId: geofence._id, name: geofence.name, eventType: 'enter' },
+                    }).catch(() => {});
                     events.push({ geofence, event: 'enter', data: event });
                     await LocationAnalytics.incrementMetric(userId, 'geofencesEntered');
 
@@ -129,13 +154,20 @@ class GeofencingService {
                     } catch (notifErr) {
                         logger.warn('Failed to create in-app enter notification:', notifErr.message);
                     }
-                } else if (!isInside && wasInside && geofence.notifyOnExit) {
+                } else if (confirmedExit && geofence.notifyOnExit) {
                     const event = await GeofenceEvent.create({
                         geofence: geofence._id,
                         user: userId,
                         eventType: 'exit',
                         location: { latitude: location.latitude, longitude: location.longitude }
                     });
+                    await mapOutboxWorker.enqueueEvent({
+                        dedupeKey: `geofence:exit:${userId}:${geofence._id}:${Math.floor(Date.now() / 10000)}`,
+                        eventType: 'geofence:exit',
+                        userId,
+                        entityId: String(geofence._id),
+                        payload: { geofenceId: geofence._id, name: geofence.name, eventType: 'exit' },
+                    }).catch(() => {});
                     events.push({ geofence, event: 'exit', data: event });
                     await LocationAnalytics.incrementMetric(userId, 'geofencesExited');
 

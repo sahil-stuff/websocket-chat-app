@@ -1,5 +1,25 @@
+const crypto = require('crypto');
 const { Geofence, GeofenceEvent } = require('../models');
 const logger = require('../utils/logger');
+
+function isAuthorizedInternalWorker(socket, data) {
+    if (!socket || socket.isInternalWorker !== true) return false;
+    const expectedSecret = process.env.INTERNAL_WORKER_SECRET;
+    if (!expectedSecret) {
+        return process.env.NODE_ENV !== 'production';
+    }
+    const provided = typeof data?.workerSecret === 'string' ? data.workerSecret : '';
+    const a = Buffer.from(provided);
+    const b = Buffer.from(expectedSecret);
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+function isValidCoordPair(loc) {
+    if (!loc || typeof loc !== 'object') return false;
+    const lat = Number(loc.latitude);
+    const lng = Number(loc.longitude);
+    return Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+}
 
 /**
  * Geofence WebSocket Handlers
@@ -15,7 +35,15 @@ module.exports = (io, socket) => {
      */
     socket.on('geofence:notify_enter', async (data) => {
         try {
+            if (!isAuthorizedInternalWorker(socket, data)) {
+                logger.warn('P1.06a: Rejected client-forged geofence:notify_enter', { userId });
+                return;
+            }
             const { geofenceId, location, promotion } = data;
+            if (!isValidCoordPair(location)) {
+                logger.warn('Invalid coordinates in geofence:notify_enter', { userId, geofenceId });
+                return;
+            }
 
             // Get geofence details
             const geofence = await Geofence.findById(geofenceId).lean();
@@ -57,7 +85,15 @@ module.exports = (io, socket) => {
      */
     socket.on('geofence:notify_exit', async (data) => {
         try {
+            if (!isAuthorizedInternalWorker(socket, data)) {
+                logger.warn('P1.06a: Rejected client-forged geofence:notify_exit', { userId });
+                return;
+            }
             const { geofenceId, location } = data;
+            if (!isValidCoordPair(location)) {
+                logger.warn('Invalid coordinates in geofence:notify_exit', { userId, geofenceId });
+                return;
+            }
 
             // Get geofence details
             const geofence = await Geofence.findById(geofenceId).lean();
@@ -98,6 +134,10 @@ module.exports = (io, socket) => {
      */
     socket.on('geofence:notify_dwell', async (data) => {
         try {
+            if (!isAuthorizedInternalWorker(socket, data)) {
+                logger.warn('P1.06a: Rejected client-forged geofence:notify_dwell', { userId });
+                return;
+            }
             const { geofenceId, duration } = data;
 
             // Get geofence details
