@@ -33,6 +33,13 @@ const businessController = require('../../controllers/businessController');
 describe('Phase D P1.02 Business Security, Concurrency & Real-Time Consistency', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    BusinessModel.mockImplementation(function (data) {
+      Object.assign(this, data);
+      this._id = this._id || 'biz-new-1';
+      this.__v = 0;
+      this.save = jest.fn().mockResolvedValue(this);
+      this.toObject = jest.fn(() => ({ ...this }));
+    });
   });
 
   describe('WebSocket businessHandlers business:notify_update', () => {
@@ -152,6 +159,61 @@ describe('Phase D P1.02 Business Security, Concurrency & Real-Time Consistency',
       await expect(
         businessService.deleteBusiness('biz-1', 'other-user')
       ).rejects.toMatchObject({ statusCode: 403 });
+    });
+
+    test('createBusiness and updateBusiness strip privileged mass-assignment fields', async () => {
+      BusinessModel.findOne.mockReturnValue({
+        lean: jest.fn().mockResolvedValue(null),
+      });
+
+      const created = await businessService.createBusiness({
+        name: 'Clean Biz',
+        category: 'cafe',
+        owner: 'owner-1',
+        location: { type: 'Point', coordinates: [77.2, 28.6] },
+        isVerified: true,
+        isPremium: true,
+        rating: 5,
+        reviewCount: 999,
+      });
+      expect(created.isVerified).toBeUndefined();
+      expect(created.isPremium).toBeUndefined();
+      expect(created.rating).toBeUndefined();
+      expect(created.reviewCount).toBeUndefined();
+
+      const doc = {
+        _id: 'biz-1',
+        owner: 'owner-1',
+        isActive: true,
+        __v: 0,
+        isVerified: false,
+        save: jest.fn().mockResolvedValue(true),
+      };
+      BusinessModel.findById.mockResolvedValue(doc);
+      await businessService.updateBusiness(
+        'biz-1',
+        { name: 'Legit Rename', isVerified: true, isPremium: true, owner: 'attacker', promotions: [] },
+        'owner-1'
+      );
+      expect(doc.name).toBe('Legit Rename');
+      expect(doc.isVerified).toBe(false);
+      expect(doc.owner).toBe('owner-1');
+    });
+
+    test('updateBusiness maps Mongoose VersionError on save() to 409 conflict', async () => {
+      const versionErr = new Error('No matching document found');
+      versionErr.name = 'VersionError';
+      BusinessModel.findById.mockResolvedValue({
+        _id: 'biz-1',
+        owner: 'owner-1',
+        isActive: true,
+        __v: 0,
+        save: jest.fn().mockRejectedValue(versionErr),
+      });
+
+      await expect(
+        businessService.updateBusiness('biz-1', { name: 'Concurrent', __v: 0 }, 'owner-1')
+      ).rejects.toMatchObject({ statusCode: 409 });
     });
   });
 
