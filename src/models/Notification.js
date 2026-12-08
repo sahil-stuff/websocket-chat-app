@@ -45,7 +45,7 @@ const notificationSchema = new mongoose.Schema({
             // Calls
             'incoming_call', 'missed_call', 'voicemail',
             // Location
-            'location_share', 'geofence_alert',
+            'location_share', 'geofence', 'geofence_alert',
             // Whiteboard
             'whiteboard_invite',
             // System
