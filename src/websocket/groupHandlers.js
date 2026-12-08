@@ -1,3 +1,4 @@
+const { registerDisconnectHandler } = require('./disconnectRegistry');
 const { GroupMember, GroupMessage } = require('../models');
 const groupMessageService = require('../services/groupMessageService');
 const logger = require('../utils/logger');
@@ -291,7 +292,7 @@ module.exports = (io, socket) => {
     /**
      * Handle disconnect — grace period before removing from call
      */
-    socket.on('disconnect', () => {
+    registerDisconnectHandler(socket, () => {
         logger.info('User disconnected from groups', { userId });
 
         // Check if user was in any active call

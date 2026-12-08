@@ -676,6 +676,7 @@ function getCategoryFromType(type) {
         missed_call: 'message',
         voicemail: 'message',
         location_share: 'activity',
+        geofence: 'activity',
         geofence_alert: 'activity',
         reminder: 'system',
         alert: 'system',

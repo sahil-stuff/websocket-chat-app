@@ -1,3 +1,4 @@
+const { registerDisconnectHandler } = require('./disconnectRegistry');
 /**
  * Breakout Room WebSocket Handlers
  * 
@@ -542,7 +543,7 @@ function breakoutRoomHandlers(io, socket) {
   });
 
   // Cleanup on disconnect
-  socket.on('disconnect', () => {
+  registerDisconnectHandler(socket, () => {
     const userId = socket.userId;
     
     // Remove user from all breakout rooms

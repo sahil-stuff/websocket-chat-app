@@ -1,3 +1,4 @@
+const { registerDisconnectHandler } = require('./disconnectRegistry');
 const { Business, Promotion } = require('../models');
 const logger = require('../utils/logger');
 
@@ -139,7 +140,7 @@ module.exports = (io, socket) => {
     /**
      * Handle disconnect
      */
-    socket.on('disconnect', () => {
+    registerDisconnectHandler(socket, () => {
         logger.debug('User disconnected from business', { userId });
     });
 };

@@ -1,3 +1,4 @@
+const { registerDisconnectHandler } = require('./disconnectRegistry');
 /**
  * Presence WebSocket Handlers
  * 
@@ -199,5 +200,5 @@ module.exports = (io, socket) => {
     setOnline();
 
     // Set user offline on disconnect
-    socket.on('disconnect', setOffline);
+    registerDisconnectHandler(socket, setOffline);
 };

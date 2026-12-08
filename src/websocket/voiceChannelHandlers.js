@@ -1,3 +1,4 @@
+const { registerDisconnectHandler } = require('./disconnectRegistry');
 /**
  * Voice Channel WebSocket Handlers
  * 
@@ -605,7 +606,7 @@ module.exports = (io, socket) => {
    * Disconnect cleanup — remove user from any voice channel they were in
    * This prevents ghost participants from persisting in the DB after a network drop
    */
-  socket.on('disconnect', async (reason) => {
+  registerDisconnectHandler(socket, async (reason) => {
     try {
       if (!socket.userId) return;
 

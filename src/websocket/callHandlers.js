@@ -1,3 +1,4 @@
+const { registerDisconnectHandler } = require('./disconnectRegistry');
 /**
  * Call WebSocket Handlers
  * 
@@ -248,7 +249,7 @@ module.exports = (io, socket) => {
     /**
      * Disconnect — grace period before announcing leave for 1:1 calls
      */
-    socket.on('disconnect', () => {
+    registerDisconnectHandler(socket, () => {
         for (const [callId, members] of activeCallRooms.entries()) {
             if (members.has(userId)) {
                 logger.info(`[CallHandlers] User ${userId} disconnected from call ${callId}, 30s grace period`);

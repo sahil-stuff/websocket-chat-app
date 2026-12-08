@@ -1,3 +1,4 @@
+const { registerDisconnectHandler } = require('./disconnectRegistry');
 const { Event, EventRSVP } = require('../models');
 const logger = require('../utils/logger');
 
@@ -227,7 +228,7 @@ module.exports = (io, socket) => {
     /**
      * Handle disconnect
      */
-    socket.on('disconnect', () => {
+    registerDisconnectHandler(socket, () => {
         logger.debug('User disconnected from events', { userId });
     });
 };

@@ -1,3 +1,4 @@
+const { registerDisconnectHandler } = require('./disconnectRegistry');
 const logger = require('../utils/logger');
 const meetingService = require('../services/meetingService');
 
@@ -352,7 +353,7 @@ function whiteboardHandlers(io, socket) {
   });
 
   // Handle disconnect
-  socket.on('disconnect', () => {
+  registerDisconnectHandler(socket, () => {
     // Socket.io automatically removes from rooms on disconnect
     logger.debug('Socket disconnected from whiteboard rooms', {
       socketId: socket.id

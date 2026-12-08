@@ -1,3 +1,4 @@
+const { registerDisconnectHandler } = require('./disconnectRegistry');
 /**
  * Dedicated Server-Side Socket.IO Pipeline for Ludo Engine
  * 
@@ -515,7 +516,7 @@ function registerLudoHandlers(io, socket) {
   });
 
   // 8. Disconnect Cleanup Handler
-  socket.on('disconnect', () => {
+  registerDisconnectHandler(socket, () => {
     gameStates.forEach((gameState, gameId) => {
       const player = gameState.players.find(p => p.userId === socket.userId);
       if (player) {

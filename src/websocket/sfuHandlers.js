@@ -1,3 +1,4 @@
+const { registerDisconnectHandler } = require('./disconnectRegistry');
 /**
  * SFU (Selective Forwarding Unit) WebSocket Handlers
  *
@@ -237,7 +238,7 @@ function registerSFUHandlers(io, socket) {
   /**
    * Cleanup on socket disconnect — remove peer from SFU room and notify remaining peers
    */
-  socket.on('disconnect', async () => {
+  registerDisconnectHandler(socket, async () => {
     try {
       // Find all voice-channel rooms this socket was in
       const socketRooms = Array.from(socket.rooms).filter(r => r.startsWith('voice-channel:'));
