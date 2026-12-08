@@ -76,11 +76,27 @@ module.exports = (io, socket) => {
     });
 
     /**
-     * Notify business followers of update
+     * Notify business followers of update (owner-only)
      */
     socket.on('business:notify_update', async (data) => {
         try {
-            const { businessId, updates } = data;
+            const { businessId, updates } = data || {};
+            if (!businessId || !userId) {
+                socket.emit('business:error', { message: 'Invalid business update request' });
+                return;
+            }
+
+            const business = await Business.findById(businessId).select('owner isActive').lean();
+            if (!business || business.isActive === false) {
+                socket.emit('business:error', { message: 'Business not found', businessId });
+                return;
+            }
+
+            if (String(business.owner) !== String(userId)) {
+                logger.warn('Unauthorized business:notify_update attempt', { userId, businessId });
+                socket.emit('business:error', { message: 'Forbidden: only the business owner can notify updates', businessId });
+                return;
+            }
 
             // Broadcast to all users following this business
             io.to(`business:${businessId}`).emit('business:updated', {

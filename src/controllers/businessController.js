@@ -141,10 +141,16 @@ exports.createBusiness = async (req, res, next) => {
 
     logger.info('Business created', { businessId: business._id, owner: userId });
 
-    req.app.get('io')?.emit('business:created', business);
-    req.app.get('io')?.emit('map:marker-created', {
+    const io = req.app.get('io');
+    const serialized = business.toObject ? business.toObject() : business;
+    io?.emit('business:created', business);
+    io?.emit('map:marker-created', {
         type: 'business',
-        ...business.toObject ? business.toObject() : business
+        ...serialized
+    });
+    io?.emit('marker:created', {
+        type: 'business',
+        ...serialized
     });
 
     res.status(201).json({
@@ -153,6 +159,12 @@ exports.createBusiness = async (req, res, next) => {
       message: 'Business created successfully'
     });
   } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message
+      });
+    }
     logger.error('Error creating business', { error: error.message, userId: req.user?.id });
     next(error);
   }
@@ -165,17 +177,31 @@ exports.updateBusiness = async (req, res, next) => {
   try {
     const { id } = req.params;
     const updates = req.body;
+    const userId = req.user?.id || req.user?._id || req.user?.userId;
 
-    const business = await businessService.updateBusiness(id, updates, (req.user?.id || req.user?._id || req.user?.userId));
+    const business = await businessService.updateBusiness(id, updates, userId);
 
     if (!business) {
       return res.status(404).json({
         success: false,
-        message: 'Business not found or unauthorized'
+        message: 'Business not found'
       });
     }
 
-    logger.info('Business updated', { businessId: id, userId: (req.user?.id || req.user?._id || req.user?.userId) });
+    const io = req.app.get('io');
+    io?.to(`business:${id}`).emit('business:updated', {
+      businessId: id,
+      updates: business,
+      timestamp: new Date()
+    });
+    if (business.mapVisibility === false || business.isActive === false) {
+      io?.emit('entity:revoked', { id: String(id), type: 'business' });
+    } else {
+      const serialized = business.toObject ? business.toObject() : business;
+      io?.emit('marker:created', { type: 'business', ...serialized });
+    }
+
+    logger.info('Business updated', { businessId: id, userId });
 
     res.json({
       success: true,
@@ -183,6 +209,12 @@ exports.updateBusiness = async (req, res, next) => {
       message: 'Business updated successfully'
     });
   } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message
+      });
+    }
     logger.error('Error updating business', { error: error.message, businessId: req.params.id });
     next(error);
   }
@@ -194,23 +226,34 @@ exports.updateBusiness = async (req, res, next) => {
 exports.deleteBusiness = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const userId = req.user?.id || req.user?._id || req.user?.userId;
 
-    const deleted = await businessService.deleteBusiness(id, (req.user?.id || req.user?._id || req.user?.userId));
+    const deleted = await businessService.deleteBusiness(id, userId);
 
     if (!deleted) {
       return res.status(404).json({
         success: false,
-        message: 'Business not found or unauthorized'
+        message: 'Business not found'
       });
     }
 
-    logger.info('Business deleted', { businessId: id, userId: (req.user?.id || req.user?._id || req.user?.userId) });
+    const io = req.app.get('io');
+    io?.emit('entity:revoked', { id: String(id), type: 'business' });
+    io?.to(`business:${id}`).emit('business:deleted', { businessId: id });
+
+    logger.info('Business deleted', { businessId: id, userId });
 
     res.json({
       success: true,
       message: 'Business deleted successfully'
     });
   } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message
+      });
+    }
     logger.error('Error deleting business', { error: error.message, businessId: req.params.id });
     next(error);
   }

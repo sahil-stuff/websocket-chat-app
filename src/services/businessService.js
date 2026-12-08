@@ -122,7 +122,7 @@ exports.getNearbyBusinesses = async (lat, lng, radius, filters = {}) => {
  */
 exports.getBusinessById = async (id, user) => {
   const business = await Business.findOne({ _id: id, isActive: true })
-    .populate('owner', 'name handle avatar email')
+    .populate('owner', 'name handle avatar')
     .lean();
 
   if (!business) {
@@ -144,29 +144,66 @@ exports.getBusinessById = async (id, user) => {
   return business;
 };
 
+const PROTECTED_BUSINESS_FIELDS = [
+  'isVerified',
+  'isPremium',
+  'rating',
+  'reviewCount',
+  'viewCount',
+  'checkInCount',
+  'isActive',
+  '__v',
+  'promotions',
+];
+
+function stripProtectedFields(payload, extraFields = []) {
+  const sanitized = { ...payload };
+  for (const field of [...PROTECTED_BUSINESS_FIELDS, ...extraFields]) {
+    delete sanitized[field];
+  }
+  return sanitized;
+}
+
 /**
  * Create business
  */
 exports.createBusiness = async (businessData) => {
+  const sanitizedData = stripProtectedFields(businessData);
+
   // Validate required fields
-  if (!businessData.name || !businessData.category) {
+  if (!sanitizedData.name || !sanitizedData.category) {
     throw new Error('Name and category are required');
   }
 
-  if (!businessData.owner) {
+  if (!sanitizedData.owner) {
     throw new Error('Owner user ID is required');
   }
 
-  if (!businessData.location || !businessData.location.coordinates || businessData.location.coordinates.length !== 2) {
+  if (!sanitizedData.location || !sanitizedData.location.coordinates || sanitizedData.location.coordinates.length !== 2) {
     throw new Error('Valid location coordinates [longitude, latitude] are required');
   }
 
   // Default mapVisibility to true so new listings appear on the map engine
-  if (businessData.mapVisibility === undefined) {
-    businessData.mapVisibility = true;
+  if (sanitizedData.mapVisibility === undefined) {
+    sanitizedData.mapVisibility = true;
   }
 
-  const business = new Business(businessData);
+  // Prevent duplicate active listing for same owner + name + coordinates
+  const [lng, lat] = sanitizedData.location.coordinates;
+  const duplicate = await Business.findOne({
+    owner: sanitizedData.owner,
+    name: sanitizedData.name.trim(),
+    isActive: true,
+    'location.coordinates.0': { $gte: lng - 0.0001, $lte: lng + 0.0001 },
+    'location.coordinates.1': { $gte: lat - 0.0001, $lte: lat + 0.0001 },
+  }).lean();
+  if (duplicate) {
+    const err = new Error('A matching active business already exists at this location');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  const business = new Business(sanitizedData);
   await business.save();
 
   return business;
@@ -176,21 +213,38 @@ exports.createBusiness = async (businessData) => {
  * Update business
  */
 exports.updateBusiness = async (id, updates, userId) => {
-  const business = await Business.findOne({ _id: id, owner: userId });
+  const business = await Business.findById(id);
 
-  if (!business) {
+  if (!business || !business.isActive) {
     return null;
   }
 
-  // Don't allow updating certain fields
-  delete updates.owner;
-  delete updates.rating;
-  delete updates.reviewCount;
-  delete updates.viewCount;
-  delete updates.checkInCount;
+  if (String(business.owner) !== String(userId)) {
+    const err = new Error('Forbidden: not authorized to update this business');
+    err.statusCode = 403;
+    throw err;
+  }
 
-  Object.assign(business, updates);
-  await business.save();
+  if (updates.__v !== undefined && Number(updates.__v) !== business.__v) {
+    const err = new Error('Conflict: business has been modified concurrently');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  // Don't allow updating privileged or immutable fields
+  const safeUpdates = stripProtectedFields(updates, ['owner']);
+
+  Object.assign(business, safeUpdates);
+  try {
+    await business.save();
+  } catch (saveErr) {
+    if (saveErr.name === 'VersionError') {
+      const err = new Error('Conflict: business has been modified concurrently');
+      err.statusCode = 409;
+      throw err;
+    }
+    throw saveErr;
+  }
 
   return business;
 };
@@ -199,10 +253,16 @@ exports.updateBusiness = async (id, updates, userId) => {
  * Delete business (soft delete)
  */
 exports.deleteBusiness = async (id, userId) => {
-  const business = await Business.findOne({ _id: id, owner: userId });
+  const business = await Business.findById(id);
 
-  if (!business) {
+  if (!business || !business.isActive) {
     return false;
+  }
+
+  if (String(business.owner) !== String(userId)) {
+    const err = new Error('Forbidden: not authorized to delete this business');
+    err.statusCode = 403;
+    throw err;
   }
 
   business.isActive = false;
@@ -215,10 +275,16 @@ exports.deleteBusiness = async (id, userId) => {
  * Add promotion
  */
 exports.addPromotion = async (businessId, promotionData, userId) => {
-  const business = await Business.findOne({ _id: businessId, owner: userId });
+  const business = await Business.findById(businessId);
 
-  if (!business) {
+  if (!business || !business.isActive) {
     return null;
+  }
+
+  if (String(business.owner) !== String(userId)) {
+    const err = new Error('Forbidden: not authorized to add promotions to this business');
+    err.statusCode = 403;
+    throw err;
   }
 
   // Validate promotion data
