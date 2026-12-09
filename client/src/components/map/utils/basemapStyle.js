@@ -22,15 +22,15 @@ export const DARK_TILE_COLOR_MATRIX = Object.freeze([
 
 export const BASEMAP_PROVIDERS = Object.freeze({
   CARTODB_DARK: {
-    id: 'cartodb-dark',
-    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+    id: 'arcgis-dark-gray',
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+    attribution: '&copy; Esri, HERE, Garmin, OpenStreetMap contributors',
     isNativeDark: true,
-    maxZoom: 19,
+    maxZoom: 16,
   },
   OSM_LIGHT_FILTERED: {
     id: 'osm-light-filtered',
-    url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     attribution: '&copy; OpenStreetMap contributors',
     isNativeDark: false,
     maxZoom: 19,
