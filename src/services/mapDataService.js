@@ -532,7 +532,7 @@ exports.getFriends = async (userId, location, radius, filters = {}) => {
 
     const [friends, friendLocations] = await Promise.all([
       User.find(userQuery)
-        .select('name handle avatar isOnline location lastSeen')
+        .select('name handle avatar isOnline location lastSeen locationPrivacy')
         .limit(100)
         .lean(),
       Location.find({ user: { $in: friendIds }, ghostMode: { $ne: true } })
@@ -553,6 +553,9 @@ exports.getFriends = async (userId, location, radius, filters = {}) => {
     const results = [];
 
     for (const friend of friends) {
+      if (friend.locationPrivacy?.ghostMode === true || friend.locationPrivacy?.visibility === 'nobody') {
+        continue;
+      }
       const fid = friend._id.toString();
       const locEntry = locationMap[fid];
 

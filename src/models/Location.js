@@ -241,6 +241,22 @@ const locationSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
+
+    ghostMode: {
+        type: Boolean,
+        default: false,
+        index: true
+    },
+
+    showDistance: {
+        type: Boolean,
+        default: true
+    },
+
+    trackHistory: {
+        type: Boolean,
+        default: false
+    },
     
     blurRadius: {
         type: Number,

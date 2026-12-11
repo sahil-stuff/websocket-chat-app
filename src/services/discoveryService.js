@@ -41,6 +41,8 @@ class DiscoveryService {
                 _id: { $ne: userLocation._id },
                 user: { $nin: excludedIds },
                 discoveryEnabled: true,
+                ghostMode: { $ne: true },
+                visibility: { $ne: 'nobody' },
                 coordinates: {
                     $near: {
                         $geometry: {
@@ -57,10 +59,13 @@ class DiscoveryService {
             let users = await User.find({
                 _id: { $in: userIds },
                 isActive: true
-            }).select('name handle avatar bio age gender interests activities profession').lean();
+            }).select('name handle avatar bio age gender interests activities profession locationPrivacy').lean();
 
-            // Apply preference filters
+            // Apply preference & deny-first privacy filters
             users = users.filter(user => {
+                if (user.locationPrivacy?.ghostMode === true || user.locationPrivacy?.visibility === 'nobody') {
+                    return false;
+                }
                 // Age filter
                 if (user.age && (user.age < preferences.ageRange.min || user.age > preferences.ageRange.max)) {
                     return false;
@@ -185,6 +190,41 @@ class DiscoveryService {
         }
     }
 
+    async _getSwipeContext(actorId, targetId) {
+        const [actorLoc, targetLoc, targetUserDoc] = await Promise.all([
+            Location.getUserLocation(actorId),
+            Location.getUserLocation(targetId),
+            User.findById(targetId).select('locationPrivacy').lean()
+        ]);
+
+        const isTargetPrivate = Boolean(
+            targetLoc?.ghostMode ||
+            targetLoc?.visibility === 'nobody' ||
+            targetUserDoc?.locationPrivacy?.ghostMode === true ||
+            targetUserDoc?.locationPrivacy?.visibility === 'nobody'
+        );
+
+        const distance = (actorLoc && targetLoc)
+            ? this.calculateDistance(
+                actorLoc.latitude,
+                actorLoc.longitude,
+                targetLoc.latitude,
+                targetLoc.longitude
+            )
+            : null;
+
+        return { actorLoc, targetLoc, isTargetPrivate: isTargetPrivate || distance === null, distance: distance ?? 0 };
+    }
+
+    _sanitizeSwipeAction(action, isTargetPrivate) {
+        const sanitized = typeof action?.toObject === 'function' ? action.toObject() : { ...action };
+        if (isTargetPrivate) {
+            delete sanitized.targetLocation;
+            delete sanitized.distance;
+        }
+        return sanitized;
+    }
+
     /**
      * Like a user
      */
@@ -202,22 +242,12 @@ class DiscoveryService {
                 throw new ValidationError('Daily like limit reached');
             }
 
-            // Get locations for distance
-            const [likerLoc, likedLoc] = await Promise.all([
-                Location.getUserLocation(likerId),
-                Location.getUserLocation(likedId)
-            ]);
-
-            const distance = this.calculateDistance(
-                likerLoc.latitude,
-                likerLoc.longitude,
-                likedLoc.latitude,
-                likedLoc.longitude
-            );
+            const { actorLoc: likerLoc, targetLoc: likedLoc, isTargetPrivate, distance } =
+                await this._getSwipeContext(likerId, likedId);
 
             const compatibilityScore = await this.calculateCompatibility(likerId, likedId);
 
-            // Create action
+            // Create action (omit targetLocation & distance when target privacy denies visibility)
             const action = await DiscoveryAction.create({
                 actor: likerId,
                 target: likedId,
@@ -226,11 +256,13 @@ class DiscoveryService {
                     latitude: likerLoc.latitude,
                     longitude: likerLoc.longitude
                 },
-                targetLocation: {
-                    latitude: likedLoc.latitude,
-                    longitude: likedLoc.longitude
-                },
-                distance: Math.round(distance),
+                ...(isTargetPrivate ? {} : {
+                    targetLocation: {
+                        latitude: likedLoc.latitude,
+                        longitude: likedLoc.longitude
+                    },
+                    distance: Math.round(distance)
+                }),
                 compatibilityScore
             });
 
@@ -261,7 +293,7 @@ class DiscoveryService {
                 match = await Match.create({
                     users: [likerId, likedId],
                     compatibilityScore,
-                    distanceAtMatch: Math.round(distance),
+                    ...(isTargetPrivate ? {} : { distanceAtMatch: Math.round(distance) }),
                     sharedInterests,
                     sharedActivities
                 });
@@ -301,7 +333,7 @@ class DiscoveryService {
             await LocationAnalytics.incrementMetric(likerId, 'discoveryLikes');
 
             return {
-                action,
+                action: this._sanitizeSwipeAction(action, isTargetPrivate),
                 isMatch: !!match,
                 match
             };
@@ -322,20 +354,10 @@ class DiscoveryService {
                 throw new ValidationError('You have already actioned this user');
             }
 
-            // Get locations
-            const [passerLoc, passedLoc] = await Promise.all([
-                Location.getUserLocation(passerId),
-                Location.getUserLocation(passedId)
-            ]);
+            const { actorLoc: passerLoc, targetLoc: passedLoc, isTargetPrivate, distance } =
+                await this._getSwipeContext(passerId, passedId);
 
-            const distance = this.calculateDistance(
-                passerLoc.latitude,
-                passerLoc.longitude,
-                passedLoc.latitude,
-                passedLoc.longitude
-            );
-
-            // Create action
+            // Create action (omit targetLocation & distance when target privacy denies visibility)
             const action = await DiscoveryAction.create({
                 actor: passerId,
                 target: passedId,
@@ -344,14 +366,16 @@ class DiscoveryService {
                     latitude: passerLoc.latitude,
                     longitude: passerLoc.longitude
                 },
-                targetLocation: {
-                    latitude: passedLoc.latitude,
-                    longitude: passedLoc.longitude
-                },
-                distance: Math.round(distance)
+                ...(isTargetPrivate ? {} : {
+                    targetLocation: {
+                        latitude: passedLoc.latitude,
+                        longitude: passedLoc.longitude
+                    },
+                    distance: Math.round(distance)
+                })
             });
 
-            return action;
+            return this._sanitizeSwipeAction(action, isTargetPrivate);
         } catch (error) {
             logger.error('Error passing user', { error: error.message, passerId, passedId });
             throw error;

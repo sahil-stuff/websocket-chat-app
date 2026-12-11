@@ -214,6 +214,34 @@ const userSchema = new mongoose.Schema({
             default: 'full'
         }
     },
+
+    locationPrivacy: {
+        visibility: {
+            type: String,
+            enum: ['everyone', 'friends', 'nobody', 'specific'],
+            default: 'friends'
+        },
+        ghostMode: {
+            type: Boolean,
+            default: false
+        },
+        showDistance: {
+            type: Boolean,
+            default: true
+        },
+        trackHistory: {
+            type: Boolean,
+            default: false
+        },
+        discoveryEnabled: {
+            type: Boolean,
+            default: false
+        },
+        discoveryRadius: {
+            type: Number,
+            default: 10000
+        }
+    },
     
     notificationSettings: {
         email: { type: Boolean, default: true },

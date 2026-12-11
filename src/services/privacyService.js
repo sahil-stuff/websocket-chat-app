@@ -67,11 +67,19 @@ class PrivacyService {
                 return { allowed: false, reason: 'NO_LOCATION', precision: 'none', policyRevision: 0 };
             }
 
-            if (targetLocation.ghostMode === true) {
+            let userPrivacy = options.userLocationPrivacy;
+            if (userPrivacy === undefined && targetUserId && typeof User?.findById === 'function') {
+                try {
+                    const userDoc = await User.findById(targetUserId).select('locationPrivacy').lean();
+                    userPrivacy = userDoc?.locationPrivacy || null;
+                } catch {}
+            }
+
+            if (targetLocation.ghostMode === true || userPrivacy?.ghostMode === true) {
                 return { allowed: false, reason: 'GHOST_MODE', precision: 'none', policyRevision: targetLocation.policyRevision || 0 };
             }
 
-            if (targetLocation.visibility === 'nobody') {
+            if (targetLocation.visibility === 'nobody' || userPrivacy?.visibility === 'nobody') {
                 return { allowed: false, reason: 'VISIBILITY_NOBODY', precision: 'none', policyRevision: targetLocation.policyRevision || 0 };
             }
 

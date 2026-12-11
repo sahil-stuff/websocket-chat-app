@@ -344,5 +344,543 @@ describe('ASTRA Alive Map Phase 1 (P1.03–P1.10 & P1.06a)', () => {
     }
     expect(svc.userStates.size).toBeLessThanOrEqual(3);
   });
+
+  describe('P1.03 / PRIV-01: updatePrivacySettings without prior Location document (2dsphere safe)', () => {
+    const mongoose = require('mongoose');
+    const User = require('../../models/User');
+    const Location = require('../../models/Location');
+    const locationController = require('../../controllers/locationController');
+
+    const mockRes = () => {
+      const res = { statusCode: 200, body: null };
+      res.status = (code) => { res.statusCode = code; return res; };
+      res.json = (data) => { res.body = data; return res; };
+      return res;
+    };
+
+    test('1 & 2. first-time user enables and disables Ghost Mode without an existing Location doc', async () => {
+      const schemaHas2dsphere = Location.schema.indexes().some(([fields]) => fields.coordinates === '2dsphere');
+      expect(schemaHas2dsphere).toBe(true);
+
+      const user = await User.create({
+        name: 'Ghost First',
+        handle: `ghost_first_${Date.now()}`,
+        email: `ghost_first_${Date.now()}@example.com`,
+        password: 'Password123!',
+        dateOfBirth: new Date('1998-05-15'),
+      });
+
+      // Enable Ghost Mode before any Location doc exists
+      const resOn = mockRes();
+      const nextOn = jest.fn();
+      await locationController.updatePrivacySettings(
+        { user: { id: user._id.toString() }, body: { ghostMode: true, fuzzyLocation: true } },
+        resOn,
+        nextOn
+      );
+      expect(nextOn).not.toHaveBeenCalled();
+      expect(resOn.body.success).toBe(true);
+      expect(resOn.body.settings.ghostMode).toBe(true);
+      expect(await Location.countDocuments({ user: user._id })).toBe(0);
+
+      // GET /api/location/settings reflects persisted Ghost Mode
+      const resGet = mockRes();
+      await locationController.getLocationSettings(
+        { user: { id: user._id.toString() } },
+        resGet,
+        jest.fn()
+      );
+      expect(resGet.body.settings.ghostMode).toBe(true);
+      expect(resGet.body.settings.shareLocation).toBe(false);
+
+      // Disable Ghost Mode without any Location doc
+      const resOff = mockRes();
+      const nextOff = jest.fn();
+      await locationController.updatePrivacySettings(
+        { user: { id: user._id.toString() }, body: { ghostMode: false, fuzzyLocation: false } },
+        resOff,
+        nextOff
+      );
+      expect(nextOff).not.toHaveBeenCalled();
+      expect(resOff.body.success).toBe(true);
+      expect(resOff.body.settings.ghostMode).toBe(false);
+      expect(await Location.countDocuments({ user: user._id })).toBe(0);
+    });
+
+    test('3. first-time user who enabled Ghost Mode inherits ghostMode:true on first location publish', async () => {
+      const user = await User.create({
+        name: 'Ghost Inherit',
+        handle: `ghost_inherit_${Date.now()}`,
+        email: `ghost_inherit_${Date.now()}@example.com`,
+        password: 'Password123!',
+        dateOfBirth: new Date('1998-05-15'),
+      });
+
+      await locationController.updatePrivacySettings(
+        { user: { id: user._id.toString() }, body: { ghostMode: true } },
+        mockRes(),
+        jest.fn()
+      );
+
+      const resPub = mockRes();
+      await locationController.updateLocation(
+        { user: { id: user._id.toString() }, body: { latitude: 28.5921, longitude: 77.229, accuracy: 10 } },
+        resPub,
+        jest.fn()
+      );
+      expect(resPub.body.success).toBe(true);
+
+      const loc = await Location.findOne({ user: user._id, type: 'static' });
+      expect(loc).toBeTruthy();
+      expect(loc.ghostMode).toBe(true);
+      expect(loc.coordinates.coordinates).toEqual([77.229, 28.5921]);
+    });
+
+    test('4 & 5. existing user updates privacy settings cleanly and nearby excludes ghostMode:true', async () => {
+      const userA = await User.create({
+        name: 'Existing A',
+        handle: `existing_a_${Date.now()}`,
+        email: `existing_a_${Date.now()}@example.com`,
+        password: 'Password123!',
+        dateOfBirth: new Date('1998-05-15'),
+      });
+      const userB = await User.create({
+        name: 'Viewer B',
+        handle: `viewer_b_${Date.now()}`,
+        email: `viewer_b_${Date.now()}@example.com`,
+        password: 'Password123!',
+        dateOfBirth: new Date('1998-05-15'),
+      });
+
+      await Location.create({
+        user: userA._id,
+        type: 'static',
+        latitude: 28.5921,
+        longitude: 77.229,
+        coordinates: { type: 'Point', coordinates: [77.229, 28.5921] },
+        ghostMode: false,
+        visibility: 'everyone',
+        isActive: true,
+        isDeleted: false,
+      });
+
+      const resUpd = mockRes();
+      const nextUpd = jest.fn();
+      await locationController.updatePrivacySettings(
+        { user: { id: userA._id.toString() }, body: { ghostMode: true, visibility: 'nobody' } },
+        resUpd,
+        nextUpd
+      );
+      expect(nextUpd).not.toHaveBeenCalled();
+      expect(resUpd.body.settings.ghostMode).toBe(true);
+      expect(resUpd.body.settings.visibility).toBe('nobody');
+
+      // Ensure 2dsphere index is present in MongoDB, no invalid empty-coordinate docs exist, and nearby excludes ghost user
+      const liveIndexes = await Location.collection.indexes();
+      expect(liveIndexes.some((idx) => idx.key && idx.key.coordinates === '2dsphere')).toBe(true);
+      const invalidDocs = await Location.countDocuments({ 'coordinates.coordinates': { $size: 0 } });
+      expect(invalidDocs).toBe(0);
+
+      const resNearby = mockRes();
+      await locationController.getNearbyUsers(
+        { user: { id: userB._id.toString() }, query: { lat: '28.5921', lng: '77.229', radius: '5000' } },
+        resNearby,
+        jest.fn()
+      );
+      expect(resNearby.body.success).toBe(true);
+      expect((resNearby.body.users || []).some((u) => String(u._id || u.id) === String(userA._id))).toBe(false);
+    });
+
+    test('6. WebSocket first-location creation inherits all 6 privacy fields and suppresses broadcast when ghostMode:true', async () => {
+      const registerLocationHandlers = require('../../websocket/locationHandlers');
+      const realTimeService = require('../../services/realTimeService');
+      const geofencingService = require('../../services/geofencingService');
+      jest.spyOn(geofencingService, 'checkGeofences').mockResolvedValue([]);
+      const broadcastSpy = jest.spyOn(realTimeService, 'broadcastLocationUpdate').mockImplementation(() => {});
+
+      const user = await User.create({
+        name: 'WS Ghost',
+        handle: `ws_ghost_${Date.now()}`,
+        email: `ws_ghost_${Date.now()}@example.com`,
+        password: 'Password123!',
+        dateOfBirth: new Date('1998-05-15'),
+      });
+
+      await locationController.updatePrivacySettings(
+        {
+          user: { id: user._id.toString() },
+          body: {
+            visibility: 'nobody',
+            ghostMode: true,
+            showDistance: false,
+            trackHistory: true,
+            discoveryEnabled: true,
+            discoveryRadius: 25000,
+          },
+        },
+        mockRes(),
+        jest.fn()
+      );
+
+      let onLocationUpdate;
+      const fakeSocket = {
+        userId: user._id.toString(),
+        on: (ev, fn) => { if (ev === 'location:update') onLocationUpdate = fn; },
+        emit: jest.fn(),
+      };
+      registerLocationHandlers({}, fakeSocket);
+      await onLocationUpdate({ latitude: 28.5921, longitude: 77.229, accuracy: 10, epoch: 1, seq: 1 });
+
+      const loc = await Location.findOne({ user: user._id, type: 'static' });
+      expect(loc).toBeTruthy();
+      expect(loc.visibility).toBe('nobody');
+      expect(loc.ghostMode).toBe(true);
+      expect(loc.showDistance).toBe(false);
+      expect(loc.trackHistory).toBe(true);
+      expect(loc.discoveryEnabled).toBe(true);
+      expect(loc.discoveryRadius).toBe(25000);
+      expect(broadcastSpy).not.toHaveBeenCalled();
+    });
+
+    test('7. subsequent REST and WebSocket location updates never reset ghostMode:true', async () => {
+      const registerLocationHandlers = require('../../websocket/locationHandlers');
+      const realTimeService = require('../../services/realTimeService');
+      const geofencingService = require('../../services/geofencingService');
+      jest.spyOn(geofencingService, 'checkGeofences').mockResolvedValue([]);
+      const broadcastSpy = jest.spyOn(realTimeService, 'broadcastLocationUpdate').mockImplementation(() => {});
+
+      const user = await User.create({
+        name: 'No Reset',
+        handle: `no_reset_${Date.now()}`,
+        email: `no_reset_${Date.now()}@example.com`,
+        password: 'Password123!',
+        dateOfBirth: new Date('1998-05-15'),
+      });
+
+      await locationController.updatePrivacySettings(
+        { user: { id: user._id.toString() }, body: { ghostMode: true } },
+        mockRes(),
+        jest.fn()
+      );
+
+      await locationController.updateLocation(
+        { user: { id: user._id.toString() }, body: { latitude: 28.5921, longitude: 77.229, accuracy: 10 } },
+        mockRes(),
+        jest.fn()
+      );
+      await locationController.updateLocation(
+        { user: { id: user._id.toString() }, body: { latitude: 28.6021, longitude: 77.239, accuracy: 10 } },
+        mockRes(),
+        jest.fn()
+      );
+
+      let onLocationUpdate;
+      const fakeSocket = {
+        userId: user._id.toString(),
+        on: (ev, fn) => { if (ev === 'location:update') onLocationUpdate = fn; },
+        emit: jest.fn(),
+      };
+      registerLocationHandlers({}, fakeSocket);
+      await onLocationUpdate({ latitude: 28.6121, longitude: 77.249, accuracy: 10, epoch: 2, seq: 1 });
+
+      const loc = await Location.findOne({ user: user._id, type: 'static' });
+      expect(loc.ghostMode).toBe(true);
+      expect(broadcastSpy).not.toHaveBeenCalled();
+    });
+
+    test('8. first location published after disabling Ghost Mode inherits ghostMode:false', async () => {
+      const user = await User.create({
+        name: 'Toggle Off',
+        handle: `toggle_off_${Date.now()}`,
+        email: `toggle_off_${Date.now()}@example.com`,
+        password: 'Password123!',
+        dateOfBirth: new Date('1998-05-15'),
+      });
+
+      await locationController.updatePrivacySettings(
+        { user: { id: user._id.toString() }, body: { ghostMode: true } },
+        mockRes(),
+        jest.fn()
+      );
+      await locationController.updatePrivacySettings(
+        { user: { id: user._id.toString() }, body: { ghostMode: false } },
+        mockRes(),
+        jest.fn()
+      );
+      await locationController.updateLocation(
+        { user: { id: user._id.toString() }, body: { latitude: 28.5921, longitude: 77.229, accuracy: 10 } },
+        mockRes(),
+        jest.fn()
+      );
+
+      const loc = await Location.findOne({ user: user._id, type: 'static' });
+      expect(loc.ghostMode).toBe(false);
+    });
+
+    test('9. legacy User without locationPrivacy and legacy Location without trackHistory use safe defaults', async () => {
+      const user = await User.create({
+        name: 'Legacy User',
+        handle: `legacy_u_${Date.now()}`,
+        email: `legacy_u_${Date.now()}@example.com`,
+        password: 'Password123!',
+        dateOfBirth: new Date('1998-05-15'),
+      });
+      await User.collection.updateOne({ _id: user._id }, { $unset: { locationPrivacy: '' } });
+
+      const resNoLoc = mockRes();
+      await locationController.getLocationSettings({ user: { id: user._id.toString() } }, resNoLoc, jest.fn());
+      expect(resNoLoc.body.settings.ghostMode).toBe(false);
+      expect(resNoLoc.body.settings.trackHistory).toBe(false);
+
+      const loc = await Location.create({
+        user: user._id,
+        type: 'static',
+        latitude: 28.5921,
+        longitude: 77.229,
+        coordinates: { type: 'Point', coordinates: [77.229, 28.5921] },
+        isActive: true,
+        isDeleted: false,
+      });
+      await Location.collection.updateOne({ _id: loc._id }, { $unset: { trackHistory: '' } });
+
+      const resLegacyLoc = mockRes();
+      await locationController.getLocationSettings({ user: { id: user._id.toString() } }, resLegacyLoc, jest.fn());
+      expect(resLegacyLoc.body.settings.trackHistory).toBe(false);
+      expect(resLegacyLoc.body.settings.showDistance).toBe(true);
+    });
+
+    test('10. deterministic concurrency: updatePrivacySettings(ghostMode:true) during first updateLocation is not lost', async () => {
+      const user = await User.create({
+        name: 'Race User',
+        handle: `race_u_${Date.now()}`,
+        email: `race_u_${Date.now()}@example.com`,
+        password: 'Password123!',
+        dateOfBirth: new Date('1998-05-15'),
+      });
+
+      const origFindOneAndUpdate = Location.findOneAndUpdate.bind(Location);
+      let injected = false;
+      jest.spyOn(Location, 'findOneAndUpdate').mockImplementation(async (filter, update, options) => {
+        // Inject concurrent updatePrivacySettings right after updateLocation read ghostMode:false,
+        // BEFORE updateLocation's upsert executes in MongoDB.
+        if (!injected && options && options.upsert) {
+          injected = true;
+          await locationController.updatePrivacySettings(
+            { user: { id: user._id.toString() }, body: { ghostMode: true } },
+            mockRes(),
+            jest.fn()
+          );
+        }
+        return origFindOneAndUpdate(filter, update, options);
+      });
+
+      await locationController.updateLocation(
+        { user: { id: user._id.toString() }, body: { latitude: 28.5921, longitude: 77.229, accuracy: 10 } },
+        mockRes(),
+        jest.fn()
+      );
+
+      const finalLoc = await Location.findOne({ user: user._id, type: 'static' });
+      expect(finalLoc).toBeTruthy();
+      expect(finalLoc.ghostMode).toBe(true);
+    });
+
+    test('11. partial-write failure: User.locationPrivacy.ghostMode=true denies nearby, getFriends, evaluateLocationAccess, WS broadcast, LocationCurrent, and getLocationSettings even with stale Location', async () => {
+      const mapDataService = require('../../services/mapDataService');
+      const realTimeService = require('../../services/realTimeService');
+      const geofencingService = require('../../services/geofencingService');
+      const registerLocationHandlers = require('../../websocket/locationHandlers');
+      const { LocationPersistenceWorker } = require('../../services/locationPersistenceWorker');
+
+      const userA = await User.create({
+        name: 'Partial Fail A',
+        handle: `partial_a_${Date.now()}`,
+        email: `partial_a_${Date.now()}@example.com`,
+        password: 'Password123!',
+        dateOfBirth: new Date('1998-05-15'),
+        location: { coordinates: { latitude: 28.5921, longitude: 77.229 } },
+      });
+      const viewerB = await User.create({
+        name: 'Viewer B Partial',
+        handle: `partial_b_${Date.now()}`,
+        email: `partial_b_${Date.now()}@example.com`,
+        password: 'Password123!',
+        dateOfBirth: new Date('1998-05-15'),
+        friends: [userA._id],
+      });
+      await User.findByIdAndUpdate(userA._id, { $set: { friends: [viewerB._id] } });
+
+      const staleLoc = await Location.create({
+        user: userA._id,
+        type: 'static',
+        latitude: 28.5921,
+        longitude: 77.229,
+        coordinates: { type: 'Point', coordinates: [77.229, 28.5921] },
+        ghostMode: false,
+        visibility: 'everyone',
+        isActive: true,
+        isDeleted: false,
+      });
+
+      // Simulate Location.findOneAndUpdate failing AFTER User.findByIdAndUpdate succeeds
+      const failSpy = jest.spyOn(Location, 'findOneAndUpdate').mockRejectedValueOnce(new Error('DB_WRITE_FAILED'));
+      const nextErr = jest.fn();
+      await locationController.updatePrivacySettings(
+        { user: { id: userA._id.toString() }, body: { ghostMode: true } },
+        mockRes(),
+        nextErr
+      );
+      expect(nextErr).toHaveBeenCalledTimes(1);
+      expect(nextErr.mock.calls[0][0].message).toBe('DB_WRITE_FAILED');
+      failSpy.mockRestore();
+
+      // Confirm stale Location still has ghostMode:false while User.locationPrivacy.ghostMode=true
+      const checkLoc = await Location.findById(staleLoc._id).lean();
+      expect(checkLoc.ghostMode).toBe(false);
+
+      // 1) getLocationSettings must still report ghostMode:true (deny-first)
+      const resSettings = mockRes();
+      await locationController.getLocationSettings({ user: { id: userA._id.toString() } }, resSettings, jest.fn());
+      expect(resSettings.body.settings.ghostMode).toBe(true);
+
+      // 2) getNearbyUsers must exclude userA
+      await Location.create({
+        user: viewerB._id,
+        type: 'static',
+        latitude: 28.5921,
+        longitude: 77.229,
+        coordinates: { type: 'Point', coordinates: [77.229, 28.5921] },
+        ghostMode: false,
+        visibility: 'everyone',
+        isActive: true,
+        isDeleted: false,
+      });
+      const resNearby = mockRes();
+      await locationController.getNearbyUsers(
+        { user: { id: viewerB._id.toString() }, query: { lat: '28.5921', lng: '77.229', radius: '5000' } },
+        resNearby,
+        jest.fn()
+      );
+      expect((resNearby.body.users || []).some((u) => String(u._id) === String(userA._id))).toBe(false);
+
+      // 3) mapDataService.getFriends must exclude userA (even with legacy User.location fallback populated)
+      const Friendship = require('../../models/Friendship');
+      const friendSpy = jest.spyOn(Friendship, 'find').mockReturnValueOnce({
+        lean: async () => [{ user1: viewerB._id, user2: userA._id }],
+      });
+      const friendsRes = await mapDataService.getFriends(viewerB._id.toString(), { latitude: 28.5921, longitude: 77.229 }, 10);
+      friendSpy.mockRestore();
+      expect(friendsRes.some((f) => String(f.id || f._id) === String(userA._id))).toBe(false);
+
+      // 4) privacyService.evaluateLocationAccess must deny with GHOST_MODE
+      const accessDecision = await privacyService.evaluateLocationAccess(viewerB._id.toString(), userA._id.toString(), checkLoc);
+      expect(accessDecision.allowed).toBe(false);
+      expect(accessDecision.reason).toBe('GHOST_MODE');
+
+      // 5) realTimeService.broadcastLocationUpdate & WS location:update must NOT broadcast and must publish ghostMode:true
+      const emitSpy = jest.fn();
+      realTimeService.setIO({ to: () => ({ emit: emitSpy }) });
+      await realTimeService.broadcastLocationUpdate(userA._id.toString(), checkLoc);
+      expect(emitSpy).not.toHaveBeenCalled();
+
+      jest.spyOn(geofencingService, 'checkGeofences').mockResolvedValue([]);
+      const publishSpy = jest.spyOn(LocationPersistenceWorker.prototype, 'publishCurrentState').mockResolvedValue({ queued: true });
+      const bcastSpy = jest.spyOn(realTimeService, 'broadcastLocationUpdate').mockResolvedValue();
+      let onLocationUpdate;
+      registerLocationHandlers({}, {
+        userId: userA._id.toString(),
+        on: (ev, fn) => { if (ev === 'location:update') onLocationUpdate = fn; },
+        emit: jest.fn(),
+      });
+      await onLocationUpdate({ latitude: 28.593, longitude: 77.23, accuracy: 10, epoch: 3, seq: 1 });
+      expect(publishSpy).toHaveBeenCalledWith(
+        userA._id.toString(),
+        expect.anything(),
+        expect.objectContaining({ ghostMode: true })
+      );
+      expect(bcastSpy).not.toHaveBeenCalled();
+    });
+
+    test('12. partial-write visibility:nobody denies access and legacy users without locationPrivacy remain allowed', async () => {
+      const mapDataService = require('../../services/mapDataService');
+
+      const userNobody = await User.create({
+        name: 'Nobody Partial',
+        handle: `nobody_p_${Date.now()}`,
+        email: `nobody_p_${Date.now()}@example.com`,
+        password: 'Password123!',
+        dateOfBirth: new Date('1998-05-15'),
+      });
+      const userLegacy = await User.create({
+        name: 'Legacy Allowed',
+        handle: `legacy_ok_${Date.now()}`,
+        email: `legacy_ok_${Date.now()}@example.com`,
+        password: 'Password123!',
+        dateOfBirth: new Date('1998-05-15'),
+      });
+      await User.collection.updateOne({ _id: userLegacy._id }, { $unset: { locationPrivacy: '' } });
+
+      const viewer = await User.create({
+        name: 'Viewer C',
+        handle: `viewer_c_${Date.now()}`,
+        email: `viewer_c_${Date.now()}@example.com`,
+        password: 'Password123!',
+        dateOfBirth: new Date('1998-05-15'),
+        friends: [userNobody._id, userLegacy._id],
+      });
+
+      const staleNobodyLoc = await Location.create({
+        user: userNobody._id,
+        type: 'static',
+        latitude: 28.5921,
+        longitude: 77.229,
+        coordinates: { type: 'Point', coordinates: [77.229, 28.5921] },
+        ghostMode: false,
+        visibility: 'everyone',
+        isActive: true,
+        isDeleted: false,
+      });
+      const legacyLoc = await Location.create({
+        user: userLegacy._id,
+        type: 'static',
+        latitude: 28.5925,
+        longitude: 77.2295,
+        coordinates: { type: 'Point', coordinates: [77.2295, 28.5925] },
+        ghostMode: false,
+        visibility: 'everyone',
+        isActive: true,
+        isDeleted: false,
+      });
+
+      const failSpy = jest.spyOn(Location, 'findOneAndUpdate').mockRejectedValueOnce(new Error('DB_WRITE_FAILED'));
+      const nextErr = jest.fn();
+      await locationController.updatePrivacySettings(
+        { user: { id: userNobody._id.toString() }, body: { visibility: 'nobody' } },
+        mockRes(),
+        nextErr
+      );
+      expect(nextErr).toHaveBeenCalled();
+      failSpy.mockRestore();
+
+      const decNobody = await privacyService.evaluateLocationAccess(viewer._id.toString(), userNobody._id.toString(), staleNobodyLoc);
+      expect(decNobody.allowed).toBe(false);
+      expect(decNobody.reason).toBe('VISIBILITY_NOBODY');
+
+      const decLegacy = await privacyService.evaluateLocationAccess(viewer._id.toString(), userLegacy._id.toString(), legacyLoc);
+      expect(decLegacy.allowed).toBe(true);
+
+      const Friendship = require('../../models/Friendship');
+      const friendSpy = jest.spyOn(Friendship, 'find').mockReturnValueOnce({
+        lean: async () => [
+          { user1: viewer._id, user2: userNobody._id },
+          { user1: viewer._id, user2: userLegacy._id },
+        ],
+      });
+      const friendsRes = await mapDataService.getFriends(viewer._id.toString(), { latitude: 28.5921, longitude: 77.229 }, 10);
+      friendSpy.mockRestore();
+      expect(friendsRes.some((f) => String(f.id || f._id) === String(userNobody._id))).toBe(false);
+      expect(friendsRes.some((f) => String(f.id || f._id) === String(userLegacy._id))).toBe(true);
+    });
+  });
 });
 

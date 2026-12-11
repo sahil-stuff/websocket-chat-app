@@ -33,6 +33,21 @@ class RealTimeService {
             if (!this.io || !location) return;
             if (location.ghostMode || location.visibility === 'nobody') return;
 
+            let userLocationPrivacy = null;
+            try {
+                const { User } = require('../models');
+                if (typeof User?.findById === 'function') {
+                    const userDoc = await User.findById(userId).select('locationPrivacy').lean();
+                    userLocationPrivacy = userDoc?.locationPrivacy || null;
+                }
+            } catch (privacyErr) {
+                if (privacyErr?.name !== 'CastError') {
+                    logger.warn('Failed to load User.locationPrivacy for broadcast; failing closed', { userId, error: privacyErr.message });
+                    return;
+                }
+            }
+            if (userLocationPrivacy?.ghostMode === true || userLocationPrivacy?.visibility === 'nobody') return;
+
             const privacyService = require('./privacyService');
             const { projectUserEntity } = require('./mapProjectionService');
 
@@ -63,7 +78,7 @@ class RealTimeService {
                     friendId,
                     userId,
                     location,
-                    { layer: 'friends' }
+                    { layer: 'friends', userLocationPrivacy }
                 );
                 if (!decision || !decision.allowed) continue;
 

@@ -163,8 +163,11 @@ exports.updateLocation = async (req, res, next) => {
       }
     }
 
+    const existingUser = await User.findById(userId).select('locationPrivacy').lean()
+    const savedPrivacy = existingUser?.locationPrivacy || {}
+
     // Create or update location with proper upsert
-    const location = await Location.findOneAndUpdate(
+    let location = await Location.findOneAndUpdate(
       { 
         user: userId, 
         type: 'static',
@@ -207,11 +210,12 @@ exports.updateLocation = async (req, res, next) => {
         $setOnInsert: {
           user: userId,
           type: 'static',
-          visibility: 'friends',
-          discoveryEnabled: false,
-          ghostMode: false,
-          showDistance: true,
-          trackHistory: false
+          visibility: savedPrivacy.visibility || 'friends',
+          discoveryEnabled: typeof savedPrivacy.discoveryEnabled === 'boolean' ? savedPrivacy.discoveryEnabled : false,
+          discoveryRadius: savedPrivacy.discoveryRadius || 10000,
+          ghostMode: typeof savedPrivacy.ghostMode === 'boolean' ? savedPrivacy.ghostMode : false,
+          showDistance: typeof savedPrivacy.showDistance === 'boolean' ? savedPrivacy.showDistance : true,
+          trackHistory: typeof savedPrivacy.trackHistory === 'boolean' ? savedPrivacy.trackHistory : false
         }
       },
       { 
@@ -221,6 +225,34 @@ exports.updateLocation = async (req, res, next) => {
         setDefaultsOnInsert: true
       }
     )
+
+    // Reconcile against any concurrent updatePrivacySettings write during first-location insert
+    const latestUser = await User.findById(userId).select('locationPrivacy').lean()
+    const latestPrivacy = latestUser?.locationPrivacy
+    if (latestPrivacy) {
+      const reconcile = {}
+      if (typeof latestPrivacy.ghostMode === 'boolean' && latestPrivacy.ghostMode !== Boolean(location.ghostMode)) {
+        reconcile.ghostMode = latestPrivacy.ghostMode
+      }
+      if (!req.body.visibility && latestPrivacy.visibility && latestPrivacy.visibility !== location.visibility) {
+        reconcile.visibility = latestPrivacy.visibility
+      }
+      if (typeof latestPrivacy.discoveryEnabled === 'boolean' && latestPrivacy.discoveryEnabled !== Boolean(location.discoveryEnabled)) {
+        reconcile.discoveryEnabled = latestPrivacy.discoveryEnabled
+      }
+      if (typeof latestPrivacy.discoveryRadius === 'number' && latestPrivacy.discoveryRadius !== location.discoveryRadius) {
+        reconcile.discoveryRadius = latestPrivacy.discoveryRadius
+      }
+      if (typeof latestPrivacy.showDistance === 'boolean' && latestPrivacy.showDistance !== (location.showDistance !== false)) {
+        reconcile.showDistance = latestPrivacy.showDistance
+      }
+      if (typeof latestPrivacy.trackHistory === 'boolean' && latestPrivacy.trackHistory !== (location.trackHistory === true)) {
+        reconcile.trackHistory = latestPrivacy.trackHistory
+      }
+      if (Object.keys(reconcile).length > 0) {
+        location = await Location.findByIdAndUpdate(location._id, { $set: reconcile }, { new: true })
+      }
+    }
 
     // Save location to history if tracking is enabled
     if (location.trackHistory) {
@@ -314,11 +346,17 @@ exports.getNearbyUsers = async (req, res, next) => {
         }
       }
     })
-    .populate('user', 'username profilePicture isOnline lastActive')
+    .populate('user', 'username profilePicture isOnline lastActive locationPrivacy')
     .limit(50)
 
-    // Calculate distances
-    const users = nearbyLocations.map(location => {
+    // Calculate distances (deny-first against authoritative User.locationPrivacy)
+    const users = nearbyLocations
+      .filter(location => (
+        location.user &&
+        location.user.locationPrivacy?.ghostMode !== true &&
+        location.user.locationPrivacy?.visibility !== 'nobody'
+      ))
+      .map(location => {
       const distance = calculateDistance(
         userLocation.latitude,
         userLocation.longitude,
@@ -583,22 +621,44 @@ exports.updatePrivacySettings = async (req, res, next) => {
     }
     if (discoveryRadius) updateData.discoveryRadius = discoveryRadius
 
-    const location = await Location.findOneAndUpdate(
-      { user: userId, type: 'static' },
-      updateData,
-      { new: true, upsert: true }
-    )
+    const userPrivacySet = {}
+    if (updateData.visibility !== undefined) userPrivacySet['locationPrivacy.visibility'] = updateData.visibility
+    if (updateData.ghostMode !== undefined) userPrivacySet['locationPrivacy.ghostMode'] = updateData.ghostMode
+    if (updateData.showDistance !== undefined) userPrivacySet['locationPrivacy.showDistance'] = updateData.showDistance
+    if (updateData.trackHistory !== undefined) userPrivacySet['locationPrivacy.trackHistory'] = updateData.trackHistory
+    if (updateData.discoveryEnabled !== undefined) userPrivacySet['locationPrivacy.discoveryEnabled'] = updateData.discoveryEnabled
+    if (updateData.discoveryRadius !== undefined) userPrivacySet['locationPrivacy.discoveryRadius'] = updateData.discoveryRadius
+
+    // Persist User.locationPrivacy BEFORE updating Location so concurrent first-location
+    // ingestion either sees the updated User doc or commits before Location.findOneAndUpdate runs.
+    const updatedUser = Object.keys(userPrivacySet).length > 0
+      ? await User.findByIdAndUpdate(
+          userId,
+          { $set: userPrivacySet },
+          { new: true }
+        ).select('locationPrivacy').lean()
+      : await User.findById(userId).select('locationPrivacy').lean()
+
+    const location = Object.keys(updateData).length > 0
+      ? await Location.findOneAndUpdate(
+          { user: userId, type: 'static', isActive: true, isDeleted: false },
+          { $set: updateData },
+          { new: true }
+        )
+      : await Location.findOne({ user: userId, type: 'static', isActive: true, isDeleted: false })
+
+    const source = location || updatedUser?.locationPrivacy || {}
 
     res.json({
       success: true,
       message: 'Privacy settings updated successfully',
       settings: {
-        visibility: location.visibility,
-        ghostMode: location.ghostMode,
-        showDistance: location.showDistance,
-        trackHistory: location.trackHistory,
-        discoveryEnabled: location.discoveryEnabled,
-        discoveryRadius: location.discoveryRadius
+        visibility: source.visibility || 'friends',
+        ghostMode: typeof source.ghostMode === 'boolean' ? source.ghostMode : false,
+        showDistance: source.showDistance !== false,
+        trackHistory: source.trackHistory === true,
+        discoveryEnabled: source.discoveryEnabled === true,
+        discoveryRadius: source.discoveryRadius || 10000
       }
     })
   } catch (error) {
@@ -667,19 +727,27 @@ exports.getLocationSettings = async (req, res, next) => {
   try {
     const userId = req.user.id
 
-    const location = await Location.findOne({ 
-      user: userId, 
-      type: 'static' 
-    })
+    const [location, user] = await Promise.all([
+      Location.findOne({
+        user: userId,
+        type: 'static'
+      }),
+      User.findById(userId).select('locationPrivacy').lean()
+    ])
 
+    const fallback = user?.locationPrivacy || {}
+    const effectiveVisibility =
+      (fallback.visibility === 'nobody' || location?.visibility === 'nobody')
+        ? 'nobody'
+        : (location?.visibility || fallback.visibility || 'friends')
     const settings = {
       shareLocation: !!location,
-      visibility: location?.visibility || 'friends',
-      ghostMode: location?.ghostMode || false,
-      showDistance: location?.showDistance !== false,
-      trackHistory: location?.trackHistory !== false,
-      discoveryEnabled: location?.discoveryEnabled || false,
-      discoveryRadius: location?.discoveryRadius || 10000
+      visibility: effectiveVisibility,
+      ghostMode: Boolean(location?.ghostMode) || Boolean(fallback.ghostMode),
+      showDistance: location ? location.showDistance !== false : fallback.showDistance !== false,
+      trackHistory: location ? location.trackHistory === true : fallback.trackHistory === true,
+      discoveryEnabled: location ? Boolean(location.discoveryEnabled) : Boolean(fallback.discoveryEnabled),
+      discoveryRadius: location?.discoveryRadius || fallback.discoveryRadius || 10000
     }
 
     res.json({
