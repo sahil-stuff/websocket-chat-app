@@ -42,7 +42,7 @@ async function runAliveMapV2Migration({ dryRun = true, pageSize = 500, resumeAft
 
       ops.push({
         updateOne: {
-          filter: { user: loc.user, epoch: { $lte: 0 } },
+          filter: { user: loc.user },
           update: {
             $setOnInsert: {
               user: loc.user,
