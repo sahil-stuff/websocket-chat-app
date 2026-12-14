@@ -1,0 +1,100 @@
+# Dev-only local MongoDB Replica Set + Redis + Backend stack for BLK-03 & P1.09 QA
+# Uses 100% free/open-source community images (mongo:7.0, redis:7-alpine).
+# Usage:
+#   docker-compose -f docker-compose.replica.yml up -d --build
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: websocket-mongo-rs
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    restart: unless-stopped
+    ports:
+      - "${MONGO_PORT:-27018}:27017"
+    volumes:
+      - mongodb_rs_data:/data/db
+      - mongodb_rs_config:/data/configdb
+    networks:
+      - websocket-replica-net
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mongosh",
+          "--quiet",
+          "--eval",
+          "try { const h = db.hello(); if (h.isWritablePrimary) quit(0); rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongodb:27017' }] }); quit(1); } catch (e) { try { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongodb:27017' }] }); } catch (_) {} quit(1); }"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
+  redis:
+    image: redis:7-alpine
+    container_name: websocket-redis-rs
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6380}:6379"
+    volumes:
+      - redis_rs_data:/data
+    networks:
+      - websocket-replica-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MAKEFLAGS: "-j1"
+        BCRYPT_INSTALL_BINARY: "true"
+        NODE_OPTIONS: "--max_old_space_size=4096"
+    container_name: websocket-backend-rs
+    restart: unless-stopped
+    ports:
+      - "${BACKEND_PORT:-4001}:4000"
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 4000
+      MONGODB_URI: mongodb://mongodb:27017/${MONGO_DB:-websocket_chat}?replicaSet=rs0
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-local-dev-jwt-secret-key-32-characters-min}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-local-dev-refresh-secret-key-32-chars}
+      RATE_LIMIT_SECRET: ${RATE_LIMIT_SECRET:-local-dev-rate-limit-hmac-secret-32chars}
+      JWT_EXPIRE: ${JWT_EXPIRE:-7d}
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:8081}
+      ENABLE_RATE_LIMIT: "false"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./uploads:/app/uploads
+      - ./logs:/app/logs
+    networks:
+      - websocket-replica-net
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:4000/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+volumes:
+  mongodb_rs_data:
+    driver: local
+  mongodb_rs_config:
+    driver: local
+  redis_rs_data:
+    driver: local
+
+networks:
+  websocket-replica-net:
+    driver: bridge
+
