@@ -240,6 +240,14 @@ const userSchema = new mongoose.Schema({
         discoveryRadius: {
             type: Number,
             default: 10000
+        },
+        fuzzyLocation: {
+            type: Boolean,
+            default: false
+        },
+        fuzzyRadius: {
+            type: Number,
+            default: 500
         }
     },
     

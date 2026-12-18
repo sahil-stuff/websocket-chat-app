@@ -267,6 +267,7 @@ exports.updateLocation = async (req, res, next) => {
           longitude: lng,
           accuracy: validatedAccuracy,
           type: 'history',
+          trackHistory: true,
           isActive: true,
           isDeleted: false,
           expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000) // 90 days
@@ -591,7 +592,9 @@ exports.updatePrivacySettings = async (req, res, next) => {
       showDistance, 
       trackHistory,
       discoveryEnabled,
-      discoveryRadius
+      discoveryRadius,
+      fuzzyLocation,
+      fuzzyRadius
     } = req.body
 
     const updateData = {}
@@ -620,6 +623,10 @@ exports.updatePrivacySettings = async (req, res, next) => {
       updateData.lastSeenAt = new Date() // Update last seen when enabling discovery
     }
     if (discoveryRadius) updateData.discoveryRadius = discoveryRadius
+    if (typeof fuzzyLocation === 'boolean') updateData.fuzzyLocation = fuzzyLocation
+    if (typeof fuzzyRadius === 'number' && Number.isFinite(fuzzyRadius)) {
+      updateData.fuzzyRadius = Math.max(50, Math.min(10000, Math.round(fuzzyRadius)))
+    }
 
     const userPrivacySet = {}
     if (updateData.visibility !== undefined) userPrivacySet['locationPrivacy.visibility'] = updateData.visibility
@@ -628,6 +635,8 @@ exports.updatePrivacySettings = async (req, res, next) => {
     if (updateData.trackHistory !== undefined) userPrivacySet['locationPrivacy.trackHistory'] = updateData.trackHistory
     if (updateData.discoveryEnabled !== undefined) userPrivacySet['locationPrivacy.discoveryEnabled'] = updateData.discoveryEnabled
     if (updateData.discoveryRadius !== undefined) userPrivacySet['locationPrivacy.discoveryRadius'] = updateData.discoveryRadius
+    if (updateData.fuzzyLocation !== undefined) userPrivacySet['locationPrivacy.fuzzyLocation'] = updateData.fuzzyLocation
+    if (updateData.fuzzyRadius !== undefined) userPrivacySet['locationPrivacy.fuzzyRadius'] = updateData.fuzzyRadius
 
     // Persist User.locationPrivacy BEFORE updating Location so concurrent first-location
     // ingestion either sees the updated User doc or commits before Location.findOneAndUpdate runs.
@@ -658,7 +667,9 @@ exports.updatePrivacySettings = async (req, res, next) => {
         showDistance: source.showDistance !== false,
         trackHistory: source.trackHistory === true,
         discoveryEnabled: source.discoveryEnabled === true,
-        discoveryRadius: source.discoveryRadius || 10000
+        discoveryRadius: source.discoveryRadius || 10000,
+        fuzzyLocation: source.fuzzyLocation === true,
+        fuzzyRadius: typeof source.fuzzyRadius === 'number' ? source.fuzzyRadius : 500
       }
     })
   } catch (error) {
@@ -679,11 +690,11 @@ exports.getLocationHistory = async (req, res, next) => {
     const history = await Location.find({
       user: userId,
       type: 'history',
-      trackHistory: true
+      isDeleted: { $ne: true }
     })
-    .sort({ timestamp: -1 })
+    .sort({ createdAt: -1, lastUpdate: -1 })
     .limit(limit)
-    .select('latitude longitude timestamp address placeName')
+    .select('latitude longitude timestamp createdAt lastUpdate address placeName trackHistory')
 
     res.json({
       success: true,
@@ -747,7 +758,11 @@ exports.getLocationSettings = async (req, res, next) => {
       showDistance: location ? location.showDistance !== false : fallback.showDistance !== false,
       trackHistory: location ? location.trackHistory === true : fallback.trackHistory === true,
       discoveryEnabled: location ? Boolean(location.discoveryEnabled) : Boolean(fallback.discoveryEnabled),
-      discoveryRadius: location?.discoveryRadius || fallback.discoveryRadius || 10000
+      discoveryRadius: location?.discoveryRadius || fallback.discoveryRadius || 10000,
+      fuzzyLocation: location ? location.fuzzyLocation === true : fallback.fuzzyLocation === true,
+      fuzzyRadius: typeof location?.fuzzyRadius === 'number'
+        ? location.fuzzyRadius
+        : (typeof fallback.fuzzyRadius === 'number' ? fallback.fuzzyRadius : 500)
     }
 
     res.json({

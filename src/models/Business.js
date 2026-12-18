@@ -192,6 +192,11 @@ const businessSchema = new mongoose.Schema({
       type: Date,
       default: Date.now
     }
+  }],
+
+  favoritedBy: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
   }]
 }, {
   timestamps: true
