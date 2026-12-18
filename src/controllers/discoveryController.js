@@ -12,7 +12,7 @@ const logger = require('../utils/logger');
 exports.getDiscoveryFeed = async (req, res, next) => {
     try {
         const mainProfileId = req.user.id; // Auth middleware sets req.user.id
-        const { page = 1, limit = 20 } = req.query;
+        const { page = 1, limit = 20, maxDistance, ageMin, ageMax, verifiedOnly } = req.query;
         
         // Get dating profile ID from main profile
         const profile = await datingProfileService.getDatingProfile(mainProfileId);
@@ -30,6 +30,22 @@ exports.getDiscoveryFeed = async (req, res, next) => {
         };
         
         const result = await matchEngineService.generateDiscoveryFeed(profile._id, pagination);
+
+        // Apply optional discovery query filters when provided by client
+        if (Array.isArray(result?.profiles)) {
+            const minA = ageMin !== undefined ? Number(ageMin) : null;
+            const maxA = ageMax !== undefined ? Number(ageMax) : null;
+            const maxD = maxDistance !== undefined ? Number(maxDistance) : null;
+            const onlyVerified = verifiedOnly === 'true' || verifiedOnly === true;
+
+            result.profiles = result.profiles.filter((item) => {
+                if (minA !== null && Number.isFinite(minA) && typeof item.age === 'number' && item.age < minA) return false;
+                if (maxA !== null && Number.isFinite(maxA) && typeof item.age === 'number' && item.age > maxA) return false;
+                if (maxD !== null && Number.isFinite(maxD) && typeof item.distance === 'number' && item.distance > maxD) return false;
+                if (onlyVerified && !item.isVerified && !item.verified) return false;
+                return true;
+            });
+        }
         
         logger.info('Discovery feed generated', { 
             mainProfileId, 
