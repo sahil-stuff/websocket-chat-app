@@ -25,27 +25,34 @@ exports.getDiscoveryFeed = async (req, res, next) => {
         }
         
         const pagination = {
-            page: parseInt(page),
-            limit: parseInt(limit)
+            page: parseInt(page, 10) || 1,
+            limit: parseInt(limit, 10) || 20
         };
-        
-        const result = await matchEngineService.generateDiscoveryFeed(profile._id, pagination);
 
-        // Apply optional discovery query filters when provided by client
-        if (Array.isArray(result?.profiles)) {
-            const minA = ageMin !== undefined ? Number(ageMin) : null;
-            const maxA = ageMax !== undefined ? Number(ageMax) : null;
-            const maxD = maxDistance !== undefined ? Number(maxDistance) : null;
-            const onlyVerified = verifiedOnly === 'true' || verifiedOnly === true;
-
-            result.profiles = result.profiles.filter((item) => {
-                if (minA !== null && Number.isFinite(minA) && typeof item.age === 'number' && item.age < minA) return false;
-                if (maxA !== null && Number.isFinite(maxA) && typeof item.age === 'number' && item.age > maxA) return false;
-                if (maxD !== null && Number.isFinite(maxD) && typeof item.distance === 'number' && item.distance > maxD) return false;
-                if (onlyVerified && !item.isVerified && !item.verified) return false;
-                return true;
-            });
+        const filterOverrides = {};
+        if (maxDistance !== undefined && maxDistance !== '') {
+            const parsedMaxDist = Number(maxDistance);
+            if (Number.isFinite(parsedMaxDist) && parsedMaxDist > 0) {
+                filterOverrides.maxDistance = parsedMaxDist;
+            }
         }
+        if (ageMin !== undefined && ageMin !== '') {
+            const parsedAgeMin = Number(ageMin);
+            if (Number.isFinite(parsedAgeMin) && parsedAgeMin > 0) {
+                filterOverrides.ageMin = parsedAgeMin;
+            }
+        }
+        if (ageMax !== undefined && ageMax !== '') {
+            const parsedAgeMax = Number(ageMax);
+            if (Number.isFinite(parsedAgeMax) && parsedAgeMax > 0) {
+                filterOverrides.ageMax = parsedAgeMax;
+            }
+        }
+        if (verifiedOnly === 'true' || verifiedOnly === true) {
+            filterOverrides.verifiedOnly = true;
+        }
+
+        const result = await matchEngineService.generateDiscoveryFeed(profile._id, pagination, filterOverrides);
         
         logger.info('Discovery feed generated', { 
             mainProfileId, 
