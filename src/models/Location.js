@@ -264,6 +264,18 @@ const locationSchema = new mongoose.Schema({
         min: 0,
         max: 5000
     },
+
+    fuzzyLocation: {
+        type: Boolean,
+        default: false
+    },
+
+    fuzzyRadius: {
+        type: Number,
+        default: 500, // meters
+        min: 0,
+        max: 10000
+    },
     
     // ===== GEOFENCING =====
     geofences: [{
@@ -309,13 +321,6 @@ const locationSchema = new mongoose.Schema({
     isApproximate: {
         type: Boolean,
         default: false
-    },
-    
-    blurRadius: {
-        type: Number,
-        default: 0, // meters
-        min: 0,
-        max: 5000
     },
     
     // ===== STATUS =====

@@ -260,6 +260,83 @@ exports.deleteBusiness = async (req, res, next) => {
 };
 
 /**
+ * Get active promotions for a business
+ */
+exports.getPromotions = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const Business = require('../models/Business');
+    const business = await Business.findById(id);
+
+    if (!business) {
+      return res.status(404).json({
+        success: false,
+        message: 'Business not found'
+      });
+    }
+
+    const promotions = typeof business.getActivePromotions === 'function'
+      ? business.getActivePromotions()
+      : (business.promotions || []).filter(p => p.isActive);
+
+    res.json({
+      success: true,
+      data: promotions,
+      count: promotions.length
+    });
+  } catch (error) {
+    logger.error('Error getting promotions', { error: error.message, businessId: req.params.id });
+    next(error);
+  }
+};
+
+/**
+ * Toggle favorite status for a business
+ */
+exports.toggleFavorite = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user?.id || req.user?._id || req.user?.userId;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: 'Unauthorized' });
+    }
+
+    const Business = require('../models/Business');
+    const business = await Business.findById(id);
+    if (!business) {
+      return res.status(404).json({
+        success: false,
+        message: 'Business not found'
+      });
+    }
+
+    const list = Array.isArray(business.favoritedBy) ? business.favoritedBy : [];
+    const idx = list.findIndex(uid => String(uid) === String(userId));
+    let isFavorited;
+
+    if (idx >= 0) {
+      list.splice(idx, 1);
+      isFavorited = false;
+    } else {
+      list.push(userId);
+      isFavorited = true;
+    }
+
+    business.favoritedBy = list;
+    await business.save();
+
+    res.json({
+      success: true,
+      isFavorited,
+      favoritesCount: list.length
+    });
+  } catch (error) {
+    logger.error('Error toggling business favorite', { error: error.message, businessId: req.params.id });
+    next(error);
+  }
+};
+
+/**
  * Add promotion
  */
 exports.addPromotion = async (req, res, next) => {

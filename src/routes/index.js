@@ -100,7 +100,6 @@ function registerRoutes(app) {
     
     // Maps & Location-Based Services routes
     v1Router.use('/discovery', discoveryRoutes);
-    v1Router.use('/preferences', discoveryRoutes);
     v1Router.use('/businesses', require('./business.routes')(app));
     v1Router.use('/events', eventRoutes);
     v1Router.use('/geofences', geofenceRoutes);

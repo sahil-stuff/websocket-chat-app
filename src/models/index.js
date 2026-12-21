@@ -31,7 +31,6 @@ const VoiceChannelAuditLog = require('./VoiceChannelAuditLog');
 const ModerationLog = require('./ModerationLog');
 const MissedCall = require('./MissedCall');
 const Vlog = require('./Vlog');
-const LocalEvent = require('./LocalEvent');
 const FriendRequest = require('./FriendRequest');
 const Friendship = require('./Friendship');
 const Comment = require('./Comment');
@@ -92,7 +91,6 @@ module.exports = {
     ModerationLog,
     MissedCall,
     Vlog,
-    LocalEvent,
     FriendRequest,
     Friendship,
     Comment,

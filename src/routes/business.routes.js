@@ -48,8 +48,12 @@ module.exports = (app) => {
   router.delete('/:id', authenticate, businessController.deleteBusiness);
 
   // Promotions
+  router.get('/:id/promotions', optionalAuth, businessController.getPromotions);
   router.post('/:id/promotions', authenticate, businessController.addPromotion);
   router.post('/:id/promotions/:promoId/redeem', authenticate, businessController.redeemPromotion);
+
+  // Favorites
+  router.post('/:id/favorite', authenticate, businessController.toggleFavorite);
 
   // Reviews
   router.post('/:id/review', authenticate, businessController.addReview);
