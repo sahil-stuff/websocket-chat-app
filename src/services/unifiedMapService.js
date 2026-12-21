@@ -5,7 +5,7 @@
 
 const Group = require('../models/Group');
 const VoiceChannel = require('../models/VoiceChannel');
-const LocalEvent = require('../models/LocalEvent');
+const Event = require('../models/Event');
 const Business = require('../models/Business');
 const logger = require('../utils/logger');
 
@@ -191,20 +191,23 @@ async function fetchEvents(lat, lng, radius, filters) {
       }
     },
     isActive: true,
-    startTime: { $gte: new Date() }
+    isCancelled: { $ne: true },
+    endDate: { $gte: new Date() }
   };
-  
+
   if (filters.category) {
     query.category = filters.category;
   }
-  
-  const events = await LocalEvent.find(query)
+
+  const events = await Event.find(query)
     .limit(50)
-    .select('title description category location address startTime endTime attendees maxAttendees creator')
+    .select('title description category location address venue startDate endDate capacity attendeeCount organizer')
     .lean();
-  
+
   return events.map(event => ({
     ...event,
+    startTime: event.startDate,
+    endTime: event.endDate,
     serviceType: 'event',
     icon: '🎉',
     color: '#FF6B35'
