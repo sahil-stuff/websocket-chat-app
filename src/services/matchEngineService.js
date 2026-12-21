@@ -16,9 +16,12 @@ class MatchEngineService {
   /**
    * Generate discovery feed for a dating profile
    */
-  async generateDiscoveryFeed(datingProfileId, pagination = {}) {
+  async generateDiscoveryFeed(datingProfileId, pagination = {}, filterOverrides = {}) {
     try {
-      const { page = 1, limit = 20 } = pagination;
+      const parsedPage = Number(pagination.page);
+      const parsedLimit = Number(pagination.limit);
+      const page = Number.isFinite(parsedPage) && parsedPage >= 1 ? Math.floor(parsedPage) : 1;
+      const limit = Number.isFinite(parsedLimit) && parsedLimit >= 1 ? Math.floor(parsedLimit) : 20;
       const skip = (page - 1) * limit;
 
       // Get and validate dating profile
@@ -31,10 +34,45 @@ class MatchEngineService {
         throw new ValidationError('Dating profile is not active');
       }
 
+      // Resolve effective pre-pagination filter values (query overrides > profile preferences)
+      const parsedMaxDistance =
+        filterOverrides.maxDistance !== undefined && filterOverrides.maxDistance !== null && filterOverrides.maxDistance !== ''
+          ? Number(filterOverrides.maxDistance)
+          : NaN;
+      const effectiveSearchRadius =
+        Number.isFinite(parsedMaxDistance) && parsedMaxDistance > 0
+          ? parsedMaxDistance
+          : userProfile.preferences.searchRadius;
+
+      const parsedAgeMin =
+        filterOverrides.ageMin !== undefined && filterOverrides.ageMin !== null && filterOverrides.ageMin !== ''
+          ? Number(filterOverrides.ageMin)
+          : NaN;
+      const parsedAgeMax =
+        filterOverrides.ageMax !== undefined && filterOverrides.ageMax !== null && filterOverrides.ageMax !== ''
+          ? Number(filterOverrides.ageMax)
+          : NaN;
+
+      let effectiveAgeMin =
+        Number.isFinite(parsedAgeMin) && parsedAgeMin > 0
+          ? parsedAgeMin
+          : (userProfile.preferences?.ageRange?.min ?? 18);
+      let effectiveAgeMax =
+        Number.isFinite(parsedAgeMax) && parsedAgeMax > 0
+          ? parsedAgeMax
+          : (userProfile.preferences?.ageRange?.max ?? 100);
+
+      if (effectiveAgeMin > effectiveAgeMax) {
+        [effectiveAgeMin, effectiveAgeMax] = [effectiveAgeMax, effectiveAgeMin];
+      }
+
+      const effectiveVerifiedOnly =
+        filterOverrides.verifiedOnly === true ? true : Boolean(userProfile.preferences?.verifiedOnly);
+
       // Get nearby profiles
       const nearbyLocations = await datingLocationService.getNearbyDatingProfiles(
         datingProfileId,
-        userProfile.preferences.searchRadius
+        effectiveSearchRadius
       );
 
       // Get excluded profile IDs (already actioned)
@@ -67,8 +105,8 @@ class MatchEngineService {
         'privacy.pauseProfile': false,
         'privacy.incognitoMode': false,
         age: {
-          $gte: userProfile.preferences.ageRange.min,
-          $lte: userProfile.preferences.ageRange.max
+          $gte: effectiveAgeMin,
+          $lte: effectiveAgeMax
         }
       });
 
@@ -81,8 +119,8 @@ class MatchEngineService {
         );
       }
 
-      // Apply verified-only filter
-      if (userProfile.preferences.verifiedOnly) {
+      // Apply verified-only filter before compatibility scoring & pagination
+      if (effectiveVerifiedOnly) {
         filteredProfiles = filteredProfiles.filter(profile => profile.isVerified);
       }
 
