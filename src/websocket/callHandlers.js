@@ -164,8 +164,6 @@ module.exports = (io, socket) => {
             logger.info(`[CallHandlers] User ${userId} intentionally leaving call ${callId}`);
 
             clearCallTimer(callId);
-            activeCallRooms.delete(callId);
-            socket.leave(`call:${callId}`);
 
             // Remove from room tracking
             if (activeCallRooms.has(callId)) {
@@ -662,8 +660,6 @@ module.exports = (io, socket) => {
             logger.info(`[CallHandlers] User ${userId} accepting call ${callId}`);
 
             clearCallTimer(callId);
-            activeCallRooms.delete(callId);
-            socket.leave(`call:${callId}`);
 
             const callLog = await CallLog.findById(callId);
             
