@@ -345,7 +345,7 @@ exports.logout = async (req, res) => {
         
         // Update user status
         await User.findByIdAndUpdate(userId, {
-            'status.isOnline': false,
+            isOnline: false,
             lastActive: new Date(),
             refreshToken: null
         });

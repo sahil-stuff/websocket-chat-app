@@ -67,7 +67,7 @@ async function createVoiceChannel(userId, data) {
     category: category || 'Social',
     tags: tags || [],
     isPublic: isPublic !== undefined ? isPublic : true,
-    maxParticipants: maxParticipants || 10,
+    maxSpeakers: maxParticipants || 10,
     creator: userId,
     roomType: 'channel',
     participants: [{
