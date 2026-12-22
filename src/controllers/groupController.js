@@ -792,3 +792,52 @@ exports.joinViaInvite = async (req, res) => {
         });
     }
 };
+
+/**
+ * Update member role (owner/admin)
+ * PATCH /api/groups/:groupId/members/:userId/role
+ */
+exports.updateMemberRole = async (req, res) => {
+    try {
+        const { groupId, userId: targetUserId } = req.params;
+        const { role } = req.body;
+        const groupMemberService = require('../services/groupMemberService');
+        const updated = await groupMemberService.updateMemberRole(groupId, targetUserId, role, req.user.id);
+        res.json({ success: true, data: { member: updated } });
+    } catch (error) {
+        const statusCode = error.name === 'ForbiddenError' ? 403 :
+                           error.name === 'NotFoundError' ? 404 :
+                           error.name === 'ValidationError' ? 400 : 500;
+        res.status(statusCode).json({ success: false, message: error.message || 'Failed to update role' });
+    }
+};
+
+/**
+ * Mute / Unmute group notifications
+ * POST / DELETE /api/groups/:groupId/mute
+ */
+exports.muteGroup = async (req, res) => {
+    try {
+        const GroupMember = require('../models/GroupMember');
+        await GroupMember.findOneAndUpdate(
+            { group: req.params.groupId, user: req.user.id },
+            { $set: { isMuted: true } }
+        );
+        res.json({ success: true, isMuted: true });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message || 'Failed to mute group' });
+    }
+};
+
+exports.unmuteGroup = async (req, res) => {
+    try {
+        const GroupMember = require('../models/GroupMember');
+        await GroupMember.findOneAndUpdate(
+            { group: req.params.groupId, user: req.user.id },
+            { $set: { isMuted: false, mutedUntil: null } }
+        );
+        res.json({ success: true, isMuted: false });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message || 'Failed to unmute group' });
+    }
+};

@@ -75,15 +75,18 @@ exports.getComments = async (req, res) => {
             });
         }
         
-        // Get comments with populated user info and replies
+        const userId = req.user?.id ? String(req.user.id) : null;
+        // Get top-level comments (Instagram 2-level thread model) with populated replies
         const comments = await Comment.find({ 
             post: postId,
+            rootComment: null,
             isDeleted: { $ne: true } 
         })
             .populate('user', 'handle name avatar')
             .populate({
                 path: 'replies',
-                match: { isDeleted: false },
+                match: { isDeleted: { $ne: true } },
+                options: { sort: { createdAt: 1 } },
                 populate: {
                     path: 'user',
                     select: 'handle name avatar'
@@ -92,10 +95,21 @@ exports.getComments = async (req, res) => {
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(limit);
-        
+
+        const formatWithLike = (doc) => {
+            const obj = doc.toObject ? doc.toObject() : doc;
+            const likesArr = Array.isArray(obj.likes) ? obj.likes : [];
+            obj.isLiked = userId ? likesArr.some((id) => String(id) === userId) : false;
+            obj.likeCount = likesArr.length;
+            if (Array.isArray(obj.replies)) {
+                obj.replies = obj.replies.map((r) => formatWithLike(r));
+            }
+            return obj;
+        };
+
         res.json({
             success: true,
-            data: { comments }
+            data: { comments: comments.map(formatWithLike) }
         });
     } catch (error) {
         console.error('Error getting comments:', error);
@@ -232,21 +246,31 @@ exports.replyToComment = async (req, res) => {
                 message: 'Comment not found'
             });
         }
-        
-        // Create reply as a new comment
+
+        // Instagram-style 2-level nesting: attach all sub-replies flat under the root top-level comment
+        const rootId = parentComment.rootComment || parentComment._id;
+        const rootCommentDoc = String(rootId) === String(parentComment._id)
+            ? parentComment
+            : await Comment.findById(rootId);
+
         const reply = await Comment.create({
             post: postId,
             user: userId,
-            content: content.trim()
+            content: content.trim(),
+            parentComment: parentComment._id,
+            rootComment: rootId
         });
-        
-        // Add reply to parent comment
-        parentComment.replies.push(reply._id);
-        await parentComment.save();
-        
+
+        const targetRoot = rootCommentDoc || parentComment;
+        targetRoot.replies.push(reply._id);
+        await targetRoot.save();
+
+        // Increment post commentCount so post card count includes replies
+        await Post.findByIdAndUpdate(postId, { $inc: { commentCount: 1 } });
+
         // Populate user info
         await reply.populate('user', 'handle name avatar');
-        
+
         res.json({
             success: true,
             data: { reply }

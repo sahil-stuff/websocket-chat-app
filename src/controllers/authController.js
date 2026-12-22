@@ -48,6 +48,32 @@ const generateRefreshToken = (user) => {
 };
 
 /**
+ * Check handle availability in real time
+ * GET /api/auth/check-handle?handle=foo
+ */
+exports.checkHandleAvailability = async (req, res) => {
+    try {
+        const raw = typeof req.query.handle === 'string' ? req.query.handle.trim().toLowerCase() : '';
+        if (!/^[a-z0-9_-]{3,30}$/.test(raw)) {
+            return res.status(400).json({
+                success: false,
+                available: false,
+                message: 'Handle must be 3-30 characters (lowercase letters, numbers, _ or -).'
+            });
+        }
+        const existing = await User.findOne({ handle: raw }).select('_id').lean();
+        return res.json({
+            success: true,
+            handle: raw,
+            available: !existing
+        });
+    } catch (error) {
+        console.error('checkHandleAvailability error:', error);
+        return res.status(500).json({ success: false, message: 'Failed to check handle availability' });
+    }
+};
+
+/**
  * Register new user
  * POST /api/auth/register
  */
@@ -116,12 +142,17 @@ exports.register = async (req, res) => {
             }
         }
         if (parsedSQ && Array.isArray(parsedSQ) && parsedSQ.length > 0) {
-            userData.securityQuestions = await Promise.all(
-                parsedSQ.map(async (sq) => ({
-                    question: sq.question,
-                    answerHash: await bcrypt.hash(sq.answer.toLowerCase().trim(), 10)
-                }))
+            const validSQ = parsedSQ.filter(
+                (sq) => sq && typeof sq.question === 'string' && sq.question.trim() && typeof sq.answer === 'string' && sq.answer.trim()
             );
+            if (validSQ.length > 0) {
+                userData.securityQuestions = await Promise.all(
+                    validSQ.map(async (sq) => ({
+                        question: sq.question.trim(),
+                        answerHash: await bcrypt.hash(sq.answer.toLowerCase().trim(), 10)
+                    }))
+                );
+            }
         }
         
         // Create new user

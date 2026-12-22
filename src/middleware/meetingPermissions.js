@@ -81,11 +81,11 @@ exports.checkIsMeetingModerator = async (req, res, next) => {
       p => p.user.toString() === userId.toString()
     );
 
-    if (!participant || participant.role !== 'moderator') {
+    if (!participant || !['host', 'co-host', 'moderator'].includes(participant.role)) {
       logger.warn('Unauthorized meeting moderator access attempt', { meetingId, userId });
       return res.status(403).json({
         success: false,
-        message: 'Only meeting host or moderators can perform this action'
+        message: 'Only meeting host or co-hosts can perform this action'
       });
     }
 

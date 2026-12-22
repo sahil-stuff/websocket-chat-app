@@ -528,21 +528,34 @@ module.exports = (io, socket) => {
   /**
    * Approve stage access request (Host only)
    */
-  socket.on('voice:approve-access', async ({ channelId, targetUserId }) => {
+  socket.on('voice:approve-access', async ({ channelId, targetUserId, approvedRole }) => {
     try {
       const VoiceChannel = require('../models/VoiceChannel');
       const channel = await VoiceChannel.findById(channelId);
       if (!channel) return;
 
+      const isCreator = channel.creator.toString() === String(socket.userId);
+      const actor = channel.participants.find(p => p.user.toString() === String(socket.userId));
+      const isAuthorized = isCreator || (actor && ['host', 'co-host', 'moderator'].includes(actor.role));
+      if (!isAuthorized) {
+        return socket.emit('voice:error', { message: 'Only host or co-hosts can change roles' });
+      }
+
+      const nextRole = ['speaker', 'listener', 'co-host'].includes(approvedRole) ? approvedRole : 'speaker';
       const targetP = channel.participants.find(p => p.user.toString() === targetUserId);
       if (targetP) {
-        targetP.role = 'speaker';
+        targetP.role = nextRole;
         await channel.save();
       }
 
       io.to(`voice-channel:${channelId}`).emit('voice:access-granted', {
         targetUserId,
-        newRole: 'speaker'
+        newRole: nextRole
+      });
+      io.to(`voice-channel:${channelId}`).emit('voice:role-updated', {
+        targetUserId,
+        newRole: nextRole,
+        channel
       });
     } catch (error) {
       logger.error('Error approving voice access', { error: error.message });
@@ -1673,17 +1686,36 @@ module.exports = (io, socket) => {
   /**
    * Mute user
    */
-  socket.on('voice-room:mute-user', ({ roomId, targetUserId }) => {
+  socket.on('voice-room:mute-user', async ({ roomId, targetUserId, isMuted = true }) => {
     try {
+      const VoiceChannel = require('../models/VoiceChannel');
+      const channel = await VoiceChannel.findById(roomId);
+      if (!channel) return socket.emit('voice-room:error', { message: 'Voice channel not found' });
+
+      const isCreator = channel.creator.toString() === String(socket.userId);
+      const actor = channel.participants.find(p => p.user.toString() === String(socket.userId));
+      const isAuthorized = isCreator || (actor && ['host', 'co-host', 'moderator', 'owner'].includes(actor.role));
+      if (!isAuthorized) {
+        return socket.emit('voice-room:error', { message: 'Insufficient privileges to mute user' });
+      }
+
+      const targetP = channel.participants.find(p => p.user.toString() === String(targetUserId));
+      if (targetP) {
+        targetP.isMuted = Boolean(isMuted);
+        await channel.save();
+      }
+
       io.to(`voice-channel:${roomId}`).emit('voice-room:user-muted', {
         userId: targetUserId,
+        isMuted: Boolean(isMuted),
         mutedBy: socket.userId
       });
 
       logger.info('User muted in room', {
         userId: socket.userId,
         targetUserId,
-        roomId
+        roomId,
+        isMuted: Boolean(isMuted)
       });
     } catch (error) {
       logger.error('Error muting user in room', {
@@ -1700,14 +1732,19 @@ module.exports = (io, socket) => {
    */
   socket.on('voice-room:kick-user', async ({ roomId, targetUserId }) => {
     try {
-      const VoiceRoom = require('../models/VoiceRoom');
-      const room = await VoiceRoom.findById(roomId);
+      const VoiceChannel = require('../models/VoiceChannel');
+      const room = await VoiceChannel.findById(roomId);
       if (!room) return socket.emit('voice-room:error', { message: 'Room not found' });
-      
-      const actor = room.participants.find(p => p.user.toString() === socket.userId);
-      if (!actor || (actor.role !== 'owner' && actor.role !== 'moderator')) {
+
+      const isCreator = room.creator.toString() === String(socket.userId);
+      const actor = room.participants.find(p => p.user.toString() === String(socket.userId));
+      const isAuthorized = isCreator || (actor && ['host', 'co-host', 'moderator', 'owner'].includes(actor.role));
+      if (!isAuthorized) {
         return socket.emit('voice-room:error', { message: 'Insufficient privileges' });
       }
+
+      room.participants = room.participants.filter(p => p.user.toString() !== String(targetUserId));
+      await room.save();
 
       io.to(`voice-channel:${roomId}`).emit('voice-room:user-kicked', {
         userId: targetUserId,

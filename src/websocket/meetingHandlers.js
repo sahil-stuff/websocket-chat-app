@@ -275,16 +275,28 @@ module.exports = function(io, socket) {
     }
   });
 
+  async function isMeetingHostOrCoHost(meetingId, actorId) {
+    if (!meetingId || !actorId) return false;
+    const Meeting = require('../models/Meeting');
+    const meeting = await Meeting.findById(meetingId).select('creator coHosts participants').lean();
+    if (!meeting) return false;
+    const aid = String(actorId);
+    if (String(meeting.creator) === aid) return true;
+    if (Array.isArray(meeting.coHosts) && meeting.coHosts.some((id) => String(id) === aid)) return true;
+    return Array.isArray(meeting.participants) && meeting.participants.some(
+      (p) => String(p.user) === aid && (p.role === 'host' || p.role === 'co-host')
+    );
+  }
+
   /**
    * Admin Force Stop Screen share
    */
   socket.on('meeting:admin-stop-screen-share', async (data) => {
     try {
       const { meetingId } = data;
-      
-      // Check if user is host (simplified for now, ideally check DB)
-      
-      // Broadcast to meeting to force stop
+      if (!(await isMeetingHostOrCoHost(meetingId, userId))) {
+        return socket.emit('error', { message: 'Only host or co-hosts can stop screen share' });
+      }
       io.to(`meeting:${meetingId}`).emit('meeting:admin-force-stop-screenshare', {
         adminId: userId,
         timestamp: new Date()
@@ -349,9 +361,12 @@ module.exports = function(io, socket) {
   /**
    * Host Control: Mute All Participants
    */
-  socket.on('meeting:mute-all', (data) => {
+  socket.on('meeting:mute-all', async (data) => {
     try {
       const { meetingId } = data;
+      if (!(await isMeetingHostOrCoHost(meetingId, userId))) {
+        return socket.emit('error', { message: 'Only host or co-hosts can mute all participants' });
+      }
       io.to(`meeting:${meetingId}`).emit('meeting:participant-updated', {
         all: true,
         updates: { isMuted: true },
@@ -367,10 +382,13 @@ module.exports = function(io, socket) {
   /**
    * Host Control: Remove/Kick Participant
    */
-  socket.on('meeting:remove-participant', (data) => {
+  socket.on('meeting:remove-participant', async (data) => {
     try {
       const { meetingId, userId: targetUserId } = data;
       if (!targetUserId) return;
+      if (!(await isMeetingHostOrCoHost(meetingId, userId))) {
+        return socket.emit('error', { message: 'Only host or co-hosts can remove participants' });
+      }
       io.to(`user:${targetUserId}`).emit('meeting:kicked', { meetingId, kickedBy: userId });
       io.to(`meeting:${meetingId}`).emit('meeting:user-left', { userId: targetUserId, reason: 'kicked', timestamp: new Date() });
       logger.info('Host removed participant', { meetingId, targetUserId, hostId: userId });
@@ -382,10 +400,15 @@ module.exports = function(io, socket) {
   /**
    * Host Control: Toggle Lock Meeting
    */
-  socket.on('meeting:toggle-lock', (data) => {
+  socket.on('meeting:toggle-lock', async (data) => {
     try {
       const { meetingId, isLocked } = data;
-      io.to(`meeting:${meetingId}`).emit('meeting:lock-toggled', { isLocked, lockedBy: userId, timestamp: new Date() });
+      if (!(await isMeetingHostOrCoHost(meetingId, userId))) {
+        return socket.emit('error', { message: 'Only host or co-hosts can lock/unlock the meeting' });
+      }
+      const Meeting = require('../models/Meeting');
+      await Meeting.findByIdAndUpdate(meetingId, { $set: { isLocked: Boolean(isLocked) } });
+      io.to(`meeting:${meetingId}`).emit('meeting:lock-toggled', { isLocked: Boolean(isLocked), lockedBy: userId, timestamp: new Date() });
       logger.info('Host toggled meeting lock', { meetingId, isLocked, userId });
     } catch (error) {
       logger.error('Toggle lock error', { error: error.message });

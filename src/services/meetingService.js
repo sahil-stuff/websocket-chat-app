@@ -7,7 +7,8 @@
  * @module services/meetingService
  */
 
-const VoiceChannel = require('../models/VoiceChannel');
+const Meeting = require('../models/Meeting');
+const VoiceChannel = Meeting;
 const { NotFoundError, ValidationError, ForbiddenError } = require('../utils/errors');
 const logger = require('../utils/logger');
 
@@ -142,17 +143,19 @@ async function createMeeting(userId, data) {
 async function getMeetings(filters = {}) {
   const { 
     status, 
-    isPublic, 
+    isPublic,
+    uniqueCode,
     limit = 20, 
     sort = { createdAt: -1 } 
   } = filters;
 
-  const query = { roomType: 'meeting', active: true };
+  const query = { active: true };
   
   if (status) query.status = status;
   if (isPublic !== undefined) query.isPublic = isPublic;
+  if (uniqueCode) query.uniqueCode = String(uniqueCode).trim().toUpperCase();
 
-  const meetings = await VoiceChannel.find(query)
+  const meetings = await Meeting.find(query)
     .populate('creator', '_id handle name avatar')
     .limit(limit)
     .sort(sort)
@@ -378,18 +381,11 @@ async function leaveMeeting(meetingId, userId) {
   );
   meeting.memberCount = meeting.participants.length;
 
-  // If no participants left, delete the meeting
-  if (meeting.participants.length === 0) {
-    await VoiceChannel.findByIdAndDelete(meetingId);
-    logger.info('Meeting deleted (no participants)', { meetingId });
-    return null;
-  }
-
-  // If host left, assign new host
-  if (meeting.creator.toString() === userId.toString()) {
-    const newHost = meeting.participants.find(p => p.role === 'moderator') || meeting.participants[0];
+  // Keep meeting active even when participants temporarily reach 0 so creator/invitees can rejoin
+  if (meeting.participants.length > 0 && meeting.creator.toString() === userId.toString()) {
+    const newHost = meeting.participants.find(p => p.role === 'co-host') || meeting.participants[0];
     meeting.creator = newHost.user;
-    newHost.role = 'owner';
+    newHost.role = 'host';
     logger.info('Meeting host changed', { meetingId, oldHost: userId, newHost: meeting.creator });
   }
 

@@ -210,8 +210,13 @@ exports.sendMessage = async (chatId, userId, messageData) => {
                 console.warn('[Store-and-Forward] Queue item already exists or insert error:', qErr.message);
             }
 
+            // Skip push notifications if participant has muted this chat
+            const isMuted = Array.isArray(chat.mutedBy) && chat.mutedBy.some((m) => {
+                if (String(m.user) !== String(participantId)) return false;
+                return !m.mutedUntil || new Date(m.mutedUntil) > new Date();
+            });
             // Check if participant has a push token
-            const participantUser = await User.findById(participantId);
+            const participantUser = !isMuted ? await User.findById(participantId) : null;
             if (participantUser && participantUser.pushToken && Expo.isExpoPushToken(participantUser.pushToken)) {
                 pushMessages.push({
                     to: participantUser.pushToken,

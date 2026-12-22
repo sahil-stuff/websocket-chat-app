@@ -22,10 +22,8 @@ async function verifyMeetingCode(req, res, next) {
     logger.info('Verifying meeting code', { meetingId, hasCode: !!code });
 
     // Get meeting
-    const meeting = await VoiceChannel.findOne({
-      _id: meetingId,
-      roomType: 'meeting'
-    });
+    const Meeting = require('../models/Meeting');
+    const meeting = await Meeting.findById(meetingId);
 
     if (!meeting) {
       throw new NotFoundError('Meeting not found');
@@ -38,7 +36,7 @@ async function verifyMeetingCode(req, res, next) {
     }
 
     // If user is creator or existing participant, bypass code verification
-    const currentUserId = req.user?._id?.toString();
+    const currentUserId = (req.user?.id || req.user?._id)?.toString();
     const isCreator = meeting.creator?.toString() === currentUserId;
     const isParticipant = meeting.participants?.some(
       (p) => (p.user?._id || p.user || p)?.toString() === currentUserId

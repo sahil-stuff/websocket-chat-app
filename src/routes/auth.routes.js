@@ -26,6 +26,12 @@ const acceptJsonOrMultipart = (req, res, next) => {
     next();
 };
 
+// Handle availability check (public, rate-limited, B-tree indexed)
+router.get('/check-handle',
+    authLimiter,
+    authController.checkHandleAvailability
+);
+
 // Registration
 router.post('/register',
     acceptJsonOrMultipart,
