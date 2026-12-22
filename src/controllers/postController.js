@@ -73,9 +73,15 @@ exports.getHomeFeed = async (req, res) => {
             .lean();
         }
         
+        const uidStr = String(currentUser._id || currentUserId || '');
+        const enrichedPosts = (posts || []).map((p) => ({
+            ...p,
+            isLiked: Boolean(uidStr && Array.isArray(p.likes) && p.likes.some((id) => String(id) === uidStr)),
+        }));
+
         res.json({
             success: true,
-            data: { posts }
+            data: { posts: enrichedPosts }
         });
     } catch (error) {
         logger.error('Error getting home feed', { 

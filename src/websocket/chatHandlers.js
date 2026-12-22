@@ -265,8 +265,8 @@ module.exports = (io, socket) => {
             const messageService = require('../services/messageService');
             await messageService.acknowledgeMessagePersistence(messageId, userId);
 
-            // Broadcast delivery receipt to sender if senderId is provided
-            if (senderId) {
+            // Broadcast delivery receipt ONLY when a non-sender recipient persists the message
+            if (senderId && String(senderId) !== String(userId)) {
                 io.to(`user:${senderId}`).emit('message:delivery_receipt', {
                     messageId,
                     clientMessageId: clientMessageId || null,

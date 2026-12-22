@@ -24,6 +24,16 @@ const commentSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Comment'
     }],
+    parentComment: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Comment',
+        default: null
+    },
+    rootComment: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Comment',
+        default: null
+    },
     isDeleted: {
         type: Boolean,
         default: false
@@ -34,7 +44,7 @@ const commentSchema = new mongoose.Schema({
 });
 
 // Indexes
-commentSchema.index({ post: 1, createdAt: -1 });
+commentSchema.index({ post: 1, rootComment: 1, createdAt: -1 });
 commentSchema.index({ user: 1 });
 
 module.exports = mongoose.model('Comment', commentSchema);

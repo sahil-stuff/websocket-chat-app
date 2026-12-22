@@ -29,6 +29,9 @@ router.post('/:groupId/members', verifyGroupCode, groupController.addMember);
 // Remove member from group
 router.delete('/:groupId/members/:identifier', groupController.removeMember);
 
+// Update member role (owner/admin only)
+router.patch('/:groupId/members/:userId/role', groupController.updateMemberRole);
+
 // Get group messages
 router.get('/:groupId/messages', groupController.getMessages);
 router.post('/:groupId/messages', groupController.sendMessage);
@@ -39,8 +42,13 @@ router.delete('/:groupId/messages/:messageId', groupController.deleteMessage);
 router.post('/:groupId/messages/:messageId/react', groupController.reactToMessage);
 router.delete('/:groupId/messages/:messageId/react', groupController.removeReaction);
 
-// Update group settings
+// Update group settings / info
+router.patch('/:groupId', groupController.updateSettings);
 router.patch('/:groupId/settings', groupController.updateSettings);
+
+// Mute / unmute group notifications
+router.post('/:groupId/mute', groupController.muteGroup);
+router.delete('/:groupId/mute', groupController.unmuteGroup);
 
 // End group for all members (owner only)
 router.post('/:groupId/end', groupController.endGroup);

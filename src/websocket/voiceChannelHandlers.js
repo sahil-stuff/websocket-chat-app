@@ -528,21 +528,37 @@ module.exports = (io, socket) => {
   /**
    * Approve stage access request (Host only)
    */
-  socket.on('voice:approve-access', async ({ channelId, targetUserId }) => {
+  socket.on('voice:approve-access', async ({ channelId, targetUserId, approvedRole }) => {
     try {
       const VoiceChannel = require('../models/VoiceChannel');
       const channel = await VoiceChannel.findById(channelId);
       if (!channel) return;
 
+      const isCreator = channel.creator.toString() === String(socket.userId);
+      const actor = channel.participants.find(p => p.user.toString() === String(socket.userId));
+      const isAuthorized = isCreator || (actor && ['host', 'co-host', 'moderator'].includes(actor.role));
+      if (!isAuthorized) {
+        return socket.emit('voice:error', { message: 'Only host or co-hosts can change roles' });
+      }
+
+      const nextRole = ['speaker', 'listener', 'co-host'].includes(approvedRole) ? approvedRole : 'speaker';
+      if (nextRole === 'co-host' && !isCreator && actor?.role !== 'host') {
+        return socket.emit('voice:error', { message: 'Only the channel host can promote members to co-host' });
+      }
       const targetP = channel.participants.find(p => p.user.toString() === targetUserId);
       if (targetP) {
-        targetP.role = 'speaker';
+        targetP.role = nextRole;
         await channel.save();
       }
 
       io.to(`voice-channel:${channelId}`).emit('voice:access-granted', {
         targetUserId,
-        newRole: 'speaker'
+        newRole: nextRole
+      });
+      io.to(`voice-channel:${channelId}`).emit('voice:role-updated', {
+        targetUserId,
+        newRole: nextRole,
+        channel
       });
     } catch (error) {
       logger.error('Error approving voice access', { error: error.message });
@@ -1076,495 +1092,6 @@ module.exports = (io, socket) => {
 
 
   /**
-   * ========================================
-   * MEETING-SPECIFIC EVENT HANDLERS
-   * ========================================
-   */
-
-  /**
-   * Send meeting chat message
-   */
-  socket.on('meeting:send-message', async ({ meetingId, text, file }) => {
-    try {
-      const message = {
-        _id: Date.now().toString(),
-        sender: {
-          _id: socket.userId,
-          name: socket.userName || 'User',
-          avatar: socket.userAvatar
-        },
-        text,
-        file,
-        createdAt: new Date()
-      };
-
-      // Broadcast to all participants in the meeting
-      io.to(`voice-channel:${meetingId}`).emit('meeting:message', message);
-
-      logger.info('Meeting message sent', {
-        userId: socket.userId,
-        meetingId,
-        hasFile: !!file
-      });
-    } catch (error) {
-      logger.error('Error sending meeting message', {
-        userId: socket.userId,
-        meetingId,
-        error: error.message
-      });
-      socket.emit('meeting:error', { message: 'Failed to send message' });
-    }
-  });
-
-  /**
-   * Delete meeting message
-   */
-  socket.on('meeting:delete-message', async ({ meetingId, messageId }) => {
-    try {
-      // Broadcast message deletion to all participants
-      io.to(`voice-channel:${meetingId}`).emit('meeting:message-deleted', { messageId });
-
-      logger.info('Meeting message deleted', {
-        userId: socket.userId,
-        meetingId,
-        messageId
-      });
-    } catch (error) {
-      logger.error('Error deleting meeting message', {
-        userId: socket.userId,
-        meetingId,
-        error: error.message
-      });
-    }
-  });
-
-  /**
-   * Participant muted/unmuted
-   */
-  socket.on('meeting:toggle-mic', async ({ meetingId, isMuted }) => {
-    try {
-      // Broadcast mic status to all participants
-      socket.to(`voice-channel:${meetingId}`).emit('meeting:participant-muted', {
-        userId: socket.userId,
-        isMuted
-      });
-
-      logger.info('Participant toggled mic', {
-        userId: socket.userId,
-        meetingId,
-        isMuted
-      });
-    } catch (error) {
-      logger.error('Error toggling mic', {
-        userId: socket.userId,
-        meetingId,
-        error: error.message
-      });
-    }
-  });
-
-  /**
-   * Participant video toggled
-   */
-  socket.on('meeting:toggle-video', async ({ meetingId, isVideoOn }) => {
-    try {
-      // Broadcast video status to all participants
-      socket.to(`voice-channel:${meetingId}`).emit('meeting:participant-video-toggled', {
-        userId: socket.userId,
-        isVideoOn
-      });
-
-      logger.info('Participant toggled video', {
-        userId: socket.userId,
-        meetingId,
-        isVideoOn
-      });
-    } catch (error) {
-      logger.error('Error toggling video', {
-        userId: socket.userId,
-        meetingId,
-        error: error.message
-      });
-    }
-  });
-
-  /**
-   * Screen sharing started
-   */
-  socket.on('meeting:start-screen-share', async ({ meetingId }) => {
-    try {
-      // Broadcast screen share start to all participants
-      socket.to(`voice-channel:${meetingId}`).emit('meeting:screen-share-started', {
-        userId: socket.userId,
-        userName: socket.userName
-      });
-
-      logger.info('Screen sharing started', {
-        userId: socket.userId,
-        meetingId
-      });
-    } catch (error) {
-      logger.error('Error starting screen share', {
-        userId: socket.userId,
-        meetingId,
-        error: error.message
-      });
-    }
-  });
-
-  /**
-   * Screen sharing stopped
-   */
-  socket.on('meeting:stop-screen-share', async ({ meetingId }) => {
-    try {
-      // Broadcast screen share stop to all participants
-      socket.to(`voice-channel:${meetingId}`).emit('meeting:screen-share-stopped', {
-        userId: socket.userId
-      });
-
-      logger.info('Screen sharing stopped', {
-        userId: socket.userId,
-        meetingId
-      });
-    } catch (error) {
-      logger.error('Error stopping screen share', {
-        userId: socket.userId,
-        meetingId,
-        error: error.message
-      });
-    }
-  });
-
-  /**
-   * Recording started
-   */
-  socket.on('meeting:recording-started', async ({ meetingId }) => {
-    try {
-      // Broadcast recording start to all participants
-      io.to(`voice-channel:${meetingId}`).emit('meeting:recording-started', {
-        startedBy: socket.userId,
-        startedAt: new Date()
-      });
-
-      logger.info('Recording started', {
-        userId: socket.userId,
-        meetingId
-      });
-    } catch (error) {
-      logger.error('Error starting recording', {
-        userId: socket.userId,
-        meetingId,
-        error: error.message
-      });
-    }
-  });
-
-  /**
-   * Recording stopped
-   */
-  socket.on('meeting:recording-stopped', async ({ meetingId }) => {
-    try {
-      // Broadcast recording stop to all participants
-      io.to(`voice-channel:${meetingId}`).emit('meeting:recording-stopped', {
-        stoppedBy: socket.userId,
-        stoppedAt: new Date()
-      });
-
-      logger.info('Recording stopped', {
-        userId: socket.userId,
-        meetingId
-      });
-    } catch (error) {
-      logger.error('Error stopping recording', {
-        userId: socket.userId,
-        meetingId,
-        error: error.message
-      });
-    }
-  });
-
-  /**
-   * Whiteboard drawing stroke
-   */
-  socket.on('whiteboard:draw-stroke', async ({ meetingId, stroke }) => {
-    try {
-      // Broadcast stroke to all other participants
-      socket.to(`voice-channel:${meetingId}`).emit('whiteboard:stroke', stroke);
-
-      logger.info('Whiteboard stroke drawn', {
-        userId: socket.userId,
-        meetingId
-      });
-    } catch (error) {
-      logger.error('Error drawing whiteboard stroke', {
-        userId: socket.userId,
-        meetingId,
-        error: error.message
-      });
-    }
-  });
-
-  /**
-   * Clear whiteboard
-   */
-  socket.on('whiteboard:clear', async ({ meetingId }) => {
-    try {
-      // Broadcast clear to all participants
-      io.to(`voice-channel:${meetingId}`).emit('whiteboard:clear');
-
-      logger.info('Whiteboard cleared', {
-        userId: socket.userId,
-        meetingId
-      });
-    } catch (error) {
-      logger.error('Error clearing whiteboard', {
-        userId: socket.userId,
-        meetingId,
-        error: error.message
-      });
-    }
-  });
-
-  /**
-   * Invite users to whiteboard
-   */
-  socket.on('whiteboard:invite', async ({ meetingId, invitedUsers }) => {
-    logger.info('[WHITEBOARD] Received whiteboard:invite event', {
-      meetingId,
-      invitedUsers,
-      senderId: socket.userId
-    });
-
-    try {
-      const User = require('../models/User');
-      const inviter = await User.findById(socket.userId).select('name handle avatar');
-
-      logger.info('[WHITEBOARD] Inviter info fetched:', {
-        inviterId: inviter._id,
-        inviterName: inviter.name
-      });
-
-      // Send invitation to each invited user
-      invitedUsers.forEach(userId => {
-        logger.info('[WHITEBOARD] Emitting to user room:', `user:${userId}`);
-        
-        io.to(`user:${userId}`).emit('whiteboard:invited', {
-          meetingId,
-          invitedBy: {
-            id: inviter._id,
-            name: inviter.name,
-            handle: inviter.handle,
-            avatar: inviter.avatar
-          }
-        });
-      });
-
-      logger.info('[WHITEBOARD] Invitations sent successfully');
-
-      logger.info('Whiteboard invitations sent', {
-        userId: socket.userId,
-        meetingId,
-        invitedCount: invitedUsers.length
-      });
-    } catch (error) {
-      logger.error('[WHITEBOARD] Error sending invitations:', error);
-      logger.error('Error sending whiteboard invitations', {
-        userId: socket.userId,
-        meetingId,
-        error: error.message
-      });
-    }
-  });
-
-  /**
-   * Create breakout rooms
-   */
-  socket.on('meeting:create-breakout-rooms', async ({ meetingId, rooms }) => {
-    try {
-      // Broadcast breakout rooms creation to all participants
-      io.to(`voice-channel:${meetingId}`).emit('meeting:breakout-rooms-created', {
-        rooms,
-        createdBy: socket.userId
-      });
-
-      logger.info('Breakout rooms created', {
-        userId: socket.userId,
-        meetingId,
-        roomCount: rooms.length
-      });
-    } catch (error) {
-      logger.error('Error creating breakout rooms', {
-        userId: socket.userId,
-        meetingId,
-        error: error.message
-      });
-    }
-  });
-
-  /**
-   * Join breakout room
-   */
-  socket.on('meeting:join-breakout-room', async ({ meetingId, roomId }) => {
-    try {
-      // Join breakout room socket room
-      socket.join(`breakout-room:${roomId}`);
-
-      // Notify others in the breakout room
-      socket.to(`breakout-room:${roomId}`).emit('meeting:participant-joined-breakout', {
-        userId: socket.userId,
-        userName: socket.userName,
-        roomId
-      });
-
-      logger.info('User joined breakout room', {
-        userId: socket.userId,
-        meetingId,
-        roomId
-      });
-    } catch (error) {
-      logger.error('Error joining breakout room', {
-        userId: socket.userId,
-        meetingId,
-        roomId,
-        error: error.message
-      });
-    }
-  });
-
-  /**
-   * Leave breakout room
-   */
-  socket.on('meeting:leave-breakout-room', async ({ meetingId, roomId }) => {
-    try {
-      // Leave breakout room socket room
-      socket.leave(`breakout-room:${roomId}`);
-
-      // Notify others in the breakout room
-      socket.to(`breakout-room:${roomId}`).emit('meeting:participant-left-breakout', {
-        userId: socket.userId,
-        roomId
-      });
-
-      logger.info('User left breakout room', {
-        userId: socket.userId,
-        meetingId,
-        roomId
-      });
-    } catch (error) {
-      logger.error('Error leaving breakout room', {
-        userId: socket.userId,
-        meetingId,
-        roomId,
-        error: error.message
-      });
-    }
-  });
-
-  /**
-   * Broadcast message to all breakout rooms
-   */
-  socket.on('meeting:broadcast-to-breakout-rooms', async ({ meetingId, message, roomIds }) => {
-    try {
-      // Broadcast to all specified breakout rooms
-      roomIds.forEach(roomId => {
-        io.to(`breakout-room:${roomId}`).emit('meeting:broadcast-message', {
-          message,
-          from: socket.userName || 'Host',
-          timestamp: new Date()
-        });
-      });
-
-      logger.info('Message broadcasted to breakout rooms', {
-        userId: socket.userId,
-        meetingId,
-        roomCount: roomIds.length
-      });
-    } catch (error) {
-      logger.error('Error broadcasting to breakout rooms', {
-        userId: socket.userId,
-        meetingId,
-        error: error.message
-      });
-    }
-  });
-
-  /**
-   * Participant kicked from meeting
-   */
-  socket.on('meeting:kick-participant', async ({ meetingId, targetUserId }) => {
-    try {
-      // Find the target user's socket and emit kick event
-      const sockets = await io.in(`voice-channel:${meetingId}`).fetchSockets();
-      const targetSocket = sockets.find(s => s.userId === targetUserId);
-      
-      if (targetSocket) {
-        targetSocket.emit('meeting:kicked', {
-          meetingId,
-          kickedBy: socket.userId,
-          reason: 'Removed by host'
-        });
-        targetSocket.leave(`voice-channel:${meetingId}`);
-      }
-
-      // Notify other participants
-      socket.to(`voice-channel:${meetingId}`).emit('meeting:participant-left', {
-        userId: targetUserId,
-        reason: 'kicked'
-      });
-
-      logger.info('Participant kicked from meeting', {
-        userId: socket.userId,
-        meetingId,
-        targetUserId
-      });
-    } catch (error) {
-      logger.error('Error kicking participant', {
-        userId: socket.userId,
-        meetingId,
-        targetUserId,
-        error: error.message
-      });
-    }
-  });
-
-  /**
-   * Host muted participant
-   */
-  socket.on('meeting:host-mute-participant', async ({ meetingId, targetUserId }) => {
-    try {
-      // Find the target user's socket and emit mute event
-      const sockets = await io.in(`voice-channel:${meetingId}`).fetchSockets();
-      const targetSocket = sockets.find(s => s.userId === targetUserId);
-      
-      if (targetSocket) {
-        targetSocket.emit('meeting:force-muted', {
-          mutedBy: socket.userId
-        });
-      }
-
-      // Notify all participants
-      io.to(`voice-channel:${meetingId}`).emit('meeting:participant-muted', {
-        userId: targetUserId,
-        isMuted: true,
-        forcedByHost: true
-      });
-
-      logger.info('Participant muted by host', {
-        userId: socket.userId,
-        meetingId,
-        targetUserId
-      });
-    } catch (error) {
-      logger.error('Error muting participant', {
-        userId: socket.userId,
-        meetingId,
-        targetUserId,
-        error: error.message
-      });
-    }
-  });
-
-  /**
    * Channel ended by owner
    */
   socket.on('channel:end', async (data) => {
@@ -1673,17 +1200,36 @@ module.exports = (io, socket) => {
   /**
    * Mute user
    */
-  socket.on('voice-room:mute-user', ({ roomId, targetUserId }) => {
+  socket.on('voice-room:mute-user', async ({ roomId, targetUserId, isMuted = true }) => {
     try {
+      const VoiceChannel = require('../models/VoiceChannel');
+      const channel = await VoiceChannel.findById(roomId);
+      if (!channel) return socket.emit('voice-room:error', { message: 'Voice channel not found' });
+
+      const isCreator = channel.creator.toString() === String(socket.userId);
+      const actor = channel.participants.find(p => p.user.toString() === String(socket.userId));
+      const isAuthorized = isCreator || (actor && ['host', 'co-host', 'moderator', 'owner'].includes(actor.role));
+      if (!isAuthorized) {
+        return socket.emit('voice-room:error', { message: 'Insufficient privileges to mute user' });
+      }
+
+      const targetP = channel.participants.find(p => p.user.toString() === String(targetUserId));
+      if (targetP) {
+        targetP.isMuted = Boolean(isMuted);
+        await channel.save();
+      }
+
       io.to(`voice-channel:${roomId}`).emit('voice-room:user-muted', {
         userId: targetUserId,
+        isMuted: Boolean(isMuted),
         mutedBy: socket.userId
       });
 
       logger.info('User muted in room', {
         userId: socket.userId,
         targetUserId,
-        roomId
+        roomId,
+        isMuted: Boolean(isMuted)
       });
     } catch (error) {
       logger.error('Error muting user in room', {
@@ -1700,14 +1246,20 @@ module.exports = (io, socket) => {
    */
   socket.on('voice-room:kick-user', async ({ roomId, targetUserId }) => {
     try {
-      const VoiceRoom = require('../models/VoiceRoom');
-      const room = await VoiceRoom.findById(roomId);
+      const VoiceChannel = require('../models/VoiceChannel');
+      const room = await VoiceChannel.findById(roomId);
       if (!room) return socket.emit('voice-room:error', { message: 'Room not found' });
-      
-      const actor = room.participants.find(p => p.user.toString() === socket.userId);
-      if (!actor || (actor.role !== 'owner' && actor.role !== 'moderator')) {
+
+      const isCreator = room.creator.toString() === String(socket.userId);
+      const actor = room.participants.find(p => p.user.toString() === String(socket.userId));
+      const isAuthorized = isCreator || (actor && ['host', 'co-host', 'moderator', 'owner'].includes(actor.role));
+      if (!isAuthorized) {
         return socket.emit('voice-room:error', { message: 'Insufficient privileges' });
       }
+
+      room.participants = room.participants.filter(p => p.user.toString() !== String(targetUserId));
+      room.memberCount = room.participants.length;
+      await room.save();
 
       io.to(`voice-channel:${roomId}`).emit('voice-room:user-kicked', {
         userId: targetUserId,

@@ -525,7 +525,7 @@ module.exports = (io, socket) => {
 
                 socket.emit('call:initiated', {
                     callId: callLog._id.toString(),
-                    status: 'ringing'
+                    status: 'connecting'
                 });
 
                 // Set ring timeout — auto-decline after 60 seconds
@@ -894,6 +894,28 @@ module.exports = (io, socket) => {
             });
         } catch (error) {
             logger.error('[CallHandlers] call:toggle-audio error:', error);
+        }
+    });
+
+    /**
+     * Callee ringing acknowledgement — transitions caller from connecting -> ringing
+     */
+    socket.on('call:ringing_ack', async (data) => {
+        try {
+            if (!data?.callId) return;
+            const auth = await isAuthorizedCallParticipant(data.callId, userId);
+            if (!auth.authorized || !auth.callLog) return;
+            const realCallerId = auth.callLog.caller?._id || auth.callLog.caller;
+            if (!realCallerId) return;
+            if (data.callerId && String(data.callerId) !== String(realCallerId)) return;
+            if (String(realCallerId) === String(userId)) return;
+            io.to(`user:${realCallerId}`).emit('call:initiated', {
+                callId: data.callId,
+                status: 'ringing',
+                recipientId: userId,
+            });
+        } catch (error) {
+            logger.error('[CallHandlers] call:ringing_ack error:', error);
         }
     });
 };

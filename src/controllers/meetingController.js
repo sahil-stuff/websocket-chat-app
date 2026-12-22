@@ -64,6 +64,18 @@ exports.getMeeting = async (req, res, next) => {
   }
 };
 
+exports.getMeetingByCode = async (req, res, next) => {
+  try {
+    const meetings = await meetingService.getMeetings({ uniqueCode: req.params.code, limit: 1 });
+    if (!meetings || meetings.length === 0) {
+      return res.status(404).json({ success: false, message: 'Meeting not found' });
+    }
+    res.json({ success: true, data: { meeting: meetings[0] } });
+  } catch (error) {
+    next(error);
+  }
+};
+
 /**
  * Update meeting
  * PUT /api/meetings/:id

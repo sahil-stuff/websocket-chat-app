@@ -7,6 +7,7 @@
  */
 
 const Group = require('../models/Group');
+const GroupMember = require('../models/GroupMember');
 const { NotFoundError, ValidationError, ForbiddenError } = require('../utils/errors');
 const logger = require('../utils/logger');
 
@@ -29,6 +30,23 @@ async function verifyGroupCode(req, res, next) {
     if (group.type === 'public') {
       logger.info('Public group, skipping code verification', { groupId });
       return next();
+    }
+
+    // Allow group owners/admins to add members directly without requiring uniqueCode
+    const requesterId = req.user?.id || req.user?._id;
+    if (requesterId) {
+      if (String(group.owner) === String(requesterId)) {
+        return next();
+      }
+      const requesterMembership = await GroupMember.findOne({
+        group: groupId,
+        user: requesterId,
+        role: { $in: ['owner', 'admin'] },
+        isBanned: { $ne: true }
+      }).select('_id').lean();
+      if (requesterMembership) {
+        return next();
+      }
     }
     
     // Private group requires code

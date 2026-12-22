@@ -67,7 +67,7 @@ async function createVoiceChannel(userId, data) {
     category: category || 'Social',
     tags: tags || [],
     isPublic: isPublic !== undefined ? isPublic : true,
-    maxParticipants: maxParticipants || 10,
+    maxSpeakers: maxParticipants || 10,
     creator: userId,
     roomType: 'channel',
     participants: [{
@@ -112,9 +112,15 @@ async function createVoiceChannel(userId, data) {
  * Get all active public channels
  */
 async function getVoiceChannels(filters = {}) {
-  const { category, search, tags, limit = 20, sort = 'memberCount' } = filters;
+  const { category, search, tags, limit = 20, sort = 'memberCount', userId } = filters;
   
-  const query = { roomType: 'channel', active: true, isPublic: true };
+  const query = {
+    roomType: 'channel',
+    active: true,
+    ...(userId
+      ? { $or: [{ isPublic: true }, { creator: userId }, { 'participants.user': userId }] }
+      : { isPublic: true })
+  };
   
   if (category && category !== 'All') {
     query.category = category;

@@ -20,6 +20,7 @@ router.use(authenticate);
 // CRUD Operations
 router.get('/', meetingController.getMeetings);
 router.post('/', meetingController.createMeeting);
+router.get('/by-code/:code', meetingController.getMeetingByCode);
 router.get('/:id', meetingController.getMeeting);
 router.put('/:id', checkIsMeetingHost, meetingController.updateMeeting);
 router.delete('/:id', checkIsMeetingHost, meetingController.deleteMeeting);

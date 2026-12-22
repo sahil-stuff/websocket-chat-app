@@ -5,7 +5,7 @@ const voiceChannelService = require('../services/voiceChannelService');
  */
 async function getChannels(req, res, next) {
   try {
-    const filters = req.query;
+    const filters = { ...req.query, userId: req.user?.id };
     const channels = await voiceChannelService.getVoiceChannels(filters);
     res.json({ success: true, data: channels });
   } catch (error) {

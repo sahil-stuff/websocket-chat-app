@@ -185,6 +185,14 @@ const userSchema = new mongoose.Schema({
             enum: ['public', 'friends', 'private'],
             default: 'public'
         },
+        showOnlineStatus: {
+            type: Boolean,
+            default: true
+        },
+        clickableLinks: {
+            type: Boolean,
+            default: true
+        },
         storyVisibility: {
             type: String,
             enum: ['public', 'friends', 'custom', 'private'],
