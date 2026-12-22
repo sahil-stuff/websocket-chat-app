@@ -278,9 +278,11 @@ exports.getUserPosts = async (req, res) => {
         const postsWithAuthor = posts.map(post => ({
             ...post,
             author: {
+                _id: targetUser._id,
                 handle: targetUser.handle,
                 name: targetUser.name,
-                photo: targetUser.photo
+                avatar: targetUser.avatar || targetUser.photo || null,
+                photo: targetUser.avatar || targetUser.photo || null
             }
         }));
         
