@@ -902,10 +902,14 @@ module.exports = (io, socket) => {
      */
     socket.on('call:ringing_ack', async (data) => {
         try {
-            if (!data?.callId || !data?.callerId) return;
+            if (!data?.callId) return;
             const auth = await isAuthorizedCallParticipant(data.callId, userId);
-            if (!auth.authorized) return;
-            io.to(`user:${data.callerId}`).emit('call:initiated', {
+            if (!auth.authorized || !auth.callLog) return;
+            const realCallerId = auth.callLog.caller?._id || auth.callLog.caller;
+            if (!realCallerId) return;
+            if (data.callerId && String(data.callerId) !== String(realCallerId)) return;
+            if (String(realCallerId) === String(userId)) return;
+            io.to(`user:${realCallerId}`).emit('call:initiated', {
                 callId: data.callId,
                 status: 'ringing',
                 recipientId: userId,

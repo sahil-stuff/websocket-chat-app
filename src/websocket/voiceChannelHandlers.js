@@ -542,6 +542,9 @@ module.exports = (io, socket) => {
       }
 
       const nextRole = ['speaker', 'listener', 'co-host'].includes(approvedRole) ? approvedRole : 'speaker';
+      if (nextRole === 'co-host' && !isCreator && actor?.role !== 'host') {
+        return socket.emit('voice:error', { message: 'Only the channel host can promote members to co-host' });
+      }
       const targetP = channel.participants.find(p => p.user.toString() === targetUserId);
       if (targetP) {
         targetP.role = nextRole;

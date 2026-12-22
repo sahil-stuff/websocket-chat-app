@@ -6,7 +6,7 @@
  * @module middleware/meetingPermissions
  */
 
-const VoiceChannel = require('../models/VoiceChannel');
+const Meeting = require('../models/Meeting');
 const logger = require('../utils/logger');
 
 /**
@@ -17,10 +17,7 @@ exports.checkIsMeetingHost = async (req, res, next) => {
     const meetingId = req.params.id;
     const userId = req.user.id;
 
-    const meeting = await VoiceChannel.findOne({ 
-      _id: meetingId, 
-      roomType: 'meeting' 
-    });
+    const meeting = await Meeting.findById(meetingId);
 
     if (!meeting) {
       return res.status(404).json({
@@ -58,10 +55,7 @@ exports.checkIsMeetingModerator = async (req, res, next) => {
     const meetingId = req.params.id;
     const userId = req.user.id;
 
-    const meeting = await VoiceChannel.findOne({ 
-      _id: meetingId, 
-      roomType: 'meeting' 
-    });
+    const meeting = await Meeting.findById(meetingId);
 
     if (!meeting) {
       return res.status(404).json({
@@ -108,10 +102,7 @@ exports.checkIsMeetingParticipant = async (req, res, next) => {
     const meetingId = req.params.id;
     const userId = req.user.id;
 
-    const meeting = await VoiceChannel.findOne({ 
-      _id: meetingId, 
-      roomType: 'meeting' 
-    });
+    const meeting = await Meeting.findById(meetingId);
 
     if (!meeting) {
       return res.status(404).json({

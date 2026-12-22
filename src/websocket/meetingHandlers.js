@@ -389,6 +389,15 @@ module.exports = function(io, socket) {
       if (!(await isMeetingHostOrCoHost(meetingId, userId))) {
         return socket.emit('error', { message: 'Only host or co-hosts can remove participants' });
       }
+      const Meeting = require('../models/Meeting');
+      const meeting = await Meeting.findById(meetingId);
+      if (meeting) {
+        meeting.participants = meeting.participants.filter(
+          (p) => String(p.user) !== String(targetUserId)
+        );
+        meeting.memberCount = meeting.participants.length;
+        await meeting.save();
+      }
       io.to(`user:${targetUserId}`).emit('meeting:kicked', { meetingId, kickedBy: userId });
       io.to(`meeting:${meetingId}`).emit('meeting:user-left', { userId: targetUserId, reason: 'kicked', timestamp: new Date() });
       logger.info('Host removed participant', { meetingId, targetUserId, hostId: userId });
