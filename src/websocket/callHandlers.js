@@ -561,6 +561,22 @@ module.exports = (io, socket) => {
                     io.to(`user:${validRecipientId}`).emit('call:incoming', incomingPayload);
                 }
 
+                // Fire-and-forget Expo push notification for incoming call
+                try {
+                    const pushService = require('../services/pushService');
+                    pushService.sendPushNotification(recipientId, {
+                        title: `Incoming ${callType === 'video' ? 'Video' : 'Voice'} Call`,
+                        body: `${incomingPayload.callerName} is calling you`,
+                        data: {
+                            type: 'call',
+                            callId: callLog._id.toString(),
+                            callType,
+                            callerId: userId,
+                            callerName: incomingPayload.callerName
+                        }
+                    }).catch(() => {});
+                } catch {}
+
                 socket.emit('call:initiated', {
                     callId: callLog._id.toString(),
                     status: 'connecting'

@@ -120,6 +120,20 @@ exports.createNotification = async (data) => {
             });
         }
 
+        // Fire-and-forget Expo push notification
+        try {
+            const pushService = require('./pushService');
+            pushService.sendPushNotification(data.recipient, {
+                title: notification.title,
+                body: notification.message,
+                data: {
+                    notificationId: notification._id.toString(),
+                    type: notification.type,
+                    actionUrl: notification.actionUrl || ''
+                }
+            }).catch(() => {});
+        } catch {}
+
         return notification;
     } catch (error) {
         logger.error('Create notification error', { 
@@ -248,7 +262,8 @@ exports.markAsRead = async (notificationId, userId) => {
             const io = global.io;
             if (io) {
                 io.to(`user:${userId}`).emit('notification:read', {
-                    notificationId
+                    id: String(notificationId),
+                    notificationId: String(notificationId)
                 });
             }
         }
@@ -322,7 +337,8 @@ exports.deleteNotification = async (notificationId, userId) => {
         const io = global.io;
         if (io) {
             io.to(`user:${userId}`).emit('notification:deleted', {
-                notificationId
+                id: String(notificationId),
+                notificationId: String(notificationId)
             });
         }
 

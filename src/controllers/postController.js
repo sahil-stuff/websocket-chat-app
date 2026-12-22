@@ -46,32 +46,21 @@ exports.getHomeFeed = async (req, res) => {
         // Get posts from friends and self, excluding hidden posts & blocked users
         const hiddenPosts = currentUser.hiddenPosts || [];
         
-        let posts = await Post.find({
-            author: { $in: authorIds, $nin: allBlockedUserIds },
+        // Always include both own/friends/following posts ('public'|'members') AND global public posts
+        const posts = await Post.find({
             status: 'published',
             _id: { $nin: hiddenPosts },
-            visibility: { $in: ['public', 'members'] }
+            author: { $nin: allBlockedUserIds },
+            $or: [
+                { author: { $in: authorIds }, visibility: { $in: ['public', 'members'] } },
+                { visibility: 'public' }
+            ]
         })
         .sort({ createdAt: -1 })
         .limit(limit)
         .skip(skip)
-        .populate('author', 'handle name photo avatar')
+        .populate('author', 'handle name avatar')
         .lean();
-
-        // Fallback: If no posts from self/friends, return public published posts, excluding blocked users
-        if (!posts || posts.length === 0) {
-            posts = await Post.find({
-                author: { $nin: allBlockedUserIds },
-                status: 'published',
-                _id: { $nin: hiddenPosts },
-                visibility: 'public'
-            })
-            .sort({ createdAt: -1 })
-            .limit(limit)
-            .skip(skip)
-            .populate('author', 'handle name photo avatar')
-            .lean();
-        }
         
         const uidStr = String(currentUser._id || currentUserId || '');
         const enrichedPosts = (posts || []).map((p) => ({
@@ -225,12 +214,32 @@ exports.getUserPosts = async (req, res) => {
             }
         }
         
-        // Privacy check
-        if (targetUser.privacy === 'private' && handle !== currentUserHandle && targetUser._id.toString() !== currentUserId?.toString()) {
-            return res.json({ success: true, data: { posts: [] } });
+        // Privacy check using User.privacySettings.profileVisibility (not nonexistent targetUser.privacy)
+        const targetVisibility = targetUser.privacySettings?.profileVisibility || (targetUser.isPrivateAccount ? 'private' : 'public');
+        const isSelfView = Boolean(
+            (currentUserHandle && targetUser.handle === currentUserHandle) ||
+            (currentUserId && targetUser._id.toString() === currentUserId.toString())
+        );
+
+        if (targetVisibility === 'private' && !isSelfView) {
+            const isFriend = Boolean(
+                currentUserData &&
+                (
+                    (Array.isArray(targetUser.friends) && targetUser.friends.some((fid) => fid.toString() === currentUserData._id.toString())) ||
+                    await Friendship.exists({
+                        $or: [
+                            { user1: currentUserData._id, user2: targetUser._id },
+                            { user1: targetUser._id, user2: currentUserData._id }
+                        ]
+                    })
+                )
+            );
+            if (!isFriend) {
+                return res.json({ success: true, data: { posts: [] } });
+            }
         }
         
-        if (targetUser.privacy === 'friends' && handle !== currentUserHandle && targetUser._id.toString() !== currentUserId?.toString()) {
+        if (targetVisibility === 'friends' && !isSelfView) {
             const friendship = await Friendship.findOne({
                 $or: [
                     { user1: currentUserData?._id || currentUserId, user2: targetUser._id },

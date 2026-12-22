@@ -141,8 +141,9 @@ exports.register = async (req, res) => {
                 parsedSQ = null; // un-parseable multipart artefact — skip
             }
         }
+        let validSQ = [];
         if (parsedSQ && Array.isArray(parsedSQ) && parsedSQ.length > 0) {
-            const validSQ = parsedSQ.filter(
+            validSQ = parsedSQ.filter(
                 (sq) => sq && typeof sq.question === 'string' && sq.question.trim() && typeof sq.answer === 'string' && sq.answer.trim()
             );
             if (validSQ.length > 0) {
@@ -157,6 +158,29 @@ exports.register = async (req, res) => {
         
         // Create new user
         const user = await User.create(userData);
+
+        // Persist security questions into canonical SecurityQuestion collection as well
+        if (validSQ.length > 0 && Array.isArray(userData.securityQuestions)) {
+            try {
+                const SecurityQuestion = require('../models/SecurityQuestion');
+                await SecurityQuestion.findOneAndUpdate(
+                    { user: user._id },
+                    {
+                        $set: {
+                            user: user._id,
+                            questions: userData.securityQuestions.map((sq) => ({
+                                question: sq.question,
+                                answer: sq.answerHash
+                            })),
+                            updatedAt: new Date()
+                        }
+                    },
+                    { upsert: true, new: true }
+                );
+            } catch (sqErr) {
+                console.warn('SecurityQuestion sync warning during register:', sqErr.message);
+            }
+        }
         
         // Generate tokens
         const token = generateToken(user);
