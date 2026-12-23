@@ -1,4 +1,5 @@
 const Community = require('../models/Community');
+const crypto = require('crypto');
 const { APIError } = require('../utils/errors');
 
 /**
@@ -181,8 +182,12 @@ exports.getCommunity = async (req, res, next) => {
         }).filter(Boolean);
     }
 
+    // Compute membership flags (handling both _id and PublicUserDTO id)
+    const isOwner = Boolean(community.owner && String(community.owner._id || community.owner.id || community.owner) === String(userId));
+    const isAdmin = isOwner || Boolean(community.admins && community.admins.some(admin => String(admin?._id || admin?.id || admin) === String(userId)));
+    const isMember = isOwner || isAdmin || Boolean(community.members && community.members.some(m => String(m?._id || m?.id || m) === String(userId)));
+
     // Filter private channels
-    const isAdmin = community.admins && community.admins.some(admin => admin.toString() === userId.toString());
     
     // Find custom roles the user belongs to
     let userCustomRoleIds = new Set();
@@ -204,6 +209,11 @@ exports.getCommunity = async (req, res, next) => {
         });
     }
 
+    community.isOwner = isOwner;
+    community.isAdmin = isAdmin;
+    community.isMember = isMember;
+    community.joined = isMember;
+
     res.json({
       success: true,
       community
@@ -221,11 +231,16 @@ exports.createCommunity = async (req, res, next) => {
     const { name, description, category, isPrivate, handle } = req.body;
     
     // Generate handle if not provided
-    const communityHandle = handle || name.toLowerCase().replace(/[^a-z0-9]/g, '_').substring(0, 30);
+    let communityHandle = (handle || name || 'community').toLowerCase().replace(/[^a-z0-9_-]/g, '_').substring(0, 30);
+    if (communityHandle.length < 3) {
+      communityHandle = (communityHandle + '_grp').substring(0, 30);
+    }
+    const uniqueCode = (req.body.uniqueCode || crypto.randomBytes(4).toString('hex')).toUpperCase();
     
     const community = await Community.create({
       name,
       handle: communityHandle,
+      uniqueCode,
       description,
       category: category || 'other',
       settings: {
@@ -277,6 +292,11 @@ exports.updateCommunity = async (req, res, next) => {
     
     await community.save();
     
+    community.isOwner = isOwner;
+    community.isAdmin = isAdmin;
+    community.isMember = isMember;
+    community.joined = isMember;
+
     res.json({
       success: true,
       community
@@ -297,8 +317,8 @@ exports.deleteCommunity = async (req, res, next) => {
       throw new APIError('Community not found', 404);
     }
     
-    // Only creator can delete
-    if (community.creator.toString() !== req.user.id) {
+    // Only owner can delete
+    if (String(community.owner) !== String(req.user.id)) {
       throw new APIError('Not authorized to delete this community', 403);
     }
     
@@ -324,7 +344,18 @@ exports.joinCommunity = async (req, res, next) => {
       throw new APIError('Community not found', 404);
     }
     
-    if (community.members.includes(req.user.id)) {
+    if (typeof community.isUserBanned === 'function' && community.isUserBanned(req.user.id)) {
+      throw new APIError('You are banned from this community', 403);
+    }
+
+    if (community.settings && community.settings.isPublic === false) {
+      const suppliedCode = (req.body?.uniqueCode || req.body?.code || req.body?.inviteCode || '').toString().trim().toUpperCase();
+      if (!suppliedCode || suppliedCode !== String(community.uniqueCode || '').toUpperCase()) {
+        throw new APIError('Invite code required to join private community', 403);
+      }
+    }
+
+    if (community.members.some(id => String(id) === String(req.user.id))) {
       throw new APIError('Already a member of this community', 400);
     }
     
@@ -352,13 +383,13 @@ exports.leaveCommunity = async (req, res, next) => {
       throw new APIError('Community not found', 404);
     }
     
-    if (!community.members.includes(req.user.id)) {
+    if (!community.members.some(id => String(id) === String(req.user.id))) {
       throw new APIError('Not a member of this community', 400);
     }
     
-    // Can't leave if creator
-    if (community.creator.toString() === req.user.id) {
-      throw new APIError('Creator cannot leave community. Transfer ownership or delete the community.', 400);
+    // Can't leave if owner
+    if (String(community.owner) === String(req.user.id)) {
+      throw new APIError('Owner cannot leave community. Transfer ownership or delete the community.', 400);
     }
     
     community.members = community.members.filter(id => id.toString() !== req.user.id);

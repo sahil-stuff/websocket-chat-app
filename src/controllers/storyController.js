@@ -16,7 +16,7 @@ const storyService = require('../services/storyService');
 exports.createStory = async (req, res, next) => {
     try {
         const userId = req.user?.id || req.user?._id;
-        let { type, caption, content, backgroundColor, textColor, visibility, privacy, allowedViewers, overlays, music, stickers, text, drawings, mediaUrl } = req.body;
+        let { type, caption, content, storyTextContent, backgroundColor, textColor, visibility, privacy, allowedViewers, overlays, music, stickers, text, drawings, mediaUrl } = req.body;
         
         let parsedOverlays = overlays;
         if (typeof overlays === 'string') {
@@ -32,7 +32,7 @@ exports.createStory = async (req, res, next) => {
           if (m) parsedMusic = { title: m.content || m.title, url: m.url };
         }
 
-        const storyContent = caption || content || '';
+        const storyContent = caption || content || storyTextContent || '';
         
         let storyMediaUrl = mediaUrl || null;
         if (req.file) {
@@ -229,10 +229,10 @@ exports.unlikeStory = async (req, res, next) => {
 exports.replyToStory = async (req, res, next) => {
     try {
         const { storyId } = req.params;
-        const { text, message } = req.body;
+        const { text, message, content } = req.body;
         const userId = req.user.id;
         
-        const replyText = text || message;
+        const replyText = text || message || content;
         
         const repliesCount = await storyService.replyToStory(storyId, userId, replyText);
         
