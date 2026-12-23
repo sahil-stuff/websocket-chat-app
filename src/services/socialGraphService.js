@@ -218,11 +218,42 @@ exports.acceptFriendRequest = async (senderId, receiverId) => {
 
     // Notifications & Events
     try {
+        // Update recipient's existing friend_request notification so buttons disappear & status persists
+        const Notification = require('../models/Notification');
+        const senderLabel = sender?.name || (sender?.handle ? `@${sender.handle}` : 'User');
+        const updatedText = `You accepted ${senderLabel}'s friend request`;
+        const existingNotif = await Notification.findOneAndUpdate(
+            {
+                recipient: receiverId,
+                sender: senderId,
+                type: 'friend_request',
+                isDeleted: { $ne: true }
+            },
+            {
+                $set: {
+                    message: updatedText,
+                    isRead: true,
+                    readAt: new Date(),
+                    'actionData.status': 'accepted'
+                }
+            },
+            { new: true, sort: { createdAt: -1 } }
+        );
+        if (existingNotif && global.io) {
+            global.io.to(`user:${receiverId}`).emit('notification:updated', {
+                id: existingNotif._id.toString(),
+                notificationId: existingNotif._id.toString(),
+                status: 'accepted',
+                message: updatedText,
+                isRead: true
+            });
+        }
+
         await notificationService.createNotification({
             recipient: senderId,
             type: 'friend_accept',
             title: 'Friend Request Accepted',
-            message: `@${receiver.handle} accepted your friend request`,
+            message: `${receiver.name || '@' + receiver.handle} accepted your friend request`,
             sender: receiverId,
             reference: friendship._id,
             onModel: 'Friendship',
@@ -259,6 +290,42 @@ exports.rejectFriendRequest = async (senderId, receiverId) => {
 
     friendRequest.status = 'rejected';
     await friendRequest.save();
+
+    try {
+        const Notification = require('../models/Notification');
+        const sender = await User.findById(senderId).select('name handle').lean();
+        const senderLabel = sender?.name || (sender?.handle ? `@${sender.handle}` : 'User');
+        const updatedText = `You declined ${senderLabel}'s friend request`;
+        const existingNotif = await Notification.findOneAndUpdate(
+            {
+                recipient: receiverId,
+                sender: senderId,
+                type: 'friend_request',
+                isDeleted: { $ne: true }
+            },
+            {
+                $set: {
+                    message: updatedText,
+                    isRead: true,
+                    readAt: new Date(),
+                    'actionData.status': 'declined'
+                }
+            },
+            { new: true, sort: { createdAt: -1 } }
+        );
+        if (existingNotif && global.io) {
+            global.io.to(`user:${receiverId}`).emit('notification:updated', {
+                id: existingNotif._id.toString(),
+                notificationId: existingNotif._id.toString(),
+                status: 'declined',
+                message: updatedText,
+                isRead: true
+            });
+        }
+    } catch (error) {
+        logger.warn('[SocialGraphService] Failed to update friend reject notification:', error.message);
+    }
+
     return friendRequest;
 };
 

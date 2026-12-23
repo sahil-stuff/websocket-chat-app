@@ -501,8 +501,11 @@ messageSchema.methods.isVisibleTo = function(userId) {
 
 // ===== STATIC METHODS =====
 
-messageSchema.statics.getChatMessages = async function(chatId, limit = 50, before = null) {
+messageSchema.statics.getChatMessages = async function(chatId, limit = 50, before = null, userId = null) {
     const query = { chat: chatId, deletedForEveryone: false };
+    if (userId) {
+        query.deletedFor = { $ne: userId };
+    }
     if (before) {
         query.createdAt = { $lt: before };
     }

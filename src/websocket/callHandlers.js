@@ -178,10 +178,13 @@ module.exports = (io, socket) => {
             let callLog = null;
             try {
                 callLog = await CallLog.findById(callId);
-                if (callLog && (callLog.status === 'answered' || callLog.status === 'ongoing')) {
-                    callLog.status = 'ended';
+                if (callLog && ['ringing', 'answered', 'ongoing'].includes(callLog.status)) {
+                    const wasRinging = callLog.status === 'ringing';
+                    callLog.status = wasRinging ? 'cancelled' : 'ended';
                     callLog.endedAt = new Date();
-                    if (callLog.answeredAt) {
+                    if (wasRinging) {
+                        callLog.endReason = 'cancelled';
+                    } else if (callLog.answeredAt) {
                         callLog.duration = Math.floor((callLog.endedAt - callLog.answeredAt) / 1000);
                     }
                     const pidx = callLog.participants.findIndex(p => p.user.toString() === userId);
@@ -253,12 +256,27 @@ module.exports = (io, socket) => {
         for (const [callId, members] of activeCallRooms.entries()) {
             if (members.has(userId)) {
                 logger.info(`[CallHandlers] User ${userId} disconnected from call ${callId}, 30s grace period`);
-                const timer = setTimeout(() => {
+                const timer = setTimeout(async () => {
                     callDisconnectTimers.delete(socket.id);
                     const room = activeCallRooms.get(callId);
                     if (!room) return;
                     room.delete(userId);
-                    if (room.size === 0) activeCallRooms.delete(callId);
+                    if (room.size === 0) {
+                        activeCallRooms.delete(callId);
+                        try {
+                            const callLog = await CallLog.findById(callId);
+                            if (callLog && ['ringing', 'answered', 'ongoing'].includes(callLog.status)) {
+                                callLog.status = callLog.status === 'ringing' ? 'missed' : 'ended';
+                                callLog.endedAt = new Date();
+                                if (callLog.answeredAt) {
+                                    callLog.duration = Math.floor((callLog.endedAt - callLog.answeredAt) / 1000);
+                                }
+                                await callLog.save();
+                            }
+                        } catch (err) {
+                            logger.warn('[CallHandlers] Disconnect grace CallLog cleanup warning:', err.message);
+                        }
+                    }
                     io.to(`call:${callId}`).emit('call:user-left', {
                         userId,
                         userName: socket.user?.name || socket.user?.handle || 'User'
@@ -407,17 +425,37 @@ module.exports = (io, socket) => {
      */
     socket.on('call:initiate', async (data) => {
         try {
-            const { recipientId, callType, recipientInfo, chatId } = data;
+            const { recipientId, callType, recipientInfo, chatId, callId: dataCallId } = data;
+            const CALL_RING_TIMEOUT_MS = 60 * 1000;
+            const validDataCallId = dataCallId && mongoose.Types.ObjectId.isValid(String(dataCallId)) ? dataCallId : null;
 
             logger.info(`[CallHandlers] User ${userId} initiating ${callType} call to ${recipientId}`);
 
-            // Check for simultaneous calls (glare handling)
-            const existingCall = await CallLog.findOne({
+            // Check for simultaneous calls (glare handling), excluding data.callId & auto-expiring stale rows
+            const candidateCalls = await CallLog.find({
+                ...(validDataCallId ? { _id: { $ne: validDataCallId } } : {}),
                 $or: [
                     { caller: userId, receiver: recipientId, status: { $in: ['ringing', 'answered', 'ongoing'] } },
                     { caller: recipientId, receiver: userId, status: { $in: ['ringing', 'answered', 'ongoing'] } }
                 ]
             }).sort({ createdAt: -1 });
+
+            let existingCall = null;
+            const nowMs = Date.now();
+            for (const c of candidateCalls) {
+                const ageMs = nowMs - new Date(c.createdAt || nowMs).getTime();
+                const roomMembers = activeCallRooms.get(c._id.toString());
+                const isStaleRinging = c.status === 'ringing' && ageMs > CALL_RING_TIMEOUT_MS;
+                const isStaleAnswered = (c.status === 'answered' || c.status === 'ongoing') && (!roomMembers || roomMembers.size === 0) && ageMs > CALL_RING_TIMEOUT_MS;
+                if (isStaleRinging || isStaleAnswered) {
+                    c.status = c.status === 'ringing' ? 'missed' : 'ended';
+                    c.endedAt = new Date();
+                    await c.save().catch(() => {});
+                    continue;
+                }
+                existingCall = c;
+                break;
+            }
 
             if (existingCall) {
                 logger.info(`[CallHandlers] Glare detected between ${userId} and ${recipientId}`);
@@ -522,6 +560,22 @@ module.exports = (io, socket) => {
                 if (validRecipientId) {
                     io.to(`user:${validRecipientId}`).emit('call:incoming', incomingPayload);
                 }
+
+                // Fire-and-forget Expo push notification for incoming call
+                try {
+                    const pushService = require('../services/pushService');
+                    pushService.sendPushNotification(recipientId, {
+                        title: `Incoming ${callType === 'video' ? 'Video' : 'Voice'} Call`,
+                        body: `${incomingPayload.callerName} is calling you`,
+                        data: {
+                            type: 'call',
+                            callId: callLog._id.toString(),
+                            callType,
+                            callerId: userId,
+                            callerName: incomingPayload.callerName
+                        }
+                    }).catch(() => {});
+                } catch {}
 
                 socket.emit('call:initiated', {
                     callId: callLog._id.toString(),
@@ -692,6 +746,8 @@ module.exports = (io, socket) => {
             logger.info(`[CallHandlers] User ${userId} rejecting call ${callId}, reason: ${reason}`);
 
             clearCallTimer(callId);
+            activeCallRooms.delete(callId);
+            socket.leave(`call:${callId}`);
 
             const callLog = await CallLog.findById(callId);
             
@@ -772,6 +828,8 @@ module.exports = (io, socket) => {
             logger.info(`[CallHandlers] User ${userId} ending call ${callId}`);
 
             clearCallTimer(callId);
+            activeCallRooms.delete(callId);
+            socket.leave(`call:${callId}`);
 
             const callLog = await CallLog.findById(callId);
             

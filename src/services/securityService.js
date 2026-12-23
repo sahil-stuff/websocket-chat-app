@@ -92,22 +92,30 @@ async function getSecurityQuestions(userId) {
  * @returns {Promise<Object>} {userId, questions}
  */
 async function getSecurityQuestionsByEmail(email) {
-  const user = await User.findOne({ email });
+  const normalizedEmail = String(email || '').toLowerCase().trim();
+  const user = await User.findOne({ email: normalizedEmail });
   
   if (!user) {
     throw new NotFoundError('User not found');
   }
   
   const securityQuestion = await SecurityQuestion.findOne({ user: user._id });
-  
-  if (!securityQuestion || securityQuestion.questions.length === 0) {
-    throw new NotFoundError('No security questions set up for this account');
+  if (securityQuestion && securityQuestion.questions.length > 0) {
+    return {
+      userId: user._id,
+      questions: securityQuestion.questions.map(q => q.question)
+    };
   }
-  
-  return {
-    userId: user._id,
-    questions: securityQuestion.questions.map(q => q.question)
-  };
+
+  // Fallback to legacy User.securityQuestions if SecurityQuestion collection has no doc yet
+  if (Array.isArray(user.securityQuestions) && user.securityQuestions.length > 0) {
+    return {
+      userId: user._id,
+      questions: user.securityQuestions.map(q => q.question)
+    };
+  }
+
+  throw new NotFoundError('No security questions set up for this account');
 }
 
 /**
@@ -119,24 +127,40 @@ async function getSecurityQuestionsByEmail(email) {
 async function verifySecurityAnswers(userId, answers) {
   const securityQuestion = await SecurityQuestion.findOne({ user: userId });
   
-  if (!securityQuestion) {
+  if (securityQuestion && securityQuestion.questions.length > 0) {
+    if (answers.length !== securityQuestion.questions.length) {
+      throw new ValidationError('All questions must be answered');
+    }
+    for (let i = 0; i < answers.length; i++) {
+      const isCorrect = await securityQuestion.verifyAnswer(i, answers[i]);
+      if (!isCorrect) {
+        logger.warn('Security answer verification failed', { userId, questionIndex: i });
+        return false;
+      }
+    }
+    logger.info('Security answers verified successfully', { userId });
+    return true;
+  }
+
+  // Fallback to User.securityQuestions
+  const user = await User.findById(userId).select('securityQuestions');
+  if (!user || !Array.isArray(user.securityQuestions) || user.securityQuestions.length === 0) {
     throw new NotFoundError('No security questions found');
   }
-  
-  if (answers.length !== securityQuestion.questions.length) {
+  if (answers.length !== user.securityQuestions.length) {
     throw new ValidationError('All questions must be answered');
   }
-  
-  // Verify all answers
+  const bcrypt = require('bcrypt');
   for (let i = 0; i < answers.length; i++) {
-    const isCorrect = await securityQuestion.verifyAnswer(i, answers[i]);
+    const isCorrect = await bcrypt.compare(
+      String(answers[i] || '').toLowerCase().trim(),
+      user.securityQuestions[i].answerHash
+    );
     if (!isCorrect) {
-      logger.warn('Security answer verification failed', { userId, questionIndex: i });
+      logger.warn('Security answer verification failed (legacy)', { userId, questionIndex: i });
       return false;
     }
   }
-  
-  logger.info('Security answers verified successfully', { userId });
   return true;
 }
 
@@ -149,7 +173,7 @@ async function verifySecurityAnswers(userId, answers) {
  */
 async function resetPasswordWithQuestions(email, answers, newPassword) {
   // Find user
-  const user = await User.findOne({ email });
+  const user = await User.findOne({ email: String(email || '').toLowerCase().trim() });
   if (!user) {
     throw new NotFoundError('User not found');
   }

@@ -182,11 +182,25 @@ exports.getUserProfile = async (req, res) => {
 exports.updateProfile = async (req, res) => {
     try {
         const userId = req.user.id;
-        const updates = req.body;
-        
+        const updates = { ...req.body };
+
         // Fields that cannot be updated
         const restrictedFields = ['email', 'handle', 'password', 'role', 'accountStatus'];
         restrictedFields.forEach(field => delete updates[field]);
+
+        // Normalize string location into { city, country } subdocument so Mongoose never throws CastError
+        if (typeof updates.location === 'string') {
+            const trimmedLoc = updates.location.trim();
+            if (trimmedLoc) {
+                const parts = trimmedLoc.split(',').map((s) => s.trim()).filter(Boolean);
+                updates.location = {
+                    city: parts[0] || trimmedLoc,
+                    ...(parts[1] ? { country: parts.slice(1).join(', ') } : {})
+                };
+            } else {
+                updates.location = { city: '', country: '' };
+            }
+        }
         
         const user = await User.findByIdAndUpdate(
             userId,
@@ -821,7 +835,7 @@ exports.getRoomHistory = async (req, res) => {
  */
 exports.updatePushToken = async (req, res, next) => {
     try {
-        const { pushToken } = req.body;
+        const pushToken = req.body.pushToken || req.body.token;
         if (!pushToken) {
             return res.status(400).json({ success: false, message: 'pushToken is required' });
         }

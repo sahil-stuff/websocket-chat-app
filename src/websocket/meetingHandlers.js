@@ -223,6 +223,10 @@ module.exports = function(io, socket) {
   socket.on('meeting:chat-message', async (data) => {
     try {
       const { meetingId, message } = data;
+      const meeting = await Meeting.findById(meetingId).select('settings').lean();
+      if (meeting?.settings?.allowChat === false) {
+        return socket.emit('error', { message: 'Chat is disabled by the meeting host' });
+      }
       
       // Broadcast to meeting
       io.to(`meeting:${meetingId}`).emit('meeting:chat-message', {
@@ -243,6 +247,10 @@ module.exports = function(io, socket) {
   socket.on('meeting:screen-share-start', async (data) => {
     try {
       const { meetingId } = data;
+      const meeting = await Meeting.findById(meetingId).select('settings').lean();
+      if (meeting?.settings?.allowScreenShare === false) {
+        return socket.emit('error', { message: 'Screen sharing is disabled by the meeting host' });
+      }
       
       // Broadcast to meeting
       io.to(`meeting:${meetingId}`).emit('meeting:screen-share-started', {
@@ -367,6 +375,10 @@ module.exports = function(io, socket) {
       if (!(await isMeetingHostOrCoHost(meetingId, userId))) {
         return socket.emit('error', { message: 'Only host or co-hosts can mute all participants' });
       }
+      await Meeting.updateOne(
+        { _id: meetingId },
+        { $set: { 'participants.$[].isMuted': true } }
+      ).catch(() => {});
       io.to(`meeting:${meetingId}`).emit('meeting:participant-updated', {
         all: true,
         updates: { isMuted: true },

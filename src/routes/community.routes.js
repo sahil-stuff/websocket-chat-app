@@ -28,5 +28,6 @@ router.delete('/:id', deleteCommunity);
 
 router.post('/:id/join', joinCommunity);
 router.post('/:id/leave', leaveCommunity);
+router.delete('/:id/leave', leaveCommunity);
 
 module.exports = router;

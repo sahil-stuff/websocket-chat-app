@@ -32,26 +32,26 @@ router.post('/:id/end', checkIsMeetingHost, meetingController.endMeeting);
 router.get('/:id/participants', meetingController.getParticipants);
 
 // Invitations
-router.post('/:id/invite', checkIsMeetingHost, meetingController.sendInvitation);
+router.post('/:id/invite', checkIsMeetingModerator, meetingController.sendInvitation);
 router.post('/invitations/:id/accept', meetingController.acceptInvitation);
 router.post('/invitations/:id/decline', meetingController.declineInvitation);
 
 // Recording
-router.post('/:id/recording/start', checkIsMeetingHost, meetingController.startRecording);
-router.post('/:id/recording/stop', checkIsMeetingHost, meetingController.stopRecording);
-router.post('/:id/recording/pause', checkIsMeetingHost, meetingController.pauseRecording);
-router.post('/:id/recording/resume', checkIsMeetingHost, meetingController.resumeRecording);
+router.post('/:id/recording/start', checkIsMeetingModerator, meetingController.startRecording);
+router.post('/:id/recording/stop', checkIsMeetingModerator, meetingController.stopRecording);
+router.post('/:id/recording/pause', checkIsMeetingModerator, meetingController.pauseRecording);
+router.post('/:id/recording/resume', checkIsMeetingModerator, meetingController.resumeRecording);
 
 // Waiting Room
-router.post('/:id/waiting-room/approve/:userId', checkIsMeetingHost, meetingController.approveWaitingUser);
-router.post('/:id/waiting-room/reject/:userId', checkIsMeetingHost, meetingController.rejectWaitingUser);
+router.post('/:id/waiting-room/approve/:userId', checkIsMeetingModerator, meetingController.approveWaitingUser);
+router.post('/:id/waiting-room/reject/:userId', checkIsMeetingModerator, meetingController.rejectWaitingUser);
 
 // Breakout Rooms
-router.post('/:id/breakout-rooms', checkIsMeetingHost, meetingController.createBreakoutRooms);
+router.post('/:id/breakout-rooms', checkIsMeetingModerator, meetingController.createBreakoutRooms);
 router.get('/:id/breakout-rooms', meetingController.getBreakoutRooms);
 router.post('/:id/breakout-rooms/:roomId/join', meetingController.joinBreakoutRoom);
 router.post('/:id/breakout-rooms/:roomId/leave', meetingController.leaveBreakoutRoom);
-router.delete('/:id/breakout-rooms/:roomId', checkIsMeetingHost, meetingController.closeBreakoutRoom);
-router.post('/:id/breakout-rooms/broadcast', checkIsMeetingHost, meetingController.broadcastToBreakoutRooms);
+router.delete('/:id/breakout-rooms/:roomId', checkIsMeetingModerator, meetingController.closeBreakoutRoom);
+router.post('/:id/breakout-rooms/broadcast', checkIsMeetingModerator, meetingController.broadcastToBreakoutRooms);
 
 module.exports = router;

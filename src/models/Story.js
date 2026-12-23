@@ -554,6 +554,11 @@ storySchema.methods.share = async function(userId) {
  * Check if story is visible to user
  */
 storySchema.methods.isVisibleTo = async function(userId) {
+    if (!userId) {
+        if (this.isDeleted || this.isExpired) return false;
+        return this.visibility === 'public';
+    }
+
     // Story owner can always see
     if (this.user.equals(userId)) return true;
     
@@ -752,7 +757,7 @@ storySchema.statics.getTrendingStories = function(limit = 20) {
 storySchema.statics.getStoryById = async function(storyId, viewerId) {
     const story = await this.findById(storyId);
     if (!story) return null;
-    if (!story.isVisibleTo(viewerId)) return null;
+    if (!(await story.isVisibleTo(viewerId))) return null;
     return story;
 };
 

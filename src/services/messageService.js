@@ -44,7 +44,7 @@ exports.getChatMessages = async (chatId, userId, limit = 50, before = null) => {
         throw new Error('Access denied');
     }
     
-    const messages = await Message.getChatMessages(chatId, parseInt(limit), before);
+    const messages = await Message.getChatMessages(chatId, parseInt(limit), before, userId);
     
     return messages;
 };
@@ -327,7 +327,10 @@ exports.getMigrationMessages = async (chatId, userId, limit = 100, cursor = null
     const batchLimit = Math.min(Math.max(parseInt(limit) || 100, 1), 500);
 
     // 3. Decode deterministic cursor if provided
-    let query = { chat: chatId };
+    let query = { chat: chatId, deletedForEveryone: false };
+    if (userId) {
+        query.deletedFor = { $ne: userId };
+    }
     if (cursor) {
         try {
             const decodedStr = Buffer.from(cursor, 'base64').toString('utf8');

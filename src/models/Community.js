@@ -9,6 +9,7 @@
  */
 
 const mongoose = require('mongoose');
+const crypto = require('crypto');
 
 const communitySchema = new mongoose.Schema({
     // ===== BASIC FIELDS =====
@@ -525,6 +526,13 @@ communitySchema.statics.getCommunitiesByCategory = function(category) {
 };
 
 // ===== HOOKS =====
+
+communitySchema.pre('validate', function(next) {
+    if (this.isNew && !this.uniqueCode) {
+        this.uniqueCode = crypto.randomBytes(4).toString('hex').toUpperCase();
+    }
+    next();
+});
 
 communitySchema.pre('save', function(next) {
     if (this.isNew) {

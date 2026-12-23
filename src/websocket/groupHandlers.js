@@ -535,6 +535,16 @@ module.exports = (io, socket) => {
                     activeGroupCalls.delete(callId);
                     activeCallByGroup.delete(groupId);
                 }
+            } else if (groupId && activeCallByGroup.has(groupId)) {
+                const activeCid = activeCallByGroup.get(groupId);
+                const call = activeCid ? activeGroupCalls.get(activeCid) : null;
+                if (call) {
+                    call.participants.delete(userId);
+                    if (call.participants.size === 0) {
+                        activeGroupCalls.delete(activeCid);
+                        activeCallByGroup.delete(groupId);
+                    }
+                }
             }
 
             // Leave the socket room
@@ -601,11 +611,33 @@ module.exports = (io, socket) => {
                 endedBy: userId
             });
 
-            // Also dismiss pending rings for members who haven't answered yet
+            // Also dismiss pending rings for all group members on their personal user:${memberId} rooms
             io.to(`group:${groupId}`).emit('group:call:ring-cancelled', {
                 callId,
                 groupId
             });
+            try {
+                const Group = require('../models/Group');
+                const group = await Group.findById(groupId).select('members owner').lean();
+                if (group) {
+                    const memberIds = new Set();
+                    if (group.owner) memberIds.add(String(group.owner));
+                    (group.members || []).forEach((m) => {
+                        const mid = m?.user?._id || m?.user || m?._id || m;
+                        if (mid) memberIds.add(String(mid));
+                    });
+                    memberIds.forEach((memberId) => {
+                        if (memberId !== String(userId)) {
+                            io.to(`user:${memberId}`).emit('group:call:ring-cancelled', {
+                                callId,
+                                groupId
+                            });
+                        }
+                    });
+                }
+            } catch (grpErr) {
+                logger.warn('[GroupHandlers] Could not fan out ring-cancelled to user rooms:', grpErr.message);
+            }
 
         } catch (error) {
             logger.error('[GroupHandlers] End group call error:', error);

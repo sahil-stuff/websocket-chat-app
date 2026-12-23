@@ -374,12 +374,25 @@ module.exports = (io, socket) => {
   /**
    * Leave voice channel room
    */
-  socket.on('voice-channel:leave-room', (channelId) => {
+  socket.on('voice-channel:leave-room', async (channelId) => {
     try {
-      socket.leave(`voice-channel:${channelId}`);
+      const cid = typeof channelId === 'object' ? channelId?.channelId : channelId;
+      if (!cid) return;
+      socket.leave(`voice-channel:${cid}`);
+      const VoiceChannel = require('../models/VoiceChannel');
+      const channel = await VoiceChannel.findById(cid);
+      if (channel) {
+        channel.participants = channel.participants.filter((p) => String(p.user) !== String(socket.userId));
+        channel.memberCount = channel.participants.length;
+        await channel.save();
+        io.to(`voice-channel:${cid}`).emit('voice:user-left', {
+          channelId: cid,
+          userId: socket.userId
+        });
+      }
       logger.info('User left voice channel room', { 
         userId: socket.userId, 
-        channelId 
+        channelId: cid 
       });
     } catch (error) {
       logger.error('Error leaving voice channel room', { 
@@ -387,6 +400,26 @@ module.exports = (io, socket) => {
         channelId, 
         error: error.message 
       });
+    }
+  });
+
+  socket.on('voice:leave', async ({ channelId }) => {
+    try {
+      if (!channelId) return;
+      socket.leave(`voice-channel:${channelId}`);
+      const VoiceChannel = require('../models/VoiceChannel');
+      const channel = await VoiceChannel.findById(channelId);
+      if (channel) {
+        channel.participants = channel.participants.filter((p) => String(p.user) !== String(socket.userId));
+        channel.memberCount = channel.participants.length;
+        await channel.save();
+      }
+      io.to(`voice-channel:${channelId}`).emit('voice:user-left', {
+        channelId,
+        userId: socket.userId
+      });
+    } catch (error) {
+      logger.error('Error handling voice:leave', { userId: socket.userId, channelId, error: error.message });
     }
   });
 
@@ -430,6 +463,7 @@ module.exports = (io, socket) => {
 
       // Send channel data and existing connected users to the joining user
       socket.emit('voice:joined', {
+        channelId,
         channel,
         participants: channel.participants,
         connectedUsers: connectedUserIds // Active WebRTC participants
@@ -437,6 +471,7 @@ module.exports = (io, socket) => {
 
       // Notify existing users about the new joiner
       socket.to(`voice-channel:${channelId}`).emit('voice:user-joined', {
+        channelId,
         userId: socket.userId,
         userName: socket.user?.name || socket.user?.handle || 'User',
         avatar: socket.user?.avatar,
@@ -447,6 +482,7 @@ module.exports = (io, socket) => {
       connectedUserIds.forEach(({ userId, userName, avatar }) => {
         // Tell the new user about each existing user
         socket.emit('voice:user-joined', {
+          channelId,
           userId,
           userName,
           avatar,
@@ -496,6 +532,7 @@ module.exports = (io, socket) => {
       }
 
       io.to(`voice-channel:${channelId}`).emit('voice:role-updated', {
+        channelId,
         targetUserId,
         newRole,
         channel
@@ -556,6 +593,7 @@ module.exports = (io, socket) => {
         newRole: nextRole
       });
       io.to(`voice-channel:${channelId}`).emit('voice:role-updated', {
+        channelId,
         targetUserId,
         newRole: nextRole,
         channel
@@ -671,6 +709,7 @@ module.exports = (io, socket) => {
           });
         } else {
           io.to(`voice-channel:${channel._id}`).emit('voice:user-left', {
+            channelId: String(channel._id),
             userId: socket.userId
           });
           io.to('voice-channels:list').emit('voice-channel:updated', channel);
@@ -738,6 +777,7 @@ module.exports = (io, socket) => {
 
       // Broadcast mute status to all users in the channel
       socket.to(`voice-channel:${channelId}`).emit('voice:user-muted', {
+        channelId,
         userId: socket.userId,
         isMuted
       });
@@ -980,36 +1020,6 @@ module.exports = (io, socket) => {
   });
 
   /**
-   * Chat Message - User sends text message in voice channel
-   */
-  socket.on('voice:chat-message', ({ channelId, message }) => {
-    try {
-      logger.info('User sent chat message', {
-        userId: socket.userId,
-        channelId,
-        messageLength: message?.length
-      });
-
-      // Broadcast to all users in channel
-      io.to(`voice-channel:${channelId}`).emit('voice:chat-message', {
-        id: Date.now(),
-        userId: socket.userId,
-        userName: socket.user?.name || socket.user?.handle || 'User',
-        avatar: socket.user?.avatar,
-        text: message,
-        timestamp: new Date(),
-        type: 'text'
-      });
-    } catch (error) {
-      logger.error('Error handling chat message', {
-        userId: socket.userId,
-        channelId,
-        error: error.message
-      });
-    }
-  });
-
-  /**
    * Recording Started - Notify all participants
    */
   socket.on('voice:recording-started', ({ channelId }) => {
@@ -1072,6 +1082,7 @@ module.exports = (io, socket) => {
 
       // Broadcast to all users in channel
       socket.to(`voice-channel:${channelId}`).emit('voice:video-status', {
+        channelId,
         userId: socket.userId,
         isVideoEnabled
       });
@@ -1153,9 +1164,27 @@ module.exports = (io, socket) => {
   /**
    * Approve a user to speak on stage
    */
-  socket.on('voice-room:approve-speak', ({ roomId, targetUserId }) => {
+  socket.on('voice-room:approve-speak', async ({ roomId, targetUserId }) => {
     try {
+      const VoiceChannel = require('../models/VoiceChannel');
+      const channel = await VoiceChannel.findById(roomId);
+      if (!channel) return socket.emit('voice-room:error', { message: 'Channel not found' });
+
+      const isCreator = channel.creator.toString() === String(socket.userId);
+      const actor = channel.participants.find(p => p.user.toString() === String(socket.userId));
+      const isAuthorized = isCreator || (actor && ['host', 'co-host', 'moderator', 'owner'].includes(actor.role));
+      if (!isAuthorized) {
+        return socket.emit('voice-room:error', { message: 'Only host or co-hosts can approve speakers' });
+      }
+
+      const targetP = channel.participants.find(p => p.user.toString() === String(targetUserId));
+      if (targetP) {
+        targetP.role = 'speaker';
+        await channel.save();
+      }
+
       io.to(`voice-channel:${roomId}`).emit('voice-room:speak-approved', {
+        channelId: roomId,
         userId: targetUserId,
         approvedBy: socket.userId
       });
@@ -1220,6 +1249,7 @@ module.exports = (io, socket) => {
       }
 
       io.to(`voice-channel:${roomId}`).emit('voice-room:user-muted', {
+        channelId: roomId,
         userId: targetUserId,
         isMuted: Boolean(isMuted),
         mutedBy: socket.userId
@@ -1262,6 +1292,7 @@ module.exports = (io, socket) => {
       await room.save();
 
       io.to(`voice-channel:${roomId}`).emit('voice-room:user-kicked', {
+        channelId: roomId,
         userId: targetUserId,
         kickedBy: socket.userId
       });
@@ -1496,6 +1527,7 @@ module.exports = (io, socket) => {
   socket.on('spatial:move', ({ roomId, x, y }) => {
     try {
       io.to(`voice-channel:${roomId}`).emit('spatial:move-made', {
+        channelId: roomId,
         userId: socket.userId,
         x,
         y

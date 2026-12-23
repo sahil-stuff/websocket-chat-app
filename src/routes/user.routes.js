@@ -18,6 +18,16 @@ router.get('/search',
     userController.searchUsers
 );
 
+// Get & Update settings (MUST be registered before /:identifier so /settings is never shadowed)
+router.get('/settings',
+    authenticate,
+    userController.getSettings
+);
+router.patch('/settings',
+    authenticate,
+    userController.updateSettings
+);
+
 // Get user profile
 router.get('/:identifier',
     optionalAuth,
@@ -61,16 +71,6 @@ router.patch('/profile',
     ],
     validate,
     userController.updateProfile
-);
-
-// Get & Update settings
-router.get('/settings',
-    authenticate,
-    userController.getSettings
-);
-router.patch('/settings',
-    authenticate,
-    userController.updateSettings
 );
 
 // Save / Update push token

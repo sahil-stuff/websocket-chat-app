@@ -23,6 +23,10 @@ const invitationLimiter = createRateLimiter({
   max: 20 // 20 invitations per hour
 });
 
+// Bookmark Routes (must precede /:id so 'bookmarks' is not captured as an id)
+router.get('/bookmarks/list', authenticate, voiceChannelController.getBookmarks);
+router.get('/bookmarks', authenticate, voiceChannelController.getBookmarks);
+
 // Channel Management Routes
 router.get('/', authenticate, voiceChannelController.getChannels);
 router.post('/', authenticate, channelCreationLimiter, validateChannelCreation, voiceChannelController.createChannel);
@@ -45,7 +49,6 @@ router.post('/invitations/:id/decline', authenticate, voiceChannelController.dec
 // Bookmark Routes
 router.post('/:id/bookmark', authenticate, voiceChannelController.bookmarkChannel);
 router.delete('/:id/bookmark', authenticate, voiceChannelController.unbookmarkChannel);
-router.get('/bookmarks/list', authenticate, voiceChannelController.getBookmarks);
 
 // Moderation Routes
 router.post('/:id/moderate', authenticate, canModerate, voiceChannelController.moderateUser);

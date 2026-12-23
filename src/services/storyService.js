@@ -172,25 +172,28 @@ exports.getStoryById = async (storyId, userId) => {
         .populate('user', 'handle name avatar');
     
     if (!story) {
-        throw new Error('Story not found');
+        const err = new Error('Story not found');
+        err.statusCode = 404;
+        throw err;
     }
     
     // Check if expired
     if (story.expiresAt < new Date()) {
-        throw new Error('Story has expired');
+        const err = new Error('Story has expired');
+        err.statusCode = 410;
+        throw err;
     }
     
-    // Check privacy
-    if (story.privacy === 'private' && !story.user._id.equals(userId)) {
-        throw new Error('Access denied');
-    }
-    
-    if (story.privacy === 'custom' && !story.allowedUsers.includes(userId) && !story.user._id.equals(userId)) {
-        throw new Error('Access denied');
+    // Check privacy using canonical schema fields (visibility, allowedViewers, hiddenFrom)
+    const visible = await story.isVisibleTo(userId);
+    if (!visible) {
+        const err = new Error('Access denied');
+        err.statusCode = 403;
+        throw err;
     }
     
     // Add view
-    if (!story.user._id.equals(userId)) {
+    if (userId && !story.user._id.equals(userId)) {
         await story.addView(userId);
     }
     

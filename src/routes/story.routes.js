@@ -59,8 +59,13 @@ const safeStoryUpload = (req, res, next) => {
   });
 };
 
-// Get active stories
+// Get active stories (must precede /:storyId)
 router.get('/',
+    optionalAuth,
+    storyController.getActiveStories
+);
+
+router.get('/active',
     optionalAuth,
     storyController.getActiveStories
 );
@@ -122,9 +127,10 @@ router.post('/:storyId/reply',
         param('storyId').isMongoId().withMessage('Invalid story ID'),
         body('text').optional().trim().isLength({ max: 500 }),
         body('message').optional().trim().isLength({ max: 500 }),
+        body('content').optional().trim().isLength({ max: 500 }),
         body().custom((value, { req }) => {
-            if (!req.body.text && !req.body.message) {
-                throw new Error('Either text or message is required');
+            if (!req.body.text && !req.body.message && !req.body.content) {
+                throw new Error('Either text, message, or content is required');
             }
             return true;
         })
