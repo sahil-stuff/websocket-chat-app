@@ -279,9 +279,16 @@ exports.endMeeting = async (req, res, next) => {
 exports.createBreakoutRooms = async (req, res, next) => {
   try {
     const { numRooms, numberOfRooms, rooms, names, roomNames } = req.body;
-    const roomCount = numberOfRooms || numRooms || (rooms ? rooms.length : 2);
-    const namesList = roomNames || names || (rooms ? rooms.map(r => r.name) : []);
+    const roomCount = numberOfRooms || numRooms || (Array.isArray(rooms) ? rooms.length : 2);
+    const namesList = roomNames || names || (Array.isArray(rooms) ? rooms.map(r => (typeof r === 'string' ? r : r?.name)).filter(Boolean) : []);
     const breakoutRooms = await meetingService.createBreakoutRooms(req.params.id, roomCount, namesList);
+    if (global.io) {
+      global.io.to(`meeting:${req.params.id}`).emit('meeting:breakout-rooms-updated', {
+        meetingId: req.params.id,
+        rooms: breakoutRooms,
+        timestamp: new Date().toISOString()
+      });
+    }
     res.status(201).json({ success: true, rooms: breakoutRooms, data: { rooms: breakoutRooms, breakoutRooms } });
   } catch (error) {
     next(error);
@@ -318,6 +325,13 @@ exports.leaveBreakoutRoom = async (req, res, next) => {
 exports.closeBreakoutRoom = async (req, res, next) => {
   try {
     await meetingService.closeBreakoutRooms(req.params.id);
+    if (global.io) {
+      global.io.to(`meeting:${req.params.id}`).emit('meeting:breakout-closed', {
+        meetingId: req.params.id,
+        roomId: req.params.roomId,
+        timestamp: new Date().toISOString()
+      });
+    }
     res.json({ success: true, rooms: [], data: { rooms: [], breakoutRooms: [] }, message: 'Breakout rooms closed' });
   } catch (error) {
     next(error);
@@ -326,7 +340,28 @@ exports.closeBreakoutRoom = async (req, res, next) => {
 
 exports.broadcastToBreakoutRooms = async (req, res, next) => {
   try {
-    res.json({ success: true, message: 'Broadcast sent to all breakout rooms' });
+    const meetingId = req.params.id;
+    const message = (req.body?.message || '').toString().trim();
+    const payload = {
+      meetingId,
+      message,
+      fromUserId: String(req.user.id),
+      fromName: req.user?.name || req.user?.handle || 'Moderator',
+      timestamp: new Date().toISOString()
+    };
+    if (global.io) {
+      global.io.to(`meeting:${meetingId}`).emit('meeting:breakout-broadcast', payload);
+      const activeRooms = await meetingService.getBreakoutRooms(meetingId).catch(() => []);
+      if (Array.isArray(activeRooms)) {
+        activeRooms.forEach((r) => {
+          const rId = r?.id || r?._id;
+          if (rId) {
+            global.io.to(`breakout:${meetingId}:${rId}`).emit('meeting:breakout-broadcast', payload);
+          }
+        });
+      }
+    }
+    res.json({ success: true, message: 'Broadcast sent to all breakout rooms', data: payload });
   } catch (error) {
     next(error);
   }

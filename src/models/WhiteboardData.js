@@ -9,7 +9,7 @@ const mongoose = require('mongoose');
 const whiteboardDataSchema = new mongoose.Schema({
   meeting: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'VoiceChannel',
+    ref: 'Meeting',
     required: true,
     index: true
   },

@@ -273,8 +273,12 @@ exports.updateCommunity = async (req, res, next) => {
       throw new APIError('Community not found', 404);
     }
     
-    // Check if user is admin
-    if (!community.admins.includes(req.user.id)) {
+    // Compute membership & authorization flags
+    const isOwner = String(community.owner) === String(req.user.id);
+    const isAdmin = isOwner || community.admins.some(id => String(id) === String(req.user.id));
+    const isMember = isOwner || isAdmin || community.members.some(id => String(id) === String(req.user.id));
+
+    if (!isAdmin) {
       throw new APIError('Not authorized to update this community', 403);
     }
     
@@ -291,15 +295,16 @@ exports.updateCommunity = async (req, res, next) => {
     if (coverImage) community.coverImage = coverImage;
     
     await community.save();
-    
-    community.isOwner = isOwner;
-    community.isAdmin = isAdmin;
-    community.isMember = isMember;
-    community.joined = isMember;
+
+    const communityObj = community.toObject();
+    communityObj.isOwner = isOwner;
+    communityObj.isAdmin = isAdmin;
+    communityObj.isMember = isMember;
+    communityObj.joined = isMember;
 
     res.json({
       success: true,
-      community
+      community: communityObj
     });
   } catch (error) {
     next(error);

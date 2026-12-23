@@ -112,6 +112,7 @@ const meetingSchema = new mongoose.Schema({
     allowChat: { type: Boolean, default: true },
     allowScreenShare: { type: Boolean, default: true },
     allowRecording: { type: Boolean, default: false },
+    allowAnonymousWhiteboard: { type: Boolean, default: false },
     muteOnEntry: { type: Boolean, default: false },
     waitingRoomEnabled: { type: Boolean, default: false }
   },

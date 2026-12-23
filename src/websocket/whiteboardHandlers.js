@@ -1,6 +1,19 @@
 const { registerDisconnectHandler } = require('./disconnectRegistry');
 const logger = require('../utils/logger');
 const meetingService = require('../services/meetingService');
+const Meeting = require('../models/Meeting');
+
+const meetingAliases = new Map();
+
+async function isMeetingModerator(meetingId, uid) {
+  if (!meetingId || !uid) return false;
+  const meeting = await Meeting.findById(meetingId).select('host coHosts').lean();
+  if (!meeting) return false;
+  const u = String(uid);
+  if (meeting.host && String(meeting.host) === u) return true;
+  if (Array.isArray(meeting.coHosts) && meeting.coHosts.some(id => String(id) === u)) return true;
+  return false;
+}
 
 /**
  * Whiteboard WebSocket Handlers
@@ -105,22 +118,62 @@ function removeUserColor(meetingId, userId) {
 }
 
 function whiteboardHandlers(io, socket) {
+  const authUserId = String(socket.userId || '');
+
+  // Invite participants to collaborative whiteboard (host / co-host only)
+  socket.on('whiteboard:invite', async ({ meetingId, inviterName, allowAnonymousWhiteboard }) => {
+    try {
+      if (!(await isMeetingModerator(meetingId, authUserId))) {
+        return socket.emit('whiteboard:error', { message: 'Only host or co-hosts can invite participants to whiteboard' });
+      }
+      let allowAnon = Boolean(allowAnonymousWhiteboard);
+      if (allowAnonymousWhiteboard !== undefined) {
+        await Meeting.findByIdAndUpdate(meetingId, { $set: { 'settings.allowAnonymousWhiteboard': allowAnon } }).catch(() => {});
+      } else {
+        const m = await Meeting.findById(meetingId).select('settings.allowAnonymousWhiteboard').lean();
+        allowAnon = Boolean(m?.settings?.allowAnonymousWhiteboard);
+      }
+      socket.to(`meeting:${meetingId}`).emit('whiteboard:invite', {
+        meetingId,
+        invitedBy: authUserId,
+        inviterName: inviterName || 'Host',
+        allowAnonymousWhiteboard: allowAnon,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error) {
+      logger.error('Error sending whiteboard invite', { error: error.message, meetingId });
+    }
+  });
   
   // Join whiteboard session
-  socket.on('whiteboard:join', async ({ meetingId, userId, userName }) => {
+  socket.on('whiteboard:join', async ({ meetingId, userName, displayAlias, isAnonymous }) => {
     try {
       const roomName = `whiteboard:${meetingId}`;
+      const meeting = await Meeting.findById(meetingId).select('settings.allowAnonymousWhiteboard').lean();
+      const allowAnon = Boolean(meeting?.settings?.allowAnonymousWhiteboard);
+      const resolvedIsAnonymous = Boolean(isAnonymous && allowAnon);
+      const resolvedName = userName || 'Participant';
+      const resolvedAlias = resolvedIsAnonymous
+        ? (displayAlias && String(displayAlias).trim()) || 'Anonymous'
+        : (displayAlias && String(displayAlias).trim()) || resolvedName;
+
+      if (!meetingAliases.has(meetingId)) meetingAliases.set(meetingId, new Map());
+      meetingAliases.get(meetingId).set(authUserId, {
+        userName: resolvedName,
+        displayAlias: resolvedAlias,
+        isAnonymous: resolvedIsAnonymous
+      });
       
       // Assign color to user
-      const colorData = assignColor(meetingId, userId, userName);
+      const colorData = assignColor(meetingId, authUserId, resolvedAlias);
       const permissions = getPermissions(meetingId);
       
       // Join the whiteboard room
       socket.join(roomName);
       
       logger.info('User joined whiteboard', {
-        userId,
-        userName,
+        userId: authUserId,
+        userName: resolvedAlias,
         meetingId,
         color: colorData.colorName,
         socketId: socket.id
@@ -128,8 +181,10 @@ function whiteboardHandlers(io, socket) {
       
       // Notify others in the room
       socket.to(roomName).emit('whiteboard:user-joined', {
-        userId,
-        userName,
+        userId: authUserId,
+        userName: resolvedName,
+        displayAlias: resolvedAlias,
+        isAnonymous: resolvedIsAnonymous,
         color: colorData.color,
         colorName: colorData.colorName,
         emoji: colorData.emoji,
@@ -144,46 +199,54 @@ function whiteboardHandlers(io, socket) {
         meetingId,
         participantCount,
         assignedColor: colorData,
-        permissions
+        permissions,
+        displayAlias: resolvedAlias,
+        isAnonymous: resolvedIsAnonymous
       });
       
     } catch (error) {
       logger.error('Error joining whiteboard', {
         error: error.message,
-        userId,
+        userId: authUserId,
         meetingId
       });
     }
   });
   
   // Leave whiteboard session
-  socket.on('whiteboard:leave', async ({ meetingId, userId, userName }) => {
+  socket.on('whiteboard:leave', async ({ meetingId, userName }) => {
     try {
       const roomName = `whiteboard:${meetingId}`;
+      const aliasInfo = meetingAliases.get(meetingId)?.get(authUserId);
+      if (meetingAliases.has(meetingId)) {
+        meetingAliases.get(meetingId).delete(authUserId);
+        if (meetingAliases.get(meetingId).size === 0) meetingAliases.delete(meetingId);
+      }
       
       // Remove user color
-      removeUserColor(meetingId, userId);
+      removeUserColor(meetingId, authUserId);
       
       // Leave the room
       socket.leave(roomName);
       
       logger.info('User left whiteboard', {
-        userId,
-        userName,
+        userId: authUserId,
+        userName: aliasInfo?.displayAlias || userName,
         meetingId
       });
       
       // Notify others
       socket.to(roomName).emit('whiteboard:user-left', {
-        userId,
-        userName,
+        userId: authUserId,
+        userName: aliasInfo?.displayAlias || userName,
+        displayAlias: aliasInfo?.displayAlias || userName,
         timestamp: new Date().toISOString()
       });
       
     } catch (error) {
       logger.error('Error leaving whiteboard', {
         error: error.message,
-        userId,
+        userId: authUserId,
         meetingId
       });
     }
@@ -193,10 +256,14 @@ function whiteboardHandlers(io, socket) {
   socket.on('whiteboard:draw', async ({ meetingId, action, data }) => {
     try {
       const roomName = `whiteboard:${meetingId}`;
+      const aliasInfo = meetingAliases.get(meetingId)?.get(authUserId);
       
       // Broadcast to all others in the room (not sender)
       socket.to(roomName).emit('whiteboard:remote-draw', {
-        userId: socket.userId,
+        userId: authUserId,
+        userName: aliasInfo?.userName || 'Participant',
+        displayAlias: aliasInfo?.displayAlias || aliasInfo?.userName || 'Participant',
+        isAnonymous: Boolean(aliasInfo?.isAnonymous),
         action,
         data,
         timestamp: new Date().toISOString()
@@ -204,7 +271,7 @@ function whiteboardHandlers(io, socket) {
 
       // Persist strokes to database (fire-and-forget, don't block broadcast)
       if (data && (action === 'add' || action === 'draw')) {
-        meetingService.saveWhiteboardStrokes(meetingId, socket.userId, [data]).catch(err => {
+        meetingService.saveWhiteboardStrokes(meetingId, authUserId, [data]).catch(err => {
           logger.debug('Whiteboard stroke persist skipped', { error: err.message, meetingId });
         });
       }
@@ -221,9 +288,13 @@ function whiteboardHandlers(io, socket) {
   socket.on('whiteboard:modify', async ({ meetingId, objectId, changes }) => {
     try {
       const roomName = `whiteboard:${meetingId}`;
+      const aliasInfo = meetingAliases.get(meetingId)?.get(authUserId);
       
       socket.to(roomName).emit('whiteboard:remote-modify', {
-        userId: socket.userId,
+        userId: authUserId,
+        userName: aliasInfo?.userName || 'Participant',
+        displayAlias: aliasInfo?.displayAlias || aliasInfo?.userName || 'Participant',
+        isAnonymous: Boolean(aliasInfo?.isAnonymous),
         objectId,
         changes,
         timestamp: new Date().toISOString()
@@ -256,13 +327,16 @@ function whiteboardHandlers(io, socket) {
     }
   });
   
-  // Clear canvas
+  // Clear canvas (host / co-host only)
   socket.on('whiteboard:clear', async ({ meetingId }) => {
     try {
+      if (!(await isMeetingModerator(meetingId, authUserId))) {
+        return socket.emit('whiteboard:error', { message: 'Only host or co-hosts can clear the whiteboard' });
+      }
       const roomName = `whiteboard:${meetingId}`;
       
       socket.to(roomName).emit('whiteboard:remote-clear', {
-        userId: socket.userId,
+        userId: authUserId,
         timestamp: new Date().toISOString()
       });
       
@@ -274,20 +348,23 @@ function whiteboardHandlers(io, socket) {
     }
   });
   
-  // End session (host only)
+  // End session (host / co-host only)
   socket.on('whiteboard:end-session', async ({ meetingId }) => {
     try {
+      if (!(await isMeetingModerator(meetingId, authUserId))) {
+        return socket.emit('whiteboard:error', { message: 'Only host or co-hosts can end the whiteboard session' });
+      }
       const roomName = `whiteboard:${meetingId}`;
       
       // Broadcast to everyone including sender
       io.to(roomName).emit('whiteboard:session-ended', {
-        endedBy: socket.userId,
+        endedBy: authUserId,
         timestamp: new Date().toISOString()
       });
       
       logger.info('Whiteboard session ended', {
         meetingId,
-        endedBy: socket.userId
+        endedBy: authUserId
       });
       
     } catch (error) {
@@ -298,9 +375,12 @@ function whiteboardHandlers(io, socket) {
     }
   });
   
-  // Update whiteboard drawing permissions
+  // Update whiteboard drawing permissions (host / co-host only)
   socket.on('whiteboard:permissions-update', async ({ meetingId, globalMode, restrictedUserIds, allowedUserIds }) => {
     try {
+      if (!(await isMeetingModerator(meetingId, authUserId))) {
+        return socket.emit('whiteboard:error', { message: 'Only host or co-hosts can update whiteboard permissions' });
+      }
       const roomName = `whiteboard:${meetingId}`;
       let perm = meetingPermissions.get(meetingId);
       if (!perm) {
