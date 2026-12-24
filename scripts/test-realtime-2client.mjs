@@ -261,11 +261,14 @@ async function main() {
       const bobSnapSock = await connectSocket(bob.token, 'bob-presence-snap');
       try {
         const snapP = waitForEvent(bobSnapSock, 'presence:friends:list', (d) =>
-          Array.isArray(d?.friends) && d.friends.some((f) => String(f._id || f.id) === alice.id)
+          Array.isArray(d?.friends) && d.friends.some((f) => String(f.userId || f._id || f.id) === alice.id)
         );
         bobSnapSock.emit('presence:friends');
         const snap = await snapP;
-        assert.ok(snap.friends.some((f) => String(f._id || f.id) === alice.id), 'Alice missing from presence snapshot');
+        const aliceEntry = snap.friends.find((f) => String(f.userId || f._id || f.id) === alice.id);
+        assert.ok(aliceEntry, 'Alice missing from presence snapshot');
+        assert.equal(aliceEntry.userId, alice.id, `Expected userId=${alice.id}, got ${aliceEntry.userId}`);
+        assert.equal(aliceEntry.status, 'online', `Expected status=online, got ${aliceEntry.status}`);
       } finally {
         bobSnapSock.disconnect();
       }

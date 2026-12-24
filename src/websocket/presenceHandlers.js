@@ -63,13 +63,18 @@ module.exports = (io, socket) => {
                 .select('_id handle name avatar presence')
                 .lean();
             const foundIds = new Set(users.map(u => String(u._id)));
-            const snapshot = users.map(u => ({
-                ...u,
-                presence: { ...(u.presence || {}), status: u.presence?.status && u.presence.status !== 'offline' ? u.presence.status : 'online' }
-            }));
+            const snapshot = users.map(u => {
+                const resolvedStatus = u.presence?.status && u.presence.status !== 'offline' ? u.presence.status : 'online';
+                return {
+                    ...u,
+                    userId: String(u._id),
+                    status: resolvedStatus,
+                    presence: { ...(u.presence || {}), status: resolvedStatus }
+                };
+            });
             for (const id of onlineIds) {
                 if (!foundIds.has(id)) {
-                    snapshot.push({ _id: id, presence: { status: 'online' } });
+                    snapshot.push({ _id: id, userId: String(id), status: 'online', presence: { status: 'online' } });
                 }
             }
             socket.emit('presence:friends:list', { friends: snapshot });
