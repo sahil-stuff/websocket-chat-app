@@ -324,15 +324,28 @@ exports.leaveBreakoutRoom = async (req, res, next) => {
 
 exports.closeBreakoutRoom = async (req, res, next) => {
   try {
-    await meetingService.closeBreakoutRooms(req.params.id);
+    const remainingRooms = await meetingService.closeBreakoutRooms(req.params.id, req.params.roomId);
     if (global.io) {
+      if (remainingRooms.length > 0) {
+        global.io.to(`meeting:${req.params.id}`).emit('meeting:breakout-rooms-updated', {
+          meetingId: req.params.id,
+          rooms: remainingRooms,
+          timestamp: new Date().toISOString()
+        });
+      }
       global.io.to(`meeting:${req.params.id}`).emit('meeting:breakout-closed', {
         meetingId: req.params.id,
         roomId: req.params.roomId,
+        remainingCount: remainingRooms.length,
         timestamp: new Date().toISOString()
       });
     }
-    res.json({ success: true, rooms: [], data: { rooms: [], breakoutRooms: [] }, message: 'Breakout rooms closed' });
+    res.json({
+      success: true,
+      rooms: remainingRooms,
+      data: { rooms: remainingRooms, breakoutRooms: remainingRooms },
+      message: remainingRooms.length > 0 ? 'Breakout room closed' : 'Breakout rooms closed'
+    });
   } catch (error) {
     next(error);
   }
