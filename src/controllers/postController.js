@@ -120,9 +120,14 @@ exports.createPost = async (req, res) => {
         let mediaItems = [];
         
         if (req.file) {
+            const cloudinary = require('../config/cloudinary');
+            let uploadedUrl = null;
+            if (cloudinary.isCloudinaryConfigured()) {
+                uploadedUrl = await cloudinary.uploadFileToCloudinary(req.file, 'websocket_app/posts');
+            }
             mediaItems.push({
                 type: req.file.mimetype.startsWith('image/') ? 'image' : 'video',
-                url: 'uploads/' + req.file.filename,
+                url: uploadedUrl || ('uploads/' + req.file.filename),
                 originalName: req.file.originalname
             });
         } else if (Array.isArray(media) && media.length > 0) {

@@ -14,6 +14,9 @@ const logger = require('../utils/logger');
  * 
  * @returns {Array} Array of ICE server objects
  */
+let cachedMeteredIce = null;
+let cachedMeteredExpiresAt = 0;
+
 function getIceServers() {
     const iceServers = [
         // Free Google STUN servers
@@ -23,21 +26,68 @@ function getIceServers() {
     ];
 
     // Add TURN server if configured (required for symmetric NAT / firewalls)
-    if (process.env.TURN_SERVER_URL) {
+    const turnUrl = process.env.TURN_SERVER_URL || process.env.TURN_URL;
+    if (turnUrl) {
         iceServers.push({
-            urls: process.env.TURN_SERVER_URL.split(',').map(u => u.trim()),
+            urls: turnUrl.split(',').map(u => u.trim()),
             username: process.env.TURN_USERNAME || '',
             credential: process.env.TURN_CREDENTIAL || ''
         });
 
-        logger.info('TURN server configured', {
-            urls: process.env.TURN_SERVER_URL
-        });
+        logger.info('TURN server configured', { urls: turnUrl });
     } else {
-        logger.warn('No TURN server configured — calls may fail behind symmetric NAT. Set TURN_SERVER_URL, TURN_USERNAME, TURN_CREDENTIAL env vars.');
+        // Free OpenRelay TURN fallback
+        iceServers.push(
+            {
+                urls: 'turn:openrelay.metered.ca:80',
+                username: 'openrelayproject',
+                credential: 'openrelayproject'
+            },
+            {
+                urls: 'turn:openrelay.metered.ca:443',
+                username: 'openrelayproject',
+                credential: 'openrelayproject'
+            }
+        );
     }
 
     return iceServers;
+}
+
+async function getIceServersAsync() {
+    const baseServers = getIceServers();
+    const apiKey = process.env.METERED_API_KEY && String(process.env.METERED_API_KEY).trim();
+    if (!apiKey) return baseServers;
+
+    if (cachedMeteredIce && Date.now() < cachedMeteredExpiresAt) {
+        return cachedMeteredIce;
+    }
+
+    try {
+        const appName = (process.env.METERED_APP_NAME || 'websocket').trim();
+        const url = `https://${appName}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(apiKey)}`;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3000);
+        const res = await fetch(url, { signal: controller.signal });
+        clearTimeout(timer);
+        if (res.ok) {
+            const meteredServers = await res.json();
+            if (Array.isArray(meteredServers) && meteredServers.length > 0) {
+                const merged = [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' },
+                    ...meteredServers,
+                ];
+                cachedMeteredIce = merged;
+                cachedMeteredExpiresAt = Date.now() + 10 * 60 * 1000;
+                return merged;
+            }
+        }
+    } catch (err) {
+        logger.warn('Metered TURN fetch failed, using fallback ICE servers', { error: err.message });
+    }
+
+    return baseServers;
 }
 
 /**
@@ -51,5 +101,6 @@ const webrtcConfig = {
 
 module.exports = {
     getIceServers,
+    getIceServersAsync,
     webrtcConfig
 };

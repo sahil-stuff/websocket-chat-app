@@ -36,7 +36,12 @@ exports.createStory = async (req, res, next) => {
         
         let storyMediaUrl = mediaUrl || null;
         if (req.file) {
-            storyMediaUrl = 'uploads/' + req.file.filename;
+            const cloudinary = require('../config/cloudinary');
+            let uploadedUrl = null;
+            if (cloudinary.isCloudinaryConfigured()) {
+                uploadedUrl = await cloudinary.uploadFileToCloudinary(req.file, 'websocket_app/stories');
+            }
+            storyMediaUrl = uploadedUrl || ('uploads/' + req.file.filename);
             if (!type) {
                 type = req.file.mimetype.startsWith('image/') ? 'image' : (req.file.mimetype.startsWith('video/') ? 'video' : 'image');
             }

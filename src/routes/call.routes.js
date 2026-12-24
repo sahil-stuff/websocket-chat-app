@@ -10,7 +10,7 @@ const express = require('express');
 const router = express.Router();
 const { authenticate } = require('../middleware/auth');
 const CallLog = require('../models/CallLog');
-const { getIceServers } = require('../config/webrtc');
+const { getIceServers, getIceServersAsync } = require('../config/webrtc');
 const logger = require('../utils/logger');
 
 /**
@@ -18,10 +18,11 @@ const logger = require('../utils/logger');
  * @desc    Get ICE server configuration for WebRTC
  * @access  Private
  */
-router.get('/ice-servers', authenticate, (req, res) => {
+router.get('/ice-servers', authenticate, async (req, res) => {
+    const iceServers = await getIceServersAsync();
     res.json({
         success: true,
-        data: { iceServers: getIceServers() }
+        data: { iceServers }
     });
 });
 

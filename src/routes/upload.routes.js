@@ -55,7 +55,14 @@ module.exports = (app) => {
         return res.status(400).json({ success: false, message: 'No file uploaded' });
       }
 
-      const fileUrl = useCloudinary ? req.file.path : `/uploads/${req.file.filename}`;
+      const cloudinary = require('../config/cloudinary');
+      let fileUrl = null;
+      if (cloudinary.isCloudinaryConfigured()) {
+        fileUrl = await cloudinary.uploadFileToCloudinary(req.file, 'websocket_app/avatars');
+      }
+      if (!fileUrl) {
+        fileUrl = useCloudinary ? req.file.path : `/uploads/${req.file.filename}`;
+      }
       
       res.json({
         success: true,
@@ -172,10 +179,17 @@ module.exports = (app) => {
         return res.status(400).json({ success: false, message: 'No file uploaded' });
       }
 
-      const rawProtocol = req.headers['x-forwarded-proto'] || (req.secure ? 'https' : req.protocol) || 'https';
-      const protocol = rawProtocol.includes('https') ? 'https' : (req.get('host')?.includes('onrender.com') ? 'https' : rawProtocol);
-      const host = req.get('host') || 'localhost:4000';
-      const fileUrl = useCloudinary ? req.file.path : `${protocol}://${host}/uploads/${req.file.filename}`;
+      const cloudinary = require('../config/cloudinary');
+      let fileUrl = null;
+      if (cloudinary.isCloudinaryConfigured()) {
+        fileUrl = await cloudinary.uploadFileToCloudinary(req.file, 'websocket_app/uploads');
+      }
+      if (!fileUrl) {
+        const rawProtocol = req.headers['x-forwarded-proto'] || (req.secure ? 'https' : req.protocol) || 'https';
+        const protocol = rawProtocol.includes('https') ? 'https' : (req.get('host')?.includes('onrender.com') ? 'https' : rawProtocol);
+        const host = req.get('host') || 'localhost:4000';
+        fileUrl = useCloudinary ? req.file.path : `${protocol}://${host}/uploads/${req.file.filename}`;
+      }
       
       res.json({
         success: true,

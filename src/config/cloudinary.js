@@ -125,5 +125,46 @@ if (process.env.CLOUDINARY_URL || (process.env.CLOUDINARY_CLOUD_NAME && process.
 cloudinary.validateMediaStorageConfig = validateMediaStorageConfig;
 cloudinary.initCloudinary = initCloudinary;
 
+function isCloudinaryConfigured(env = process.env) {
+    const hasUrl = Boolean(env.CLOUDINARY_URL && String(env.CLOUDINARY_URL).trim() !== '');
+    const hasExplicit = Boolean(
+        env.CLOUDINARY_CLOUD_NAME && String(env.CLOUDINARY_CLOUD_NAME).trim() &&
+        env.CLOUDINARY_API_KEY && String(env.CLOUDINARY_API_KEY).trim() &&
+        env.CLOUDINARY_API_SECRET && String(env.CLOUDINARY_API_SECRET).trim()
+    );
+    return hasUrl || hasExplicit;
+}
+
+async function uploadFileToCloudinary(file, folder = 'websocket_app/uploads') {
+    if (!file || !isCloudinaryConfigured()) return null;
+    const fs = require('fs');
+    initCloudinary();
+    try {
+        let result;
+        if (file.path) {
+            result = await cloudinary.uploader.upload(file.path, {
+                resource_type: 'auto',
+                folder,
+            });
+        } else if (file.buffer) {
+            result = await new Promise((resolve, reject) => {
+                const stream = cloudinary.uploader.upload_stream(
+                    { resource_type: 'auto', folder },
+                    (err, res) => (err ? reject(err) : resolve(res))
+                );
+                stream.end(file.buffer);
+            });
+        }
+        return result?.secure_url || result?.url || null;
+    } finally {
+        if (file.path) {
+            fs.promises.unlink(file.path).catch(() => {});
+        }
+    }
+}
+
+cloudinary.isCloudinaryConfigured = isCloudinaryConfigured;
+cloudinary.uploadFileToCloudinary = uploadFileToCloudinary;
+
 module.exports = cloudinary;
 
