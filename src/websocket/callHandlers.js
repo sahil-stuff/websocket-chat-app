@@ -87,6 +87,36 @@ function clearCallTimer(callId) {
 module.exports = (io, socket) => {
     const userId = socket.userId;
 
+    const deliverPendingCalls = async () => {
+        try {
+            if (!userId) return;
+            const cutoff = new Date(Date.now() - CALL_RING_TIMEOUT_MS);
+            const pending = await CallLog.findOne({
+                receiver: userId,
+                status: 'ringing',
+                createdAt: { $gte: cutoff }
+            })
+                .sort({ createdAt: -1 })
+                .populate('caller', 'name handle avatar')
+                .lean();
+            if (!pending) return;
+            socket.emit('call:incoming', {
+                callId: pending._id.toString(),
+                callerId: (pending.caller?._id || pending.caller || '').toString(),
+                callerName: pending.caller?.name || pending.caller?.handle || 'User',
+                callerAvatar: pending.caller?.avatar || null,
+                callType: pending.type || 'audio',
+                chatId: pending.chat ? pending.chat.toString() : null,
+                timestamp: pending.ringingAt || pending.createdAt
+            });
+        } catch (err) {
+            logger.debug('[CallHandlers] deliverPendingCalls error:', err.message);
+        }
+    };
+
+    socket.on('call:check-pending', deliverPendingCalls);
+    deliverPendingCalls();
+
     /**
      * Join call room
      */
@@ -514,23 +544,23 @@ module.exports = (io, socket) => {
                     socket.emit('error', { message: 'Invalid recipient ID for call' });
                     return;
                 }
-                // Create call log
+                // Create call log — ALWAYS start in ringing state so FCM wakes offline/closed receivers
                 callLog = await CallLog.create({
                     caller: userId,
                     receiver: validRecipientId,
                     chat: validChatId,
                     participants: [
                         { user: userId, status: 'joined' },
-                        { user: validRecipientId, status: isRecipientOnline ? 'ringing' : 'missed' }
+                        { user: validRecipientId, status: 'ringing' }
                     ],
                     type: callType,
-                    status: isRecipientOnline ? 'ringing' : 'missed',
+                    status: 'ringing',
                     initiatedAt: new Date(),
-                    ringingAt: isRecipientOnline ? new Date() : null
+                    ringingAt: new Date()
                 });
             } else {
-                callLog.status = isRecipientOnline ? 'ringing' : 'missed';
-                callLog.ringingAt = isRecipientOnline ? new Date() : null;
+                callLog.status = 'ringing';
+                callLog.ringingAt = new Date();
                 await callLog.save();
             }
 
@@ -543,107 +573,84 @@ module.exports = (io, socket) => {
 
             logger.info('[CallHandlers] Call log created:', callLog._id, 'Recipient online status:', isRecipientOnline);
 
-            if (isRecipientOnline) {
-                const incomingPayload = {
-                    callId: callLog._id.toString(),
-                    callerId: userId,
-                    callerName: socket.user?.name || socket.user?.handle || 'User',
-                    callerAvatar: socket.user?.avatar || null,
-                    callType,
-                    chatId: chatId || null,
-                    timestamp: new Date()
-                };
+            const incomingPayload = {
+                callId: callIdStr,
+                callerId: userId,
+                callerName: socket.user?.name || socket.user?.handle || 'User',
+                callerAvatar: socket.user?.avatar || null,
+                callType,
+                chatId: chatId || null,
+                timestamp: new Date()
+            };
 
+            if (isRecipientOnline) {
                 // Guaranteed emission: direct sockets + room broadcasts
                 recipientSockets.forEach(s => s.emit('call:incoming', incomingPayload));
                 io.to(`user:${recipientId}`).emit('call:incoming', incomingPayload);
                 if (validRecipientId) {
                     io.to(`user:${validRecipientId}`).emit('call:incoming', incomingPayload);
                 }
-
-                // Fire-and-forget Expo push notification for incoming call
-                try {
-                    const pushService = require('../services/pushService');
-                    pushService.sendPushNotification(recipientId, {
-                        title: `Incoming ${callType === 'video' ? 'Video' : 'Voice'} Call`,
-                        body: `${incomingPayload.callerName} is calling you`,
-                        data: {
-                            type: 'call',
-                            callId: callLog._id.toString(),
-                            callType,
-                            callerId: userId,
-                            callerName: incomingPayload.callerName
-                        }
-                    }).catch(() => {});
-                } catch {}
-
-                socket.emit('call:initiated', {
-                    callId: callLog._id.toString(),
-                    status: 'connecting'
-                });
-
-                // Set ring timeout — auto-decline after 60 seconds
-                const ringTimer = setTimeout(async () => {
-                    activeCallTimers.delete(callIdStr);
-                    try {
-                        const call = await CallLog.findById(callIdStr);
-                        if (call && call.status === 'ringing') {
-                            call.status = 'missed';
-                            call.endedAt = new Date();
-                            call.endReason = 'no_answer';
-                            await call.save();
-
-                            // Notify both parties
-                            io.to(`user:${userId}`).emit('call:ended', {
-                                callId: callIdStr, reason: 'no_answer', timestamp: new Date()
-                            });
-                            io.to(`user:${recipientId}`).emit('call:ended', {
-                                callId: callIdStr, reason: 'no_answer', timestamp: new Date()
-                            });
-
-                            if (chatId) {
-                                await createCallMessage({
-                                    chatId, callId: callIdStr, callType,
-                                    status: 'missed', duration: 0,
-                                    callerId: userId, receiverId: recipientId
-                                }).catch(() => {});
-                            }
-
-                            logger.info('[CallHandlers] Call timed out (no answer)', { callId: callIdStr });
-                        }
-                    } catch (err) {
-                        logger.error('[CallHandlers] Call timeout handler error', { error: err.message });
-                    }
-                }, CALL_RING_TIMEOUT_MS);
-                activeCallTimers.set(callIdStr, ringTimer);
-
-                logger.info(`[CallHandlers] Call invitation sent to online user ${recipientId}`);
-            } else {
-                // Recipient is offline - create missed call message
-                if (chatId) {
-                    try {
-                        await createCallMessage({
-                            chatId,
-                            callId: callLog._id.toString(),
-                            callType,
-                            status: 'missed',
-                            duration: 0,
-                            callerId: userId,
-                            receiverId: recipientId
-                        });
-                    } catch (msgError) {
-                        logger.error('[CallHandlers] Error creating missed call message:', msgError);
-                    }
-                }
-
-                socket.emit('call:initiated', {
-                    callId: callLog._id.toString(),
-                    status: 'offline',
-                    message: 'User is offline'
-                });
-
-                logger.info(`[CallHandlers] Recipient ${recipientId} is offline`);
             }
+
+            // ALWAYS send high-priority push notification so backgrounded/closed devices ring via FCM
+            try {
+                const pushService = require('../services/pushService');
+                pushService.sendPushNotification(recipientId, {
+                    title: `Incoming ${callType === 'video' ? 'Video' : 'Voice'} Call`,
+                    body: `${incomingPayload.callerName} is calling you`,
+                    data: {
+                        type: 'call',
+                        callId: callIdStr,
+                        callType,
+                        callerId: userId,
+                        callerName: incomingPayload.callerName,
+                        callerAvatar: incomingPayload.callerAvatar,
+                        chatId: chatId || null
+                    }
+                }).catch(() => {});
+            } catch {}
+
+            socket.emit('call:initiated', {
+                callId: callIdStr,
+                status: 'ringing'
+            });
+
+            // Set ring timeout — auto-decline after 60 seconds
+            const ringTimer = setTimeout(async () => {
+                activeCallTimers.delete(callIdStr);
+                try {
+                    const call = await CallLog.findById(callIdStr);
+                    if (call && call.status === 'ringing') {
+                        call.status = 'missed';
+                        call.endedAt = new Date();
+                        call.endReason = 'no_answer';
+                        await call.save();
+
+                        // Notify both parties
+                        io.to(`user:${userId}`).emit('call:ended', {
+                            callId: callIdStr, reason: 'no_answer', timestamp: new Date()
+                        });
+                        io.to(`user:${recipientId}`).emit('call:ended', {
+                            callId: callIdStr, reason: 'no_answer', timestamp: new Date()
+                        });
+
+                        if (chatId) {
+                            await createCallMessage({
+                                chatId, callId: callIdStr, callType,
+                                status: 'missed', duration: 0,
+                                callerId: userId, receiverId: recipientId
+                            }).catch(() => {});
+                        }
+
+                        logger.info('[CallHandlers] Call timed out (no answer)', { callId: callIdStr });
+                    }
+                } catch (err) {
+                    logger.error('[CallHandlers] Call timeout handler error', { error: err.message });
+                }
+            }, CALL_RING_TIMEOUT_MS);
+            activeCallTimers.set(callIdStr, ringTimer);
+
+            logger.info(`[CallHandlers] Call ringing (${isRecipientOnline ? 'online' : 'offline+push'}) for ${recipientId}`);
 
         } catch (error) {
             logger.error('[CallHandlers] Initiate call error:', error);

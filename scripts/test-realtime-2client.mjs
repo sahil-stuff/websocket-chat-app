@@ -256,6 +256,52 @@ async function main() {
       console.log('✓ 5. Whiteboard RBAC + single-room breakout delete passed');
     }
 
+    // 6. Presence snapshot: Alice already connected, Bob connects fresh -> Bob sees Alice in presence:friends:list
+    {
+      const bobSnapSock = await connectSocket(bob.token, 'bob-presence-snap');
+      try {
+        const snapP = waitForEvent(bobSnapSock, 'presence:friends:list', (d) =>
+          Array.isArray(d?.friends) && d.friends.some((f) => String(f._id || f.id) === alice.id)
+        );
+        bobSnapSock.emit('presence:friends');
+        const snap = await snapP;
+        assert.ok(snap.friends.some((f) => String(f._id || f.id) === alice.id), 'Alice missing from presence snapshot');
+      } finally {
+        bobSnapSock.disconnect();
+      }
+      console.log('✓ 6. Presence snapshot (Bob sees Alice online) passed');
+    }
+
+    // 7. Offline call wake-up: Bob disconnects -> Alice initiates -> stays ringing -> Bob reconnects & receives call:incoming -> accepts
+    {
+      bobSock.disconnect();
+      await new Promise((r) => setTimeout(r, 400));
+
+      const initiatedP = waitForEvent(aliceSock, 'call:initiated', (d) => Boolean(d?.callId));
+      aliceSock.emit('call:initiate', { recipientId: bob.id, type: 'audio', callType: 'audio' });
+      const initiated = await initiatedP;
+      assert.equal(initiated.status, 'ringing', `Expected ringing for offline receiver, got ${initiated.status}`);
+      const offlineCallId = String(initiated.callId);
+
+      const bobReconnSock = await connectSocket(bob.token, 'bob-woken');
+      try {
+        const pendingIncomingP = waitForEvent(bobReconnSock, 'call:incoming', (d) => String(d?.callId || '') === offlineCallId);
+        bobReconnSock.emit('call:check-pending');
+        await pendingIncomingP;
+
+        const acceptedP = waitForEvent(aliceSock, 'call:accepted', (d) => String(d?.callId || '') === offlineCallId);
+        bobReconnSock.emit('call:accept', { callId: offlineCallId });
+        await acceptedP;
+
+        const endedP = waitForEvent(bobReconnSock, 'call:ended', (d) => String(d?.callId || '') === offlineCallId);
+        aliceSock.emit('call:end', { callId: offlineCallId });
+        await endedP;
+      } finally {
+        bobReconnSock.disconnect();
+      }
+      console.log('✓ 7. Offline call wake-up (ringing -> reconnect -> call:incoming -> accept) passed');
+    }
+
     console.log('ALL REALTIME ASSERTIONS PASSED');
   } finally {
     aliceSock.disconnect();

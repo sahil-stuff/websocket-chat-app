@@ -34,8 +34,52 @@ const updateUserStatusDebounced = debounce(async (userId, status) => {
 module.exports = (io, socket) => {
     const userId = socket.userId;
 
+    const getLiveOnlineUserIds = () => {
+        const ids = new Set();
+        if (io?.sockets?.adapter?.rooms) {
+            for (const [roomName, socketsInRoom] of io.sockets.adapter.rooms.entries()) {
+                if (roomName.startsWith('user:') && socketsInRoom && socketsInRoom.size > 0) {
+                    const id = roomName.slice(5);
+                    if (id) ids.add(id);
+                }
+            }
+        }
+        if (io?.sockets?.sockets) {
+            for (const s of io.sockets.sockets.values()) {
+                if (s?.userId) ids.add(String(s.userId));
+            }
+        }
+        return Array.from(ids);
+    };
+
+    const emitOnlineSnapshot = async () => {
+        try {
+            const mongoose = require('mongoose');
+            const onlineIds = getLiveOnlineUserIds().filter(id => mongoose.Types.ObjectId.isValid(id));
+            if (onlineIds.length === 0) {
+                return socket.emit('presence:friends:list', { friends: [] });
+            }
+            const users = await User.find({ _id: { $in: onlineIds } })
+                .select('_id handle name avatar presence')
+                .lean();
+            const foundIds = new Set(users.map(u => String(u._id)));
+            const snapshot = users.map(u => ({
+                ...u,
+                presence: { ...(u.presence || {}), status: u.presence?.status && u.presence.status !== 'offline' ? u.presence.status : 'online' }
+            }));
+            for (const id of onlineIds) {
+                if (!foundIds.has(id)) {
+                    snapshot.push({ _id: id, presence: { status: 'online' } });
+                }
+            }
+            socket.emit('presence:friends:list', { friends: snapshot });
+        } catch (err) {
+            logger.warn('[Presence] emitOnlineSnapshot error:', err.message);
+        }
+    };
+
     /**
-     * User goes online - IMMEDIATE broadcast with debounced DB update
+     * User goes online - IMMEDIATE broadcast with debounced DB update + snapshot to caller
      */
     const setOnline = async () => {
         try {
@@ -61,6 +105,9 @@ module.exports = (io, socket) => {
 
             // Debounced database update (prevents rapid writes)
             updateUserStatusDebounced(userId, 'online');
+
+            // Send live online snapshot to newly connected socket
+            await emitOnlineSnapshot();
 
             logger.info(`[Presence] User ${userId} is now ONLINE - broadcasted immediately`);
         } catch (error) {
@@ -134,7 +181,9 @@ module.exports = (io, socket) => {
             await User.findByIdAndUpdate(userId, {
                 'presence.status': status,
                 'presence.customMessage': customMessage,
-                'presence.lastSeen': new Date()
+                'presence.lastSeen': new Date(),
+                isOnline: status === 'online',
+                lastSeen: new Date()
             });
 
             // Broadcast status update
@@ -144,6 +193,11 @@ module.exports = (io, socket) => {
                 customMessage,
                 timestamp: new Date()
             });
+            if (status === 'online') {
+                socket.broadcast.emit('user:online', { userId, timestamp: new Date() });
+            } else if (status === 'offline') {
+                socket.broadcast.emit('user:offline', { userId, lastSeen: new Date() });
+            }
 
         } catch (error) {
             socket.emit('error', { message: error.message });
@@ -174,27 +228,10 @@ module.exports = (io, socket) => {
     });
 
     /**
-     * Get online friends
+     * Get live online users / friends
      */
-    socket.on('presence:friends', async () => {
-        try {
-            const user = await User.findById(userId).select('following');
-            
-            if (!user) return;
-
-            const onlineFriends = await User.find({
-                _id: { $in: user.following },
-                'presence.status': { $in: ['online', 'away', 'busy'] }
-            }).select('_id handle name avatar presence');
-
-            socket.emit('presence:friends:list', {
-                friends: onlineFriends
-            });
-
-        } catch (error) {
-            socket.emit('error', { message: error.message });
-        }
-    });
+    socket.on('presence:friends', emitOnlineSnapshot);
+    socket.on('presence:get-online', emitOnlineSnapshot);
 
     // Set user online on connection
     setOnline();
