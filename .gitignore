@@ -40,3 +40,6 @@ coverage/
 .ai-debug.pid
 check-password.js
 check-user.js
+
+# QA reports
+test-results/qa/
