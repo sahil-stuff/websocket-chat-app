@@ -963,13 +963,19 @@ async function leaveBreakoutRoom(meetingId, roomId, userId) {
   return meeting.breakoutRooms;
 }
 
-async function closeBreakoutRooms(meetingId) {
+async function closeBreakoutRooms(meetingId, roomId = null) {
   const meeting = await VoiceChannel.findOne({ _id: meetingId, roomType: 'meeting' });
   if (!meeting) throw new NotFoundError('Meeting not found');
   
-  meeting.breakoutRooms = [];
+  if (roomId && String(roomId) !== 'all') {
+    meeting.breakoutRooms = (meeting.breakoutRooms || []).filter(
+      r => String(r.id || r._id) !== String(roomId)
+    );
+  } else {
+    meeting.breakoutRooms = [];
+  }
   await meeting.save();
-  return true;
+  return meeting.breakoutRooms;
 }
 
 module.exports = {

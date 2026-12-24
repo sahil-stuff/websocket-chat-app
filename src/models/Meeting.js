@@ -128,6 +128,18 @@ const meetingSchema = new mongoose.Schema({
     peakParticipants: { type: Number, default: 0 },
     lastActivity: Date
   },
+  breakoutRooms: [{
+    id: { type: String, required: true },
+    name: { type: String, required: true },
+    participants: [{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    }]
+  }],
+  whiteboardState: {
+    strokes: { type: Array, default: [] },
+    isActive: { type: Boolean, default: false }
+  },
   endedAt: Date,
   endedBy: {
     type: mongoose.Schema.Types.ObjectId,
