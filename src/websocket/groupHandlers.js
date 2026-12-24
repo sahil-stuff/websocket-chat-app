@@ -19,6 +19,39 @@ const disconnectTimers = new Map();
 module.exports = (io, socket) => {
     const userId = socket.userId;
 
+    const deliverPendingGroupCalls = async () => {
+        try {
+            if (!userId || activeGroupCalls.size === 0) return;
+            for (const [callId, call] of activeGroupCalls.entries()) {
+                if (call.participants?.has(userId)) continue;
+                const isMember = await GroupMember.isMember(call.groupId, userId).catch(() => false);
+                if (!isMember) continue;
+                let groupName = call.groupName || 'Group';
+                if (!call.groupName) {
+                    try {
+                        const Group = require('../models/Group');
+                        const group = await Group.findById(call.groupId).select('name').lean();
+                        if (group?.name) groupName = group.name;
+                    } catch (_) {}
+                }
+                socket.emit('group:call:incoming', {
+                    callId,
+                    groupId: call.groupId,
+                    groupName,
+                    callType: call.callType,
+                    callerId: call.callerId,
+                    callerName: call.callerName,
+                    callerAvatar: call.callerAvatar || null
+                });
+            }
+        } catch (err) {
+            logger.debug('[GroupHandlers] deliverPendingGroupCalls error:', err.message);
+        }
+    };
+
+    socket.on('group:call:check-pending', deliverPendingGroupCalls);
+    deliverPendingGroupCalls();
+
     /**
      * Join group room
      */
@@ -398,9 +431,23 @@ module.exports = (io, socket) => {
                 callerAvatar
             };
 
-            // Ring each member on their personal room
+            // Ring each member on their personal room + send FCM push for backgrounded/closed devices
+            const pushService = require('../services/pushService');
             otherMemberIds.forEach(memberId => {
                 io.to(`user:${memberId}`).emit('group:call:incoming', ringPayload);
+                pushService.sendPushNotification(memberId, {
+                    title: `Incoming Group ${callType === 'video' ? 'Video' : 'Voice'} Call`,
+                    body: `${callerName} started a call in ${groupName}`,
+                    data: {
+                        type: 'group_call',
+                        callId,
+                        groupId,
+                        groupName,
+                        callType,
+                        callerId: userId,
+                        callerName
+                    }
+                }).catch(() => {});
             });
 
             // Confirm to caller
